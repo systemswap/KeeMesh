@@ -1,0 +1,14 @@
+# Positive list.
+#
+# This repository holds the program code and what ships with it. Nothing is
+# tracked unless it is released below; everything else in the working
+# folder stays local. A new file or folder is released here deliberately,
+# in the same commit that adds it.
+
+# 1. Ignore everything ...
+/*
+
+# 2. ... except what is released.
+!/.gitignore
+!/README.md
+!/LICENSE
