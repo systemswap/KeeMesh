@@ -1,0 +1,7 @@
+# The strict rules of keemesh-core and keemesh-sync (no unwrap, no expect, no
+# unchecked index, no panic) apply to the code that handles data from outside.
+# Tests may fail loudly.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true

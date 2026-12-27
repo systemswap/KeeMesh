@@ -1,0 +1,18 @@
+[package]
+name = "keemesh-app"
+description = "Entry points of KeeMesh"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "keemesh"
+path = "src/main.rs"

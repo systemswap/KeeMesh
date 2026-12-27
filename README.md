@@ -13,7 +13,29 @@ Android, written in Rust with Slint. iPhone and iPad may follow later.
 
 ## Status
 
-In preparation. There is no program code yet.
+In development. The workspace exists; the program cannot be used yet.
+
+## Building
+
+KeeMesh is written in Rust. The compiler version is pinned in
+`rust-toolchain.toml`; `rustup` installs it on the first build.
+
+```
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build --release
+```
+
+The dependencies are checked with `cargo deny check` (licences, sources) and
+`cargo audit` (known vulnerabilities).
+
+The crates and what they may use:
+
+```
+keemesh-core  <-  keemesh-sync  <-  keemesh-service  <-  keemesh-ui  <-  keemesh-app
+                     keemesh-platform (used by service, ui and app)
+```
 
 ## Licence
 

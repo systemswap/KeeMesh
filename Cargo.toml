@@ -1,0 +1,49 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1-beta"
+edition = "2024"
+rust-version = "1.101"
+license-file = "LICENSE"
+repository = "https://github.com/systemswap/KeeMesh"
+publish = false
+
+# The crates of the workspace. The allowed directions are
+# core <- sync <- service <- ui <- app; platform is used by service, ui and
+# app and may itself use core and sync. A crate adds one of these lines to
+# its own manifest when it starts to use the other crate, never against the
+# direction.
+[workspace.dependencies]
+keemesh-core = { path = "crates/keemesh-core" }
+keemesh-sync = { path = "crates/keemesh-sync" }
+keemesh-platform = { path = "crates/keemesh-platform" }
+keemesh-service = { path = "crates/keemesh-service" }
+keemesh-ui = { path = "crates/keemesh-ui" }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+# Nothing is written to the terminal by accident: output could carry secrets.
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# Integer overflow is an error in the crates that read data from outside,
+# in release builds as well.
+[profile.release.package.keemesh-core]
+overflow-checks = true
+
+[profile.release.package.keemesh-sync]
+overflow-checks = true

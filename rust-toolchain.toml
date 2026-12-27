@@ -1,0 +1,6 @@
+# The compiler is pinned so that every machine and the CI build with the same
+# version. It is raised deliberately, together with a full test run.
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

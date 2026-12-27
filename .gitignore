@@ -12,3 +12,14 @@
 !/.gitignore
 !/README.md
 !/LICENSE
+
+# The workspace
+!/Cargo.toml
+!/Cargo.lock
+!/rust-toolchain.toml
+!/clippy.toml
+!/deny.toml
+!/crates/
+
+# The CI
+!/.github/

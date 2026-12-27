@@ -1,0 +1,52 @@
+# Rules for the dependencies of KeeMesh. cargo-deny checks them in the CI.
+
+[graph]
+# The platforms KeeMesh is built for.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-linux-android",
+    "x86_64-linux-android",
+]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+# Only permissive licences. Every further licence is decided individually and
+# added here in the commit that needs it. Copyleft licences (GPL, AGPL, LGPL)
+# are never added.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.93
+
+[licenses.private]
+# The crates of the workspace are not published; they carry the licence of
+# the project.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # TLS comes from rustls, so that the program builds for every platform
+    # without a system library.
+    { crate = "openssl", reason = "TLS comes from rustls" },
+    { crate = "openssl-sys", reason = "TLS comes from rustls" },
+    { crate = "native-tls", reason = "TLS comes from rustls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
