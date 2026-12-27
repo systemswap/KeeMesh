@@ -2,8 +2,8 @@
 
 **KeePass for families: one file, all devices up to date, no server.**
 
-KeeMesh is a KeePass-compatible password manager for Windows, Linux, Android
-and iPhone/iPad, written in Rust with Slint.
+KeeMesh is a KeePass-compatible password manager for Windows, Linux and
+Android, written in Rust with Slint. iPhone and iPad may follow later.
 
 - Always works with a local copy of the `.kdbx` file, even offline.
 - Merges the database with a NAS or storage service by itself (SMB, WebDAV,
