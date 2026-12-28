@@ -434,3 +434,57 @@ fn nothing_secret_is_in_the_debug_output() {
         "{output}"
     );
 }
+
+/// The first time the entries are looked at, after that a list is prepared.
+#[test]
+fn identifiers_are_found_in_both_ways() {
+    let mut entries = two().root.entries;
+    entries.push(entry(0xA1, &[("Title", "The same identifier")]));
+    let database = database(entries);
+    let texts = [
+        ("A1".repeat(16), Some("First Shop")),
+        ("b2".repeat(16), Some("Second Shöp")),
+        ("bB".repeat(16), None),
+        // A part of one, one with something behind it, and none.
+        ("B2".repeat(15), Some("Second Shöp")),
+        ("B2".repeat(17), None),
+        ("G2".repeat(16), None),
+    ];
+    let texts = texts.map(|(digits, title)| (format!("{{REF:T@I:{digits}}}"), title));
+    let mut references = References::new(&database);
+    for _ in 0..3 {
+        for (text, title) in &texts {
+            let expected = title.unwrap_or(text);
+            assert_eq!(text_of(&database, text), expected);
+            let resolved = references.resolve_text(text).unwrap();
+            assert_eq!(resolved.text.expose(), expected);
+        }
+    }
+}
+
+/// Every text has its own limit, and all of them together have one as well.
+#[test]
+fn many_texts_have_a_common_limit() {
+    let notes = "x".repeat(MAX_WORK - (1 << 16));
+    let mut entries = two().root.entries;
+    entries.insert(0, entry(1, &[("Notes", &notes), ("Title", "Large")]));
+    let database = database(entries);
+    let searched = |spaces| format!("{{REF:T@N:lines{}}}", " ".repeat(spaces));
+    let texts: Vec<String> = (0..12).map(searched).collect();
+    let by_identifier = format!("{{REF:U@I:{}}}", "B2".repeat(16));
+
+    let mut references = References::new(&database);
+    for (index, text) in texts.iter().enumerate() {
+        let resolved = references.resolve_text(text).unwrap();
+        if index < 9 {
+            assert_eq!(resolved.text.expose(), "First Shop", "{index}");
+        } else {
+            assert_eq!(reasons(&resolved), [(&**text, Reason::TooMany)]);
+        }
+    }
+    // What was found before and what needs no search still works.
+    for (text, expected) in [(&texts[0], "First Shop"), (&by_identifier, "anna")] {
+        let resolved = references.resolve_text(text).unwrap();
+        assert_eq!(resolved.text.expose(), expected);
+    }
+}

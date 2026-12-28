@@ -22,11 +22,12 @@
 //! never executed.
 
 use core::ops::Range;
+use std::collections::HashMap;
 
 use crate::{
     error::Result,
-    memory::push,
-    model::{Database, Entry, field_name},
+    memory::{out_of_memory, push},
+    model::{Database, Entry, Uuid, field_name},
     search::{Query, Scan},
     secret::{SecretBytes, SecretText},
 };
@@ -42,10 +43,15 @@ pub const MAX_LOOKUPS: usize = 100;
 /// Longest text in bytes that inserting can lead to.
 pub const MAX_LENGTH: usize = 1 << 20;
 
-/// Bytes that are compared for one text at most. An ordinary lookup compares
-/// 32 bytes for every entry, so this is far beyond any real use; it stops a
-/// file with huge notes in which something is searched again and again.
+/// Bytes that are compared for one text at most. This is far beyond any real
+/// use; it stops a file with huge notes in which something is searched again
+/// and again. References to a complete identifier, which is what programs
+/// write, are not counted: they need no search.
 const MAX_WORK: usize = 64 << 20;
+
+/// Bytes that [`References`] compare at most for all texts together. That is
+/// about a second of work for ordinary texts.
+const MAX_WORK_FOR_ALL: usize = 8 * MAX_WORK;
 
 /// How much of this work it is to take a byte of the searched text apart. Every
 /// word needs memory of its own, a hundred times as much as its text, so this
@@ -96,7 +102,8 @@ pub enum Reason {
 }
 
 /// Resolves the references in a field of an entry, for showing or copying
-/// it. The text is empty if there is no such field.
+/// it. The text is empty if there is no such field. For the fields of many
+/// entries use [`References`].
 ///
 /// The entry must be one of the database. For an earlier version of an entry
 /// use [`resolve_text`]: references lead to the current versions.
@@ -105,16 +112,7 @@ pub enum Reason {
 ///
 /// [`crate::Error::OutOfMemory`].
 pub fn resolve_field(database: &Database, entry: &Entry, name: &str) -> Result<Resolved> {
-    let Some(field) = entry.current.field(name) else {
-        return resolve_text(database, "");
-    };
-    let mut resolver = Resolver::new(database);
-    resolver.is_protected = is_protected(database, entry, name);
-    let start = Wanted::ALL.into_iter().find(|wanted| wanted.name() == name);
-    if let Some(wanted) = start {
-        push(&mut resolver.open, (entry, wanted))?;
-    }
-    resolver.resolve(field.value.expose())
+    References::new(database).resolve_field(entry, name)
 }
 
 /// Resolves the references in a text that belongs to no field, or not to the
@@ -125,7 +123,99 @@ pub fn resolve_field(database: &Database, entry: &Entry, name: &str) -> Result<R
 ///
 /// [`crate::Error::OutOfMemory`].
 pub fn resolve_text(database: &Database, text: &str) -> Result<Resolved> {
-    Resolver::new(database).resolve(text)
+    References::new(database).resolve_text(text)
+}
+
+/// Resolves the references in many texts of a database, for example for a list
+/// of its entries.
+///
+/// If every reference looked for its target anew, a list of ten thousand
+/// entries that refer to each other would need fifty million comparisons, and
+/// a file with huge texts could keep a program busy for hours. So the targets
+/// that were found are remembered, and the work for all texts together has a
+/// limit. A reference beyond it stays unresolved with [`Reason::TooMany`].
+///
+/// The database cannot change as long as this exists.
+pub struct References<'a> {
+    database: &'a Database,
+    /// What a search has found before.
+    lookups: HashMap<(Searched, &'a str), Option<&'a Entry>>,
+    /// The first entry with each identifier. It is made when it is needed for
+    /// the second time.
+    identifiers: Option<HashMap<Uuid, &'a Entry>>,
+    was_identifier_wanted: bool,
+    /// Bytes that were compared for all texts so far.
+    work: usize,
+}
+
+impl<'a> References<'a> {
+    /// Begins with a database.
+    #[must_use]
+    pub fn new(database: &'a Database) -> Self {
+        Self {
+            database,
+            lookups: HashMap::new(),
+            identifiers: None,
+            was_identifier_wanted: false,
+            work: 0,
+        }
+    }
+
+    /// Like the function [`resolve_field`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn resolve_field(&mut self, entry: &'a Entry, name: &str) -> Result<Resolved> {
+        let Some(field) = entry.current.field(name) else {
+            return self.resolve_text("");
+        };
+        let is_protected = is_protected(self.database, entry, name);
+        let mut resolver = Resolver::new(self);
+        resolver.is_protected = is_protected;
+        let start = Wanted::ALL.into_iter().find(|wanted| wanted.name() == name);
+        if let Some(wanted) = start {
+            push(&mut resolver.open, (entry, wanted))?;
+        }
+        resolver.resolve(field.value.expose())
+    }
+
+    /// Like the function [`resolve_text`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn resolve_text(&mut self, text: &'a str) -> Result<Resolved> {
+        Resolver::new(self).resolve(text)
+    }
+
+    /// The first entry in the order of the tree with this identifier.
+    fn identified(&mut self, uuid: Uuid) -> Result<Option<&'a Entry>> {
+        if let Some(identifiers) = &self.identifiers {
+            return Ok(identifiers.get(&uuid).copied());
+        }
+        // Most texts have one reference, and to look at each entry once is
+        // less work than to remember all of them.
+        if !self.was_identifier_wanted {
+            self.was_identifier_wanted = true;
+            return Ok(self.database.entries().find(|entry| entry.uuid() == uuid));
+        }
+        let mut identifiers = HashMap::new();
+        for entry in self.database.entries() {
+            identifiers.try_reserve(1).map_err(out_of_memory)?;
+            identifiers.entry(entry.uuid()).or_insert(entry);
+        }
+        let found = identifiers.get(&uuid).copied();
+        self.identifiers = Some(identifiers);
+        Ok(found)
+    }
+}
+
+impl core::fmt::Debug for References<'_> {
+    /// Shows none of the texts.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "References({} lookups)", self.lookups.len())
+    }
 }
 
 /// Whether a text contains a complete reference, right or wrong.
@@ -154,8 +244,25 @@ fn hexadecimal(entry: &Entry) -> String {
     digits
 }
 
+/// The identifier in a text that consists of nothing but its digits. Only one
+/// identifier contains such a text.
+fn from_hexadecimal(text: &str) -> Option<Uuid> {
+    let (pairs, []) = text.as_bytes().as_chunks::<2>() else {
+        return None;
+    };
+    let mut bytes = [0; 16];
+    if pairs.len() != bytes.len() {
+        return None;
+    }
+    let digit = |digit: u8| char::from(digit).to_digit(16);
+    for (byte, [high, low]) in bytes.iter_mut().zip(pairs) {
+        *byte = u8::try_from(digit(*high)? << 4 | digit(*low)?).ok()?;
+    }
+    Some(Uuid::from_bytes(bytes))
+}
+
 /// The field that a reference asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Wanted {
     Title,
     UserName,
@@ -201,7 +308,7 @@ impl Wanted {
 }
 
 /// Where a reference searches.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Searched {
     Field(Wanted),
     /// All fields that are not standard fields.
@@ -299,11 +406,9 @@ impl<'a> Iterator for Parts<'a> {
     }
 }
 
-/// A lookup that was done before: where, for what, and what was found.
-type Lookup<'a> = (Searched, &'a str, Option<&'a Entry>);
-
-struct Resolver<'a> {
-    database: &'a Database,
+/// Resolves the references in one text.
+struct Resolver<'r, 'a> {
+    known: &'r mut References<'a>,
     text: SecretBytes,
     is_protected: bool,
     unresolved: Vec<Unresolved>,
@@ -313,22 +418,20 @@ struct Resolver<'a> {
     level: usize,
     /// Length of the text when everything that is known now is inserted.
     planned: usize,
-    lookups: Vec<Lookup<'a>>,
     count: usize,
     work: usize,
 }
 
-impl<'a> Resolver<'a> {
-    fn new(database: &'a Database) -> Self {
+impl<'r, 'a> Resolver<'r, 'a> {
+    fn new(known: &'r mut References<'a>) -> Self {
         Self {
-            database,
+            known,
             text: SecretBytes::new(),
             is_protected: false,
             unresolved: Vec::new(),
             open: Vec::new(),
             level: 0,
             planned: 0,
-            lookups: Vec::new(),
             count: 0,
             work: 0,
         }
@@ -397,7 +500,7 @@ impl<'a> Resolver<'a> {
         if !self.has_room(written, value) {
             return Ok(Some(Reason::TooLong));
         }
-        self.is_protected |= is_protected(self.database, entry, wanted.name());
+        self.is_protected |= is_protected(self.known.database, entry, wanted.name());
         push(&mut self.open, (entry, wanted))?;
         self.level = self.level.saturating_add(1);
         self.insert(value)?;
@@ -429,14 +532,19 @@ impl<'a> Resolver<'a> {
             return Ok(Err(Reason::TooMany));
         }
         self.count = self.count.saturating_add(1);
-        let is_same = |lookup: &&Lookup<'_>| lookup.0 == searched && lookup.1 == text;
-        if let Some((_, _, found)) = self.lookups.iter().find(is_same) {
+        if searched == Searched::Field(Wanted::Uuid)
+            && let Some(uuid) = from_hexadecimal(text)
+        {
+            return Ok(self.known.identified(uuid)?.ok_or(Reason::NoTarget));
+        }
+        if let Some(found) = self.known.lookups.get(&(searched, text)) {
             return Ok(found.ok_or(Reason::NoTarget));
         }
+        if self.known.work > MAX_WORK_FOR_ALL {
+            return Ok(Err(Reason::TooMany));
+        }
 
-        let cost = text.len().saturating_mul(WORK_OF_A_BYTE);
-        self.work = self.work.saturating_add(cost);
-        if self.work > MAX_WORK {
+        if !self.may_work(text.len().saturating_mul(WORK_OF_A_BYTE)) {
             return Ok(Err(Reason::TooMany));
         }
         let query = Query::parse(text)?;
@@ -445,7 +553,7 @@ impl<'a> Resolver<'a> {
         }
         let mut found = None;
         let mut texts = Scan::new(&query);
-        for entry in self.database.entries() {
+        for entry in self.known.database.entries() {
             texts.clear();
             // A text of hundreds of MiB is not folded to its end if that is
             // more than is left to do.
@@ -458,8 +566,7 @@ impl<'a> Resolver<'a> {
             }
             // Every term can lead to a comparison with the whole text.
             let cost = texts.len().saturating_add(1);
-            self.work = self.work.saturating_add(cost.saturating_mul(query.len()));
-            if self.work > MAX_WORK {
+            if !self.may_work(cost.saturating_mul(query.len())) {
                 return Ok(Err(Reason::TooMany));
             }
             if texts.is_match() {
@@ -467,8 +574,18 @@ impl<'a> Resolver<'a> {
                 break;
             }
         }
-        push(&mut self.lookups, (searched, text, found))?;
+        let lookups = &mut self.known.lookups;
+        lookups.try_reserve(1).map_err(out_of_memory)?;
+        lookups.insert((searched, text), found);
         Ok(found.ok_or(Reason::NoTarget))
+    }
+
+    /// Counts the work for this text and for all of them. Returns whether it is
+    /// within the limit for one text.
+    fn may_work(&mut self, cost: usize) -> bool {
+        self.work = self.work.saturating_add(cost);
+        self.known.work = self.known.work.saturating_add(cost);
+        self.work <= MAX_WORK
     }
 }
 
