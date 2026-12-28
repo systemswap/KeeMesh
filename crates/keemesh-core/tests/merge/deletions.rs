@@ -316,6 +316,20 @@ fn an_entry_without_times_in_a_group_that_was_moved_is_kept() {
     assert_eq!(changed(current(&merged.database, 20)), Some(31));
 }
 
+/// Another program has put an object back without its time, and the record of its
+/// deletion is still there. An older form of the format has no times for icons,
+/// so that is usual for them.
+#[test]
+fn an_object_without_times_that_came_back_is_kept() {
+    let undated = with(|own| {
+        own.entry_mut(uuid(10)).unwrap().current.times = None;
+        own.deleted_objects = without(10, 5).deleted_objects;
+    });
+    let merged = merged(&without(10, 10), &undated);
+    assert!(merged.database.entry(uuid(10)).is_some());
+    assert_eq!(records(&merged.database), []);
+}
+
 /// A record without a time says nothing.
 #[test]
 fn a_deletion_without_a_time_deletes_nothing() {

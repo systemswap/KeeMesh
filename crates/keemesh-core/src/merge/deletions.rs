@@ -59,8 +59,12 @@ pub(super) fn judge(
     if !has_record.get(side.other()) {
         return Verdict::Untouched;
     }
-    // An own record says that the object came back after it.
-    let changed = changed.max(time(side).map(second_after));
+    // An own record says that the object came back after it. An object without
+    // any time stays in doubt all the same.
+    let changed = changed.map(|changed| {
+        let back = time(side).map(second_after);
+        back.map_or(changed, |back| changed.max(back))
+    });
     match (time(side.other()), changed) {
         (Some(deleted), Some(changed)) if deleted > changed => Verdict::Deleted(deleted),
         _ => Verdict::Kept(newest),
@@ -232,6 +236,12 @@ mod tests {
         assert_eq!(
             verdict(both(5, 9), (None, Some(11))),
             Verdict::Deleted(at(11))
+        );
+        // Its record does not tell when it was changed.
+        let undated = (Some(None), Some(5));
+        assert_eq!(
+            verdict(undated, (None, Some(9))),
+            Verdict::Kept(Some(at(9)))
         );
     }
 
