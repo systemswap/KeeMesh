@@ -264,11 +264,15 @@ impl Session {
     /// it is: the session still belongs to its own file, and a change that is
     /// not saved there stays unsaved.
     ///
+    /// This is possible for a hidden database as well, and the way out if its
+    /// own medium is full or cannot be written. The copy shows nothing: it has
+    /// the same key. The database stays hidden.
+    ///
     /// # Errors
     ///
-    /// [`Error::Locked`], also if the database is hidden.
+    /// [`Error::Locked`].
     pub fn copy_job(&self, path: PathBuf) -> Result<CopyJob> {
-        let open = self.visible().ok_or(Error::Locked)?;
+        let open = self.open.as_ref().ok_or(Error::Locked)?;
         Ok(CopyJob {
             content: open.content.clone(),
             path,
@@ -347,9 +351,10 @@ impl Session {
     /// The key and the changes stay in memory. Whoever wants to see or to
     /// change anything has to give the credentials again, see
     /// [`Session::reveal_job`]. Until then the session behaves as if it were
-    /// locked, except that [`Session::save_job`] and [`Session::rescue_job`] go
-    /// on. It is locked by [`Session::saved`] or [`Session::lock_rescued`] when
-    /// one of them has every change.
+    /// locked, except that [`Session::save_job`], [`Session::rescue_job`] and
+    /// [`Session::copy_job`] go on. It is locked by [`Session::saved`] or
+    /// [`Session::lock_rescued`] when its file or the rescued one has every
+    /// change.
     ///
     /// A proof that somebody has given before counts no longer: they have left
     /// since then.

@@ -96,7 +96,6 @@ fn wrong_key() -> Error {
 #[test]
 fn a_hidden_database_shows_nothing() {
     let mut example = Example::hidden();
-    let copy = example.folder.path().join("copy.kdbx");
     let session = &mut example.session;
     assert!(session.database().is_none() && session.remarks().is_none());
     assert!(session.look_job().is_none() && session.leftovers().is_empty());
@@ -104,7 +103,6 @@ fn a_hidden_database_shows_nothing() {
     assert_eq!(session.change(|_, _| Ok(())), Err(Error::Locked));
     let peek = |database: &mut Database, _| Ok(titles(database));
     assert_eq!(session.change(peek), Err(Error::Locked));
-    assert_eq!(session.copy_job(copy).unwrap_err(), Error::Locked);
     assert_eq!(session.lock(), Err(Error::NotSaved));
     assert_eq!(session.path(), example.path);
 
@@ -118,6 +116,7 @@ fn a_hidden_database_shows_nothing() {
         format!("{session:?}"),
         format!("{:?}", session.save_job()),
         format!("{:?}", session.rescue_job(&paths)),
+        format!("{:?}", session.copy_job("copy.kdbx".into())),
         format!("{:?}", session.reveal_job(credentials(PASSWORD))),
         format!("{:?}", example.reveal(credentials(PASSWORD))),
     ];
@@ -277,6 +276,36 @@ fn a_rescue_that_succeeds_later_locks() {
     example.session.lock_rescued(&rescued).unwrap();
     assert_eq!(example.session.state(), SessionState::Locked);
     assert_eq!(titles_in(rescued.path()), CHANGES);
+}
+
+/// The medium of the database is full or gone, and the user has another one at
+/// hand.
+#[test]
+fn a_hidden_database_can_be_copied_elsewhere() {
+    let example = Example::hidden();
+    let copy = example.folder.path().join("copy.kdbx");
+    let job = |path: &Path| example.session.copy_job(path.to_owned()).unwrap();
+    job(&copy).run().unwrap();
+    // The copy is no save: the database waits for its own file.
+    example.assert_hidden();
+    assert!(example.session.save_job().unwrap().is_some());
+    assert_eq!(example.session.path(), example.path);
+
+    let mut other = Session::new(copy.clone());
+    let wrong = other.unlock_job(credentials("wrong"), Confirmed::nothing());
+    assert_eq!(wrong.run(&NoControl).unwrap_err(), wrong_key());
+    let right = other.unlock_job(credentials(PASSWORD), Confirmed::nothing());
+    assert!(other.unlocked(right.run(&NoControl).unwrap()));
+    assert_eq!(titles(other.database().unwrap()), CHANGES);
+
+    // It replaces nothing, and a copy that fails changes nothing either.
+    let before = fs::read(&copy).unwrap();
+    let exists = Error::Write(io::ErrorKind::AlreadyExists);
+    assert_eq!(job(&copy).run().unwrap_err(), exists);
+    assert_eq!(fs::read(&copy).unwrap(), before);
+    let missing = Error::Write(io::ErrorKind::NotFound);
+    assert_eq!(job(&example.path).run().unwrap_err(), missing);
+    example.assert_hidden();
 }
 
 #[test]

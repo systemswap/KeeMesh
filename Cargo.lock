@@ -825,11 +825,11 @@ dependencies = [
 
 [[package]]
 name = "keemesh-app"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 
 [[package]]
 name = "keemesh-core"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 dependencies = [
  "aes",
  "argon2",
@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-platform"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 dependencies = [
  "arboard",
  "keemesh-core",
@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-service"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 dependencies = [
  "keemesh-core",
  "keemesh-platform",
@@ -874,11 +874,11 @@ dependencies = [
 
 [[package]]
 name = "keemesh-sync"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 
 [[package]]
 name = "keemesh-ui"
-version = "0.0.47-beta"
+version = "0.0.48-beta"
 
 [[package]]
 name = "keepass"
