@@ -89,26 +89,39 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     }
 }
 
-/// Reads a file that becomes an attachment.
-fn read_attachment(path: &Path) -> Result<SecretBytes, &'static str> {
-    let read = || -> io::Result<Option<SecretBytes>> {
-        let file = fs::File::open(path)?;
-        let metadata = file.metadata()?;
-        if metadata.is_dir() {
-            return Err(io::ErrorKind::IsADirectory.into());
-        }
-        if metadata.len() > LARGEST_ATTACHMENT {
-            return Ok(None);
-        }
-        let size = usize::try_from(metadata.len()).unwrap_or(0);
-        let mut content = SecretBytes::with_capacity(size)
-            .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
-        let read = io::copy(&mut file.take(LARGEST_ATTACHMENT + 1), &mut content)?;
-        Ok((read <= LARGEST_ATTACHMENT).then_some(content))
-    };
-    match read() {
+/// Reads a file with at most `limit` bytes. `None` if it has more; then
+/// nothing of it was read.
+fn read_file(path: &Path, limit: u64) -> io::Result<Option<SecretBytes>> {
+    // Opening something like a pipe would wait until somebody writes into it.
+    let metadata = fs::metadata(path)?;
+    if metadata.is_dir() {
+        return Err(io::ErrorKind::IsADirectory.into());
+    }
+    if !metadata.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    if metadata.len() > limit {
+        return Ok(None);
+    }
+    let file = fs::File::open(path)?;
+    let size = usize::try_from(metadata.len()).unwrap_or(0);
+    let mut content = SecretBytes::with_capacity(size)
+        .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
+    // It can grow while it is read.
+    let read = io::copy(&mut file.take(limit + 1), &mut content)?;
+    Ok((read <= limit).then_some(content))
+}
+
+/// Reads a file that the user has chosen. `too_large` is the code for one that
+/// has more than `limit` bytes.
+fn read_chosen(
+    path: &Path,
+    limit: u64,
+    too_large: &'static str,
+) -> Result<SecretBytes, &'static str> {
+    match read_file(path, limit) {
         Ok(Some(content)) => Ok(content),
-        Ok(None) => Err(problem::ATTACHMENT_TOO_LARGE),
+        Ok(None) => Err(too_large),
         Err(error) => Err(Error::Read(error.kind()).code()),
     }
 }
@@ -364,21 +377,21 @@ impl Desk {
 
     fn add_attachment(&mut self, id: TabId, path: PathBuf) {
         let name = file_name(&path);
-        // The editor that is open now. Another one can be open when the file
-        // was read.
-        let opened = self
-            .tab(id)
-            .and_then(|tab| tab.editor.as_ref())
-            .map(|editor| editor.number);
+        // Another editor can be open when the file was read.
+        let editor = self.tab(id).and_then(|tab| tab.editor.as_ref());
+        let Some(form) = editor.map(|editor| editor.id(id)) else {
+            return;
+        };
+        self.begin_to_read(form);
         self.jobs.run(
-            move || read_attachment(&path),
+            move || read_chosen(&path, LARGEST_ATTACHMENT, problem::ATTACHMENT_TOO_LARGE),
             move |desk, result| {
                 let result = result.unwrap_or(Err(problem::JOB_LOST));
                 let editor = desk.tab_mut(id).and_then(|tab| tab.editor.as_mut());
-                let editor = editor.filter(|editor| Some(editor.number) == opened);
-                if let Some(editor) = editor {
-                    editor.add_attachment(&name, result);
-                }
+                let editor = editor.filter(|editor| editor.number == form.number);
+                let is_added = editor.is_some_and(|editor| editor.add_attachment(&name, result));
+                let result = desk.end_to_read(form, is_added);
+                desk.report(id, result);
             },
         );
     }

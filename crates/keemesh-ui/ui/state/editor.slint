@@ -62,6 +62,8 @@ export global EntryEditor {
     in property <string> expiry-problem;
     in property <string> code-problem;
     in property <string> problem;
+    // The user has saved, but a file is still being read.
+    in property <bool> waiting;
 
     callback choose-section(section: EditorSection);
     callback edited(field: EditorField, text: string);

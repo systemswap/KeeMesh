@@ -49,6 +49,7 @@ export global ErrorTexts {
         if (code == "edit-into-itself") { return @tr("A group cannot be moved into itself."); }
         if (code == "edit-topmost-group") { return @tr("The topmost group stays where it is."); }
         if (code == "edit-unknown-object" || code == "edit-unknown-version") { return @tr("This is no longer there."); }
+        if (code == "files-not-added") { return @tr("The database was locked before the chosen files were read. Add them once more."); }
         // One-time codes
         if (code == "one-time-code-not-an-address") { return @tr("This is not an address of a one-time code (otpauth://…)."); }
         if (code == "one-time-code-counter-based") { return @tr("These codes depend on a counter and not on the time. KeeMesh cannot make them, but keeps the data."); }

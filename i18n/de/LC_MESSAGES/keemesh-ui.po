@@ -1572,6 +1572,10 @@ msgid "This is no longer there."
 msgstr "Das gibt es nicht mehr."
 
 #: ui/state/error_texts.slint
+msgid "The database was locked before the chosen files were read. Add them once more."
+msgstr "Die Datenbank wurde gesperrt, bevor die gewählten Dateien gelesen waren. Fügen Sie sie noch einmal hinzu."
+
+#: ui/state/error_texts.slint
 msgid "This is not an address of a one-time code (otpauth://…)."
 msgstr "Das ist keine Adresse eines Einmalcodes (otpauth://…)."
 

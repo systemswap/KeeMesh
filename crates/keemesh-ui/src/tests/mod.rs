@@ -15,6 +15,7 @@ mod leaving;
 mod meanwhile;
 mod names;
 mod pictures;
+mod reading;
 mod removal;
 mod sample;
 mod speed;

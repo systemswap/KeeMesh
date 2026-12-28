@@ -256,6 +256,7 @@ impl Desk {
         show_place(&page, draft, database);
         page.set_section(editor.section);
         page.set_changed(editor.is_changed());
+        page.set_waiting(editor.reads.are_awaited());
         page.set_password_revealed(editor.is_password_revealed);
         let strength = Strength::of_typed(draft.text(field_name::PASSWORD));
         page.set_strength(convert::strength(strength));

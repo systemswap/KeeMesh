@@ -77,18 +77,15 @@ impl Desk {
         if self.is_asking_about(id) {
             return;
         }
-        if tab.editor.is_some() {
-            let is_changed = tab
-                .editor
-                .as_ref()
-                .is_some_and(super::editor::Editor::is_changed);
-            if is_changed && !is_lock(occasion) {
+        if let Some(editor) = &tab.editor {
+            let has_entered = editor.draft.is_changed();
+            if editor.is_changed() && !is_lock(occasion) {
                 self.show_tab(id);
                 self.ask(Pending::about(Question::LeaveEditor, Subject::Tab(id)));
                 return;
             }
             // Locking takes over what was entered (SEC-03).
-            if is_changed && let Err(code) = self.save_editor_without_asking(id) {
+            if has_entered && let Err(code) = self.save_editor_without_asking(id) {
                 // It stays in memory with the database, and is there again when
                 // the database is.
                 self.hide(id, occasion);

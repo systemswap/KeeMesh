@@ -72,6 +72,8 @@ pub(super) struct Bench {
     pub(super) stage: Stage,
     pub(super) folder: Arc<TestFolder>,
     pub(super) clipboard: MemoryClipboard,
+    /// The dialog for files, with the answers that are still to come.
+    pub(super) dialog: Arc<AnswerDialog>,
     pub(super) desk: Rc<RefCell<Desk>>,
     /// Announces something as the system does.
     pub(super) news: Sender<SystemNews>,
@@ -181,10 +183,11 @@ impl Bench {
         let clock = Rc::new(Cell::new(Duration::from_secs(1_000)));
         let time = Rc::clone(&clock);
         let (news, events) = channel();
+        let dialog = Arc::new(AnswerDialog::new(setup.files));
         let system = System {
             paths: paths_in(folder.path()),
             clipboard: Box::new(clipboard.clone()),
-            dialog: Arc::new(AnswerDialog::new(setup.files)),
+            dialog: Arc::clone(&dialog) as _,
             trash: Arc::new(
                 setup
                     .trash
@@ -205,6 +208,7 @@ impl Bench {
             stage,
             folder,
             clipboard,
+            dialog,
             desk,
             news,
             clock,
@@ -376,6 +380,21 @@ impl Bench {
             .expect("a button on top")
             .invoke_accessible_default_action();
         self.settle();
+    }
+
+    /// Lets the next dialog for files answer with these files. Each one has a
+    /// name and its content.
+    pub(super) fn choose_next(&self, files: &[(&str, &[u8])]) {
+        let paths = files.iter().map(|(name, content)| {
+            let path = self.folder.path().join(name);
+            std::fs::write(&path, content).unwrap();
+            path
+        });
+        self.dialog.answer_later(paths.collect());
+    }
+
+    pub(super) fn has_text(&self, part: &str) -> bool {
+        self.names().iter().any(|name| name.contains(part))
     }
 
     #[track_caller]

@@ -12,6 +12,7 @@ use slint::ComponentHandle;
 
 use super::{
     Desk,
+    forms::{FormId, Reads},
     history::HistoryView,
     questions::{Pending, Subject},
     tab::TabId,
@@ -33,29 +34,38 @@ pub(super) struct Editor {
     pub(super) is_tried: bool,
     /// The code of the error of the last action.
     pub(super) problem: &'static str,
+    pub(super) reads: Reads,
     /// The section with the history. A new entry has none.
     pub(super) history: Option<HistoryView>,
 }
 
 impl Editor {
-    /// Whether closing would lose something.
-    pub(super) fn is_changed(&self) -> bool {
-        self.draft.is_changed()
+    /// `tab` is the one of the editor.
+    pub(super) fn id(&self, tab: TabId) -> FormId {
+        let number = self.number;
+        FormId { tab, number }
     }
 
+    /// Whether closing would lose something, be it a file that is still being
+    /// read.
+    pub(super) fn is_changed(&self) -> bool {
+        self.draft.is_changed() || self.reads.are_running()
+    }
+
+    /// Adds a file that was read. Returns whether that was possible.
     pub(super) fn add_attachment(
         &mut self,
         name: &str,
         content: Result<SecretBytes, &'static str>,
-    ) {
-        match content {
-            Ok(content) => {
-                if let Err(error) = self.draft.add_attachment(name, content) {
-                    self.problem = error.code();
-                }
-            }
-            Err(code) => self.problem = code,
+    ) -> bool {
+        let added = content.and_then(|content| {
+            let added = self.draft.add_attachment(name, content);
+            added.map_err(|error| error.code())
+        });
+        if let Err(code) = added {
+            self.problem = code;
         }
+        added.is_ok()
     }
 }
 
@@ -113,6 +123,7 @@ impl Desk {
                 is_password_revealed: false,
                 is_tried: false,
                 problem: "",
+                reads: Reads::default(),
                 history,
             });
             // The user sees all the time where the entry is (UI-12).
@@ -138,8 +149,8 @@ impl Desk {
         }
     }
 
-    /// Saves the entry and closes the editor. If something cannot be used, the
-    /// editor stays open and shows what.
+    /// Saves the entry and closes the editor, as soon as all files for it were
+    /// read. If something cannot be used, the editor stays open and shows what.
     pub(super) fn save_editor(&mut self, id: TabId) {
         let local = self.local_time.as_ref();
         let tab = self.tabs.iter_mut().find(|tab| tab.id == id);
@@ -148,6 +159,9 @@ impl Desk {
         };
         editor.is_tried = true;
         editor.problem = "";
+        if editor.reads.hold_up() {
+            return;
+        }
         if let Some(obstacle) = editor.draft.obstacles(local).first() {
             editor.section = section_of(obstacle.place);
             return;
@@ -215,7 +229,7 @@ impl Desk {
     pub(super) fn save_editor_and_leave(&mut self, id: TabId) {
         self.save_editor(id);
         if self.tab(id).is_some_and(|tab| tab.editor.is_some()) {
-            // Something has to be corrected first.
+            // Something has to be corrected first, or a file is still read.
             self.stay(id);
         } else {
             self.go_on_leaving(id);

@@ -21,6 +21,8 @@ pub(crate) const PATH_EXISTS: &str = "write-exists";
 pub(crate) const COPY_EXISTS: &str = "copy-exists";
 /// The file has too many bytes for an attachment.
 pub(crate) const ATTACHMENT_TOO_LARGE: &str = "attachment-too-large";
+/// Files were chosen, but the database was locked before they were read.
+pub(crate) const FILES_NOT_ADDED: &str = "files-not-added";
 /// The repeated password is another one.
 pub(crate) const NOT_EQUAL: &str = "not-equal";
 /// The master password or the key file is missing.

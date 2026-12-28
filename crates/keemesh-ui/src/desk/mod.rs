@@ -20,6 +20,7 @@ mod editor_input;
 mod entered;
 mod events;
 mod files;
+mod forms;
 mod generator;
 mod groups;
 mod history;
@@ -276,6 +277,21 @@ impl Desk {
     #[cfg(all(test, unix))]
     pub(crate) fn is_busy(&self) -> bool {
         self.jobs.running() > 0
+    }
+
+    /// Waits for the next result and takes over only that one. For tests about
+    /// what happens between two jobs.
+    #[cfg(all(test, unix))]
+    pub(crate) fn take_over_one(&mut self) {
+        let take_over = loop {
+            assert!(self.is_busy(), "no job is running");
+            match self.jobs.next() {
+                Some(take_over) => break take_over,
+                None => std::thread::sleep(std::time::Duration::from_millis(1)),
+            }
+        };
+        take_over(self);
+        self.show();
     }
 
     /// Whether the program is about to end. For tests.

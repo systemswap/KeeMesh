@@ -71,6 +71,7 @@ component Header inherits Rectangle {
         Button {
             text: @tr("Save");
             kind: primary;
+            enabled: !EntryEditor.waiting;
             clicked => { EntryEditor.save(); }
         }
     }
