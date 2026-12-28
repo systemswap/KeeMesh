@@ -42,6 +42,7 @@ pub mod xml;
 
 mod memory;
 mod signature;
+mod stack;
 mod xml_path;
 
 pub use error::{Error, Result};

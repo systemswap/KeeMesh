@@ -16,6 +16,7 @@ use super::{Argon2, Argon2Variant, Argon2Version};
 use crate::{
     error::{Error, KdfParameter, ParameterProblem, Result},
     secret::SecretKey,
+    stack,
 };
 
 /// The most associated data the library takes.
@@ -106,12 +107,15 @@ fn hash(params: &Argon2, password: &[u8], out: &mut [u8]) -> Result<()> {
         .map_err(|_| out_of_range(KdfParameter::SecretKey))?;
 
     let mut memory = Memory::new(blocks)?;
-    thread_pool(params.parallelism)?
-        .install(|| {
-            let memory = memory.0.as_mut_slice();
-            argon2.hash_password_into_with_memory(password, &params.salt, out, memory)
-        })
-        .map_err(|_| out_of_range(KdfParameter::Salt))
+    let pool = thread_pool(params.parallelism)?;
+    let result = pool.install(|| {
+        let memory = memory.0.as_mut_slice();
+        argon2.hash_password_into_with_memory(password, &params.salt, out, memory)
+    });
+    // The library leaves the derived key and the last blocks on the stacks of
+    // the threads, and the system keeps these stacks after the threads end.
+    pool.broadcast(|_| stack::overwrite());
+    result.map_err(|_| out_of_range(KdfParameter::Salt))
 }
 
 #[cfg(test)]
