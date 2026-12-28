@@ -42,6 +42,7 @@ mod deletions;
 mod entries;
 mod files;
 mod forms;
+mod groups;
 mod icons;
 mod performance;
 mod places;
