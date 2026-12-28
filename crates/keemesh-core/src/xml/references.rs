@@ -18,11 +18,17 @@ pub(super) fn number(text: &str) -> Option<u64> {
 /// it can be a reference to a content: an element with elements inside it is
 /// something else.
 pub(super) fn number_in(parts: &[Part]) -> Option<u64> {
-    let (Part::Open { name, attributes }, behind) = parts.split_first()? else {
-        return None;
+    let (name, attributes) = match parts.split_first()? {
+        (Part::Open { name, attributes }, [Part::Close, ..] | [Part::Text(_), Part::Close, ..])
+        | (
+            Part::Protected {
+                name, attributes, ..
+            },
+            _,
+        ) => (name, attributes),
+        _ => return None,
     };
-    let is_simple = matches!(behind, [Part::Close, ..] | [Part::Text(_), Part::Close, ..]);
-    if !is_simple || name.expose() != VALUE {
+    if name.expose() != VALUE {
         return None;
     }
     number(attributes.get(REFERENCE)?.expose())

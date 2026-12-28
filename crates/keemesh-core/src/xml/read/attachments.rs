@@ -122,15 +122,26 @@ impl Pool {
             };
             self.used.try_reserve(1).map_err(out_of_memory)?;
             self.used.insert(number);
-            if let Some(part) = parts.get_mut(index)
-                && let Part::Open { attributes, .. } = part
-            {
-                let mut attributes = core::mem::take(attributes);
-                attributes.remove(REFERENCE);
-                *part = Part::Reference {
+            match parts.get_mut(index) {
+                Some(Part::Protected {
                     attributes,
-                    content: content.clone(),
-                };
+                    content: kept,
+                    ..
+                }) => {
+                    attributes.remove(REFERENCE);
+                    *kept = Some(content.clone());
+                }
+                Some(part) => {
+                    if let Part::Open { attributes, .. } = part {
+                        let mut attributes = core::mem::take(attributes);
+                        attributes.remove(REFERENCE);
+                        *part = Part::Reference {
+                            attributes,
+                            content: content.clone(),
+                        };
+                    }
+                }
+                None => {}
             }
         }
         Ok(())

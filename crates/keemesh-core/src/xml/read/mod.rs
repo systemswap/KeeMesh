@@ -314,6 +314,7 @@ impl<'a> Reader<'a> {
                             name,
                             attributes,
                             value: value.into(),
+                            content: None,
                         })?;
                     }
                 }

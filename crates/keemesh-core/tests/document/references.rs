@@ -185,7 +185,6 @@ fn numbers_that_are_no_references() {
         "<New><value Ref=\"1\"></value></New>",
         "<New><Value ref=\"1\"></Value></New>",
         "<New Ref=\"1\"></New>",
-        "<Value Ref=\"1\" Protected=\"True\">[[secret]]</Value>",
     ] {
         let (database, found) = read_with(&with_group(kept), &contents).unwrap();
         assert_eq!(found.unused_attachments, 2, "{kept}");
@@ -194,6 +193,42 @@ fn numbers_that_are_no_references() {
         assert_eq!(attachments, []);
         assert!(read_with(&written, &[]).unwrap().0 == as_saved(&database));
     }
+}
+
+/// An element of unknown content can have a secret of its own beside the number
+/// of a content. It keeps both. The number as it was would lead to another
+/// attachment in the next file.
+#[test]
+fn a_number_beside_a_secret() {
+    let contents = [content("a", false), content("b", false)];
+    let element = |number: u8| {
+        format!("<New><Value Ref=\"{number}\" Protected=\"True\">[[secret]]</Value></New>")
+    };
+    let file = |name: &str, number: u8| {
+        format!("<Binary><Key>{name}</Key><Value Ref=\"{number}\"></Value></Binary>")
+    };
+    let read = |unknown: &str| {
+        let document = with_entry(&(file("b", 1) + unknown));
+        read_with(&document, &contents).unwrap()
+    };
+    let (database, found) = read(&element(0));
+    assert_eq!(found.unused_attachments, 0);
+    let (written, attachments) = write_with(&database);
+    assert_eq!(attachments, [content("b", false), content("a", false)]);
+    assert!(written.contains(&(file("b", 0) + &element(1))), "{written}");
+    let (again, _) = read_with(&written, &attachments).unwrap();
+    assert!(again == as_saved(&database));
+    assert_eq!(write_with(&again), (written, attachments));
+
+    // A number that leads nowhere still does so in the next file.
+    let (mut database, found) = read(&element(2));
+    assert_eq!(found.unused_attachments, 1);
+    let current = &mut database.root.entries[0].current;
+    current.set_attachment("c", content("c", false));
+    current.set_attachment("d", content("d", false));
+    let (written, attachments) = write_with(&database);
+    assert_eq!(attachments.len(), 3);
+    assert!(written.contains(&element(5)), "{written}");
 }
 
 /// A number without a content must not get one by chance in the next file.

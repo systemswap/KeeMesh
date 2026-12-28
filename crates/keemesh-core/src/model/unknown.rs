@@ -133,11 +133,14 @@ pub(crate) enum Part {
         content: Attachment,
     },
     Text(SharedText),
-    /// A complete element with a protected value.
+    /// A complete element with a protected value. If it also refers to the
+    /// content of an attachment, the content is kept in place of the number, as
+    /// in [`Part::Reference`].
     Protected {
         name: SharedText,
         attributes: Attributes,
         value: Arc<SecretBytes>,
+        content: Option<Attachment>,
     },
     Close,
 }
@@ -484,6 +487,7 @@ mod tests {
                     name: secret(),
                     attributes: attributes(),
                     value: Arc::new(SecretBytes::from(b"secret".to_vec())),
+                    content: None,
                 },
             ],
         );

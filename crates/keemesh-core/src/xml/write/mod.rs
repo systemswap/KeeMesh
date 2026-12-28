@@ -306,7 +306,9 @@ impl<'d> Writer<'d> {
                     self.budget.charge(weight::text(name.expose()))?;
                     let attributes = attributes.as_slice();
                     match parts.get(index..).and_then(number_in) {
-                        Some(number) => self.start_with_free_number(name, attributes, number)?,
+                        Some(number) => {
+                            self.start_with_free_number(name, attributes, number, false)?;
+                        }
                         None => self.start(name.expose(), attributes, false)?,
                     }
                     open.push(name.expose());
@@ -315,14 +317,8 @@ impl<'d> Writer<'d> {
                     attributes,
                     content,
                 } => {
-                    let number = self.contents.number(content)?.to_string();
                     self.budget.charge(weight::text(VALUE))?;
-                    // For the reader this is an attribute like any other.
-                    self.budget.charge(weight::ATTRIBUTE)?;
-                    self.budget.charge(weight::text(REFERENCE))?;
-                    self.budget.charge(weight::text(&number))?;
-                    let known = [(REFERENCE, number.as_str())];
-                    self.start_with(VALUE, attributes.as_slice(), &known)?;
+                    self.start_with_content(attributes.as_slice(), content, false)?;
                     open.push(VALUE);
                 }
                 Part::Text(text) => {
@@ -333,10 +329,19 @@ impl<'d> Writer<'d> {
                     name,
                     attributes,
                     value,
+                    content,
                 } => {
                     self.budget.charge(weight::text(name.expose()))?;
                     self.budget.charge(weight::bytes(value.expose()))?;
-                    self.start(name.expose(), attributes.as_slice(), true)?;
+                    let attributes = attributes.as_slice();
+                    let number = parts.get(index..).and_then(number_in);
+                    if let Some(content) = content {
+                        self.start_with_content(attributes, content, true)?;
+                    } else if let Some(number) = number {
+                        self.start_with_free_number(name, attributes, number, true)?;
+                    } else {
+                        self.start(name.expose(), attributes, true)?;
+                    }
                     self.protected(value.expose())?;
                     self.end(name.expose())?;
                 }
@@ -364,13 +369,46 @@ impl<'d> Writer<'d> {
         name: &SharedText,
         attributes: &[Attribute],
         number: u64,
+        is_protected: bool,
     ) -> Result<()> {
         let number = self.free_number(number).map(|number| number.to_string());
         let mut own = attributes.iter();
         let own = own.find(|attribute| attribute.name.expose() == REFERENCE);
         let own = own.map_or("", |attribute| attribute.value.expose());
-        let known = [(REFERENCE, number.as_deref().unwrap_or(own))];
-        self.start_with(name.expose(), attributes, &known)
+        let number = number.as_deref().unwrap_or(own);
+        self.start_with_number(name.expose(), attributes, number, is_protected)
+    }
+
+    /// Writes the start tag of an element that refers to the content of an
+    /// attachment.
+    fn start_with_content(
+        &mut self,
+        attributes: &[Attribute],
+        content: &'d Attachment,
+        is_protected: bool,
+    ) -> Result<()> {
+        let number = self.contents.number(content)?.to_string();
+        // For the reader this is an attribute like any other.
+        self.budget.charge(weight::ATTRIBUTE)?;
+        self.budget.charge(weight::text(REFERENCE))?;
+        self.budget.charge(weight::text(&number))?;
+        self.start_with_number(VALUE, attributes, &number, is_protected)
+    }
+
+    fn start_with_number(
+        &mut self,
+        name: &str,
+        attributes: &[Attribute],
+        number: &str,
+        is_protected: bool,
+    ) -> Result<()> {
+        let known = [(REFERENCE, number), (PROTECTED, "True")];
+        let known = if is_protected {
+            &known[..]
+        } else {
+            &known[..1]
+        };
+        self.start_with(name, attributes, known)
     }
 
     /// A number in unknown content that belonged to no content in the file
