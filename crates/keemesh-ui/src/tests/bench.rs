@@ -535,6 +535,20 @@ impl Bench {
         self.settle();
     }
 
+    /// Lets the mouse rest on the middle of an element.
+    pub(super) fn point_at(&self, element: &ElementHandle) {
+        let (corner, size) = (element.absolute_position(), element.size());
+        let position =
+            LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
+        let window = self.window.window();
+        window.dispatch_event(WindowEvent::PointerMoved { position });
+        // Longer than it takes until a small text appears.
+        for _ in 0..4 {
+            self.stage.advance(Duration::from_millis(500));
+            self.redraw();
+        }
+    }
+
     /// Clicks into the middle of an element.
     pub(super) fn click_at(&self, element: &ElementHandle, count: usize) {
         let (corner, size) = (element.absolute_position(), element.size());

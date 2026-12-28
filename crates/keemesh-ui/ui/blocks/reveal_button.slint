@@ -1,0 +1,14 @@
+// Shows and hides the value of a protected field (SEC-30).
+
+import { IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+
+export component RevealButton inherits IconButton {
+    // The name of the field.
+    in property <string> label;
+    in property <bool> revealed;
+
+    name: root.revealed ? @tr("Hide {}", root.label) : @tr("Show {}", root.label);
+    hint: root.revealed ? @tr("The value can be read at the moment. A click turns it back into dots.") : @tr("The value is hidden. A click shows it; the field stays protected.");
+    icon: root.revealed ? IconName.eye : IconName.eye-off;
+}

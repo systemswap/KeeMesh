@@ -23,4 +23,5 @@ mod removal;
 mod sample;
 mod speed;
 mod stage;
+mod tips;
 mod trouble;

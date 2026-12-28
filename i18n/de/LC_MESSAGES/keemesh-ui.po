@@ -773,21 +773,37 @@ msgstr "Verdeckt"
 msgid "Value of {}"
 msgstr "Wert von {}"
 
-#: ui/editor/further_section.slint
-#: ui/history/history_view.slint
-#: ui/main/detail_rows.slint
+#: ui/blocks/reveal_button.slint
 msgid "Hide {}"
 msgstr "{} verdecken"
 
-#: ui/editor/further_section.slint
-#: ui/history/history_view.slint
-#: ui/main/detail_rows.slint
+#: ui/blocks/reveal_button.slint
 msgid "Show {}"
 msgstr "{} anzeigen"
+
+#: ui/blocks/reveal_button.slint
+msgid "The value is hidden. A click shows it; the field stays protected."
+msgstr "Der Wert ist verdeckt. Ein Klick zeigt ihn an, das Feld bleibt geschützt."
+
+#: ui/blocks/reveal_button.slint
+msgid "The value can be read at the moment. A click turns it back into dots."
+msgstr "Der Wert ist gerade lesbar. Ein Klick macht wieder Punkte daraus."
 
 #: ui/editor/further_section.slint
 msgid "Protect {}"
 msgstr "{} schützen"
+
+#: ui/editor/further_section.slint
+msgid "Stop protecting {}"
+msgstr "Schutz aufheben: {}"
+
+#: ui/editor/further_section.slint
+msgid "The field is protected: it is shown as dots, and the search leaves it out. A click ends that."
+msgstr "Das Feld ist geschützt: Es erscheint als Punkte, und die Suche lässt es aus. Ein Klick hebt das auf."
+
+#: ui/editor/further_section.slint
+msgid "After a click the value is shown as dots, like the password, and the search leaves it out."
+msgstr "Nach einem Klick erscheint der Wert wie das Passwort als Punkte, und die Suche lässt ihn aus."
 
 #: ui/editor/further_section.slint
 msgid "Remove {}"

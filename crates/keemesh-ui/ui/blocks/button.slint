@@ -6,7 +6,7 @@
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { FocusRing } from "focus_ring.slint";
-import { Label } from "label.slint";
+import { Label, Paragraph } from "label.slint";
 import { TooltipFrame } from "tooltip_frame.slint";
 
 // `quiet` has no frame: for what is of less importance, such as "Add field".
@@ -41,13 +41,15 @@ export component ButtonBase inherits FocusScope {
         return reject;
     }
 
-    @children
-
+    // Below the content: a `Tooltip` there only learns of the mouse if nothing that takes
+    // the mouse lies over it.
     touch := TouchArea {
         height: max(root.height, Metrics.tap-target);
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }
+
+    @children
 }
 
 export component Button inherits ButtonBase {
@@ -107,8 +109,13 @@ export component IconButton inherits ButtonBase {
     // The visible hover surface; the tap area may be larger (UI-06, UI-07).
     in property <length> visible-size: Metrics.control-height;
     in property <length> icon-size: Metrics.icon;
-    // Shown behind the name when the mouse rests on the button, such as "Ctrl+L".
+    // Shown when the mouse rests on the button: a title, a shortcut such as "Ctrl+L" and,
+    // where the icon does not say it, what a click does.
+    in property <string> tip: root.name;
     in property <string> shortcut;
+    in property <string> hint;
+
+    accessible-description: root.hint;
 
     width: max(root.visible-size, Metrics.tap-target);
     height: self.width;
@@ -137,12 +144,31 @@ export component IconButton inherits ButtonBase {
 
     Tooltip {
         TooltipFrame {
-            Label { text: root.name; font-size: Metrics.font-small; overflow: clip; }
-            if root.shortcut != "": Label {
-                text: root.shortcut;
-                muted: true;
-                font-size: Metrics.font-small;
-                overflow: clip;
+            VerticalLayout {
+                spacing: 3px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    // The name of a field can be long.
+                    Label {
+                        max-width: 280px;
+                        text: root.tip;
+                        font-size: Metrics.font-small;
+                        font-weight: root.hint == "" ? 400 : 600;
+                    }
+                    if root.shortcut != "": Label {
+                        text: root.shortcut;
+                        muted: true;
+                        font-size: Metrics.font-small;
+                        overflow: clip;
+                    }
+                }
+                if root.hint != "": Paragraph {
+                    width: 280px;
+                    text: root.hint;
+                    font-size: Metrics.font-small;
+                }
             }
         }
     }

@@ -3,6 +3,7 @@
 import { IconButton } from "../blocks/button.slint";
 import { Label } from "../blocks/label.slint";
 import { RemainingRing } from "../blocks/remaining_ring.slint";
+import { RevealButton } from "../blocks/reveal_button.slint";
 import { AttachmentRow, CodeRow, DetailField } from "../state/browser.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { PartKind, PartNames } from "../state/parts.slint";
@@ -98,10 +99,10 @@ export component FieldRow inherits DetailRow {
         horizontal-stretch: 0;
         spacing: 2px;
 
-        if root.field.protected && root.field.length > 0: IconButton {
+        if root.field.protected && root.field.length > 0: RevealButton {
             visible-size: 26px;
-            name: root.field.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
-            icon: root.field.revealed ? IconName.eye : IconName.eye-off;
+            label: root.name;
+            revealed: root.field.revealed;
             clicked => { root.reveal(); }
         }
         if root.field.openable: IconButton {

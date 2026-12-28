@@ -4,6 +4,7 @@
 import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button, IconButton } from "../blocks/button.slint";
 import { Label, Paragraph } from "../blocks/label.slint";
+import { RevealButton } from "../blocks/reveal_button.slint";
 import { ScrollArea } from "../blocks/scroll_area.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { ComparedPart, History, VersionRow } from "../state/history.slint";
@@ -148,10 +149,10 @@ component PartTools inherits VerticalLayout {
         alignment: end;
         cross-axis-alignment: center;
 
-        if root.part.protected: IconButton {
+        if root.part.protected: RevealButton {
             visible-size: 26px;
-            name: root.part.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
-            icon: root.part.revealed ? IconName.eye : IconName.eye-off;
+            label: root.name;
+            revealed: root.part.revealed;
             clicked => { root.reveal(); }
         }
         if root.part.differs && root.part.single && root.can-take-over: Button {

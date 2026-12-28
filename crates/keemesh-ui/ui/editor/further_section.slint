@@ -4,6 +4,7 @@ import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button, IconButton } from "../blocks/button.slint";
 import { Heading, Label, Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
+import { RevealButton } from "../blocks/reveal_button.slint";
 import { TextArea } from "../blocks/text_area.slint";
 import { TextField } from "../blocks/text_field.slint";
 import { AttachmentRow } from "../state/browser.slint";
@@ -81,13 +82,15 @@ component FieldTools inherits HorizontalLayout {
     vertical-stretch: 0;
     spacing: 2px;
 
-    if root.field.protected: IconButton {
-        name: root.field.revealed ? @tr("Hide {}", root.label) : @tr("Show {}", root.label);
-        icon: root.field.revealed ? IconName.eye : IconName.eye-off;
+    if root.field.protected: RevealButton {
+        label: root.label;
+        revealed: root.field.revealed;
         clicked => { root.reveal(!root.field.revealed); }
     }
     IconButton {
         name: @tr("Protect {}", root.label);
+        tip: root.field.protected ? @tr("Stop protecting {}", root.label) : self.name;
+        hint: root.field.protected ? @tr("The field is protected: it is shown as dots, and the search leaves it out. A click ends that.") : @tr("After a click the value is shown as dots, like the password, and the search leaves it out.");
         icon: root.field.protected ? IconName.lock : IconName.unlock;
         checkable: true;
         checked: root.field.protected;
