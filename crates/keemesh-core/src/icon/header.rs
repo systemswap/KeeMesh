@@ -451,6 +451,11 @@ mod tests {
             let data = jpeg_with(0xC2, [8, 8], &[factors], 1);
             assert_eq!(problem(&data), IconProblem::Damaged);
         }
+        // Pictures have one, three or four colours.
+        for colours in [0, 2, 5] {
+            let data = jpeg_with(0xC0, [8, 8], &vec![0x11; colours], 1);
+            assert_eq!(problem(&data), IconProblem::Damaged);
+        }
         let png = png_with(1, 1);
         for end in 8..24 {
             assert_eq!(problem(&png[..end]), IconProblem::Damaged);
