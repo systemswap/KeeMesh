@@ -29,8 +29,8 @@ pub struct DialogRequest {
 
 /// The dialogs of the system for choosing a file.
 ///
-/// Both functions wait until the user has decided, so they are called in a
-/// thread of their own.
+/// Every function waits until the user has decided, so it is called in a
+/// thread of its own.
 pub trait FileDialog: Send + Sync {
     /// Lets the user choose an existing file. `None` if the user has
     /// cancelled.
@@ -39,6 +39,16 @@ pub trait FileDialog: Send + Sync {
     ///
     /// There is no dialog, or it ended without an answer.
     fn open_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>>;
+
+    /// Lets the user choose existing files, as many as they like. None if the
+    /// user has cancelled.
+    ///
+    /// # Errors
+    ///
+    /// As with [`FileDialog::open_file`]. If one of the files is not on this
+    /// computer, that is an error as well: nobody would learn that it was left
+    /// out.
+    fn open_files(&self, request: &DialogRequest) -> io::Result<Vec<PathBuf>>;
 
     /// Lets the user choose where a file is to be saved. `None` if the user
     /// has cancelled.
@@ -68,6 +78,10 @@ struct NoDialog;
 #[cfg(not(target_os = "linux"))]
 impl FileDialog for NoDialog {
     fn open_file(&self, _: &DialogRequest) -> io::Result<Option<PathBuf>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn open_files(&self, _: &DialogRequest) -> io::Result<Vec<PathBuf>> {
         Err(io::ErrorKind::Unsupported.into())
     }
 

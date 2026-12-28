@@ -52,7 +52,13 @@ pub(crate) struct Portal {
 
 impl FileDialog for Portal {
     fn open_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
-        self.choose("OpenFile", request, options(request))
+        first(self.choose("OpenFile", request, options(request)))
+    }
+
+    fn open_files(&self, request: &DialogRequest) -> io::Result<Vec<PathBuf>> {
+        let mut options = options(request);
+        options.insert("multiple", true.into());
+        self.choose("OpenFile", request, options)
     }
 
     fn save_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
@@ -60,8 +66,13 @@ impl FileDialog for Portal {
         if let Some(name) = &request.file_name {
             options.insert("current_name", name.as_str().into());
         }
-        self.choose("SaveFile", request, options)
+        first(self.choose("SaveFile", request, options))
     }
+}
+
+/// The only file that such a dialog can return.
+fn first(chosen: io::Result<Vec<PathBuf>>) -> io::Result<Option<PathBuf>> {
+    chosen.map(|paths| paths.into_iter().next())
 }
 
 impl Portal {
@@ -72,22 +83,25 @@ impl Portal {
         answer.map(|_| ())
     }
 
+    /// The files that the user has chosen, none after cancelling.
     fn choose(
         &self,
         method: &str,
         request: &DialogRequest,
         options: Options,
-    ) -> io::Result<Option<PathBuf>> {
+    ) -> io::Result<Vec<PathBuf>> {
         let answer = self.ask(FILE_CHOOSER, method, &request.title, options)?;
         let Answer::Given(results) = answer else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let addresses = results.into_iter().find(|(name, _)| name == "uris");
         let addresses = addresses.and_then(|(_, value)| Vec::<String>::try_from(value).ok());
-        let first = addresses.unwrap_or_default().into_iter().next();
-        let path = first.and_then(|address| path_of(&address));
+        let addresses = addresses.unwrap_or_default();
         // A file that is not on this computer has no path.
-        path.map(Some)
+        let paths = addresses.iter().map(|address| path_of(address)).collect();
+        let paths: Option<Vec<PathBuf>> = paths;
+        paths
+            .filter(|paths| !paths.is_empty())
             .ok_or_else(|| io::ErrorKind::Unsupported.into())
     }
 

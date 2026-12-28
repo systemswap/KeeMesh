@@ -84,7 +84,7 @@ impl Clipboard for MemoryClipboard {
 /// A dialog that answers by itself.
 #[derive(Debug, Default)]
 pub struct AnswerDialog {
-    answers: Mutex<VecDeque<Option<PathBuf>>>,
+    answers: Mutex<VecDeque<Vec<PathBuf>>>,
     requests: Mutex<Vec<DialogRequest>>,
 }
 
@@ -94,9 +94,14 @@ impl AnswerDialog {
     #[must_use]
     pub fn new(answers: impl IntoIterator<Item = Option<PathBuf>>) -> Self {
         Self {
-            answers: Mutex::new(answers.into_iter().collect()),
+            answers: Mutex::new(answers.into_iter().map(Vec::from_iter).collect()),
             requests: Mutex::default(),
         }
+    }
+
+    /// Adds an answer with several files, after those that are there already.
+    pub fn answer_later(&self, files: Vec<PathBuf>) {
+        lock(&self.answers).push_back(files);
     }
 
     /// What was asked so far.
@@ -105,7 +110,7 @@ impl AnswerDialog {
         lock(&self.requests).clone()
     }
 
-    fn answer(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
+    fn answer(&self, request: &DialogRequest) -> io::Result<Vec<PathBuf>> {
         lock(&self.requests).push(request.clone());
         let answer = lock(&self.answers).pop_front();
         answer.ok_or_else(|| io::ErrorKind::Unsupported.into())
@@ -114,11 +119,15 @@ impl AnswerDialog {
 
 impl FileDialog for AnswerDialog {
     fn open_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
+        self.answer(request).map(|files| files.into_iter().next())
+    }
+
+    fn open_files(&self, request: &DialogRequest) -> io::Result<Vec<PathBuf>> {
         self.answer(request)
     }
 
     fn save_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
-        self.answer(request)
+        self.open_file(request)
     }
 }
 

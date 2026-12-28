@@ -148,10 +148,36 @@ fn a_chosen_file_is_returned() {
 }
 
 #[test]
+fn several_files_can_be_chosen_at_once() {
+    let Some(bus) = TestBus::start() else { return };
+    let log = Desktop::start(&bus, User::Chooses(&["file:///a.png", "file:///b.png"]));
+    let portal = portal(&bus);
+    let expected = ["/a.png", "/b.png"].map(PathBuf::from);
+    assert_eq!(portal.open_files(&request()).unwrap(), expected);
+    // Whoever needs one file does not offer more.
+    portal.open_file(&request()).unwrap();
+    let log = log.lock().unwrap();
+    assert!(log[0].1.contains("multiple") && !log[1].1.contains("multiple"));
+}
+
+/// Nobody would learn that one of them was left out.
+#[test]
+fn several_files_with_one_that_has_no_path_are_an_error() {
+    let Some(bus) = TestBus::start() else { return };
+    Desktop::start(
+        &bus,
+        User::Chooses(&["file:///a.png", "sftp://server/b.png"]),
+    );
+    let error = portal(&bus).open_files(&request()).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+}
+
+#[test]
 fn a_cancelled_dialog_is_no_error() {
     let Some(bus) = TestBus::start() else { return };
     Desktop::start(&bus, User::Cancels);
     assert_eq!(portal(&bus).open_file(&request()).unwrap(), None);
+    assert!(portal(&bus).open_files(&request()).unwrap().is_empty());
 }
 
 /// The Escape key does not count as the button that cancels.
