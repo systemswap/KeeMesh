@@ -1,0 +1,33 @@
+//! Codes of problems that arise in the user interface itself. The codes of
+//! the core and of the service are used as they are.
+
+/// The date cannot be read.
+pub(crate) const DATE: &str = "date";
+/// A name is empty.
+pub(crate) const NAME_MISSING: &str = "name-missing";
+/// A name is there already.
+pub(crate) const NAME_REPEATED: &str = "edit-repeated-name";
+/// There is a character that a database cannot store.
+pub(crate) const CHARACTERS: &str = "edit-characters";
+/// No path was entered.
+pub(crate) const PATH_MISSING: &str = "path-missing";
+/// The path does not begin with the topmost folder.
+pub(crate) const PATH_RELATIVE: &str = "path-relative";
+/// There is a file already.
+pub(crate) const PATH_EXISTS: &str = "write-exists";
+/// There is a file already, and a copy does not replace it.
+pub(crate) const COPY_EXISTS: &str = "copy-exists";
+/// The file has too many bytes for an attachment.
+pub(crate) const ATTACHMENT_TOO_LARGE: &str = "attachment-too-large";
+/// The repeated password is another one.
+pub(crate) const NOT_EQUAL: &str = "not-equal";
+/// The master password or the key file is missing.
+pub(crate) const NO_KEY: &str = "no-key";
+/// The clipboard cannot be used.
+pub(crate) const CLIPBOARD: &str = "clipboard";
+/// The browser cannot be opened.
+pub(crate) const BROWSER: &str = "browser";
+/// The database is open and so its file is not deleted.
+pub(crate) const STILL_OPEN: &str = "still-open";
+/// A job has ended without an answer.
+pub(crate) const JOB_LOST: &str = "job-lost";

@@ -6,8 +6,14 @@
 
 #![deny(unsafe_code)]
 
+#[allow(dead_code, reason = "the window that uses it is not there yet")]
+mod presenter;
+mod system;
+
 /// What the Slint compiler makes of the files in `ui/`.
 #[allow(missing_docs, unreachable_pub, unsafe_code, clippy::todo)]
 mod generated {
     slint::include_modules!();
 }
+
+pub use system::{LocalTime, System};

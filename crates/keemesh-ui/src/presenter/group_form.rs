@@ -1,0 +1,164 @@
+//! What has been entered for a group (UI-15).
+
+use keemesh_core::{
+    Result,
+    edit::GroupProperties,
+    model::{Group, Time, Uuid},
+    secret::SharedText,
+    xml,
+};
+
+use super::{
+    date::{self, DateForm, LocalTime},
+    problem,
+};
+
+/// What is edited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Target {
+    New { parent: Uuid },
+    Existing { group: Uuid },
+}
+
+/// The state of the form.
+#[derive(Debug)]
+pub(crate) struct GroupForm {
+    pub(crate) target: Target,
+    base: GroupProperties,
+    pub(crate) properties: GroupProperties,
+    pub(crate) expiry_text: String,
+    base_expiry_text: String,
+}
+
+/// Why the form cannot be saved. The codes are for the name and the expiry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Obstacles {
+    pub(crate) name: Option<&'static str>,
+    pub(crate) expiry: Option<&'static str>,
+    pub(crate) notes: Option<&'static str>,
+}
+
+impl GroupForm {
+    pub(crate) fn of_new(parent: Uuid) -> Self {
+        // The icon of a folder, as for every new group.
+        let properties = GroupProperties {
+            icon: 48,
+            ..GroupProperties::default()
+        };
+        Self::start(Target::New { parent }, properties, String::new())
+    }
+
+    pub(crate) fn of_existing(
+        group: &Group,
+        form: DateForm,
+        local: &dyn LocalTime,
+    ) -> Result<Self> {
+        let properties = GroupProperties::of(group)?;
+        let text = properties
+            .expiry
+            .map(|time| date::expiry_text(time, form, local));
+        let target = Target::Existing { group: group.uuid };
+        Ok(Self::start(target, properties, text.unwrap_or_default()))
+    }
+
+    fn start(target: Target, properties: GroupProperties, expiry_text: String) -> Self {
+        Self {
+            target,
+            base: properties.clone(),
+            properties,
+            base_expiry_text: expiry_text.clone(),
+            expiry_text,
+        }
+    }
+
+    /// Whether anything was entered that closing would lose.
+    pub(crate) fn is_changed(&self) -> bool {
+        self.properties != self.base
+            || (self.properties.expires && self.expiry_text != self.base_expiry_text)
+    }
+
+    pub(crate) fn set_name(&mut self, text: &str) -> Result<()> {
+        self.properties.name = SharedText::copy_of(text)?;
+        Ok(())
+    }
+
+    pub(crate) fn set_notes(&mut self, text: &str) -> Result<()> {
+        self.properties.notes = SharedText::copy_of(text)?;
+        Ok(())
+    }
+
+    /// The exact time stays as long as the text for it is untouched.
+    fn expiry(&self, local: &dyn LocalTime) -> Option<Time> {
+        if self.expiry_text == self.base_expiry_text {
+            self.base.expiry
+        } else {
+            date::parse(&self.expiry_text, local)
+        }
+    }
+
+    pub(crate) fn obstacles(&self, local: &dyn LocalTime) -> Obstacles {
+        let name = self.properties.name.expose();
+        let unusable = |text: &str| (!xml::can_hold(text)).then_some(problem::CHARACTERS);
+        Obstacles {
+            name: if name.trim().is_empty() {
+                Some(problem::NAME_MISSING)
+            } else {
+                unusable(name)
+            },
+            expiry: (self.properties.expires && self.expiry(local).is_none())
+                .then_some(problem::DATE),
+            notes: unusable(self.properties.notes.expose()),
+        }
+    }
+
+    /// The properties to save.
+    pub(crate) fn finish(&self, local: &dyn LocalTime) -> GroupProperties {
+        let mut properties = self.properties.clone();
+        if properties.expires {
+            properties.expiry = self.expiry(local);
+        }
+        properties
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Utc;
+
+    impl LocalTime for Utc {
+        fn offset_at(&self, _: i64) -> i32 {
+            0
+        }
+    }
+
+    #[test]
+    fn a_group_needs_a_name() {
+        let mut form = GroupForm::of_new(Uuid::ZERO);
+        assert!(!form.is_changed());
+        assert_eq!(form.obstacles(&Utc).name, Some(problem::NAME_MISSING));
+        form.set_name("  ").unwrap();
+        assert_eq!(form.obstacles(&Utc).name, Some(problem::NAME_MISSING));
+        form.set_name("Example").unwrap();
+        assert!(form.is_changed());
+        assert_eq!(form.obstacles(&Utc), Obstacles::default());
+        assert_eq!(form.finish(&Utc).name.expose(), "Example");
+    }
+
+    #[test]
+    fn an_untouched_expiry_stays_exact() {
+        let mut group = Group::new("Example").unwrap();
+        let times = group.times.get_or_insert_default();
+        times.expiry = keemesh_core::model::Value::Known(Time::from_seconds(12_345));
+        times.expires = keemesh_core::model::Value::Known(true);
+        let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc).unwrap();
+        assert!(!form.is_changed());
+        assert_eq!(form.finish(&Utc), GroupProperties::of(&group).unwrap());
+        form.expiry_text = "1.2.2030".to_owned();
+        assert!(form.is_changed());
+        assert_eq!(form.finish(&Utc).expiry, date::parse("2030-02-01", &Utc));
+        form.expiry_text = "never".to_owned();
+        assert_eq!(form.obstacles(&Utc).expiry, Some(problem::DATE));
+    }
+}

@@ -1,0 +1,84 @@
+//! What the user interface needs of the system.
+//!
+//! Everything comes from outside, so that a test can run without the desktop
+//! and without the real clipboard.
+
+use std::{io, sync::Arc};
+
+use chrono::{Local, TimeZone};
+use keemesh_platform::{
+    AppPaths, Clipboard, FileDialog, Moment, SystemEvents, Trash, WebAddress, open_web_address,
+    system_clipboard, system_events, system_file_dialog, system_language, system_trash,
+};
+
+/// How far the local time is ahead of UTC.
+pub trait LocalTime {
+    /// The seconds at a point in time that is given in seconds since 1970.
+    fn offset_at(&self, unix: i64) -> i32;
+}
+
+/// The system as the user interface sees it.
+pub struct System {
+    /// The folders of the program.
+    pub paths: AppPaths,
+    /// The clipboard.
+    pub clipboard: Box<dyn Clipboard + Send>,
+    /// The dialogs for choosing a file.
+    pub dialog: Arc<dyn FileDialog>,
+    /// Takes files that the user can bring back.
+    pub trash: Arc<dyn Trash>,
+    /// Opens an address in the browser. Runs in a thread of its own.
+    pub open_address: fn(&WebAddress) -> io::Result<()>,
+    /// Tells when the screen is locked, the computer goes to standby and so on.
+    pub events: SystemEvents,
+    /// The clock for periods such as the one without activity.
+    pub clock: Box<dyn Fn() -> Moment>,
+    /// The time zone of the user.
+    pub local_time: Box<dyn LocalTime>,
+    /// The language of the system, such as `de_DE`.
+    pub language: Option<String>,
+}
+
+impl System {
+    /// The system on which the program runs.
+    #[must_use]
+    pub fn real(paths: AppPaths) -> Self {
+        Self {
+            paths,
+            clipboard: system_clipboard().unwrap_or_else(|_| Box::new(NoClipboard)),
+            dialog: Arc::from(system_file_dialog()),
+            trash: Arc::from(system_trash()),
+            open_address: open_web_address,
+            events: system_events(),
+            clock: Box::new(Moment::now),
+            local_time: Box::new(ZoneOfUser),
+            language: system_language(),
+        }
+    }
+}
+
+/// Stands in where there is no clipboard. The user learns of it when
+/// something is to be copied.
+struct NoClipboard;
+
+impl Clipboard for NoClipboard {
+    fn copy(&mut self, _: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn clear_own(&mut self) -> io::Result<bool> {
+        Ok(false)
+    }
+}
+
+/// The time zone that is set in the system.
+struct ZoneOfUser;
+
+impl LocalTime for ZoneOfUser {
+    fn offset_at(&self, unix: i64) -> i32 {
+        Local
+            .timestamp_opt(unix, 0)
+            .earliest()
+            .map_or(0, |time| time.offset().local_minus_utc())
+    }
+}
