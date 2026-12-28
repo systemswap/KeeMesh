@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
     thread,
-    time::{Duration, SystemTime},
+    time::Duration,
 };
 
 use keemesh_platform::files::{
@@ -293,7 +293,7 @@ impl Direct {
         };
         self.medium = Some(medium);
         match medium {
-            Medium::ThisDevice => Some(SystemTime::now().into()),
+            Medium::ThisDevice => Some(control.now()),
             Medium::Server => self.time_of_server(control),
             Medium::Unknown => None,
         }

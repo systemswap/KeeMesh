@@ -30,21 +30,72 @@ impl Control for JobControl {
 
 /// The time of this device.
 pub(crate) fn now() -> Moment {
-    SystemTime::now().into()
+    let now = SystemTime::now();
+    #[cfg(test)]
+    let now = now + breaks::skipped();
+    now.into()
 }
 
 /// The time since the start of the computer, with the time that it has slept.
 pub(crate) fn uptime() -> Duration {
-    platform::Moment::now().since(platform::Moment::from_start(Duration::ZERO))
+    let uptime = platform::Moment::now().since(platform::Moment::from_start(Duration::ZERO));
+    #[cfg(test)]
+    let uptime = uptime + breaks::skipped();
+    uptime
 }
 
 /// Waits, or returns early after a cancellation.
 pub(crate) fn pause(duration: Duration, control: &(impl crypto::Control + ?Sized)) {
+    #[cfg(test)]
+    if breaks::skip(duration) {
+        return;
+    }
     let mut rest = duration;
     while !rest.is_zero() && !control.is_cancelled() {
         let slice = rest.min(SLICE);
         thread::sleep(slice);
         rest = rest.saturating_sub(slice);
+    }
+}
+
+/// A clock for tests that jumps over the breaks. Without it a test would spend
+/// its time waiting until a file is old enough to be compared by its time.
+#[cfg(test)]
+pub(crate) mod breaks {
+    use std::{
+        cell::RefCell,
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
+
+    /// How far the clock is ahead. All devices of a test share one.
+    pub(crate) type Skipped = Arc<Mutex<Duration>>;
+
+    thread_local! {
+        static CLOCK: RefCell<Option<Skipped>> = const { RefCell::new(None) };
+    }
+
+    /// The clock of this thread, to be passed on to another one.
+    pub(crate) fn clock() -> Option<Skipped> {
+        CLOCK.with_borrow(Clone::clone)
+    }
+
+    /// Gives this thread a clock. `None` is the real one.
+    pub(crate) fn set_clock(clock: Option<Skipped>) {
+        CLOCK.set(clock);
+    }
+
+    pub(super) fn skipped() -> Duration {
+        clock().map_or(Duration::ZERO, |clock| *clock.lock().unwrap())
+    }
+
+    /// Jumps, or returns `false` if the clock is the real one.
+    pub(super) fn skip(duration: Duration) -> bool {
+        let clock = clock();
+        if let Some(clock) = &clock {
+            *clock.lock().unwrap() += duration;
+        }
+        clock.is_some()
     }
 }
 
@@ -63,6 +114,19 @@ mod tests {
         control.cancel();
         // Would take longer than any test.
         control.pause(Duration::from_secs(100_000));
+    }
+
+    #[test]
+    fn a_clock_can_jump_over_a_break() {
+        let control = JobControl::default();
+        breaks::set_clock(Some(breaks::Skipped::default()));
+        let (now, uptime) = (control.now(), control.uptime());
+        let long = Duration::from_secs(100_000);
+        control.pause(long);
+        assert!(control.now().since(now).unwrap() >= long);
+        assert!(control.uptime() >= uptime + long);
+        breaks::set_clock(None);
+        assert!(control.now().distance(now) < long);
     }
 
     #[test]

@@ -13,7 +13,7 @@ mod credentials;
 mod derivation;
 mod error;
 mod jobs;
-#[allow(dead_code)]
+mod keys;
 mod local_path;
 mod removal;
 mod reveal;
@@ -21,6 +21,7 @@ mod saving;
 mod secret_clipboard;
 mod session;
 mod storage;
+pub mod sync;
 #[cfg(test)]
 mod testing;
 

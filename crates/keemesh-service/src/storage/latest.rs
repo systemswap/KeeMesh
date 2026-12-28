@@ -65,6 +65,15 @@ impl<T> Latest<T> {
         Ok(Some(result))
     }
 
+    /// Works on the target and the number of the state that it has. Waits for a
+    /// write that is going on.
+    ///
+    /// Whoever raises the number says that no older state is needed any more.
+    pub(crate) fn settle<R>(&self, act: impl FnOnce(&mut T, &mut u64) -> R) -> R {
+        let state = &mut *self.lock();
+        act(&mut state.target, &mut state.written)
+    }
+
     /// Looks at the target. Waits for a write that is going on.
     pub(crate) fn look<R>(&self, look: impl FnOnce(&T) -> R) -> R {
         look(&self.lock().target)
@@ -107,6 +116,18 @@ mod tests {
         assert_eq!(latest.write(1, |_| Err::<(), _>("full")), Err("full"));
         assert!(!latest.has(1));
         assert_eq!(write(&latest, 1), Some(()));
+    }
+
+    #[test]
+    fn a_number_that_was_raised_keeps_older_states_away() {
+        let latest = Latest::new(Vec::new());
+        latest.settle(|list, written| {
+            list.push(100);
+            *written = 5;
+        });
+        assert_eq!(write(&latest, 5), None);
+        assert_eq!(write(&latest, 6), Some(()));
+        assert_eq!(latest.look(Clone::clone), [100, 6]);
     }
 
     #[test]

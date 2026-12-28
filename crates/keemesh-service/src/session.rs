@@ -13,15 +13,17 @@ use keemesh_core::{
 use keemesh_platform::AppPaths;
 
 use crate::{
+    JobControl,
     credentials::Credentials,
     error::{Error, Result},
     jobs::{
         Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
         UnlockJob,
     },
+    keys::KeyRing,
     removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
     reveal::{Pass, RevealJob, Revealed},
-    storage::{Latest, Leftover, StoredFile},
+    storage::{Journal, Latest, Leftover, StoredFile},
 };
 
 /// A database that is on the start page or in a tab.
@@ -40,6 +42,12 @@ pub struct Session {
     /// state with the number `saved`.
     revision: u64,
     saved: u64,
+    /// The sync that is running. Every visit and every result of another one is
+    /// dropped.
+    sync: Option<Arc<JobControl>>,
+    /// What the working copy has replaced since it was opened. It stays after
+    /// locking, because the configuration is written after the file.
+    journal: Option<Journal>,
 }
 
 /// Who can see a database.
@@ -58,6 +66,9 @@ pub enum SessionState {
 #[derive(Debug)]
 pub struct Unlocked {
     pub(crate) content: Content,
+    /// Open the files from sync targets, and the own one after another program
+    /// has saved it.
+    pub(crate) keys: Arc<KeyRing>,
     pub(crate) remarks: Remarks,
     /// The file. Every job for it holds the same one, so that no two of them
     /// write at the same time.
@@ -79,6 +90,8 @@ impl Session {
             hidings: 0,
             revision: 0,
             saved: 0,
+            sync: None,
+            journal: None,
         }
     }
 
@@ -175,7 +188,9 @@ impl Session {
         if !self.is_saved() {
             return false;
         }
+        self.end_sync();
         self.path.clone_from(&content.path);
+        self.journal = Some(content.file.look(|file| file.journal().clone()));
         self.open = Some(content);
         self.revision = 0;
         self.saved = 0;
@@ -364,6 +379,7 @@ impl Session {
         if self.lock().is_err() {
             self.is_hidden = true;
             self.hidings += 1;
+            self.end_sync();
         }
     }
 
@@ -447,6 +463,7 @@ impl Session {
 
     /// Forgets the key and the content, whether they are saved or not.
     fn close(&mut self) {
+        self.end_sync();
         self.open = None;
         self.is_hidden = false;
     }
@@ -472,11 +489,19 @@ impl Session {
         self.revision = self.saved;
     }
 
+    /// What the working copy has replaced since it was opened last, or `None` if
+    /// it never was.
+    pub(crate) fn journal(&self) -> Option<&Journal> {
+        self.journal.as_ref()
+    }
+
     fn is_own(&self, file: &Arc<Latest<StoredFile>>) -> bool {
         let open = self.open.as_ref();
         open.is_some_and(|open| Arc::ptr_eq(&open.file, file))
     }
 }
+
+mod sync;
 
 #[cfg(test)]
 mod hidden_tests;

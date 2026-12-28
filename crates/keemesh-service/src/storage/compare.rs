@@ -7,31 +7,22 @@ use std::{
 };
 
 use keemesh_platform::files::FileStamp;
+use keemesh_sync::fingerprint::Checksum;
 use sha2::{Digest as _, Sha256};
 
 /// Bytes that are read at once.
 const PIECE: usize = 1 << 16;
 
-/// Recognises the content of a file. Two different contents never have the
-/// same one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Digest([u8; 32]);
-
-impl Digest {
-    pub(super) fn of(content: &[u8]) -> Self {
-        Self(Sha256::digest(content).into())
-    }
-
-    pub(super) fn of_file(mut file: &File) -> io::Result<Self> {
-        let mut hash = Sha256::new();
-        let mut piece = vec![0; PIECE];
-        loop {
-            match file.read(&mut piece) {
-                Ok(0) => return Ok(Self(hash.finalize().into())),
-                Ok(size) => hash.update(piece.get(..size).unwrap_or_default()),
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                Err(error) => return Err(error),
-            }
+/// The checksum of the content of an open file.
+pub(super) fn checksum_of(mut file: &File) -> io::Result<Checksum> {
+    let mut hash = Sha256::new();
+    let mut piece = vec![0; PIECE];
+    loop {
+        match file.read(&mut piece) {
+            Ok(0) => return Ok(Checksum::from_bytes(hash.finalize().into())),
+            Ok(size) => hash.update(piece.get(..size).unwrap_or_default()),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
         }
     }
 }
@@ -89,7 +80,7 @@ impl Present {
 ///
 /// A file that cannot be read counts as changed. Whatever it is, it is not
 /// known.
-pub(super) fn compare(path: &Path, known: &Digest) -> Found {
+pub(super) fn compare(path: &Path, known: Checksum) -> Found {
     let look = || {
         let Some(file) = open_file(path)? else {
             return Ok(Found::Changed);
@@ -97,7 +88,7 @@ pub(super) fn compare(path: &Path, known: &Digest) -> Found {
         // Taken before the content, so that a change while it is read shows
         // up in the next look.
         let stamp = FileStamp::of(&file.metadata()?);
-        let is_same = Digest::of_file(&file)? == *known;
+        let is_same = checksum_of(&file)? == known;
         Ok(if is_same {
             Found::Same(Present(stamp))
         } else {

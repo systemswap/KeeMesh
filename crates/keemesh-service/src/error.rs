@@ -40,6 +40,9 @@ pub enum Error {
     /// The database can only be looked at, see
     /// [`crate::Session::is_read_only`].
     ReadOnly,
+    /// The file is of version 3, and the user has not agreed to convert it
+    /// (KDBX-02).
+    OldFormat,
     /// The configuration comes from a newer version of the program, which
     /// would lose settings if this one wrote it.
     NewerConfig,
@@ -80,6 +83,7 @@ impl Error {
             Self::NotSaved => "not-saved",
             Self::Discarded => "discarded",
             Self::ReadOnly => "read-only",
+            Self::OldFormat => "old-format",
             Self::NewerConfig => "newer-config",
         }
     }

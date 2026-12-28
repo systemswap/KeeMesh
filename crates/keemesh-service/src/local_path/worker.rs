@@ -94,7 +94,11 @@ impl<T: 'static> Worker<T> {
             path: path.to_owned(),
             is_left_behind,
         };
+        #[cfg(test)]
+        let clock = control::breaks::clock();
         let run = move || {
+            #[cfg(test)]
+            control::breaks::set_clock(clock);
             // Released last, whatever happens.
             let _stay = stay;
             let mut owned = create();

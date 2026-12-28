@@ -206,6 +206,7 @@ fn the_check_costs_as_much_as_unlocking() {
         key: Arc::new(settings.renew_key(&key, &NoControl).unwrap()),
         database: Arc::new(database),
         settings: Arc::new(settings),
+        master_key: Arc::new(key),
     };
     create_new(&path, &content.to_file().unwrap(), &no_watch).unwrap();
 

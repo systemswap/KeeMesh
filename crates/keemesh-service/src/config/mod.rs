@@ -6,6 +6,8 @@
 
 mod document;
 mod store;
+mod target_document;
+mod targets;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +21,7 @@ use std::{
 use keemesh_core::{generator, model::Uuid};
 
 pub use store::{ConfigJob, ConfigNotice, ConfigStore, databases_in_data_folder};
+pub use targets::{PENDING_AT_MOST, Target, is_overdue};
 
 /// Everything that belongs to this device and not to a database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -136,6 +139,9 @@ pub struct RescueCopy {
 pub(crate) struct Notes {
     pub(crate) expanded: Option<BTreeSet<Uuid>>,
     pub(crate) rescued: Vec<RescueCopy>,
+    targets: Vec<Target>,
+    /// See [`Config::pending_since`].
+    pending_since: Option<SystemTime>,
 }
 
 impl Config {
@@ -153,7 +159,7 @@ impl Config {
     /// states, and the older one is not opened by mistake.
     ///
     /// The name is the one of the file, because both databases have the same
-    /// one.
+    /// one. The sync targets are those of the original.
     pub fn register_beside(&mut self, original: &Path, beside: &Path) {
         if self.find(beside).is_some() {
             return;
@@ -170,9 +176,8 @@ impl Config {
         };
         let place = place.map_or(self.databases.len(), |place| place + 1);
         self.databases.insert(place, database);
-        // The tree looks as before.
-        if let Some(expanded) = self.expanded_groups(original).cloned() {
-            self.set_expanded_groups(beside, expanded);
+        if let Some(notes) = self.notes.get(original).map(Notes::for_file_beside) {
+            self.notes.insert(beside.to_owned(), notes);
         }
     }
 

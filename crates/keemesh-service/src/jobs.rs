@@ -16,6 +16,7 @@ use keemesh_core::{
     edit,
     file::{self, Remarks},
     kdbx::{Attachment, Confirmed, Cost, Limits, LockedFile, Settings, TransformedKey},
+    key::CompositeKey,
     model::{Database, Time},
 };
 
@@ -23,8 +24,9 @@ use keemesh_platform::AppPaths;
 
 use crate::{
     credentials::Credentials,
-    derivation::{check, run_alone},
+    derivation::check,
     error::{Error, Result},
+    keys::KeyRing,
     session::Unlocked,
     storage::{
         FileState, Latest, Step, StoredFile, Watch, Written, check_folder_of, create_beside,
@@ -38,6 +40,8 @@ pub(crate) struct Content {
     pub(crate) database: Arc<Database>,
     pub(crate) settings: Arc<Settings>,
     pub(crate) key: Arc<TransformedKey>,
+    /// The master key from which `key` was derived.
+    pub(crate) master_key: Arc<CompositeKey>,
 }
 
 impl Content {
@@ -100,21 +104,22 @@ impl UnlockJob {
     /// [`keemesh_core::Error::WrongKey`] and
     /// [`keemesh_core::Error::ConfirmationNeeded`].
     pub fn run(self, control: &dyn Control) -> Result<Unlocked> {
-        let key = self.credentials.into_key(false)?;
+        let keys = KeyRing::new(self.credentials.into_key(false)?);
         let (data, stored) = read(&self.path)?;
-        let file = LockedFile::read(&data, &Limits::DESKTOP)?;
-        let key = run_alone(control, || file.derive_key(&key, &self.confirmed, control))?;
         // A file that was made for this purpose keeps the unpacking busy for
         // minutes, so the same control reaches there as well.
-        let opened = file::open_with(&file, &key, &Limits::DESKTOP, control)?;
+        let file = keys.open(&data, &self.confirmed, control)?;
+        let opened = file.content;
         // The user may have cancelled at the very end.
         check(control)?;
         Ok(Unlocked {
             content: Content {
                 database: Arc::new(opened.database),
                 settings: Arc::new(opened.settings),
-                key: Arc::new(key),
+                key: file.key,
+                master_key: file.master_key,
             },
+            keys: Arc::new(keys),
             remarks: opened.remarks,
             file: Arc::new(Latest::new(stored)),
             leftovers: leftovers(&self.path),
@@ -166,7 +171,7 @@ impl CreateJob {
     }
 
     pub(crate) fn run_with(self, control: &dyn Control, watch: Watch<'_>) -> Result<Unlocked> {
-        let key = self.credentials.into_key(true)?;
+        let keys = KeyRing::new(self.credentials.into_key(true)?);
         // Known before the user waits for the key.
         if fs::symlink_metadata(&self.path).is_ok() {
             return Err(Error::Write(io::ErrorKind::AlreadyExists));
@@ -174,16 +179,18 @@ impl CreateJob {
         check_folder_of(&self.path).map_err(|error| Error::write(&error))?;
         let database = edit::new_database(&self.name, &self.name, Time::now())?;
         let mut settings = Settings::for_new_database()?;
-        let key = run_alone(control, || settings.renew_key(&key, control))?;
+        let key = keys.derive(control, |key| settings.renew_key(key, control))?;
         let content = Content {
             database: Arc::new(database),
             settings: Arc::new(settings),
-            key: Arc::new(key),
+            key,
+            master_key: Arc::clone(keys.master_key()),
         };
         let data = content.to_file()?;
         create_new(&self.path, &data, watch).map_err(|error| Error::write(&error))?;
         Ok(Unlocked {
             content,
+            keys: Arc::new(keys),
             remarks: Remarks::default(),
             file: Arc::new(Latest::new(StoredFile::created(&self.path, &data))),
             path: self.path,

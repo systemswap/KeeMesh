@@ -18,7 +18,9 @@ use keemesh_core::{
 };
 use serde_json::{Map, Value};
 
-use super::{Config, Language, Notes, Registered, RescueCopy, Settings, Theme, Window};
+use super::{
+    Config, Language, Notes, Registered, RescueCopy, Settings, Theme, Window, target_document,
+};
 
 /// The version of the document that this program writes. It grows when an
 /// older program would misunderstand the document, not for a new field.
@@ -38,19 +40,19 @@ pub(super) fn schema(document: &Object) -> Option<u64> {
 }
 
 /// How a value of the configuration looks in the document.
-trait Field: PartialEq + Sized {
+pub(super) trait Field: PartialEq + Sized {
     /// `None` if the value makes no sense.
     fn read(value: &Value) -> Option<Self>;
     fn write(&self) -> Value;
 }
 
 /// The value of a field, or the default.
-fn get<T: Field>(object: &Object, name: &str, default: T) -> T {
+pub(super) fn get<T: Field>(object: &Object, name: &str, default: T) -> T {
     object.get(name).and_then(T::read).unwrap_or(default)
 }
 
 /// Sets a field, unless the document already means this value.
-fn set<T: Field>(object: &mut Object, name: &str, value: &T, default: T) {
+pub(super) fn set<T: Field>(object: &mut Object, name: &str, value: &T, default: T) {
     let is_there = object
         .get(name)
         .is_some_and(|found| T::read(found).unwrap_or(default) == *value);
@@ -167,12 +169,16 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     let notes = notes.cloned().unwrap_or_default();
     set(database, "expanded_groups", &notes.expanded, None);
     set(database, "rescued", &notes.rescued, Vec::new());
+    target_document::write(database, &notes.targets);
+    set(database, "pending_since", &notes.pending_since, None);
 }
 
 fn read_notes(database: &Object) -> Notes {
     Notes {
         expanded: get(database, "expanded_groups", None),
         rescued: get(database, "rescued", Vec::new()),
+        targets: target_document::read(database),
+        pending_since: get(database, "pending_since", None),
     }
 }
 
@@ -483,21 +489,32 @@ impl Field for Vec<RescueCopy> {
     }
 }
 
-/// The time is the number of seconds since the start of 1970.
+/// A time is the number of seconds since the start of 1970.
+impl Field for SystemTime {
+    fn read(value: &Value) -> Option<Self> {
+        UNIX_EPOCH.checked_add(Duration::from_secs(value.as_u64()?))
+    }
+
+    fn write(&self) -> Value {
+        seconds(*self).into()
+    }
+}
+
 impl Field for RescueCopy {
     fn read(value: &Value) -> Option<Self> {
-        let seconds = value.get("time").and_then(Value::as_u64).unwrap_or(0);
         Some(Self {
             path: PathBuf::read(value.get("path")?)?,
-            time: UNIX_EPOCH.checked_add(Duration::from_secs(seconds))?,
+            time: match value.get("time") {
+                Some(time) if time.is_u64() => SystemTime::read(time)?,
+                _ => UNIX_EPOCH,
+            },
         })
     }
 
     fn write(&self) -> Value {
-        let time = seconds(self.time);
         Value::Object(Object::from_iter([
             ("path".to_owned(), self.path.write()),
-            ("time".to_owned(), time.into()),
+            ("time".to_owned(), self.time.write()),
         ]))
     }
 }
@@ -508,11 +525,11 @@ pub(super) fn seconds(time: SystemTime) -> u64 {
     since.map_or(0, |since| since.as_secs())
 }
 
-fn to_hex(bytes: &[u8]) -> String {
+pub(super) fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn from_hex(text: &str) -> Option<Vec<u8>> {
+pub(super) fn from_hex(text: &str) -> Option<Vec<u8>> {
     let digit = |byte: u8| char::from(byte).to_digit(16);
     let mut bytes = Vec::with_capacity(text.len() / 2);
     let mut rest = text.bytes();

@@ -1,5 +1,7 @@
 //! The setup of the user survives (CFG-01 to CFG-07).
 
+mod targets;
+
 use std::{
     cell::Cell,
     fs, io,

@@ -7,10 +7,12 @@ use std::{
 };
 
 use keemesh_platform::files::{FileRights, check_writable, device_of, sync_folder};
+use keemesh_sync::fingerprint::Checksum;
 
 use super::{
     Step, Watch,
-    compare::{Digest, FileState, Found, compare, open_file},
+    compare::{FileState, Found, compare, open_file},
+    journal::Journal,
     names::{beside_name, folder_of, follow_links, free_name},
     reading::{GRACE, ROUNDS, read_settled},
     temporary::{Access, Temporary},
@@ -21,11 +23,32 @@ use super::{
 pub(crate) struct StoredFile {
     /// The name that the user has given. It can be a link and stays one.
     path: PathBuf,
-    digest: Digest,
+    /// Its content, and what it has replaced.
+    journal: Journal,
     /// The rights that the file had when it was last seen.
     rights: Option<FileRights>,
     /// The device of its folder.
     device: Option<u64>,
+}
+
+/// What is on the medium.
+#[derive(Debug)]
+pub(crate) enum OnMedium {
+    /// The content that was read or written last.
+    Known(Vec<u8>),
+    /// Another program has written this.
+    Foreign(Vec<u8>),
+    /// There is no such file, but its folder is there.
+    Missing,
+}
+
+/// What happens if another program has changed the file.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Otherwise {
+    /// The new content gets a name beside it.
+    Beside,
+    /// Nothing.
+    Nothing,
 }
 
 /// What became of a new content.
@@ -63,7 +86,7 @@ impl StoredFile {
         let read = read_settled(&target, limit, &|| Ok(()), other)?;
         let stored = Self {
             path: path.to_owned(),
-            digest: Digest::of(&read.content),
+            journal: Journal::new(Checksum::of(&read.content)),
             rights: Some(FileRights::of(&read.file, &read.metadata)),
             device: device_of(&fs::metadata(folder_of(&target))?),
         };
@@ -75,7 +98,7 @@ impl StoredFile {
         let folder = fs::metadata(folder_of(path));
         Self {
             path: path.to_owned(),
-            digest: Digest::of(content),
+            journal: Journal::new(Checksum::of(content)),
             rights: None,
             device: folder.ok().and_then(|folder| device_of(&folder)),
         }
@@ -87,8 +110,13 @@ impl StoredFile {
     }
 
     /// Whether the file has this name and was last seen with this content.
-    pub(super) fn is_known(&self, name: &Path, digest: &Digest) -> bool {
-        self.path == name && self.digest == *digest
+    pub(super) fn is_known(&self, name: &Path, checksum: Checksum) -> bool {
+        self.path == name && self.journal.present() == checksum
+    }
+
+    /// What this file has replaced.
+    pub(crate) fn journal(&self) -> &Journal {
+        &self.journal
     }
 
     /// From now on, the folder seems to be on another device.
@@ -104,7 +132,7 @@ impl StoredFile {
     /// [`io::ErrorKind::NotFound`] if the folder is gone as well.
     pub(crate) fn look(&self) -> io::Result<FileState> {
         let target = follow_links(&self.path)?;
-        Ok(match compare(&target, &self.digest) {
+        Ok(match compare(&target, self.journal.present()) {
             Found::Same(_) => FileState::Unchanged,
             Found::Changed => FileState::Changed,
             Found::Missing => {
@@ -112,6 +140,51 @@ impl StoredFile {
                 FileState::Missing
             }
         })
+    }
+
+    /// Reads what is on the medium. At most `limit` bytes and one more are read.
+    ///
+    /// # Errors
+    ///
+    /// The errors of the system, [`io::ErrorKind::NotFound`] if the folder is
+    /// gone as well.
+    pub(crate) fn on_medium(&self, limit: u64) -> io::Result<OnMedium> {
+        self.on_medium_after(limit, || thread::sleep(GRACE))
+    }
+
+    /// A missing file is looked for again after `wait`.
+    pub(super) fn on_medium_after(&self, limit: u64, wait: impl FnOnce()) -> io::Result<OnMedium> {
+        let target = follow_links(&self.path)?;
+        let read = || read_settled(&target, limit, &|| Ok(()), &|| {});
+        let is_missing = |read: &io::Result<_>| matches!(read, Err(error) if error.kind() == io::ErrorKind::NotFound);
+        let mut result = read();
+        if is_missing(&result) {
+            wait();
+            result = read();
+        }
+        if is_missing(&result) {
+            self.check_folder(&target)?;
+            return Ok(OnMedium::Missing);
+        }
+        let content = result?.content;
+        Ok(if Checksum::of(&content) == self.journal.present() {
+            OnMedium::Known(content)
+        } else {
+            OnMedium::Foreign(content)
+        })
+    }
+
+    /// Takes the content that another program has written for the known one, so
+    /// that the next write replaces it. The caller has everything that is in it.
+    ///
+    /// Returns `false` and changes nothing if the file has got another name than
+    /// `path` in the meantime.
+    pub(crate) fn accept(&mut self, path: &Path, content: Checksum) -> bool {
+        let is_it = self.path == path;
+        if is_it {
+            self.journal.note_other(content);
+        }
+        is_it
     }
 
     /// Writes a new content. See the description of the module for the steps.
@@ -123,19 +196,51 @@ impl StoredFile {
     /// it is the new one, but could be the old one again after a power
     /// failure. The caller tries again.
     pub(crate) fn write(&mut self, content: &[u8], watch: Watch<'_>) -> io::Result<Written> {
+        let written = self.write_or(content, Otherwise::Beside, watch)?;
+        // There is always a name beside the file or an error.
+        written.ok_or_else(|| io::ErrorKind::Other.into())
+    }
+
+    /// Like [`StoredFile::write`], and returns `None` if another program has
+    /// changed the file. Nothing has happened then.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`StoredFile::write`].
+    pub(crate) fn write_if_known(
+        &mut self,
+        content: &[u8],
+        watch: Watch<'_>,
+    ) -> io::Result<Option<Written>> {
+        self.write_or(content, Otherwise::Nothing, watch)
+    }
+
+    fn write_or(
+        &mut self,
+        content: &[u8],
+        otherwise: Otherwise,
+        watch: Watch<'_>,
+    ) -> io::Result<Option<Written>> {
         let target = follow_links(&self.path)?;
         self.prepare(&target)?;
         let access = self.rights.as_ref().map_or(Access::Private, Access::Like);
         let mut new = Temporary::write(&target, content, access, watch)?;
-        let written = self.place(&mut new, &target, watch)?;
+        let Some(written) = self.place(&mut new, &target, otherwise, watch)? else {
+            return Ok(None);
+        };
         // From here on the new file has its name, whatever happens next.
-        self.digest = Digest::of(content);
-        if let Written::Beside(path) = &written {
-            self.path.clone_from(path);
+        let checksum = Checksum::of(content);
+        match &written {
+            Written::Replaced => self.journal.note_replaced(checksum),
+            Written::Recreated => self.journal.note_other(checksum),
+            Written::Beside(path) => {
+                self.journal.note_other(checksum);
+                self.path.clone_from(path);
+            }
         }
         watch(Step::FlushFolder)?;
         sync_folder(folder_of(&target))?;
-        Ok(written)
+        Ok(Some(written))
     }
 
     /// Looks at the file before anything is written, so that a save that
@@ -169,23 +274,29 @@ impl StoredFile {
         }
     }
 
-    fn place(&self, new: &mut Temporary, target: &Path, watch: Watch<'_>) -> io::Result<Written> {
+    fn place(
+        &self,
+        new: &mut Temporary,
+        target: &Path,
+        otherwise: Otherwise,
+        watch: Watch<'_>,
+    ) -> io::Result<Option<Written>> {
         for round in 0..ROUNDS {
             watch(Step::Compare)?;
-            let found = compare(target, &self.digest);
+            let found = compare(target, self.journal.present());
             watch(Step::Rename)?;
             match found {
                 Found::Same(present) => {
                     if present.is_still(target) {
                         new.replace(target)?;
-                        return Ok(Written::Replaced);
+                        return Ok(Some(Written::Replaced));
                     }
                 }
                 Found::Missing if round == 0 => thread::sleep(GRACE),
                 Found::Missing => {
                     self.check_folder(target)?;
                     match new.place_new(target) {
-                        Ok(()) => return Ok(Written::Recreated),
+                        Ok(()) => return Ok(Some(Written::Recreated)),
                         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                         Err(error) => return Err(error),
                     }
@@ -193,6 +304,10 @@ impl StoredFile {
                 Found::Changed => break,
             }
         }
-        free_name(target, beside_name, |path| new.place_new(path)).map(Written::Beside)
+        if otherwise == Otherwise::Nothing {
+            return Ok(None);
+        }
+        let beside = free_name(target, beside_name, |path| new.place_new(path))?;
+        Ok(Some(Written::Beside(beside)))
     }
 }

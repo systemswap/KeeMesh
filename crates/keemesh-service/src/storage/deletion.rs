@@ -8,9 +8,10 @@ use std::{
 };
 
 use keemesh_platform::files::{check_writable, sync_folder};
+use keemesh_sync::fingerprint::Checksum;
 
 use super::{
-    compare::{Digest, Found, compare, open_only_file},
+    compare::{Found, checksum_of, compare, open_only_file},
     names::{folder_of, follow_links},
     stored::StoredFile,
 };
@@ -23,7 +24,7 @@ pub(crate) struct Candidate {
     name: PathBuf,
     /// The file itself.
     target: PathBuf,
-    digest: Digest,
+    checksum: Checksum,
     modified: Option<SystemTime>,
 }
 
@@ -52,7 +53,7 @@ impl Candidate {
         let modified = file.metadata()?.modified().ok();
         Ok(Self {
             name: name.to_owned(),
-            digest: Digest::of_file(&file)?,
+            checksum: checksum_of(&file)?,
             target,
             modified,
         })
@@ -82,7 +83,7 @@ impl Candidate {
 
     /// Whether this is the state that was read or written last.
     pub(crate) fn is(&self, known: &StoredFile) -> bool {
-        known.is_known(&self.name, &self.digest)
+        known.is_known(&self.name, self.checksum)
     }
 
     /// Lets `delete` delete the file, if it is unchanged. It gets the name of
@@ -96,7 +97,7 @@ impl Candidate {
         delete: impl FnOnce(&Path, &File) -> io::Result<()>,
     ) -> Result<(), NotDeleted> {
         let is_there = follow_links(&self.name).is_ok_and(|target| target == self.target);
-        let Found::Same(present) = compare(&self.target, &self.digest) else {
+        let Found::Same(present) = compare(&self.target, self.checksum) else {
             return Err(NotDeleted::Changed);
         };
         let file = File::options().read(true).write(true).open(&self.target);

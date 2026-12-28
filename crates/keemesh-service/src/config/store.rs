@@ -143,7 +143,7 @@ impl ConfigJob {
         self.run_with(&no_watch)
     }
 
-    pub(super) fn run_with(self, watch: Watch<'_>) -> Result<()> {
+    pub(crate) fn run_with(self, watch: Watch<'_>) -> Result<()> {
         let write = |file: &mut ConfigFile| file.write(&self.data, watch);
         self.file.write(self.number, write).map(|_| ())
     }

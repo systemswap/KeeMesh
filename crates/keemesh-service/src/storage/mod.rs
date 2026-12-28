@@ -38,6 +38,7 @@
 
 mod compare;
 mod deletion;
+mod journal;
 mod latest;
 mod names;
 mod reading;
@@ -53,6 +54,7 @@ use std::io;
 pub use compare::FileState;
 pub(crate) use compare::open_only_file;
 pub(crate) use deletion::{Candidate, NotDeleted, delete_for_ever};
+pub(crate) use journal::{Journal, Replacement};
 pub(crate) use latest::Latest;
 pub use names::Leftover;
 pub(crate) use names::{folder_of, follow_links, leftovers};
@@ -60,7 +62,7 @@ pub(crate) use reading::{GRACE, read_settled};
 pub(crate) use single::{
     check_folder_of, create_beside, create_folder, create_new, export, move_aside, replace_any,
 };
-pub(crate) use stored::{StoredFile, Written};
+pub(crate) use stored::{OnMedium, StoredFile, Written};
 
 /// The steps of a save, in their order, and those of a sync target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

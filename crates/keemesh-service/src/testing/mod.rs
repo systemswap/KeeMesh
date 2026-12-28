@@ -23,6 +23,11 @@ pub(crate) const PASSWORD: &str = "one two three";
 /// "Mail". No program writes such a file; it was made by hand for the test.
 pub(crate) const UNPROVEN: &[u8] = include_bytes!("unproven.kdbx");
 
+/// A file of version 3.1, and its password.
+pub(crate) const OLD_FORMAT: &[u8] =
+    include_bytes!("../../../../tests/corpus/files/kdbx31-password.kdbx");
+pub(crate) const OLD_FORMAT_PASSWORD: &str = "Invented corpus passphrase ä€ 1";
+
 pub(crate) fn credentials(password: &str) -> Credentials {
     Credentials {
         password: Some(SecretText::from(password.to_owned())),
@@ -30,27 +35,42 @@ pub(crate) fn credentials(password: &str) -> Credentials {
     }
 }
 
+/// A key derivation that costs nothing. The salt is not in use yet.
+pub(crate) fn quick_kdf() -> KdfParams {
+    KdfParams::Aes(AesKdf {
+        salt: [0; 32],
+        rounds: 1,
+    })
+}
+
+/// A content with a new salt.
+pub(crate) fn content(database: Database, mut settings: Settings, password: &str) -> Content {
+    let master_key = credentials(password).into_key(true).unwrap();
+    let key = settings.renew_key(&master_key, &NoControl).unwrap();
+    Content {
+        database: Arc::new(database),
+        settings: Arc::new(settings),
+        key: Arc::new(key),
+        master_key: Arc::new(master_key),
+    }
+}
+
 /// Creates a database whose key costs nothing.
 pub(crate) fn create(path: &Path) {
     let database = edit::new_database("Example", "Example", Time::now()).unwrap();
     let mut settings = Settings::for_new_database().unwrap();
-    settings.kdf = KdfParams::Aes(AesKdf {
-        salt: [0; 32],
-        rounds: 1,
-    });
-    let key = credentials(PASSWORD).into_key(true).unwrap();
-    let key = settings.renew_key(&key, &NoControl).unwrap();
-    let content = Content {
-        database: Arc::new(database),
-        settings: Arc::new(settings),
-        key: Arc::new(key),
-    };
+    settings.kdf = quick_kdf();
+    let content = content(database, settings, PASSWORD);
     create_new(path, &content.to_file().unwrap(), &no_watch).unwrap();
 }
 
 /// Opens a file from [`create`].
 pub(crate) fn unlock(session: &Session) -> Unlocked {
-    let job = session.unlock_job(credentials(PASSWORD), Confirmed::nothing());
+    unlock_with(session, PASSWORD)
+}
+
+pub(crate) fn unlock_with(session: &Session, password: &str) -> Unlocked {
+    let job = session.unlock_job(credentials(password), Confirmed::nothing());
     job.run(&NoControl).unwrap()
 }
 

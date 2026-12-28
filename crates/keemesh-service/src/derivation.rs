@@ -8,9 +8,10 @@ use std::{
     time::Duration,
 };
 
-use keemesh_core::crypto::{Control, Progress};
-
-use crate::error::Result;
+use keemesh_core::{
+    Error, Result,
+    crypto::{Control, Progress},
+};
 
 /// How often a waiting job looks whether it was cancelled.
 const LOOK: Duration = Duration::from_millis(50);
@@ -73,12 +74,9 @@ static DERIVATION: Place = Place {
 
 /// Runs a key derivation as soon as no other one is running. A job that is
 /// cancelled while it waits ends at once.
-pub(crate) fn run_alone<T>(
-    control: &dyn Control,
-    derive: impl FnOnce() -> keemesh_core::Result<T>,
-) -> Result<T> {
+pub(crate) fn run_alone<T>(control: &dyn Control, derive: impl FnOnce() -> Result<T>) -> Result<T> {
     let _taken = DERIVATION.take(control)?;
-    Ok(derive()?)
+    derive()
 }
 
 impl Place {
@@ -112,7 +110,7 @@ impl Drop for Taken {
 /// An error if the job was cancelled.
 pub(crate) fn check(control: &dyn Control) -> Result<()> {
     if control.is_cancelled() {
-        Err(keemesh_core::Error::Cancelled.into())
+        Err(Error::Cancelled)
     } else {
         Ok(())
     }
@@ -121,7 +119,6 @@ pub(crate) fn check(control: &dyn Control) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Error;
     use keemesh_core::crypto::NoControl;
     use std::{
         sync::{
@@ -172,26 +169,20 @@ mod tests {
         let waiting = {
             let control = Arc::clone(&control);
             thread::spawn(move || {
-                let result = run_alone(&*control, || -> keemesh_core::Result<()> {
-                    panic!("it must not start")
-                });
+                let result = run_alone(&*control, || -> Result<()> { panic!("it must not start") });
                 (result, Instant::now())
             })
         };
         thread::sleep(Duration::from_millis(100));
         control.cancel();
         let (result, cancelled_at) = waiting.join().unwrap();
-        assert_eq!(result, Err(Error::Core(keemesh_core::Error::Cancelled)));
+        assert_eq!(result, Err(Error::Cancelled));
         assert!(cancelled_at < long.join().unwrap().unwrap());
     }
 
     #[test]
     fn a_derivation_that_ends_its_thread_frees_the_place() {
-        let end = || {
-            run_alone(&NoControl, || -> keemesh_core::Result<()> {
-                panic!("on purpose")
-            })
-        };
+        let end = || run_alone(&NoControl, || -> Result<()> { panic!("on purpose") });
         assert!(thread::spawn(end).join().is_err());
         assert_eq!(run_alone(&NoControl, || Ok(1)), Ok(1));
     }
