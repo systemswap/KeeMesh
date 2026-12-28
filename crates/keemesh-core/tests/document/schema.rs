@@ -48,22 +48,21 @@ pub(crate) fn violations(schema: &Path, documents: &[(String, Vec<u8>)]) -> Stri
     let folder = scratch_file("valid");
     std::fs::create_dir_all(&folder).unwrap();
     let mut out = String::new();
-    for part in documents.chunks(100) {
-        let mut command = Command::new("xmllint");
-        command
+    // A process for each: libxml2 2.9.14 can crash when it checks a deeply
+    // nested document after another one, although both are valid.
+    for (name, document) in documents {
+        let file = folder.join(format!("{name}.xml"));
+        std::fs::write(&file, document).unwrap();
+        let output = Command::new("xmllint")
             .args(["--noout", "--nonet", "--huge", "--schema"])
-            .arg(schema);
-        for (name, document) in part {
-            let file = folder.join(format!("{name}.xml"));
-            std::fs::write(&file, document).unwrap();
-            command.arg(file);
-        }
-        let output = command.output().unwrap();
+            .args([schema, &file])
+            .output()
+            .unwrap();
         let said = String::from_utf8_lossy(&output.stderr);
-        let good = said.lines().filter(|line| line.ends_with(" validates"));
-        let good = good.count();
+        assert!(output.status.code().is_some(), "xmllint: {name}: {said}");
+        let is_valid = said.lines().any(|line| line.ends_with(" validates"));
         out.extend(said.lines().filter(|line| !line.ends_with(" validates")));
-        assert!(good == part.len() || !out.is_empty(), "{said}");
+        assert!(is_valid || !out.is_empty(), "{name}: {said}");
     }
     std::fs::remove_dir_all(&folder).unwrap();
     out
