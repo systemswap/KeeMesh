@@ -10,6 +10,8 @@
 //! * [`local`]: what the procedure needs of the open database and its file.
 //! * [`status`] and [`summary`]: what the user is told afterwards.
 //! * [`smb`]: a file in a network share as a target.
+//! * [`webdav`]: a file on a WebDAV server as a target.
+//! * [`tls`]: encrypted connections, and which certificate a server has to have.
 //! * [`setup`]: what the setup of the targets in a network has in common.
 //!
 //! # Nothing gets lost
@@ -33,9 +35,7 @@
 
 #![forbid(unsafe_code)]
 
-#[allow(dead_code, reason = "other targets need more of it")]
 mod address;
-#[allow(dead_code, reason = "other targets need more of it")]
 mod connection;
 pub mod decide;
 pub mod fingerprint;
@@ -46,5 +46,6 @@ pub mod smb;
 pub mod status;
 pub mod summary;
 pub mod target;
-#[allow(dead_code, reason = "other targets need more of it")]
+pub mod tls;
 mod ways;
+pub mod webdav;

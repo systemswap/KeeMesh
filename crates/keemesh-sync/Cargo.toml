@@ -10,11 +10,12 @@ publish.workspace = true
 
 [dependencies]
 keemesh-core = { path = "../keemesh-core" }
-# Recognises the content of a file again.
-sha2 = { version = "0.11.3", default-features = false }
+# Recognises the content of a file again, and is one of the two ways to sign in
+# without sending the password (WebDAV, Digest).
+sha2 = { version = "0.11.3", default-features = false, features = ["zeroize"] }
 
-# The connections to all servers. Only the modules for the targets in a network know
-# Tokio.
+# The connections to all servers. Only the modules `connection`, `smb`, `tls` and
+# `webdav` know Tokio.
 tokio = { version = "1.55.0", default-features = false, features = ["io-util", "net", "rt", "sync", "time"] }
 
 # SMB. Only the module `smb` knows the library. The version is exact, because the
@@ -28,10 +29,24 @@ async-trait = "0.1.91"
 # (SEC-43). Slint and its parts only write hints for developers there.
 log = { version = "0.4.35", default-features = false, features = ["max_level_off", "release_max_level_off"] }
 
+# WebDAV. Only the module `webdav` knows HTTP, only `tls` knows certificates. The
+# features for logging stay off: they would name addresses.
+hyper = { version = "1.13.1", default-features = false, features = ["client", "http1"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+# The certificate authorities that the system trusts. It only reads them.
+rustls-native-certs = "0.8.5"
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+# Only for signing in with Digest, whose standard method it is.
+md-5 = { version = "0.11.0", default-features = false, features = ["zeroize"] }
+quick-xml = "0.42.0"
+zeroize = "1.9.2"
+
 [dev-dependencies]
+# Makes the certificates of the test servers. It is part of `rustls` anyway.
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 # The side of the server in a login over SMB. They are part of `smb2` anyway.
 hmac = "0.13.0"
-md-5 = "0.11.0"
 md4 = "0.11.0"
 
 [lints.rust]
