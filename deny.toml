@@ -22,6 +22,9 @@ allow = [
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
+    # The Boost licence, for the clipboard on Windows. It asks for nothing in a
+    # finished program.
+    "BSL-1.0",
     "ISC",
     "Zlib",
     "Unicode-3.0",
