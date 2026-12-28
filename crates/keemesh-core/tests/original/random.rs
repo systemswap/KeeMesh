@@ -10,7 +10,7 @@ use keemesh_core::{
 
 use crate::{
     example::{at, file},
-    judge::{As, Judge, Rule, document, exported, time},
+    judge::{As, Judge, Rule, compare_versions, document, exported, time},
     support::default_key,
     tool::{Original, each},
 };
@@ -92,8 +92,10 @@ fn compare(original: &Original, databases: &[(String, Database)]) -> BTreeSet<Ru
         note_master_key_change(&mut database, changed);
         // This program never sets a time back, the original does.
         database.meta.master_key_changed = changed.into();
-        let tree = document(&file(&database), &key);
+        let ours = file(&database);
+        let tree = document(&ours, &key);
         judge.compare(name, &tree, (As::File, &theirs), back.span);
+        compare_versions(name, &tree, &ours, &back.data);
         judge.used
     });
     judged.into_iter().flatten().collect()

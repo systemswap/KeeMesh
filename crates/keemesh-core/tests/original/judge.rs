@@ -543,6 +543,26 @@ fn needs_4_1(tree: &Node) -> bool {
         })
 }
 
+/// Fails if the original does not write our content with the version that we
+/// chose for it (KDBX-01). `tree` is the document of our file.
+///
+/// There is one difference. To the original, an earlier version of an entry
+/// whose password is not checked is no reason for KDBX 4.1: it writes 4.0 and
+/// drops the setting. This program keeps it, in a file that has a place for
+/// it.
+pub(crate) fn compare_versions(what: &str, tree: &Node, ours: &[u8], theirs: &[u8]) {
+    // The version is behind the two signatures, the lower half first.
+    let (ours, theirs) = ((ours[10], ours[8]), (theirs[10], theirs[8]));
+    if (ours, theirs) == ((4, 1), (4, 0)) && !needs_4_1(&Judge::default().expect(tree)) {
+        let mut marks = Vec::new();
+        tree.all("QualityCheck", &mut marks);
+        let is_off = |mark: &&Node| mark.text.eq_ignore_ascii_case("false");
+        assert!(marks.iter().any(is_off), "{what}: 4.1 without a reason");
+    } else {
+        assert_eq!(ours, theirs, "{what}: the version");
+    }
+}
+
 /// The time in a document.
 pub(crate) fn time(text: &str) -> Option<Time> {
     let bytes = STANDARD.decode(text).ok()?;

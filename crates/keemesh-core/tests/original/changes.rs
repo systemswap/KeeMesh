@@ -13,7 +13,7 @@ use keemesh_core::{
 
 use crate::{
     example::{at, database, file, uuid},
-    judge::{As, Judge, document, set_time},
+    judge::{As, Judge, compare_versions, document, set_time},
     maker::Maker,
     random::{after_changes, without_limits},
     support::default_key,
@@ -206,8 +206,10 @@ fn compare(original: &Original, what: &str, before: &Database, change: &Change) 
     set_time(&mut theirs, made.span, now);
     let mut database = before.clone();
     (change.ours)(&mut database, now, &theirs);
-    let ours = document(&file(&database), &key);
+    let saved = file(&database);
+    let ours = document(&saved, &key);
     Judge::default().compare(what, &ours, (As::File, &theirs), made.span);
+    compare_versions(what, &ours, &saved, &made.data);
 }
 
 #[test]

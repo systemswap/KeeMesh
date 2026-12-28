@@ -12,7 +12,9 @@ use crate::{
     corpus::{saved, that_the_original_opens},
     example,
     forge::{self, Forge},
-    judge::{As, Judge, Rule, child_mut, document, exported, take_settings_changed},
+    judge::{
+        As, Judge, Rule, child_mut, compare_versions, document, exported, take_settings_changed,
+    },
     support::{CLASSIC, PASSWORD, TestKey, default_key, unlock},
     tool::{KDBX_3_1, Made, Original, each},
     xml::Node,
@@ -63,6 +65,7 @@ fn every_file_comes_back_complete() {
 
         let theirs = without_added(document(&back.data, key));
         Judge::default().compare(name, &ours, (As::File, &theirs), back.span);
+        compare_versions(name, &ours, &data, &back.data);
         let (before, _) = unlock(&data, key).unwrap();
         let (after, transformed) = unlock(&back.data, key).unwrap();
         assert_eq!(

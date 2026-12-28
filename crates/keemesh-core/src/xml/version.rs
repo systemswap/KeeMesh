@@ -17,6 +17,9 @@ use crate::{
 /// * a custom icon with a name or a time,
 /// * an item of custom data of the database with a time.
 ///
+/// The original does not look at earlier versions of an entry: it writes 4.0
+/// and drops their setting for the check.
+///
 /// The previous group of a moved object also came with 4.1. It is written in
 /// every version, because programs that do not know it pass over it, and it
 /// is no reason for 4.1.
