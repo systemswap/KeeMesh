@@ -5,6 +5,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 import { IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
 import { Heading } from "label.slint";
+import { ScrollArea } from "scroll_area.slint";
 
 export component Card inherits Rectangle {
     in property <string> title;
@@ -66,27 +67,36 @@ export component Card inherits Rectangle {
             accessible-role: AccessibleRole.groupbox;
             accessible-label: root.title;
 
-            content := VerticalLayout {
-                padding: 20px;
-                padding-top: 16px;
-                spacing: 14px;
+            // In a low window the content first becomes smaller, as far as it can. Then it can be
+            // moved, so that the buttons are never out of reach.
+            ScrollArea {
+                content-height: content.height;
 
-                HorizontalLayout {
-                    spacing: 8px;
-                    cross-axis-alignment: center;
-                    vertical-stretch: 0;
+                content := VerticalLayout {
+                    y: 0px;
+                    width: surface.width;
+                    height: max(surface.height, self.min-height);
+                    padding: 20px;
+                    padding-top: 16px;
+                    spacing: 14px;
 
-                    Heading {
-                        text: root.title;
-                        horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        cross-axis-alignment: center;
+                        vertical-stretch: 0;
+
+                        Heading {
+                            text: root.title;
+                            horizontal-stretch: 1;
+                        }
+                        if root.closable: IconButton {
+                            name: @tr("Close");
+                            icon: IconName.close;
+                            clicked => { root.closed(); }
+                        }
                     }
-                    if root.closable: IconButton {
-                        name: @tr("Close");
-                        icon: IconName.close;
-                        clicked => { root.closed(); }
-                    }
+                    @children
                 }
-                @children
             }
         }
 
