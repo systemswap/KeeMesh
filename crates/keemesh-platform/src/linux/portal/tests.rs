@@ -2,9 +2,8 @@
 //! test decides what the user does.
 
 use std::{
-    io::{BufRead, BufReader},
-    process::{Child, Command, Stdio},
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use zbus::{
@@ -13,65 +12,11 @@ use zbus::{
 };
 
 use super::*;
-use crate::testing::{TestFolder, skip};
+use crate::linux::bus::testing::TestBus;
 
-/// A bus without any services.
-struct Bus {
-    daemon: Child,
-    address: String,
-    _folder: TestFolder,
-}
-
-impl Bus {
-    /// The bus, or `None` with a note if there is no program for it.
-    fn start() -> Option<Self> {
-        let folder = TestFolder::new();
-        let configuration = folder.path().join("bus.conf");
-        let text = format!(
-            "<busconfig><type>session</type><listen>unix:dir={}</listen>\
-             <policy context=\"default\"><allow send_destination=\"*\" eavesdrop=\"true\"/>\
-             <allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>",
-            folder.path().display()
-        );
-        std::fs::write(&configuration, text).unwrap();
-        let daemon = Command::new("dbus-daemon")
-            .arg(format!("--config-file={}", configuration.display()))
-            .args(["--nofork", "--print-address"])
-            .stdout(Stdio::piped())
-            .spawn();
-        let Ok(mut daemon) = daemon else {
-            skip("dbus-daemon", "not installed");
-            return None;
-        };
-        let mut address = String::new();
-        let output = daemon.stdout.take().unwrap();
-        BufReader::new(output).read_line(&mut address).unwrap();
-        Some(Self {
-            daemon,
-            address: address.trim().to_owned(),
-            _folder: folder,
-        })
-    }
-
-    fn connect(&self) -> Connection {
-        Builder::address(self.address.as_str())
-            .unwrap()
-            .build()
-            .unwrap()
-    }
-
-    fn portal(&self) -> Portal {
-        Portal {
-            bus: Some(self.address.clone()),
-        }
-    }
-}
-
-impl Drop for Bus {
-    fn drop(&mut self) {
-        let _ = self.daemon.kill();
-        let _ = self.daemon.wait();
-    }
+/// The dialogs on this bus.
+fn portal(bus: &TestBus) -> Portal {
+    Portal { bus: bus.bus() }
 }
 
 /// What the user of the played desktop does.
@@ -99,7 +44,7 @@ struct Desktop {
 const HANDLE: &str = "/org/freedesktop/portal/desktop/request/1_1/example";
 
 impl Desktop {
-    fn start(bus: &Bus, user: User) -> Log {
+    fn start(bus: &TestBus, user: User) -> Log {
         let log = Log::default();
         let connection = Arc::default();
         let desktop = || Desktop {
@@ -185,9 +130,9 @@ fn request() -> DialogRequest {
 
 #[test]
 fn a_chosen_file_is_returned() {
-    let Some(bus) = Bus::start() else { return };
+    let Some(bus) = TestBus::start() else { return };
     let log = Desktop::start(&bus, User::Chooses(&["file:///a%20b/c.kdbx"]));
-    let portal = bus.portal();
+    let portal = portal(&bus);
     let expected = Some(PathBuf::from("/a b/c.kdbx"));
     assert_eq!(portal.open_file(&request()).unwrap(), expected);
     assert_eq!(portal.save_file(&request()).unwrap(), expected);
@@ -204,9 +149,9 @@ fn a_chosen_file_is_returned() {
 
 #[test]
 fn a_cancelled_dialog_is_no_error() {
-    let Some(bus) = Bus::start() else { return };
+    let Some(bus) = TestBus::start() else { return };
     Desktop::start(&bus, User::Cancels);
-    assert_eq!(bus.portal().open_file(&request()).unwrap(), None);
+    assert_eq!(portal(&bus).open_file(&request()).unwrap(), None);
 }
 
 /// Without these the thread would wait for ever, or the program would take
@@ -214,9 +159,9 @@ fn a_cancelled_dialog_is_no_error() {
 #[test]
 fn a_dialog_that_ends_without_an_answer_is_an_error() {
     for user in [User::Loses, User::Crashes] {
-        let Some(bus) = Bus::start() else { return };
+        let Some(bus) = TestBus::start() else { return };
         Desktop::start(&bus, user);
-        let error = bus.portal().open_file(&request()).unwrap_err();
+        let error = portal(&bus).open_file(&request()).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionAborted);
     }
 }
@@ -224,20 +169,20 @@ fn a_dialog_that_ends_without_an_answer_is_an_error() {
 #[test]
 fn a_file_without_a_path_is_an_error() {
     for addresses in [&["sftp://server/a"][..], &[]] {
-        let Some(bus) = Bus::start() else { return };
+        let Some(bus) = TestBus::start() else { return };
         Desktop::start(&bus, User::Chooses(addresses));
-        let error = bus.portal().open_file(&request()).unwrap_err();
+        let error = portal(&bus).open_file(&request()).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::Unsupported);
     }
 }
 
 #[test]
 fn a_desktop_without_dialogs_is_an_error() {
-    let Some(bus) = Bus::start() else { return };
-    let error = bus.portal().open_file(&request()).unwrap_err();
+    let Some(bus) = TestBus::start() else { return };
+    let error = portal(&bus).open_file(&request()).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::Unsupported);
     let nowhere = Portal {
-        bus: Some("unix:path=/missing/bus".into()),
+        bus: Bus::At("unix:path=/missing/bus".into()),
     };
     assert!(nowhere.open_file(&request()).is_err());
 }
@@ -245,10 +190,10 @@ fn a_desktop_without_dialogs_is_an_error() {
 /// Every program on the bus can send a signal with this name.
 #[test]
 fn only_the_service_can_answer() {
-    let Some(bus) = Bus::start() else { return };
+    let Some(bus) = TestBus::start() else { return };
     Desktop::start(&bus, User::Chooses(&["file:///right"]));
-    let other = bus.connect();
-    let portal = bus.portal();
+    let other = bus.bus().connect().unwrap();
+    let portal = portal(&bus);
     std::thread::scope(|scope| {
         let chosen = scope.spawn(|| portal.open_file(&request()).unwrap());
         while !chosen.is_finished() {
@@ -261,10 +206,10 @@ fn only_the_service_can_answer() {
 
 #[test]
 fn an_address_is_handed_to_the_desktop() {
-    let Some(bus) = Bus::start() else { return };
+    let Some(bus) = TestBus::start() else { return };
     let log = Desktop::start(&bus, User::Chooses(&[]));
     let address = "https://example.org/a?b=c";
-    bus.portal().open_address(address).unwrap();
+    portal(&bus).open_address(address).unwrap();
     assert_eq!(log.lock().unwrap()[0].0, format!("OpenURI {address}"));
 }
 

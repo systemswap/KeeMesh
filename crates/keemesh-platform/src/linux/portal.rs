@@ -14,27 +14,23 @@ use std::{
     io,
     os::unix::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use zbus::{
     MatchRule, Message,
-    blocking::{Connection, MessageIterator, connection, fdo::DBusProxy},
+    blocking::{Connection, MessageIterator, fdo::DBusProxy},
     message::Type,
     zvariant::{OwnedObjectPath, OwnedValue, Value},
 };
 
+use super::bus::{Bus, error};
 use crate::{DialogRequest, FileDialog, FileFilter};
 
-const SERVICE: &str = "org.freedesktop.portal.Desktop";
-const OBJECT: &str = "/org/freedesktop/portal/desktop";
-const REQUEST: &str = "org.freedesktop.portal.Request";
+pub(super) const SERVICE: &str = "org.freedesktop.portal.Desktop";
+pub(super) const OBJECT: &str = "/org/freedesktop/portal/desktop";
+pub(super) const REQUEST: &str = "org.freedesktop.portal.Request";
 const FILE_CHOOSER: &str = "org.freedesktop.portal.FileChooser";
 const OPEN_URI: &str = "org.freedesktop.portal.OpenURI";
-
-/// How long the service may take to accept a request. It may have to be
-/// started first. The answer of the user can take as long as it wants.
-const PATIENCE: Duration = Duration::from_secs(30);
 
 /// The kind of pattern in a filter: a name with place holders.
 const PATTERN: u32 = 0;
@@ -51,8 +47,7 @@ enum Answer {
 /// The dialogs of the desktop.
 #[derive(Debug, Default)]
 pub(crate) struct Portal {
-    /// The address of the bus. `None` is the one of the session.
-    bus: Option<String>,
+    bus: Bus,
 }
 
 impl FileDialog for Portal {
@@ -97,7 +92,8 @@ impl Portal {
     }
 
     /// Sends a request and waits for the answer. `subject` is the title or the
-    /// address, whichever the method has as its second argument.
+    /// address, whichever the method has as its second argument. The user can
+    /// take as long as they want.
     fn ask(
         &self,
         interface: &str,
@@ -105,7 +101,7 @@ impl Portal {
         subject: &str,
         options: Options,
     ) -> io::Result<Answer> {
-        let connection = self.connect().map_err(error)?;
+        let connection = self.bus.connect().map_err(error)?;
         // Before the call, so that an answer without delay is not missed.
         listen(&connection).map_err(error)?;
         let messages = MessageIterator::from(&connection);
@@ -122,14 +118,6 @@ impl Portal {
             }
         }
         Err(io::ErrorKind::ConnectionAborted.into())
-    }
-
-    fn connect(&self) -> zbus::Result<Connection> {
-        let builder = match &self.bus {
-            Some(address) => connection::Builder::address(address.as_str())?,
-            None => connection::Builder::session()?,
-        };
-        builder.method_timeout(PATIENCE).build()
     }
 }
 
@@ -240,17 +228,6 @@ fn path_of(address: &str) -> Option<PathBuf> {
     }
     // No path contains a zero.
     (!path.contains(&0)).then(|| PathBuf::from(OsString::from_vec(path)))
-}
-
-/// Keeps the kind of an error and drops its text, which can contain a path.
-#[allow(clippy::needless_pass_by_value)]
-fn error(error: zbus::Error) -> io::Error {
-    match error {
-        zbus::Error::InputOutput(error) => error.kind().into(),
-        // There is a bus, but no portal, or one without this dialog.
-        zbus::Error::MethodError(..) | zbus::Error::Address(_) => io::ErrorKind::Unsupported.into(),
-        _ => io::ErrorKind::Other.into(),
-    }
 }
 
 #[cfg(test)]

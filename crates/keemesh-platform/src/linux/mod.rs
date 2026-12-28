@@ -1,9 +1,12 @@
 //! The implementations for Linux.
 
+mod bus;
 mod clipboard;
+mod events;
 mod portal;
 mod web;
 
 pub(crate) use clipboard::SystemClipboard;
+pub(crate) use events::watch_system;
 pub(crate) use portal::Portal;
 pub(crate) use web::open_web_address;
