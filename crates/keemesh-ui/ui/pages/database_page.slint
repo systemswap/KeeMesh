@@ -77,7 +77,9 @@ component SyncState inherits VerticalLayout {
 }
 
 export component DatabasePage inherits Rectangle {
-    property <length> column: min(640px, root.width - 48px);
+    // On a very small screen, the rows need what the edges take otherwise.
+    property <length> edge: root.width < 360px ? 12px : 24px;
+    property <length> column: min(640px, root.width - 2 * root.edge);
     property <bool> has-central: DatabaseSettings.sync.has-central;
     property <int> focus-requests: Shell.focus-requests;
 
@@ -121,7 +123,7 @@ export component DatabasePage inherits Rectangle {
                 vertical-stretch: 1;
 
                 SettingsCard {
-                    title: @tr("Local file");
+                    title: @tr("Local KDBX");
 
                     PathText { text: DatabaseSettings.path; }
                     Note { text: @tr("KeeMesh works with this file, also when nothing else can be reached."); }
@@ -154,7 +156,7 @@ export component DatabasePage inherits Rectangle {
                         background: Theme.line;
                     }
                     Choice {
-                        text: root.has-central ? @tr("Use another file") : @tr("Use a file that is there");
+                        text: root.has-central ? @tr("Choose another central KDBX file") : @tr("Choose an existing central KDBX file");
 
                         Button {
                             text: @tr("Choose file…");
@@ -163,7 +165,7 @@ export component DatabasePage inherits Rectangle {
                         }
                     }
                     Choice {
-                        text: @tr("Create a new file");
+                        text: @tr("Create a new central KDBX file");
 
                         Button {
                             text: @tr("Choose place…");

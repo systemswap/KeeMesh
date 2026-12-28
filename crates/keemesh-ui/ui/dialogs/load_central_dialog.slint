@@ -21,14 +21,14 @@ export component LoadCentralDialog inherits Card {
         Paragraph { text: LoadCentral.central; wrap: char-wrap; }
     }
     FormField {
-        caption: @tr("Local file on this device");
+        caption: @tr("Place of the local KDBX database");
         problem: LoadCentral.path-problem;
 
         HorizontalLayout {
             spacing: 8px;
 
             TextField {
-                name: @tr("Local file on this device");
+                name: @tr("Place of the local KDBX database");
                 text <=> LoadCentral.path;
                 problem: LoadCentral.path-problem != "";
                 enabled: !LoadCentral.busy;

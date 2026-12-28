@@ -1,12 +1,16 @@
 //! One layout becomes the other while something is open (UI-01, UI-02): a
 //! phone is turned, a window is dragged to another size. Nothing is lost.
 
+use std::sync::Arc;
+
+use keemesh_platform::testing::TestFolder;
 use slint::{ComponentHandle, Model};
 
 use super::{
-    bench::{Bench, LIST, LONG, TREE, start_again},
+    bench::{Bench, LIST, LONG, Setup, TREE, start_again},
+    central::{create_central, state},
     compact::on_a_phone,
-    fingers::{DESKTOP, PHONE},
+    fingers::{DESKTOP, PHONE, SMALLEST},
     sample,
 };
 use crate::generated::{
@@ -290,4 +294,51 @@ fn every_database_takes_over_the_layout() {
     );
     bench.wait(LONG);
     assert_eq!(bench.page(), Page::Unlock);
+}
+
+/// On the smallest screen, every button of the page with the settings of a
+/// database stays within its card and beside its text.
+fn the_database_page_fits(language: Option<&'static str>) {
+    let setup = Setup {
+        language,
+        ..Setup::default()
+    };
+    let bench = Bench::with(Arc::new(TestFolder::new()), setup);
+    bench.create_database("Example");
+    let central = bench.folder.path().join("Share.kdbx");
+    create_central(&bench, &central);
+    assert_eq!(state(&bench), "synced");
+    // High enough for all rows.
+    bench.resize((SMALLEST.0, 1_200));
+    let ends = |name: &str| {
+        let element = bench.all(name).pop().expect("it is on the page");
+        let left = element.absolute_position().x;
+        (left, left + element.size().width)
+    };
+    // A note takes the whole width that a card has for its content.
+    let note = "KeeMesh works with this file, also when nothing else can be reached.";
+    let end_of_card = ends(note).1;
+    for (text, button) in [
+        ("Keep it in another place", "Change place…"),
+        ("Choose another central KDBX file", "Choose file…"),
+        ("Create a new central KDBX file", "Choose place…"),
+        ("No longer sync", "Stop using it…"),
+        ("", "Sync now"),
+    ] {
+        let (left, right) = ends(button);
+        assert!(right <= end_of_card, "\"{button}\" ends at {right}");
+        if !text.is_empty() {
+            assert!(ends(text).1 <= left, "\"{text}\" runs into \"{button}\"");
+        }
+    }
+}
+
+#[test]
+fn the_database_page_fits_on_a_small_screen() {
+    the_database_page_fits(None);
+}
+
+#[test]
+fn the_database_page_fits_on_a_small_screen_in_german() {
+    the_database_page_fits(Some("de_DE"));
 }

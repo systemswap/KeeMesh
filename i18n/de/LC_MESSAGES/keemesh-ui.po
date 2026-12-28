@@ -2449,8 +2449,8 @@ msgid "Database settings"
 msgstr "Einstellungen der Datenbank"
 
 #: ui/pages/database_page.slint
-msgid "Local file"
-msgstr "Lokale Datei"
+msgid "Local KDBX"
+msgstr "Lokale KDBX"
 
 #: ui/pages/database_page.slint
 msgid "KeeMesh works with this file, also when nothing else can be reached."
@@ -2470,20 +2470,20 @@ msgid "There is already a file with this name, and KeeMesh does not replace it. 
 msgstr "Es gibt schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Ist sie Ihre zentrale KDBX, benutzen Sie „Datei wählen…“. Wenn nicht, wählen Sie einen anderen Namen."
 
 #: ui/pages/database_page.slint
-msgid "Use another file"
-msgstr "Eine andere Datei benutzen"
+msgid "Choose another central KDBX file"
+msgstr "Andere zentrale KDBX-Datei wählen"
 
 #: ui/pages/database_page.slint
-msgid "Use a file that is there"
-msgstr "Eine vorhandene Datei benutzen"
+msgid "Choose an existing central KDBX file"
+msgstr "Vorhandene zentrale KDBX-Datei wählen"
 
 #: ui/pages/database_page.slint
 msgid "Choose file…"
 msgstr "Datei wählen…"
 
 #: ui/pages/database_page.slint
-msgid "Create a new file"
-msgstr "Eine neue Datei anlegen"
+msgid "Create a new central KDBX file"
+msgstr "Neue zentrale KDBX-Datei anlegen"
 
 #: ui/pages/database_page.slint
 msgid "Choose place…"
@@ -2803,8 +2803,8 @@ msgid "KeeMesh works with a copy on this device and keeps it in sync with the ce
 msgstr "KeeMesh arbeitet mit einer Kopie auf diesem Gerät und gleicht sie mit der zentralen KDBX ab, auch nach einer Zeit ohne Verbindung."
 
 #: ui/dialogs/load_central_dialog.slint
-msgid "Local file on this device"
-msgstr "Lokale Datei auf diesem Gerät"
+msgid "Place of the local KDBX database"
+msgstr "Speicherort der lokalen KDBX-Datenbank"
 
 #: ui/state/dialogs.slint
 msgid "Where should the local file be?"
