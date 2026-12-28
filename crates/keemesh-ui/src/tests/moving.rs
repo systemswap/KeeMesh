@@ -303,6 +303,24 @@ fn the_former_file_goes_on_if_the_settings_cannot_be_saved() {
 }
 
 #[test]
+fn a_change_waits_until_the_settings_know_the_place() {
+    // Saved at the new place, it would be missing where the settings lead to.
+    let place = Place::new();
+    let bench = &place.bench;
+    bench.select("Mail");
+    let blocked = bench.block_folder("config");
+    place.move_until_noting();
+    bench.window.global::<Shell>().invoke_back();
+    bench.run(Command::DeleteEntry);
+    assert!(place.topics().contains(&Topic::NotMoved));
+    drop(blocked);
+    assert_eq!(sample::titles_in(&place.from), [""; 0]);
+    assert_eq!(sample::titles_in(&place.to), ["Mail"]);
+    bench.run(Command::DatabaseSettings);
+    assert_eq!(Path::new(&place.shown_path()), place.from);
+}
+
+#[test]
 fn a_former_file_that_has_changed_leads_to_no_question() {
     let place = Place::new();
     place.move_until_noting();
@@ -366,6 +384,7 @@ fn the_program_ends_only_after_the_copy() {
     let window = &place.bench.window;
     // Not yet: the copy is on its way.
     assert!(!window.invoke_close_asked());
+    assert_eq!(place.bench.page(), Page::DatabaseSettings);
     place.bench.settle();
     assert!(window.invoke_close_asked());
     assert_eq!(place.files("new"), [""; 0]);
