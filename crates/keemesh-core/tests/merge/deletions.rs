@@ -3,8 +3,8 @@
 
 use keemesh_core::{
     edit::{
-        Deletion, add_entry, change_entry, delete, delete_permanently, empty_recycle_bin, move_to,
-        new_entry,
+        Deletion, GroupProperties, add_entry, change_entry, change_group, delete,
+        delete_permanently, empty_recycle_bin, move_to, new_entry,
     },
     merge::{Change, ObjectKind},
     model::{Database, DeletedObject, DeletedObjects, Unknown, Value},
@@ -163,6 +163,24 @@ fn a_group_that_was_touched_after_its_deletion_keeps_everything_in_it() {
             }
         }
     }
+}
+
+/// Who gives a group another name after its deletion wants its content as well,
+/// and not an empty group.
+#[test]
+fn a_group_that_is_changed_after_its_deletion_keeps_everything_in_it() {
+    let renamed = with(|own| {
+        let group = own.group(uuid(2)).unwrap();
+        let mut properties = GroupProperties::of(group).unwrap();
+        properties.name = "Renamed".into();
+        assert_eq!(change_group(own, uuid(2), &properties, at(20)), Ok(true));
+    });
+    let merged = merged(&without(2, 10), &renamed).database;
+    assert_eq!(groups_of(&merged, 1), uuids([2, 4, 5]));
+    assert_eq!(entries_of(&merged, 2), uuids([20, 21]));
+    assert_eq!(groups_of(&merged, 2), uuids([3]));
+    assert_eq!(entries_of(&merged, 3), uuids([30]));
+    assert_eq!(records(&merged), []);
 }
 
 /// A third device was up to date with the deletion. Its records do not count
