@@ -19,14 +19,16 @@ use keemesh_core::{
     model::{Database, Time},
 };
 
+use keemesh_platform::AppPaths;
+
 use crate::{
     credentials::Credentials,
     derivation::{check, run_alone},
     error::{Error, Result},
     session::Unlocked,
     storage::{
-        FileState, Latest, Step, StoredFile, Watch, Written, create_beside, create_folder,
-        create_new, leftovers, no_watch,
+        FileState, Latest, Step, StoredFile, Watch, Written, check_folder_of, create_beside,
+        create_folder, create_new, leftovers, no_watch,
     },
 };
 
@@ -138,7 +140,7 @@ pub struct CreateJob {
 
 impl CreateJob {
     /// Runs the job. A file that exists is never replaced, also if it appears
-    /// while the job runs.
+    /// while the job runs. The folder has to be there.
     ///
     /// # Errors
     ///
@@ -147,12 +149,29 @@ impl CreateJob {
         self.run_with(control, &no_watch)
     }
 
+    /// Like [`CreateJob::run`], and creates the data folder of the program if
+    /// the file is to lie right in it. It is missing until something is in it,
+    /// and the user has not chosen it. Only the user can open it.
+    ///
+    /// Any other folder that is missing is a mistake in the path.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`CreateJob::run`]. A new folder stays.
+    pub fn run_in(self, paths: &AppPaths, control: &dyn Control) -> Result<Unlocked> {
+        if self.path.parent() == Some(&paths.data) {
+            create_folder(&paths.data).map_err(|error| Error::write(&error))?;
+        }
+        self.run(control)
+    }
+
     pub(crate) fn run_with(self, control: &dyn Control, watch: Watch<'_>) -> Result<Unlocked> {
         let key = self.credentials.into_key(true)?;
         // Known before the user waits for the key.
         if fs::symlink_metadata(&self.path).is_ok() {
             return Err(Error::Write(io::ErrorKind::AlreadyExists));
         }
+        check_folder_of(&self.path).map_err(|error| Error::write(&error))?;
         let database = edit::new_database(&self.name, &self.name, Time::now())?;
         let mut settings = Settings::for_new_database()?;
         let key = run_alone(control, || settings.renew_key(&key, control))?;

@@ -18,8 +18,10 @@ pub enum Error {
     ///
     /// * [`io::ErrorKind::AlreadyExists`]: a new file would have replaced
     ///   another one.
-    /// * [`io::ErrorKind::NotFound`]: the folder is gone, for example with a
-    ///   drive that is not connected any more.
+    /// * [`io::ErrorKind::NotFound`]: there is no such folder, for example
+    ///   because its drive is not connected any more.
+    /// * [`io::ErrorKind::NotADirectory`]: there is a file instead of the
+    ///   folder.
     /// * [`io::ErrorKind::InvalidData`]: the medium did not give back what
     ///   was written.
     Write(io::ErrorKind),
@@ -53,7 +55,7 @@ impl Error {
                 _ => "read-failed",
             },
             Self::Write(kind) => match kind {
-                io::ErrorKind::NotFound => "write-not-found",
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => "write-not-found",
                 io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
                     "write-not-allowed"
                 }

@@ -80,12 +80,30 @@ pub(crate) fn move_aside(path: &Path) -> io::Result<PathBuf> {
     Ok(name)
 }
 
+/// Checks that a new file would have a folder.
+pub(crate) fn check_folder_of(file: &Path) -> io::Result<()> {
+    if fs::metadata(folder_of(file))?.is_dir() {
+        Ok(())
+    } else {
+        Err(io::ErrorKind::NotADirectory.into())
+    }
+}
+
 /// Creates a folder that only the user can open, and those above it. A folder
 /// that exists stays as it is.
+///
+/// # Errors
+///
+/// [`io::ErrorKind::NotADirectory`] if there is a file with this name, and the
+/// errors of the system.
 pub(crate) fn create_folder(path: &Path) -> io::Result<()> {
     let mut builder = DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path)
+    builder.create(path).map_err(|error| match error.kind() {
+        // It would look as if the new file existed already.
+        io::ErrorKind::AlreadyExists => io::ErrorKind::NotADirectory.into(),
+        _ => error,
+    })
 }

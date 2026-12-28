@@ -533,6 +533,59 @@ fn a_new_database_never_replaces_a_file() {
     assert_eq!(error, Error::Core(keemesh_core::Error::NoKey));
 }
 
+/// The first database of a user who has not chosen a folder.
+#[test]
+fn a_new_database_creates_only_the_data_folder() {
+    let folder = TestFolder::new();
+    let paths = app_paths(&folder);
+    let job = |path: PathBuf| CreateJob {
+        path,
+        name: "New".into(),
+        credentials: credentials("one"),
+    };
+    let missing = Error::Write(io::ErrorKind::NotFound);
+    for path in [
+        folder.path().join("missing/new.kdbx"),
+        paths.data.join("missing/new.kdbx"),
+    ] {
+        let control = JobControl::default();
+        let error = job(path.clone()).run_in(&paths, &control).unwrap_err();
+        assert_eq!(error, missing, "{path:?}");
+        // The user has not waited for the key.
+        assert_eq!(control.last_progress(), None);
+        assert!(folder.names().is_empty());
+    }
+    // Without the folders of the program, no folder is created at all.
+    let path = paths.data.join("new.kdbx");
+    assert_eq!(job(path.clone()).run(&NoControl).unwrap_err(), missing);
+    assert!(folder.names().is_empty());
+
+    let mut session = Session::new(path.clone());
+    assert!(session.unlocked(job(path.clone()).run_in(&paths, &NoControl).unwrap()));
+    add(&mut session, "Mail");
+    assert_eq!(save(&mut session), SaveReport::Done);
+    let exists = Error::Write(io::ErrorKind::AlreadyExists);
+    assert_eq!(job(path).run_in(&paths, &NoControl).unwrap_err(), exists);
+    let second = paths.data.join("second.kdbx");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = || fs::metadata(&paths.data).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(), 0o700);
+        // A folder that exists stays as it is.
+        fs::set_permissions(&paths.data, fs::Permissions::from_mode(0o750)).unwrap();
+        job(second.clone()).run_in(&paths, &NoControl).unwrap();
+        assert_eq!(mode(), 0o750);
+        fs::remove_file(&second).unwrap();
+    }
+    fs::remove_dir_all(&paths.data).unwrap();
+    fs::write(&paths.data, "no folder").unwrap();
+    let error = job(second).run_in(&paths, &NoControl).unwrap_err();
+    assert_eq!(error, Error::Write(io::ErrorKind::NotADirectory));
+    assert_eq!(error.code(), missing.code());
+    assert_eq!(fs::read(&paths.data).unwrap(), b"no folder");
+}
+
 #[test]
 fn leftovers_are_reported_with_the_database() {
     let (folder, path, session) = example();

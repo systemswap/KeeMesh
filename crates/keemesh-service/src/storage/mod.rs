@@ -49,7 +49,9 @@ pub use compare::FileState;
 pub(crate) use latest::Latest;
 pub use names::Leftover;
 pub(crate) use names::leftovers;
-pub(crate) use single::{create_beside, create_folder, create_new, move_aside, replace_any};
+pub(crate) use single::{
+    check_folder_of, create_beside, create_folder, create_new, move_aside, replace_any,
+};
 pub(crate) use stored::{StoredFile, Written};
 
 /// The steps of a save, in their order.
