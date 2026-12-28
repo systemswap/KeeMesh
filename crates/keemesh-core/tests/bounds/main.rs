@@ -33,9 +33,12 @@ mod support;
 #[allow(dead_code)]
 mod xml;
 
+mod searching;
 mod unpacking;
 
 use std::process::Command;
+
+use keemesh_core::Error;
 
 /// What a case does after its preparation. It says how it went.
 type Work = Box<dyn FnOnce() -> String>;
@@ -62,6 +65,11 @@ fn address_space() -> u64 {
         .parse()
         .unwrap();
     kib / 1024
+}
+
+/// `done`, or the code of the error.
+fn code<T>(result: Result<T, Error>) -> &'static str {
+    result.map_or_else(|error| error.code(), |_| "done")
 }
 
 /// Milliseconds that this thread has computed. The time on the clock would

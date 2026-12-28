@@ -27,7 +27,7 @@ use crate::{
     error::Result,
     memory::push,
     model::{Database, Entry, field_name},
-    search::{Folded, Query},
+    search::{Query, Scan},
     secret::{SecretBytes, SecretText},
 };
 
@@ -311,7 +311,6 @@ struct Resolver<'a> {
     lookups: Vec<Lookup<'a>>,
     count: usize,
     work: usize,
-    buffer: Folded,
 }
 
 impl<'a> Resolver<'a> {
@@ -327,7 +326,6 @@ impl<'a> Resolver<'a> {
             lookups: Vec::new(),
             count: 0,
             work: 0,
-            buffer: Folded::default(),
         }
     }
 
@@ -436,20 +434,21 @@ impl<'a> Resolver<'a> {
             return Ok(Err(Reason::Malformed));
         }
         let mut found = None;
+        let mut texts = Scan::new(&query);
         for entry in self.database.entries() {
-            self.buffer.clear();
+            texts.clear();
             match searched {
-                Searched::Field(Wanted::Uuid) => self.buffer.add(&hexadecimal(entry))?,
-                Searched::Field(field) => self.buffer.add(entry.current.text(field.name()))?,
-                Searched::Others => self.buffer.add_further_fields(&entry.current)?,
+                Searched::Field(Wanted::Uuid) => texts.add(&hexadecimal(entry))?,
+                Searched::Field(field) => texts.add(entry.current.text(field.name()))?,
+                Searched::Others => texts.add_further_fields(&entry.current)?,
             }
             // Every term can lead to a comparison with the whole text.
-            let cost = self.buffer.len().saturating_add(1);
+            let cost = texts.len().saturating_add(1);
             self.work = self.work.saturating_add(cost.saturating_mul(query.len()));
             if self.work > MAX_WORK {
                 return Ok(Err(Reason::TooMany));
             }
-            if self.buffer.contains(&query) {
+            if texts.is_match() {
                 found = Some(entry);
                 break;
             }

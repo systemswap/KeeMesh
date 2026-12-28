@@ -83,7 +83,7 @@ impl Query {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::Folded;
+    use crate::search::Scan;
 
     fn terms(text: &str) -> (Vec<String>, Vec<String>) {
         let query = Query::parse(text).unwrap();
@@ -134,10 +134,10 @@ mod tests {
             ("\"one two\"", "one two", true),
             ("\"one two\"", "one  two", false),
         ] {
-            let mut folded = Folded::default();
-            folded.add(text).unwrap();
-            let is_match = folded.contains(&Query::parse(query).unwrap());
-            assert_eq!(is_match, expected, "{query} {text}");
+            let terms = Query::parse(query).unwrap();
+            let mut scan = Scan::new(&terms);
+            scan.add(text).unwrap();
+            assert_eq!(scan.is_match(), expected, "{query} {text}");
         }
     }
 

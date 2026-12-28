@@ -9,6 +9,7 @@ mod fold;
 mod found;
 mod punycode;
 mod query;
+mod scan;
 
 use std::collections::BTreeMap;
 
@@ -17,21 +18,14 @@ pub use expired::expired;
 pub use found::{Found, Match, Object};
 pub use query::Query;
 
-use self::{
-    fold::fold_into,
-    found::{Visited, Walk},
-};
+pub(crate) use scan::Scan;
+
+use self::found::{Visited, Walk};
 use crate::{
     error::Result,
     memory::push,
-    model::{Database, EntryVersion, Field, Group, Uuid, field_name},
-    secret::{SecretBytes, SecretText},
-    totp,
+    model::{Database, Group, Uuid},
 };
-
-/// Stands between the texts of an object, so that no term is found across the
-/// border of two. No text of a file can contain it.
-const BORDER: &[u8] = b"\0";
 
 /// Looks for a text in entries and groups.
 ///
@@ -64,120 +58,35 @@ pub fn search<'a>(database: &'a Database, query: &Query, icon_names: &[&str]) ->
     if query.is_empty() {
         return Ok(walk.finish());
     }
-    let icons = Icons::new(database, icon_names)?;
-    let mut text = Folded::default();
+    let icons = Icons::new(database, query, icon_names)?;
+    let mut text = Scan::new(query);
+    let mut buffer = Scan::new(query);
     let mut tags: Vec<Tags> = Vec::new();
     while let Some(visited) = walk.next()? {
         let Visited { group, .. } = visited;
         text.clear();
         text.add_group(group)?;
         let above = visited.parent.and_then(|parent| tags.get(parent));
-        let group_tags = Tags::of(group, query, above, &mut text)?;
+        let group_tags = Tags::of(group, query, above, &mut text, &mut buffer)?;
         push(&mut tags, group_tags)?;
         if !visited.is_searched {
             continue;
         }
-        let icon = icons.name(group.custom_icon(), group.icon());
-        if text.matches(query, icon, None) {
+        let icon = icons.terms(group.custom_icon(), group.icon());
+        if is_match(query, &text, icon, None) {
             walk.add(Object::Group(group), visited.parent)?;
         }
         let above = tags.last();
         for entry in &group.entries {
             text.clear();
             text.add_entry(&entry.current)?;
-            let icon = icons.name(entry.current.custom_icon(), entry.current.icon());
-            if text.matches(query, icon, above) {
+            let icon = icons.terms(entry.current.custom_icon(), entry.current.icon());
+            if is_match(query, &text, icon, above) {
                 walk.add(Object::Entry(entry), Some(visited.index))?;
             }
         }
     }
     Ok(walk.finish())
-}
-
-/// The folded texts of a group or an entry.
-///
-/// The buffer is used again for the next one, and what it held is
-/// overwritten: titles and notes are nothing that should stay in memory.
-#[derive(Default)]
-pub(crate) struct Folded(SecretBytes);
-
-impl Folded {
-    /// Forgets the texts.
-    pub(crate) fn clear(&mut self) {
-        self.0.truncate(0);
-    }
-
-    /// Adds a text.
-    pub(crate) fn add(&mut self, text: &str) -> Result<()> {
-        if !text.is_empty() {
-            fold_into(&mut self.0, text)?;
-            self.0.extend(BORDER)?;
-        }
-        Ok(())
-    }
-
-    /// Adds all fields that are not standard fields, protected or not.
-    pub(crate) fn add_further_fields(&mut self, version: &EntryVersion) -> Result<()> {
-        let is_further = |field: &&Field| !field_name::STANDARD.contains(&field.name.expose());
-        let mut fields = version.fields.iter().filter(is_further);
-        fields.try_for_each(|field| self.add(field.value.expose()))
-    }
-
-    /// Length of the texts in bytes.
-    pub(crate) fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    /// Whether the texts contain what the query asks for.
-    pub(crate) fn contains(&self, query: &Query) -> bool {
-        let text = self.text();
-        let contains = |term: &SecretText| text.contains(term.expose());
-        query.wanted.iter().all(contains) && !query.excluded.iter().any(contains)
-    }
-
-    fn add_group(&mut self, group: &Group) -> Result<()> {
-        self.add(group.name())?;
-        self.add(group.notes.as_ref().map_or("", |notes| notes.expose()))
-    }
-
-    fn add_entry(&mut self, version: &EntryVersion) -> Result<()> {
-        for field in &version.fields {
-            let name = field.name.expose();
-            let is_searched = if field_name::STANDARD.contains(&name) {
-                name != field_name::PASSWORD
-            } else {
-                !field.protected && !totp::is_secret_field(name)
-            };
-            if is_searched {
-                self.add(field.value.expose())?;
-            }
-        }
-        version.tags().into_iter().try_for_each(|tag| self.add(tag))
-    }
-
-    fn text(&self) -> &str {
-        // The parts are texts, so all of them together are one.
-        core::str::from_utf8(self.0.expose()).unwrap_or_default()
-    }
-
-    fn matches(&self, query: &Query, icon: &str, above: Option<&Tags>) -> bool {
-        let text = self.text();
-        let is_excluded = above.is_some_and(|above| above.is_excluded);
-        if is_excluded
-            || query
-                .excluded
-                .iter()
-                .any(|term| text.contains(term.expose()))
-        {
-            return false;
-        }
-        let mut terms = query.wanted.iter().enumerate();
-        terms.all(|(index, term)| {
-            let term = term.expose();
-            let is_above = above.and_then(|above| above.contained.get(index));
-            is_above.is_some_and(|is_above| *is_above) || text.contains(term) || icon.contains(term)
-        })
-    }
 }
 
 /// Which terms the tags of a group and of the groups above it contain.
@@ -188,64 +97,90 @@ struct Tags {
 
 impl Tags {
     /// Adds the tags of the group to `text` as well, which holds its other
-    /// texts.
-    fn of(group: &Group, query: &Query, above: Option<&Self>, text: &mut Folded) -> Result<Self> {
-        let start = text.0.len();
+    /// texts. `tags` is only a buffer.
+    fn of(
+        group: &Group,
+        query: &Query,
+        above: Option<&Self>,
+        text: &mut Scan<'_>,
+        tags: &mut Scan<'_>,
+    ) -> Result<Self> {
+        tags.clear();
         for tag in group.tags() {
             text.add(tag)?;
+            tags.add(tag)?;
         }
-        let tags = text.text().get(start..).unwrap_or_default();
+        let rest = tags.rest();
         let mut contained = Vec::new();
-        for (index, term) in query.wanted.iter().enumerate() {
-            let is_above = above.and_then(|above| above.contained.get(index));
-            let is_above = is_above.is_some_and(|is_above| *is_above);
-            push(&mut contained, is_above || tags.contains(term.expose()))?;
+        for index in 0..query.wanted.len() {
+            let is_above = above.is_some_and(|above| above.has(index));
+            push(&mut contained, is_above || tags.has_wanted(index, rest))?;
         }
-        let excludes = |term: &SecretText| tags.contains(term.expose());
         Ok(Self {
             contained,
-            is_excluded: above.is_some_and(|above| above.is_excluded)
-                || query.excluded.iter().any(excludes),
+            is_excluded: above.is_some_and(|above| above.is_excluded) || tags.has_excluded(rest),
         })
+    }
+
+    /// Whether they contain the wanted term with this number.
+    fn has(&self, index: usize) -> bool {
+        self.contained.get(index).copied().unwrap_or(false)
     }
 }
 
-/// The folded names of all icons.
+/// Which wanted terms the names of the icons contain.
 struct Icons {
-    built_in: Vec<SecretText>,
-    custom: BTreeMap<Uuid, SecretText>,
+    built_in: Vec<Vec<bool>>,
+    custom: BTreeMap<Uuid, Vec<bool>>,
 }
 
 impl Icons {
-    fn new(database: &Database, icon_names: &[&str]) -> Result<Self> {
-        let fold = |name: &str| {
-            let mut folded = SecretBytes::new();
-            fold_into(&mut folded, name)?;
-            Ok(SecretText::from_utf8(folded).unwrap_or_default())
+    fn new(database: &Database, query: &Query, icon_names: &[&str]) -> Result<Self> {
+        let mut scan = Scan::new(query);
+        let mut contained = |name: &str| {
+            scan.clear();
+            scan.add(name)?;
+            let rest = scan.rest();
+            let mut contained = Vec::new();
+            for index in 0..query.wanted.len() {
+                push(&mut contained, scan.has_wanted(index, rest))?;
+            }
+            Ok(contained)
         };
-        let custom = database.meta.custom_icons.iter();
-        let custom = custom.flat_map(|icons| &icons.icons);
-        let custom = custom.filter_map(|icon| {
-            let uuid = icon.uuid?;
-            let name = icon.name.as_ref().map_or("", |name| name.expose());
-            Some(fold(name).map(|name| (uuid, name)))
-        });
-        Ok(Self {
-            built_in: icon_names
-                .iter()
-                .map(|name| fold(name))
-                .collect::<Result<_>>()?,
-            custom: custom.collect::<Result<_>>()?,
-        })
+        let mut built_in = Vec::new();
+        for name in icon_names {
+            push(&mut built_in, contained(name)?)?;
+        }
+        let mut custom = BTreeMap::new();
+        for icon in database.meta.custom_icons.iter().flat_map(|all| &all.icons) {
+            if let Some(uuid) = icon.uuid {
+                let name = icon.name.as_ref().map_or("", |name| name.expose());
+                custom.insert(uuid, contained(name)?);
+            }
+        }
+        Ok(Self { built_in, custom })
     }
 
-    /// The name of the icon that is shown: the custom one, or the built-in
-    /// one if there is none or the database does not contain it.
-    fn name(&self, custom: Option<Uuid>, built_in: u32) -> &str {
+    /// The terms in the name of the icon that is shown.
+    fn terms(&self, custom: Option<Uuid>, built_in: u32) -> &[bool] {
         let custom = custom.and_then(|uuid| self.custom.get(&uuid));
         let built_in = || self.built_in.get(usize::try_from(built_in).ok()?);
-        custom.or_else(built_in).map_or("", SecretText::expose)
+        custom.or_else(built_in).map_or(&[], Vec::as_slice)
     }
+}
+
+/// Whether the texts of an object, the name of its icon and the tags above it
+/// contain what the query asks for. The name of the icon cannot exclude it.
+fn is_match(query: &Query, text: &Scan<'_>, icon: &[bool], above: Option<&Tags>) -> bool {
+    let rest = text.rest();
+    if above.is_some_and(|above| above.is_excluded) || text.has_excluded(rest) {
+        return false;
+    }
+    (0..query.wanted.len()).all(|index| {
+        above.is_some_and(|above| above.has(index))
+            || icon.get(index).copied().unwrap_or(false)
+            || text.has_wanted(index, rest)
+    })
 }
 
 #[cfg(test)]
