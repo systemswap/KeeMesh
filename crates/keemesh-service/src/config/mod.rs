@@ -1,0 +1,240 @@
+//! The configuration of this device (CFG-01 to CFG-07).
+//!
+//! [`ConfigStore`] reads and writes it. Nothing in it is secret: of a key file
+//! it knows the place and never the content, and of a database nothing that
+//! stands in it.
+
+mod document;
+mod store;
+#[cfg(test)]
+mod tests;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::RangeInclusive,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+
+use keemesh_core::{generator, model::Uuid};
+
+pub use store::{ConfigJob, ConfigNotice, ConfigStore, databases_in_data_folder};
+
+/// Everything that belongs to this device and not to a database.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Config {
+    /// The settings of the program.
+    pub settings: Settings,
+    /// The databases on the start page, in their order.
+    pub databases: Vec<Registered>,
+    /// The window as the user has left it.
+    pub window: Window,
+    /// The last settings of the password generator (UI-51).
+    pub generator: generator::Settings,
+    /// What is remembered of each database on the start page. The rest is not
+    /// written.
+    pub(crate) notes: BTreeMap<PathBuf, Notes>,
+}
+
+/// The settings of the program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    /// The language of the user interface.
+    pub language: Language,
+    /// The colours of the user interface.
+    pub theme: Theme,
+    /// Minutes without activity until everything is locked. `None`: never.
+    /// The possible values are [`Settings::LOCK_AFTER_MINUTES`].
+    pub lock_after_minutes: Option<u32>,
+    /// Seconds until a copied text disappears from the clipboard. The possible
+    /// values are [`Settings::CLEAR_CLIPBOARD_AFTER_SECONDS`].
+    pub clear_clipboard_after_seconds: u32,
+    /// Whether every change is saved at once (DB-08a), see
+    /// [`crate::next_step`].
+    pub save_automatically: bool,
+}
+
+impl Settings {
+    /// The range of [`Settings::lock_after_minutes`] (SEC-01).
+    pub const LOCK_AFTER_MINUTES: RangeInclusive<u32> = 1..=120;
+    /// The range of [`Settings::clear_clipboard_after_seconds`] (SEC-10).
+    pub const CLEAR_CLIPBOARD_AFTER_SECONDS: RangeInclusive<u32> = 5..=120;
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: Language::Automatic,
+            theme: Theme::System,
+            lock_after_minutes: Some(5),
+            clear_clipboard_after_seconds: 12,
+            save_automatically: true,
+        }
+    }
+}
+
+/// The language of the user interface (I18N-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum Language {
+    Automatic,
+    German,
+    English,
+}
+
+/// The colours of the user interface (UI-41).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+/// The window and the dividers in it (UI-11), in logical pixels. `None`: the
+/// user has not changed it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Window {
+    /// The width of the window.
+    pub width: Option<u32>,
+    /// The height of the window.
+    pub height: Option<u32>,
+    /// The width of the group tree.
+    pub tree_width: Option<u32>,
+    /// The height of the entry list.
+    pub list_height: Option<u32>,
+}
+
+/// A database on the start page (DB-01).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Registered {
+    /// The name that is shown.
+    pub name: String,
+    /// The file.
+    pub path: PathBuf,
+    /// The key file that was used last.
+    pub key_file: Option<PathBuf>,
+}
+
+/// A state of a database that could not be saved in its own file and was
+/// written into the data folder instead.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RescueCopy {
+    /// The file.
+    pub path: PathBuf,
+    /// When it was written, to the second.
+    pub time: SystemTime,
+}
+
+/// What the device remembers of a database.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Notes {
+    pub(crate) expanded: Option<BTreeSet<Uuid>>,
+    pub(crate) rescued: Vec<RescueCopy>,
+}
+
+impl Config {
+    /// Puts a database at the end of the list, or changes the one with the
+    /// same file in its place.
+    pub fn register(&mut self, database: Registered) {
+        match self.find(&database.path) {
+            Some(found) => *found = database,
+            None => self.databases.push(database),
+        }
+    }
+
+    /// Puts the file in which a session goes on behind the one from which it
+    /// came, see [`crate::SaveReport::SavedBeside`]. The list then shows both
+    /// states, and the older one is not opened by mistake.
+    ///
+    /// The name is the one of the file, because both databases have the same
+    /// one.
+    pub fn register_beside(&mut self, original: &Path, beside: &Path) {
+        if self.find(beside).is_some() {
+            return;
+        }
+        let place = self.databases.iter().position(|db| db.path == original);
+        let key_file = place
+            .and_then(|place| self.databases.get(place))
+            .and_then(|original| original.key_file.clone());
+        let name = beside.file_stem().unwrap_or_default();
+        let database = Registered {
+            name: name.to_string_lossy().into_owned(),
+            path: beside.to_owned(),
+            key_file,
+        };
+        let place = place.map_or(self.databases.len(), |place| place + 1);
+        self.databases.insert(place, database);
+        // The tree looks as before.
+        if let Some(expanded) = self.expanded_groups(original).cloned() {
+            self.set_expanded_groups(beside, expanded);
+        }
+    }
+
+    /// Takes a database out of the list and forgets what was remembered of it.
+    /// The file stays (DB-10).
+    pub fn remove(&mut self, path: &Path) {
+        self.databases.retain(|database| database.path != path);
+        self.notes.remove(path);
+    }
+
+    /// The groups that the user has expanded in the tree on this device
+    /// (UI-15). `None` if the database was never open here: then the state
+    /// from the file is the first one.
+    #[must_use]
+    pub fn expanded_groups(&self, path: &Path) -> Option<&BTreeSet<Uuid>> {
+        self.notes.get(path)?.expanded.as_ref()
+    }
+
+    /// Remembers all groups that are expanded. This is not a change to the
+    /// database.
+    pub fn set_expanded_groups(&mut self, path: &Path, groups: BTreeSet<Uuid>) {
+        self.notes_of(path).expanded = Some(groups);
+    }
+
+    /// The states of a database that were rescued and not looked after yet.
+    /// The user is told about them when the database is unlocked.
+    #[must_use]
+    pub fn rescued(&self, path: &Path) -> &[RescueCopy] {
+        self.notes.get(path).map_or(&[], |notes| &notes.rescued)
+    }
+
+    /// Remembers a rescued state, see [`crate::Session::rescue_job`]. This has
+    /// to be written before the database is locked: otherwise nobody knows of
+    /// the file after an end of the program.
+    ///
+    /// Only what belongs to a database on the start page is written, so this
+    /// one is put there if it is missing.
+    pub fn note_rescue(&mut self, path: &Path, rescued: &crate::Rescued) {
+        if self.find(path).is_none() {
+            let name = path.file_stem().unwrap_or_default();
+            self.register(Registered {
+                name: name.to_string_lossy().into_owned(),
+                path: path.to_owned(),
+                key_file: None,
+            });
+        }
+        self.notes_of(path).rescued.push(RescueCopy {
+            path: rescued.path().to_owned(),
+            time: rescued.time(),
+        });
+    }
+
+    /// Forgets a rescued state when the user has looked after it. The file
+    /// stays.
+    pub fn forget_rescue(&mut self, path: &Path, copy: &Path) {
+        if let Some(notes) = self.notes.get_mut(path) {
+            notes.rescued.retain(|rescued| rescued.path != copy);
+        }
+    }
+
+    fn find(&mut self, path: &Path) -> Option<&mut Registered> {
+        self.databases
+            .iter_mut()
+            .find(|database| database.path == path)
+    }
+
+    fn notes_of(&mut self, path: &Path) -> &mut Notes {
+        self.notes.entry(path.to_owned()).or_default()
+    }
+}

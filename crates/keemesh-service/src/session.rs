@@ -1,60 +1,36 @@
 //! One database that is open or locked (ARC-06a).
 
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use keemesh_core::{
-    crypto::Control,
-    edit,
-    file::{self, Remarks},
-    kdbx::{Confirmed, Limits, LockedFile, Settings, TransformedKey},
-    key::{CompositeKey, KeyComponent, KeyFile, PasswordKey},
+    file::Remarks,
+    kdbx::Confirmed,
     model::{Database, Time},
-    secret::{SecretBytes, SecretText},
 };
+use keemesh_platform::AppPaths;
 
-use crate::error::{Error, Result};
-
-/// The content of a key file.
-pub type KeyFileContent = SecretBytes;
-
-/// What the user gives to unlock a database.
-#[derive(Debug, Default)]
-pub struct Credentials {
-    /// The master password. `None` if the database has none, which is not the
-    /// same as an empty one.
-    pub password: Option<SecretText>,
-    /// The content of the key file.
-    pub key_file: Option<KeyFileContent>,
-}
-
-impl Credentials {
-    fn composite(&self, is_new: bool) -> Result<CompositeKey> {
-        let mut parts: Vec<Box<dyn KeyComponent>> = Vec::new();
-        if let Some(password) = &self.password {
-            parts.push(Box::new(PasswordKey::new(password)));
-        }
-        if let Some(content) = &self.key_file {
-            let content = content.expose();
-            parts.push(Box::new(if is_new {
-                KeyFile::parse_for_new_key(content)?
-            } else {
-                KeyFile::parse(content)?
-            }));
-        }
-        Ok(CompositeKey::new(parts)?)
-    }
-}
+use crate::{
+    credentials::Credentials,
+    error::{Error, Result},
+    jobs::{
+        Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
+        UnlockJob,
+    },
+    storage::{Latest, Leftover, StoredFile},
+};
 
 /// A database that is on the start page or in a tab.
 #[derive(Debug)]
 pub struct Session {
     path: PathBuf,
+    /// See [`Session::original_path`].
+    original: Option<PathBuf>,
     open: Option<Unlocked>,
-    /// Counts the changes. The file has the state of `saved`.
+    /// Counts the changes since the database was opened. The file has the
+    /// state with the number `saved`.
     revision: u64,
     saved: u64,
 }
@@ -62,10 +38,14 @@ pub struct Session {
 /// The content of an open database with everything that is needed to save it.
 #[derive(Debug)]
 pub struct Unlocked {
-    database: Database,
-    settings: Settings,
-    key: Arc<TransformedKey>,
-    remarks: Remarks,
+    pub(crate) content: Content,
+    pub(crate) remarks: Remarks,
+    /// The file. Every job for it holds the same one, so that no two of them
+    /// write at the same time.
+    pub(crate) file: Arc<Latest<StoredFile>>,
+    /// The name of the file when it was opened.
+    pub(crate) path: PathBuf,
+    pub(crate) leftovers: Vec<Leftover>,
 }
 
 impl Session {
@@ -74,28 +54,67 @@ impl Session {
     pub fn new(path: PathBuf) -> Self {
         Self {
             path,
+            original: None,
             open: None,
             revision: 0,
             saved: 0,
         }
     }
 
-    /// The file.
+    /// The file. It becomes another one with [`SaveReport::SavedBeside`].
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
+    /// The file from which the database came, if another program has changed
+    /// it and the changes of the user are in [`Session::path`] instead.
+    ///
+    /// Both files are different states of the same database then, and the user
+    /// has to know it: the start page still leads to this one. It stays after
+    /// locking, so that the unlock page can show it as well.
+    #[must_use]
+    pub fn original_path(&self) -> Option<&Path> {
+        self.original.as_deref()
+    }
+
     /// The content, or `None` if the database is locked.
     #[must_use]
     pub fn database(&self) -> Option<&Database> {
-        self.open.as_ref().map(|open| &open.database)
+        self.open.as_ref().map(|open| &*open.content.database)
     }
 
     /// What the user should know about the file, if it is open.
     #[must_use]
     pub fn remarks(&self) -> Option<&Remarks> {
         self.open.as_ref().map(|open| &open.remarks)
+    }
+
+    /// Files that an interrupted save has left beside the database, if it is
+    /// open. They can hold changes that the database does not have.
+    #[must_use]
+    pub fn leftovers(&self) -> &[Leftover] {
+        self.open.as_ref().map_or(&[], |open| &open.leftovers)
+    }
+
+    /// Whether the database is open but can only be looked at.
+    ///
+    /// This is the case for a file of version 3.1 that does not prove that its
+    /// header is unchanged. If somebody has changed it, the passwords are
+    /// wrong now, and a save would make that permanent.
+    #[must_use]
+    pub fn is_read_only(&self) -> bool {
+        let open = self.open.as_ref();
+        open.is_some_and(|open| !open.content.settings.is_header_proven())
+    }
+
+    /// Looks what the key derivation of the file will cost, before the user
+    /// enters the master password.
+    #[must_use]
+    pub fn cost_job(&self) -> CostJob {
+        CostJob {
+            path: self.path.clone(),
+        }
     }
 
     /// Reads the file and derives the key. This takes about a second.
@@ -108,28 +127,45 @@ impl Session {
         }
     }
 
-    /// Takes over the result of [`UnlockJob::run`].
-    pub fn unlocked(&mut self, content: Unlocked) {
+    /// Takes over the result of [`UnlockJob::run`] or
+    /// [`crate::CreateJob::run`].
+    ///
+    /// Returns `false` if the database is open already and has changes that
+    /// are not saved. It stays as it is then, and the result is dropped.
+    pub fn unlocked(&mut self, content: Unlocked) -> bool {
+        if !self.is_saved() {
+            return false;
+        }
+        self.path.clone_from(&content.path);
         self.open = Some(content);
-        self.saved = self.revision;
+        self.revision = 0;
+        self.saved = 0;
+        true
     }
 
-    /// Changes the database. Every change is saved at once (DB-08): the caller
-    /// runs a [`Session::save_job`] afterwards. If the change fails, the
-    /// database is as before.
+    /// Changes the database. If the change fails, the database is as before.
+    /// [`crate::next_step`] says what follows, usually a
+    /// [`Session::save_job`] (DB-08).
+    ///
+    /// The change works on a copy, which shares all texts and attachments with
+    /// the original. For ten thousand entries with three earlier versions each,
+    /// this takes less than 50 milliseconds.
     ///
     /// # Errors
     ///
-    /// [`Error::Locked`], or the error of the change.
+    /// [`Error::Locked`], [`Error::ReadOnly`], or the error of the change.
     pub fn change<T>(
         &mut self,
         change: impl FnOnce(&mut Database, Time) -> keemesh_core::Result<T>,
     ) -> Result<T> {
-        let open = self.open.as_mut().ok_or(Error::Locked)?;
-        let mut changed = open.database.clone();
+        if self.is_read_only() {
+            return Err(Error::ReadOnly);
+        }
+        let content = &mut self.open.as_mut().ok_or(Error::Locked)?.content;
+        let mut changed = Database::clone(&content.database);
         let result = change(&mut changed, Time::now())?;
-        if changed != open.database {
-            open.database = changed;
+        if changed != *content.database {
+            content.database = Arc::new(changed);
             self.revision += 1;
         }
         Ok(result)
@@ -143,31 +179,108 @@ impl Session {
 
     /// Saves the present state, or `None` if there is nothing to save.
     ///
+    /// Several jobs may run at the same time and end in any order: an older
+    /// state never replaces a newer one.
+    ///
     /// # Errors
     ///
-    /// [`Error::Locked`] and [`Error::Core`].
+    /// [`Error::Locked`].
     pub fn save_job(&self) -> Result<Option<SaveJob>> {
         let open = self.open.as_ref().ok_or(Error::Locked)?;
         if self.is_saved() {
             return Ok(None);
         }
         Ok(Some(SaveJob {
-            path: self.path.clone(),
-            database: open.database.clone(),
-            settings: open.settings.clone(),
-            key: Arc::clone(&open.key),
+            content: open.content.clone(),
             revision: self.revision,
+            file: Arc::clone(&open.file),
+            path: self.path.clone(),
         }))
     }
 
     /// Takes over the result of [`SaveJob::run`]. Changes that were made in
     /// the meantime still have to be saved, see [`Session::is_saved`].
     pub fn saved(&mut self, result: Saved) -> SaveReport {
-        self.saved = self.saved.max(result.revision);
+        // The result of another session or of an earlier opening says nothing
+        // about these changes.
+        if self.is_own(&result.file) {
+            // An older job that ends later may not know the present name.
+            let is_newest = result.revision >= self.saved;
+            self.saved = self.saved.max(result.revision);
+            if is_newest && self.path != result.path {
+                self.original = Some(std::mem::replace(&mut self.path, result.path));
+            }
+        }
         result.report
     }
 
+    /// Saves the present state in another file and leaves everything else as
+    /// it is: the session still belongs to its own file, and a change that is
+    /// not saved there stays unsaved.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locked`].
+    pub fn copy_job(&self, path: PathBuf) -> Result<CopyJob> {
+        let open = self.open.as_ref().ok_or(Error::Locked)?;
+        Ok(CopyJob {
+            content: open.content.clone(),
+            path,
+        })
+    }
+
+    /// Saves the present state in the data folder of the program, if it cannot
+    /// be saved in its own file and nobody is there to decide, see
+    /// [`crate::after_failed_save`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locked`].
+    pub fn rescue_job(&self, paths: &AppPaths) -> Result<RescueJob> {
+        let open = self.open.as_ref().ok_or(Error::Locked)?;
+        Ok(RescueJob {
+            content: open.content.clone(),
+            revision: self.revision,
+            file: Arc::clone(&open.file),
+            original: self.path.clone(),
+            folder: paths.data.clone(),
+        })
+    }
+
+    /// Locks after the changes were rescued. The user finds them in the file
+    /// that [`Rescued::path`] names; [`crate::config::Config::note_rescue`]
+    /// remembers it for the next unlocking.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotSaved`] if there are changes that the rescued file does not
+    /// have. The database stays open then.
+    pub fn lock_rescued(&mut self, rescued: &Rescued) -> Result<()> {
+        if self.open.is_none() {
+            return Ok(());
+        }
+        if !self.is_own(&rescued.file) || rescued.revision != self.revision {
+            return Err(Error::NotSaved);
+        }
+        self.discard();
+        Ok(())
+    }
+
+    /// Looks whether another program has changed the file (DB-09), for example
+    /// when the window comes to the foreground. `None` if the database is
+    /// locked.
+    #[must_use]
+    pub fn look_job(&self) -> Option<LookJob> {
+        let open = self.open.as_ref()?;
+        Some(LookJob {
+            file: Arc::clone(&open.file),
+        })
+    }
+
     /// Removes the key and the content from memory (SEC-03).
+    ///
+    /// The texts are overwritten. A job that is still running keeps what it
+    /// needs until it ends.
     ///
     /// # Errors
     ///
@@ -180,112 +293,29 @@ impl Session {
         self.open = None;
         Ok(())
     }
-}
 
-/// Opens a database.
-#[derive(Debug)]
-pub struct UnlockJob {
-    path: PathBuf,
-    credentials: Credentials,
-    confirmed: Confirmed,
-}
+    /// Locks and throws away the changes that the file does not have. Only for
+    /// the user who has decided so.
+    ///
+    /// A [`SaveJob`] that is still running stops and leaves the file as it is;
+    /// its result is [`Error::Discarded`]. If it is just renaming the new file,
+    /// it is too late for that: the file has the changes then, and the result
+    /// of the job is an ordinary [`Saved`]. The user can take them back from
+    /// the history of the entries. The caller does not have to wait for the
+    /// job in either case.
+    pub fn discard(&mut self) {
+        if let Some(open) = &self.open {
+            open.file.give_up();
+        }
+        self.open = None;
+        self.revision = self.saved;
+    }
 
-impl UnlockJob {
-    /// Runs the job.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Read`] and the errors of the core, above all
-    /// [`keemesh_core::Error::WrongKey`] and
-    /// [`keemesh_core::Error::ConfirmationNeeded`].
-    pub fn run(self, control: &dyn Control) -> Result<Unlocked> {
-        let data = fs::read(&self.path).map_err(|error| Error::Read(error.kind()))?;
-        let file = LockedFile::read(&data, &Limits::DESKTOP)?;
-        let key = self.credentials.composite(false)?;
-        let key = file.derive_key(&key, &self.confirmed, control)?;
-        let opened = file::open(&file, &key, &Limits::DESKTOP)?;
-        Ok(Unlocked {
-            database: opened.database,
-            settings: opened.settings,
-            key: Arc::new(key),
-            remarks: opened.remarks,
-        })
+    fn is_own(&self, file: &Arc<Latest<StoredFile>>) -> bool {
+        let open = self.open.as_ref();
+        open.is_some_and(|open| Arc::ptr_eq(&open.file, file))
     }
 }
 
-/// Creates a database.
-#[derive(Debug)]
-pub struct CreateJob {
-    /// The file. It must not exist yet.
-    pub path: PathBuf,
-    /// The name of the database and of its topmost group.
-    pub name: String,
-    /// The master password and the key file.
-    pub credentials: Credentials,
-}
-
-impl CreateJob {
-    /// Runs the job.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Write`] and the errors of the core.
-    pub fn run(self, control: &dyn Control) -> Result<Unlocked> {
-        let database = edit::new_database(&self.name, &self.name, Time::now())?;
-        let mut settings = Settings::for_new_database()?;
-        let key = settings.renew_key(&self.credentials.composite(true)?, control)?;
-        let data = file::save(&database, &settings, &key, &Limits::DESKTOP)?;
-        fs::write(&self.path, data).map_err(|error| Error::Write(error.kind()))?;
-        Ok(Unlocked {
-            database,
-            settings,
-            key: Arc::new(key),
-            remarks: Remarks::default(),
-        })
-    }
-}
-
-/// Writes the state of a database into its file.
-#[derive(Debug)]
-pub struct SaveJob {
-    path: PathBuf,
-    database: Database,
-    settings: Settings,
-    key: Arc<TransformedKey>,
-    revision: u64,
-}
-
-/// What a [`SaveJob`] has done.
-#[derive(Debug)]
-pub struct Saved {
-    revision: u64,
-    report: SaveReport,
-}
-
-/// What the user should know about a save.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum SaveReport {
-    /// The file has the changes.
-    Done,
-    /// Another program has changed the file in the meantime (DB-09). The
-    /// changes were saved next to it, under this name.
-    SavedBeside(PathBuf),
-}
-
-impl SaveJob {
-    /// Runs the job.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Write`] and the errors of the core. The old file is untouched
-    /// in this case.
-    pub fn run(self) -> Result<Saved> {
-        let data = file::save(&self.database, &self.settings, &self.key, &Limits::DESKTOP)?;
-        fs::write(&self.path, data).map_err(|error| Error::Write(error.kind()))?;
-        Ok(Saved {
-            revision: self.revision,
-            report: SaveReport::Done,
-        })
-    }
-}
+#[cfg(test)]
+mod tests;

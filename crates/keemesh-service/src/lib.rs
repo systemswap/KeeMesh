@@ -8,17 +8,28 @@
 
 mod auto_lock;
 pub mod config;
+mod credentials;
+mod derivation;
 mod error;
+mod jobs;
+mod saving;
 mod secret_clipboard;
 mod session;
+mod storage;
+#[cfg(test)]
+mod testing;
 
 pub use auto_lock::AutoLock;
+pub use credentials::{Credentials, KeyFileContent, read_key_file};
+pub use derivation::JobControl;
 pub use error::{Error, Result};
-pub use secret_clipboard::SecretClipboard;
-pub use session::{
-    CreateJob, Credentials, KeyFileContent, SaveJob, SaveReport, Saved, Session, UnlockJob,
-    Unlocked,
+pub use jobs::{
+    CopyJob, CostJob, CreateJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved, UnlockJob,
 };
+pub use saving::{AfterFailure, NextStep, Occasion, RETRY_AFTER, after_failed_save, next_step};
+pub use secret_clipboard::SecretClipboard;
+pub use session::{Session, Unlocked};
+pub use storage::{FileState, Leftover};
 
 /// The interfaces to the operating system that the application logic uses.
 pub use keemesh_platform::{AppPaths, Clipboard, Moment};

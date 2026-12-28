@@ -1,0 +1,259 @@
+//! Reading and writing the file of the configuration.
+
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use keemesh_platform::AppPaths;
+
+use super::{
+    Config,
+    document::{self, Object, SCHEMA},
+};
+use crate::{
+    error::{Error, Result},
+    storage::{Latest, StoredFile, Watch, create_folder, move_aside, no_watch, replace_any},
+};
+
+/// The name of the file.
+const FILE: &str = "config.json";
+
+/// The name of the last valid version before the present one.
+const BACKUP: &str = "config.json.bak";
+
+/// A file above this size is not a configuration of this program.
+const MAX_SIZE: u64 = 16 << 20;
+
+/// The end of the name of a database.
+const DATABASE: &str = "kdbx";
+
+/// Reads the configuration once and writes it whenever it has changed.
+#[derive(Debug)]
+pub struct ConfigStore {
+    file: Arc<Latest<ConfigFile>>,
+    /// The document as it was read or written last, with everything that this
+    /// version of the program does not know.
+    document: Object,
+    /// Counts the jobs.
+    number: u64,
+}
+
+/// What the user should know about the configuration at the start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigNotice {
+    /// Nothing. This is also the case at the very first start.
+    Fine,
+    /// The configuration was damaged or missing, and its last version before
+    /// that is in use. The latest changes to the settings may be missing.
+    BackupUsed {
+        /// The damaged file, if there was one.
+        kept: Option<PathBuf>,
+    },
+    /// The configuration was damaged, and there is no older version. The
+    /// program starts as if it were new. The databases are untouched, and
+    /// [`databases_in_data_folder`] finds some of them.
+    Lost {
+        /// The damaged file.
+        kept: PathBuf,
+    },
+    /// The configuration comes from a newer version of the program. It is
+    /// used as far as this version understands it, and never written.
+    Newer,
+    /// There is a configuration, but the system does not let it be read. The
+    /// program starts as if it were new and never writes over it.
+    Unreadable(io::ErrorKind),
+}
+
+/// The files of the configuration.
+#[derive(Debug)]
+struct ConfigFile {
+    folder: PathBuf,
+    /// Why nothing must be written.
+    refusal: Option<Error>,
+}
+
+/// What a file contains.
+enum Found {
+    Valid(Object),
+    Newer(Object),
+    Missing,
+    Damaged,
+    Unreadable(io::ErrorKind),
+}
+
+impl ConfigStore {
+    /// Reads the configuration. The program starts whatever is found (CFG-04).
+    ///
+    /// After every notice except [`ConfigNotice::Fine`], a first
+    /// [`ConfigStore::save_job`] makes the state permanent.
+    #[must_use]
+    pub fn open(paths: &AppPaths) -> (Self, Config, ConfigNotice) {
+        let folder = paths.config.clone();
+        let (document, notice) = load(&folder);
+        let refusal = match notice {
+            ConfigNotice::Newer => Some(Error::NewerConfig),
+            ConfigNotice::Unreadable(kind) => Some(Error::Write(kind)),
+            _ => None,
+        };
+        let config = document::read(&document);
+        let store = Self {
+            file: Arc::new(Latest::new(ConfigFile { folder, refusal })),
+            document,
+            number: 0,
+        };
+        (store, config, notice)
+    }
+
+    /// Writes the configuration. The jobs may run at the same time and end in
+    /// any order: an older state never replaces a newer one.
+    pub fn save_job(&mut self, config: &Config) -> ConfigJob {
+        document::write(&mut self.document, config);
+        self.number += 1;
+        let mut data = format!("{:#}", serde_json::Value::Object(self.document.clone()));
+        data.push('\n');
+        ConfigJob {
+            file: Arc::clone(&self.file),
+            number: self.number,
+            data: data.into_bytes(),
+        }
+    }
+}
+
+/// Writes one state of the configuration.
+#[derive(Debug)]
+pub struct ConfigJob {
+    file: Arc<Latest<ConfigFile>>,
+    number: u64,
+    data: Vec<u8>,
+}
+
+impl ConfigJob {
+    /// Runs the job.
+    ///
+    /// # Errors
+    ///
+    /// * [`Error::NewerConfig`] if the file comes from a newer version of the
+    ///   program,
+    /// * [`Error::Write`] with the reason why it cannot be written. The old
+    ///   configuration is still there in both cases.
+    pub fn run(self) -> Result<()> {
+        self.run_with(&no_watch)
+    }
+
+    pub(super) fn run_with(self, watch: Watch<'_>) -> Result<()> {
+        let write = |file: &mut ConfigFile| file.write(&self.data, watch);
+        self.file.write(self.number, write).map(|_| ())
+    }
+}
+
+impl ConfigFile {
+    /// Writes the backup and then the file. One of them is valid at any time.
+    fn write(&self, data: &[u8], watch: Watch<'_>) -> Result<()> {
+        if let Some(refusal) = &self.refusal {
+            return Err(refusal.clone());
+        }
+        let error = |error: io::Error| Error::write(&error);
+        create_folder(&self.folder).map_err(error)?;
+        let path = self.folder.join(FILE);
+        // Looked at again: another program or the user may have been there.
+        match read(&path) {
+            Ok(present) if present == data => return Ok(()),
+            Ok(present) => match judge(&present) {
+                Found::Valid(_) => {
+                    let backup = self.folder.join(BACKUP);
+                    replace_any(&backup, &present, watch).map_err(error)?;
+                }
+                Found::Newer(_) => return Err(Error::NewerConfig),
+                _ => drop(move_aside(&path).map_err(error)?),
+            },
+            Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
+            Err(cause) => return Err(error(cause)),
+        }
+        replace_any(&path, data, watch).map_err(error)
+    }
+}
+
+/// Finds the document to start with.
+fn load(folder: &Path) -> (Object, ConfigNotice) {
+    let path = folder.join(FILE);
+    let is_damaged = match look(&path) {
+        Found::Valid(document) => return (document, ConfigNotice::Fine),
+        Found::Newer(document) => return (document, ConfigNotice::Newer),
+        Found::Unreadable(kind) => return unreadable(kind),
+        Found::Missing => false,
+        Found::Damaged => true,
+    };
+    let backup = folder.join(BACKUP);
+    let found = look(&backup);
+    // Nothing is moved as long as nobody knows what the backup contains.
+    if let Found::Unreadable(kind) = found {
+        return unreadable(kind);
+    }
+    // If the file cannot be moved, it stays where it is.
+    let keep = |path: PathBuf| move_aside(&path).unwrap_or(path);
+    let kept = is_damaged.then(|| keep(path));
+    match found {
+        Found::Valid(document) => (document, ConfigNotice::BackupUsed { kept }),
+        Found::Newer(document) => (document, ConfigNotice::Newer),
+        Found::Damaged => {
+            let backup = keep(backup);
+            let kept = kept.unwrap_or(backup);
+            (Object::new(), ConfigNotice::Lost { kept })
+        }
+        Found::Missing | Found::Unreadable(_) => {
+            let notice = kept.map_or(ConfigNotice::Fine, |kept| ConfigNotice::Lost { kept });
+            (Object::new(), notice)
+        }
+    }
+}
+
+fn unreadable(kind: io::ErrorKind) -> (Object, ConfigNotice) {
+    (Object::new(), ConfigNotice::Unreadable(kind))
+}
+
+fn look(path: &Path) -> Found {
+    match read(path) {
+        Ok(data) => judge(&data),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Found::Missing,
+        Err(error) => Found::Unreadable(error.kind()),
+    }
+}
+
+fn read(path: &Path) -> io::Result<Vec<u8>> {
+    StoredFile::read(path, MAX_SIZE).map(|(data, _)| data)
+}
+
+fn judge(data: &[u8]) -> Found {
+    if data.len() as u64 > MAX_SIZE {
+        return Found::Damaged;
+    }
+    let Ok(document) = serde_json::from_slice::<Object>(data) else {
+        return Found::Damaged;
+    };
+    match document::schema(&document) {
+        None => Found::Damaged,
+        Some(schema) if schema > SCHEMA => Found::Newer(document),
+        Some(_) => Found::Valid(document),
+    }
+}
+
+/// The databases in the data folder of the program, in the order of their
+/// names. They are offered to the user after [`ConfigNotice::Lost`] (CFG-04).
+#[must_use]
+pub fn databases_in_data_folder(paths: &AppPaths) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(&paths.data) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+    found.retain(|path| {
+        let is_database = path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case(DATABASE));
+        is_database && path.is_file()
+    });
+    found.sort();
+    found
+}

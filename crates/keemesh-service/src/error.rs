@@ -6,8 +6,8 @@ use std::io;
 pub type Result<T, E = Error> = core::result::Result<T, E>;
 
 /// An error of the application logic. The user interface turns it into a text
-/// (ARC-06). It never contains a secret.
-#[derive(Debug)]
+/// (ARC-06). It never contains a secret, and no path either (SEC-43).
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
     /// The core refuses the file, the key or the change.
@@ -15,11 +15,68 @@ pub enum Error {
     /// A file cannot be read.
     Read(io::ErrorKind),
     /// A file cannot be written. The old file is untouched.
+    ///
+    /// * [`io::ErrorKind::AlreadyExists`]: a new file would have replaced
+    ///   another one.
+    /// * [`io::ErrorKind::NotFound`]: the folder is gone, for example with a
+    ///   drive that is not connected any more.
+    /// * [`io::ErrorKind::InvalidData`]: the medium did not give back what
+    ///   was written.
     Write(io::ErrorKind),
     /// The database is locked.
     Locked,
     /// There are changes that are not saved yet.
     NotSaved,
+    /// The changes were not saved because the user has discarded them, see
+    /// [`crate::Session::discard`]. This is no problem of which to tell.
+    Discarded,
+    /// The database can only be looked at, see
+    /// [`crate::Session::is_read_only`].
+    ReadOnly,
+    /// The configuration comes from a newer version of the program, which
+    /// would lose settings if this one wrote it.
+    NewerConfig,
+}
+
+impl Error {
+    /// A stable name for the user interface to translate. It does not change
+    /// when the variants of the enumeration do.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Core(error) => error.code(),
+            Self::Read(kind) => match kind {
+                io::ErrorKind::NotFound => "read-not-found",
+                io::ErrorKind::PermissionDenied => "read-not-allowed",
+                io::ErrorKind::IsADirectory | io::ErrorKind::InvalidInput => "read-no-file",
+                io::ErrorKind::OutOfMemory => "out-of-memory",
+                _ => "read-failed",
+            },
+            Self::Write(kind) => match kind {
+                io::ErrorKind::NotFound => "write-not-found",
+                io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+                    "write-not-allowed"
+                }
+                io::ErrorKind::AlreadyExists => "write-exists",
+                io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "write-full",
+                io::ErrorKind::InvalidData => "write-not-proven",
+                _ => "write-failed",
+            },
+            Self::Locked => "locked",
+            Self::NotSaved => "not-saved",
+            Self::Discarded => "discarded",
+            Self::ReadOnly => "read-only",
+            Self::NewerConfig => "newer-config",
+        }
+    }
+
+    pub(crate) fn read(error: &io::Error) -> Self {
+        Self::Read(error.kind())
+    }
+
+    pub(crate) fn write(error: &io::Error) -> Self {
+        Self::Write(error.kind())
+    }
 }
 
 impl From<keemesh_core::Error> for Error {
@@ -30,7 +87,10 @@ impl From<keemesh_core::Error> for Error {
 
 impl core::fmt::Display for Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            Self::Core(error) => error.fmt(f),
+            other => f.write_str(other.code()),
+        }
     }
 }
 
