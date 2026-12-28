@@ -1,7 +1,7 @@
 //! No secret stays in memory after a database is locked (SEC-03, SEC-45).
 //!
-//! A second process opens, changes, saves and locks a database the way the
-//! window does, with every job in a thread of its own, and then waits. Its
+//! A second process opens, changes, saves, syncs and locks a database the way
+//! the window does, with every job in a thread of its own, and then waits. Its
 //! memory is searched from outside for the master password and the content.
 //! The tests of `keemesh-core` do the same for the derived keys. Only an
 //! optimised build says something about the program that is shipped:
@@ -19,6 +19,7 @@ use std::{
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::{Arc, mpsc},
     thread,
 };
 
@@ -29,7 +30,11 @@ use keemesh_core::{
     secret::{SecretBytes, SecretText},
 };
 use keemesh_platform::testing::TestFolder;
-use keemesh_service::{CreateJob, Credentials, JobControl, Session};
+use keemesh_service::{
+    CreateJob, Credentials, JobControl, Session,
+    config::Config,
+    sync::{NoRules, SessionOwner, SyncRequest, TargetPlace, Visit},
+};
 use sha2::{Digest, Sha256};
 
 const TASK: &str = "KEEMESH_REMAINS_TASK";
@@ -59,6 +64,25 @@ fn create(path: &Path) {
     };
     let mut session = Session::new(path.to_owned());
     session.unlocked(job.run(&JobControl::default()).unwrap());
+    add_entry(&mut session);
+}
+
+/// Another device has the same entry once more. Its file is the target.
+fn create_target(path: &Path) {
+    let target = target_of(path);
+    fs::copy(path, &target).unwrap();
+    let mut session = Session::new(target);
+    let password = SecretText::from(PASSWORD.to_owned());
+    let job = session.unlock_job(credentials(password), Confirmed::nothing());
+    session.unlocked(job.run(&JobControl::default()).unwrap());
+    add_entry(&mut session);
+}
+
+fn target_of(path: &Path) -> PathBuf {
+    path.with_file_name("target.kdbx")
+}
+
+fn add_entry(session: &mut Session) {
     let add = |database: &mut Database, now| {
         let mut version = edit::new_entry(database)?;
         version.set_field("Title", TITLE.into(), false);
@@ -78,6 +102,38 @@ fn received(input: &mut File) -> SecretText {
     let mut text = SecretBytes::from(vec![0; length[0].into()]);
     input.read_exact(text.expose_mut()).unwrap();
     SecretText::from_utf8(text).unwrap()
+}
+
+/// Hands the visits of a sync to the thread with the session.
+struct Owner(mpsc::Sender<Visit>);
+
+impl SessionOwner for Owner {
+    fn receive(&self, visit: Visit) {
+        let _ = self.0.send(visit);
+    }
+}
+
+/// Takes over what another device has entered.
+fn sync(session: &mut Session) {
+    let path = session.path().to_owned();
+    let mut config = Config::default();
+    let target = TargetPlace::LocalPath(target_of(&path));
+    config.add_target(&path, target).unwrap();
+    let request = SyncRequest {
+        targets: config.sync_targets(session),
+        rules: Arc::new(NoRules),
+        confirmed: Confirmed::nothing(),
+        may_convert: false,
+    };
+    let job = session.sync_job(request).unwrap().unwrap();
+    let (sender, visits) = mpsc::channel();
+    let running = thread::spawn(move || job.run(&Owner(sender)));
+    for visit in visits {
+        session.receive(visit);
+    }
+    let result = session.synced(running.join().unwrap()).unwrap();
+    assert_eq!(result.targets[0].state.code(), "synced");
+    assert_eq!(session.database().unwrap().entries().count(), 2);
 }
 
 /// Opens, changes, saves and ends the session.
@@ -118,6 +174,9 @@ fn use_session(task: &str, path: PathBuf, password: SecretText, new_password: &S
     let job = session.save_job().unwrap().unwrap();
     let saved = thread::spawn(move || job.run()).join().unwrap().unwrap();
     session.saved(saved);
+    if task == "sync" {
+        sync(&mut session);
+    }
     if task == "stay open" {
         // The search has to find what is there.
         std::mem::forget(session);
@@ -233,6 +292,9 @@ fn remains_after_locking() {
         let folder = TestFolder::new();
         let path = folder.path().join("example.kdbx");
         create(&path);
+        if task == "sync" {
+            create_target(&path);
+        }
         remains(task, &path, password)
     };
     let open = run("stay open", PASSWORD);
@@ -242,6 +304,7 @@ fn remains_after_locking() {
         ("lock", PASSWORD),
         ("discard", PASSWORD),
         ("hide", PASSWORD),
+        ("sync", PASSWORD),
         ("wrong password", &PASSWORD[..PASSWORD.len() - 1]),
     ] {
         let found = run(task, password);

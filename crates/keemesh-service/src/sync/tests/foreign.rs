@@ -200,6 +200,54 @@ fn a_working_copy_of_the_old_format_is_converted_only_with_consent() {
     assert!(!side::is_old_format(&fs::read(&path).unwrap()).unwrap());
 }
 
+/// Somebody has put back the file from before the conversion. It does not count
+/// as known: the next save would convert it without asking.
+#[test]
+fn a_foreign_working_copy_of_the_old_format_stays() {
+    let family = Family::new();
+    let path = family.working_copy("first");
+    fs::write(&path, OLD_FORMAT).unwrap();
+    let mut one = family.device_with("first", OLD_FORMAT_PASSWORD, &["one"]);
+    one.save();
+    one.enter("new");
+    fs::write(&path, OLD_FORMAT).unwrap();
+    let result = one.sync();
+    assert_eq!(result.problem, Some(Error::OldFormat));
+    assert!(result.summary.changes.is_empty());
+    assert_eq!(fs::read(&path).unwrap(), OLD_FORMAT);
+    let look = one.session.look_job().unwrap().run();
+    assert_eq!(look, Ok(FileState::Changed));
+    one.may_convert = true;
+    one.sync_well();
+    assert!(!side::is_old_format(&fs::read(&path).unwrap()).unwrap());
+}
+
+/// The file at the target has everything, but is not in order.
+#[test]
+fn a_target_with_repeated_identifiers_gets_the_repaired_file() {
+    let family = Family::new();
+    let mut one = family.device("first", &["one"]);
+    let mut two = family.device("second", &["one"]);
+    one.session
+        .change(|database, now| {
+            for title in ["one", "twin"] {
+                add_to(database, title, now)?;
+            }
+            for entry in &mut database.root.entries {
+                entry.current.uuid = Uuid::from_bytes([7; 16]);
+            }
+            Ok(())
+        })
+        .unwrap();
+    one.save();
+    one.sync_well();
+    assert!(two.sync_well().targets[0].has_written);
+    assert_eq!(two.titles(), ["one", "twin"]);
+    one.sync_well();
+    assert!(!two.sync_well().targets[0].has_written);
+    assert_eq!(one.titles(), ["one", "twin"]);
+}
+
 #[test]
 fn a_database_that_can_only_be_read_is_not_synced() {
     let family = Family::new();

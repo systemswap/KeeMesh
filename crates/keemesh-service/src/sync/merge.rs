@@ -93,7 +93,13 @@ fn merge_databases(own: &Database, other: &Database) -> Result<(Merged, bool)> {
 
 #[cfg(test)]
 mod tests {
-    use keemesh_core::{edit, kdbx::Settings, model::Time};
+    use std::collections::BTreeSet;
+
+    use keemesh_core::{
+        edit,
+        kdbx::{Settings, VariantDictionary, VariantValue},
+        model::Time,
+    };
 
     use super::*;
     use crate::testing::{PASSWORD, add_to, content, quick_kdf};
@@ -145,5 +151,41 @@ mod tests {
         assert_ne!(own.key.kdf().salt(), other.key.kdf().salt());
         let merged = merge(&own, &other).unwrap();
         assert!(!merged.is_other_behind && merged.content.is_none());
+    }
+
+    /// Both have the same identifier twice. Neither file is in order, and no
+    /// entry is new.
+    #[test]
+    fn repeated_identifiers_are_a_change() {
+        let mut database = database();
+        add_to(&mut database, "twin", Time::now()).unwrap();
+        let uuid = database.root.entries[0].uuid();
+        database.root.entries[1].current.uuid = uuid;
+        let own = locked_with(&database, PASSWORD);
+        let mut other = own.clone();
+        merge::repair(Arc::make_mut(&mut other.database)).unwrap();
+        let merged = merge(&own, &other).unwrap();
+        assert!(merged.changes.is_empty() && !merged.is_other_behind);
+        let content = merged.content.unwrap();
+        let uuids = content.database.entries().map(|entry| entry.uuid());
+        assert_eq!(uuids.collect::<BTreeSet<_>>().len(), 2);
+    }
+
+    /// Something in the header that the database knows nothing of.
+    #[test]
+    fn other_settings_are_a_change() {
+        let database = database();
+        let own = locked_with(&database, PASSWORD);
+        let mut other = own.clone();
+        let mut data = VariantDictionary::new();
+        data.set("key", VariantValue::UInt32(1));
+        Arc::make_mut(&mut other.settings).public_custom_data = Some(data);
+        let merged = merge(&own, &other).unwrap();
+        assert!(merged.changes.is_empty() && !merged.is_other_behind);
+        let settings = merged.content.unwrap().settings;
+        assert!(settings.public_custom_data.is_some());
+        // The other way round, the other file lacks it.
+        let merged = merge(&other, &own).unwrap();
+        assert!(merged.content.is_none() && merged.is_other_behind);
     }
 }

@@ -174,12 +174,20 @@ impl Device {
 
     /// Runs a sync. `act` does something with the session before each visit,
     /// which it gets by its number.
-    fn sync_while(&mut self, mut act: impl FnMut(&mut Session, usize)) -> Option<SyncResult> {
+    fn sync_while(&mut self, act: impl FnMut(&mut Session, usize)) -> Option<SyncResult> {
         let request = self.request();
         let mut job = self.session.sync_job(request).unwrap().unwrap();
         if let Some(watch) = &self.watch {
             job.watch = Arc::clone(watch);
         }
+        self.run(job, act)
+    }
+
+    fn run(
+        &mut self,
+        job: SyncJob,
+        mut act: impl FnMut(&mut Session, usize),
+    ) -> Option<SyncResult> {
         let clock = self.clock.clone();
         let (sender, visits) = mpsc::channel();
         let done = thread::scope(|scope| {

@@ -1,9 +1,11 @@
 //! The user goes on working while a sync runs (SYNC-25), or ends it.
 
+use std::sync::Mutex;
+
 use keemesh_core::crypto::Control;
 
 use super::*;
-use crate::{Error, SessionState};
+use crate::{Error, SessionState, storage::Step};
 
 /// The number of visits of a sync that merges and saves.
 fn visits(family: &Family) -> usize {
@@ -163,6 +165,45 @@ fn a_sync_can_end_at_any_visit() {
     }
 }
 
+/// Until its new file takes the place of the old one, a cancelled save leaves
+/// the working copy as it was.
+#[test]
+fn a_cancelled_sync_stops_saving() {
+    let family = Family::new();
+    let mut moment = 0;
+    loop {
+        let (mut one, target) = with_news(&family, &format!("{moment}"));
+        add(&mut one.session, "not saved");
+        let before = [&one.path, &target].map(|file| fs::read(file).unwrap());
+        let request = one.request();
+        let mut job = one.session.sync_job(request).unwrap().unwrap();
+        let control = Arc::clone(&job.control);
+        let steps = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&steps);
+        job.watch = Arc::new(move |step| {
+            let mut seen = seen.lock().unwrap();
+            if seen.len() == moment {
+                control.cancel();
+            }
+            seen.push(step);
+            Ok(())
+        });
+        let result = one.run(job, |_, _| {}).unwrap();
+        assert_eq!(codes(&result), ["cancelled"], "{moment}");
+        assert_eq!(fs::read(&target).unwrap(), before[1], "{moment}");
+        assert!(!one.session.is_saved());
+        let steps = steps.lock().unwrap();
+        if steps[moment] == Step::Rename {
+            assert!(moment >= 2, "{steps:?}");
+            assert_eq!(sorted_titles_in(&one.path), ["here", "not saved"]);
+            break;
+        }
+        assert_eq!(steps.len(), moment + 1, "{steps:?}");
+        assert_eq!(fs::read(&one.path).unwrap(), before[0], "{moment}");
+        moment += 1;
+    }
+}
+
 #[test]
 fn only_one_sync_runs_at_a_time() {
     let family = Family::new();
@@ -205,6 +246,30 @@ fn a_visit_of_an_earlier_sync_is_dropped() {
     let done = running.join().unwrap();
     assert!(one.session.synced(done).is_none());
     one.sync_well();
+}
+
+/// Otherwise the content of one database would get into the file of the other.
+#[test]
+fn a_visit_for_another_database_is_dropped() {
+    let family = Family::new();
+    let mut one = family.device("first", &["one"]);
+    let mut two = family.device("second", &["two"]);
+    add(&mut one.session, "only here");
+    two.enter("only there");
+    let before = fs::read(&one.path).unwrap();
+    let request = two.request();
+    let _running = two.session.sync_job(request).unwrap().unwrap();
+    let job = one.session.sync_job(one.request()).unwrap().unwrap();
+    let (sender, visits) = mpsc::channel();
+    let running = thread::spawn(move || job.run(&Owner(sender)));
+    for visit in visits {
+        assert!(!two.session.receive(visit));
+    }
+    let result = one.session.synced(running.join().unwrap()).unwrap();
+    assert_eq!(codes(&result), ["cancelled"]);
+    assert_eq!(two.titles(), ["only there"]);
+    assert_eq!(fs::read(&one.path).unwrap(), before);
+    assert!(!family.target("one").exists());
 }
 
 #[test]
