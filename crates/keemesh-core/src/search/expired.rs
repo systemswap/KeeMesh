@@ -3,16 +3,15 @@
 use super::found::{Found, Object, Walk};
 use crate::{
     error::Result,
-    model::{Database, Entry, Time},
+    model::{Database, Time},
 };
 
-/// All entries that have expired at the time `now`: expiry is switched on for
-/// them, and the time for it has been reached.
+/// All entries that have expired at the time `now`, see
+/// [`crate::model::Times::has_expired`].
 ///
 /// Entries in the recycle bin, at any depth, are left out. Groups for which
 /// searching is switched off are not: the filter shows what needs attention
-/// in the whole database. An entry whose expiry time is missing or cannot be
-/// read has not expired, as nobody knows when it would.
+/// in the whole database.
 ///
 /// # Errors
 ///
@@ -21,7 +20,8 @@ pub fn expired(database: &Database, now: Time) -> Result<Found<'_>> {
     let mut walk = Walk::new(database, database.meta.recycle_bin());
     while let Some(visited) = walk.next()? {
         for entry in &visited.group.entries {
-            if is_expired(entry, now) {
+            let times = entry.current.times.as_ref();
+            if times.is_some_and(|times| times.has_expired(now)) {
                 walk.add(Object::Entry(entry), Some(visited.index))?;
             }
         }
@@ -29,17 +29,10 @@ pub fn expired(database: &Database, now: Time) -> Result<Found<'_>> {
     Ok(walk.finish())
 }
 
-fn is_expired(entry: &Entry, now: Time) -> bool {
-    let Some(times) = &entry.current.times else {
-        return false;
-    };
-    times.expires() && times.expiry.get().is_some_and(|expiry| expiry <= now)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Group, Inheritable, Times, Uuid, Value};
+    use crate::model::{Entry, Group, Inheritable, Times, Uuid, Value};
 
     const NOW: Time = Time::from_seconds(1_000_000);
 

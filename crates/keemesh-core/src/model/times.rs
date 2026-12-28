@@ -32,4 +32,12 @@ impl Times {
     pub fn expires(&self) -> bool {
         self.expires.get_or(false)
     }
+
+    /// Whether the object has expired at the time `now`: it expires, and the
+    /// time for it has been reached. If that time is missing or cannot be read,
+    /// it has not, as nobody knows when it would.
+    #[must_use]
+    pub fn has_expired(&self, now: Time) -> bool {
+        self.expires() && self.expiry.get().is_some_and(|expiry| expiry <= now)
+    }
 }
