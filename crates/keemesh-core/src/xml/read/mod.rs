@@ -21,7 +21,7 @@ use super::{
     weight::{self, Budget},
 };
 use crate::{
-    crypto::InnerStream,
+    crypto::{Control, InnerStream},
     error::{Damage, DocumentProblem, Error, Result},
     kdbx::{Limits, Payload},
     memory::push,
@@ -31,7 +31,11 @@ use crate::{
 
 /// Reads a document, see [`super::read`]. Returns the weight of the content
 /// as well.
-pub(super) fn read(payload: &Payload, limits: &Limits) -> Result<(Database, Remarks, u64)> {
+pub(super) fn read(
+    payload: &Payload,
+    limits: &Limits,
+    control: &dyn Control,
+) -> Result<(Database, Remarks, u64)> {
     let reader = Reader {
         tokens: Tokens::new(payload.xml.expose(), limits.content)?,
         stream: payload.inner_key.stream()?,
@@ -39,6 +43,7 @@ pub(super) fn read(payload: &Payload, limits: &Limits) -> Result<(Database, Rema
         remarks: Remarks::default(),
         pool: Pool::new(&payload.attachments, limits.payload)?,
         names: Names::default(),
+        control,
     };
     reader.document()
 }
@@ -52,6 +57,8 @@ struct Reader<'a> {
     /// The contents of attachments.
     pool: Pool,
     names: Names,
+    /// Asked while attachments are unpacked.
+    control: &'a dyn Control,
 }
 
 fn problem(problem: DocumentProblem) -> Error {

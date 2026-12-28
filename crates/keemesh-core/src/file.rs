@@ -1,6 +1,7 @@
 //! From the bytes of a file to a database and back.
 
 use crate::{
+    crypto::{Control, NoControl},
     error::{Error, Result},
     kdbx::{self, Content, Limits, LockedFile, Payload, Settings, TransformedKey},
     model::Database,
@@ -35,8 +36,22 @@ pub struct Remarks {
 ///
 /// The errors of [`LockedFile::open`] and [`xml::read`].
 pub fn open(file: &LockedFile<'_>, key: &TransformedKey, limits: &Limits) -> Result<Opened> {
-    let unlocked = file.open(key)?;
-    let (database, document) = xml::read(&unlocked.payload, limits)?;
+    open_with(file, key, limits, &NoControl)
+}
+
+/// Like [`open`], and can be cancelled, see [`LockedFile::open_with`].
+///
+/// # Errors
+///
+/// Those of [`open`], and [`Error::Cancelled`].
+pub fn open_with(
+    file: &LockedFile<'_>,
+    key: &TransformedKey,
+    limits: &Limits,
+    control: &dyn Control,
+) -> Result<Opened> {
+    let unlocked = file.open_with(key, control)?;
+    let (database, document) = xml::read_with(&unlocked.payload, limits, control)?;
     Ok(Opened {
         database,
         settings: unlocked.settings,

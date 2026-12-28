@@ -274,7 +274,7 @@ impl<'a> Reader<'a> {
     /// of the document together, because each of them can be a bomb.
     fn unpack(&mut self, data: &SecretBytes) -> Result<SecretBytes> {
         let reader = PayloadReader::new(Compression::GZip, data.expose(), self.pool.maximum);
-        let mut reader = reader.continuing(self.pool.unpacked);
+        let mut reader = reader.continuing(self.pool.unpacked).asking(self.control);
         let content = reader.rest().map_err(|error| match error {
             Error::Damaged(Damage::Compression) => problem(DocumentProblem::Attachment),
             other => other,

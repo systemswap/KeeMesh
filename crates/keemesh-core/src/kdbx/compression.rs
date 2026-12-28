@@ -1,12 +1,13 @@
 //! The compression of the payload.
 
 use core::hint::black_box;
-use std::io::{ErrorKind, Read};
+use std::io::{self, BufRead, ErrorKind, Read};
 
 use flate2::{Compress, Crc, FlushCompress, Status, bufread::GzDecoder};
 
 use super::limits::{LimitKind, check};
 use crate::{
+    crypto::{Control, NoControl},
     error::{Damage, Error, Result},
     secret::SecretBytes,
 };
@@ -68,15 +69,60 @@ enum Source<'a> {
 
 /// The decoder of the library. Its window holds up to 32 KiB of the payload,
 /// for a small database all of it, and is overwritten on release (KDBX-08).
-struct Unpacker<'a>(GzDecoder<&'a [u8]>);
+struct Unpacker<'a>(GzDecoder<Packed<'a>>);
 
 impl Drop for Unpacker<'_> {
     fn drop(&mut self) {
         // The library fills its window with zeros when it starts anew. The
         // compiler has to assume that they are read: it could leave out what
         // is only written before the memory is released.
-        self.0.reset(&[]);
+        self.0.reset(Packed::new(&[]));
         black_box(&self.0);
+    }
+}
+
+/// The packed data, handed to the decoder in pieces.
+///
+/// The decoder makes its tables anew for every block, which can be ten bits
+/// long and unpack to nothing or to a single letter. 256 MiB of such blocks
+/// take minutes. No limit can tell them from the blocks of a program that
+/// packs badly, so the caller is asked before every piece whether to go on
+/// (KDBX-07). A piece takes less than a tenth of a second.
+struct Packed<'a> {
+    data: &'a [u8],
+    control: &'a dyn Control,
+    is_cancelled: bool,
+}
+
+impl<'a> Packed<'a> {
+    fn new(data: &'a [u8]) -> Self {
+        Self {
+            data,
+            control: &NoControl,
+            is_cancelled: false,
+        }
+    }
+}
+
+impl BufRead for Packed<'_> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        self.is_cancelled = self.control.is_cancelled();
+        if self.is_cancelled {
+            return Err(ErrorKind::Other.into());
+        }
+        Ok(self.data.get(..STEP).unwrap_or(self.data))
+    }
+
+    fn consume(&mut self, count: usize) {
+        self.data = self.data.get(count..).unwrap_or_default();
+    }
+}
+
+impl Read for Packed<'_> {
+    fn read(&mut self, target: &mut [u8]) -> io::Result<usize> {
+        let count = self.fill_buf()?.read(target)?;
+        self.consume(count);
+        Ok(count)
     }
 }
 
@@ -84,13 +130,27 @@ impl<'a> PayloadReader<'a> {
     pub(crate) fn new(compression: Compression, data: &'a [u8], maximum: u64) -> Self {
         let source = match compression {
             Compression::None => Source::Plain(data),
-            Compression::GZip => Source::GZip(Box::new(Unpacker(GzDecoder::new(data)))),
+            Compression::GZip => {
+                Source::GZip(Box::new(Unpacker(GzDecoder::new(Packed::new(data)))))
+            }
         };
         Self {
             source,
             unpacked: 0,
             maximum,
         }
+    }
+
+    /// Asks this one whether to go on. Cancelling is [`Error::Cancelled`].
+    pub(crate) fn asking(mut self, control: &'a dyn Control) -> Self {
+        if let Source::GZip(decoder) = &mut self.source {
+            decoder.0.get_mut().control = control;
+        }
+        self
+    }
+
+    fn is_cancelled(&self) -> bool {
+        matches!(&self.source, Source::GZip(decoder) if decoder.0.get_ref().is_cancelled)
     }
 
     /// Counts what other readers have unpacked before, so that one limit
@@ -116,6 +176,7 @@ impl<'a> PayloadReader<'a> {
             match result {
                 Ok(count) => break count,
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(_) if self.is_cancelled() => return Err(Error::Cancelled),
                 Err(_) => return Err(Error::Damaged(Damage::Compression)),
             }
         };
@@ -184,7 +245,7 @@ impl<'a> PayloadReader<'a> {
     pub(super) fn has_trailing_data(&self) -> bool {
         match &self.source {
             Source::Plain(data) => !data.is_empty(),
-            Source::GZip(decoder) => !decoder.0.get_ref().is_empty(),
+            Source::GZip(decoder) => !decoder.0.get_ref().data.is_empty(),
         }
     }
 }

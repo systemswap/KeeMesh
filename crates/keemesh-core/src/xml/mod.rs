@@ -43,7 +43,7 @@ pub(crate) use losses::{
 pub use version::version_for;
 
 use crate::{
-    crypto::NewInnerKey,
+    crypto::{Control, NewInnerKey, NoControl},
     error::Result,
     kdbx::{Attachment, Limits, Payload},
     model::{Database, Field},
@@ -113,7 +113,21 @@ pub struct Remarks {
 ///   much memory,
 /// * [`crate::Error::OutOfMemory`].
 pub fn read(payload: &Payload, limits: &Limits) -> Result<(Database, Remarks)> {
-    let (database, remarks, _) = leave_no_trace(|| read::read(payload, limits))?;
+    read_with(payload, limits, &NoControl)
+}
+
+/// Like [`read`], and can be cancelled while attachments are unpacked, for
+/// the reason that [`crate::kdbx::LockedFile::open_with`] names.
+///
+/// # Errors
+///
+/// Those of [`read`], and [`crate::Error::Cancelled`].
+pub fn read_with(
+    payload: &Payload,
+    limits: &Limits,
+    control: &dyn Control,
+) -> Result<(Database, Remarks)> {
+    let (database, remarks, _) = leave_no_trace(|| read::read(payload, limits, control))?;
     Ok((database, remarks))
 }
 

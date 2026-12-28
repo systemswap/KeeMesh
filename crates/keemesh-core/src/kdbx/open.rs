@@ -14,7 +14,7 @@ use super::{
     settings::Settings,
 };
 use crate::{
-    crypto::{Control, InnerKey, hmac_sha256_matches, sha256},
+    crypto::{Control, InnerKey, NoControl, hmac_sha256_matches, sha256},
     error::{Damage, Error, FieldProblem, Result},
     key::CompositeKey,
     secret::SecretBytes,
@@ -177,7 +177,7 @@ impl<'a> LockedFile<'a> {
         control: &dyn Control,
     ) -> Result<(UnlockedFile, TransformedKey)> {
         let key = self.derive_key(key, confirmed, control)?;
-        Ok((self.open(&key)?, key))
+        Ok((self.open_with(&key, control)?, key))
     }
 
     /// Opens the file with a key that has been derived before.
@@ -193,16 +193,27 @@ impl<'a> LockedFile<'a> {
     ///   read,
     /// * [`Error::OutOfMemory`].
     pub fn open(&self, key: &TransformedKey) -> Result<UnlockedFile> {
-        leave_no_trace(|| self.unlock_payload(key))
+        self.open_with(key, &NoControl)
     }
 
-    fn unlock_payload(&self, key: &TransformedKey) -> Result<UnlockedFile> {
+    /// Like [`LockedFile::open`], and can be cancelled. A file that somebody
+    /// with the key has made for this purpose can take minutes to unpack.
+    /// Nothing is said about the progress.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`LockedFile::open`], and [`Error::Cancelled`].
+    pub fn open_with(&self, key: &TransformedKey, control: &dyn Control) -> Result<UnlockedFile> {
+        leave_no_trace(|| self.unlock_payload(key, control))
+    }
+
+    fn unlock_payload(&self, key: &TransformedKey, control: &dyn Control) -> Result<UnlockedFile> {
         if !key.fits(self.header.kdf()) {
             return Err(Error::KeyDoesNotFit);
         }
         let (mut file, trailing_data) = match (&self.header.legacy, &self.header_hmac) {
-            (Some(legacy), _) => self.open_3(key, legacy)?,
-            (None, Some(hmac)) => self.open_4(key, hmac)?,
+            (Some(legacy), _) => self.open_3(key, legacy, control)?,
+            (None, Some(hmac)) => self.open_4(key, hmac, control)?,
             // `read` always sets one of them.
             (None, None) => return Err(Error::Damaged(Damage::HeaderHash)),
         };
@@ -216,7 +227,12 @@ impl<'a> LockedFile<'a> {
 
     /// KDBX 4: header, blocks, cipher, compression, inner header, in this
     /// order. Nothing is decrypted before all of the file is authenticated.
-    fn open_4(&self, key: &TransformedKey, hmac: &[u8; 32]) -> Result<(UnlockedFile, bool)> {
+    fn open_4(
+        &self,
+        key: &TransformedKey,
+        hmac: &[u8; 32],
+        control: &dyn Control,
+    ) -> Result<(UnlockedFile, bool)> {
         let seed = &self.header.master_seed;
         let hmac_keys = key.hmac_keys(seed);
         if !hmac_sha256_matches(&hmac_keys.header(), &[self.header_bytes], hmac) {
@@ -228,7 +244,7 @@ impl<'a> LockedFile<'a> {
             .cipher()
             .decrypt(&payload_key, &self.header.iv, &mut data)?;
 
-        let mut payload = self.payload_reader(&data);
+        let mut payload = self.payload_reader(&data).asking(control);
         let inner = inner_header::read(&mut payload)?;
         let xml = payload.rest()?;
         let trailing = !behind_blocks.is_empty() || payload.has_trailing_data();
@@ -253,7 +269,12 @@ impl<'a> LockedFile<'a> {
 
     /// KDBX 3.1: the payload is decrypted first, because everything that
     /// proves the key and the content lies inside.
-    fn open_3(&self, key: &TransformedKey, legacy: &Legacy) -> Result<(UnlockedFile, bool)> {
+    fn open_3(
+        &self,
+        key: &TransformedKey,
+        legacy: &Legacy,
+        control: &dyn Control,
+    ) -> Result<(UnlockedFile, bool)> {
         let payload_key = key.payload_key(&self.header.master_seed);
         let cipher = self.header.cipher();
         let start = cipher.decrypt_start(&payload_key, &self.header.iv, self.body)?;
@@ -264,7 +285,7 @@ impl<'a> LockedFile<'a> {
         cipher.decrypt(&payload_key, &self.header.iv, &mut data)?;
         let behind_blocks = blocks::join_hashed(&mut data, start.expose().len())?;
 
-        let mut payload = self.payload_reader(&data);
+        let mut payload = self.payload_reader(&data).asking(control);
         let xml = payload.rest()?;
         let trailing = behind_blocks || payload.has_trailing_data();
         let has_hash = header_hash::matches(xml.expose(), self.header_bytes)?;
