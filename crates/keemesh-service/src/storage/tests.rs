@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     thread,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use keemesh_platform::testing::TestFolder;
@@ -389,23 +389,22 @@ fn a_deleted_file_is_written_again() {
 #[test]
 fn a_file_that_is_being_replaced_is_waited_for() {
     let (folder, path, mut stored) = example();
-    let other = path.with_extension("other");
-    fs::write(&other, FOREIGN).unwrap();
-    let writer = RefCell::new(None);
+    let looks = RefCell::new(Vec::new());
     let watch = |step| {
-        if step == Step::Compare && writer.borrow().is_none() {
-            fs::remove_file(&path)?;
-            let (other, path) = (other.clone(), path.clone());
-            let rename = move || {
-                thread::sleep(Duration::from_millis(100));
-                fs::rename(other, path).unwrap();
-            };
-            writer.replace(Some(thread::spawn(rename)));
+        if step == Step::Compare {
+            let mut looks = looks.borrow_mut();
+            match looks.len() {
+                0 => fs::remove_file(&path)?,
+                1 => fs::write(&path, FOREIGN)?,
+                _ => {}
+            }
+            looks.push(Instant::now());
         }
         Ok(())
     };
     let written = stored.write(b"new", &watch).unwrap();
-    writer.into_inner().unwrap().join().unwrap();
+    let looks = looks.into_inner();
+    assert!(looks[1] - looks[0] >= Duration::from_millis(200));
     assert_eq!(written, Written::Beside(folder.path().join(BESIDE)));
     assert_eq!(fs::read(&path).unwrap(), FOREIGN);
 }
@@ -644,18 +643,34 @@ fn a_file_above_the_limit_is_not_read_to_its_end() {
 fn a_file_that_is_being_written_is_read_when_it_is_complete() {
     let folder = TestFolder::new();
     let path = folder.path().join(NAME);
-    let content = vec![7; 64 << 20];
-    fs::write(&path, &content[..32 << 20]).unwrap();
-    let mut file = fs::File::options().append(true).open(&path).unwrap();
-    let read = thread::scope(|scope| {
-        let reader = scope.spawn(|| StoredFile::read(&path, LIMIT).unwrap().0);
-        for piece in content[32 << 20..].chunks(1 << 20) {
-            file.write_all(piece).unwrap();
-            thread::sleep(Duration::from_millis(2));
+    fs::write(&path, "one").unwrap();
+    let file = fs::File::options().append(true).open(&path).unwrap();
+    let pieces = RefCell::new(["two", "three"].into_iter());
+    let write = || {
+        if let Some(piece) = pieces.borrow_mut().next() {
+            (&file).write_all(piece.as_bytes()).unwrap();
         }
-        reader.join().unwrap()
-    });
-    assert!(read == content, "{} bytes", read.len());
+    };
+    let (read, stored) = StoredFile::read_while(&path, LIMIT, &write).unwrap();
+    assert_eq!(read, b"onetwothree");
+    assert_eq!(stored.look().unwrap(), FileState::Unchanged);
+}
+
+/// A file that never comes to rest, such as a log, does not hold the program
+/// up for ever.
+#[test]
+fn a_file_that_is_always_written_is_read_as_it_is() {
+    let folder = TestFolder::new();
+    let path = folder.path().join(NAME);
+    fs::write(&path, "").unwrap();
+    let write = || {
+        let mut content = fs::read(&path).unwrap();
+        content.push(b'+');
+        fs::write(&path, content).unwrap();
+    };
+    let (read, stored) = StoredFile::read_while(&path, LIMIT, &write).unwrap();
+    assert_eq!(read, b"++++");
+    assert_eq!(stored.look().unwrap(), FileState::Changed);
 }
 
 #[test]

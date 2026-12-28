@@ -57,6 +57,16 @@ impl StoredFile {
     /// The errors of the system, [`io::ErrorKind::IsADirectory`] or
     /// [`io::ErrorKind::InvalidInput`] if it is no file.
     pub(crate) fn read(path: &Path, limit: u64) -> io::Result<(Vec<u8>, Self)> {
+        Self::read_while(path, limit, &|| {})
+    }
+
+    /// Reads a file. `other` stands for the other programs: it runs each time
+    /// the end of the file was reached.
+    pub(super) fn read_while(
+        path: &Path,
+        limit: u64,
+        other: &dyn Fn(),
+    ) -> io::Result<(Vec<u8>, Self)> {
         let target = follow_links(path)?;
         let mut round = 0;
         loop {
@@ -79,6 +89,7 @@ impl StoredFile {
             (&file)
                 .take(limit.saturating_add(1))
                 .read_to_end(&mut content)?;
+            other();
             // Another program was writing it. What was read may be a mixture.
             let is_settled = FileStamp::of(&metadata) == FileStamp::of(&file.metadata()?);
             if !is_settled && round < ROUNDS {
