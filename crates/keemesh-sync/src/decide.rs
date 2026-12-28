@@ -147,9 +147,11 @@ pub enum AfterOpen {
 #[must_use]
 pub fn after_open(
     opened: Result<Option<Moment>, &Error>,
+    capabilities: Capabilities,
     agreed: Agreed,
     now: Moment,
 ) -> AfterOpen {
+    let may_replace = agreed.replace_unreadable && capabilities.is_writable;
     match opened {
         Ok(Some(change))
             if !agreed.other_clock
@@ -161,7 +163,7 @@ pub fn after_open(
             AfterOpen::Stop(Status::Confirm(Question::FromTheFuture { device, change }))
         }
         Ok(_) => AfterOpen::Merge,
-        Err(error) if is_damage(error) && agreed.replace_unreadable => AfterOpen::SetAside,
+        Err(error) if is_damage(error) && may_replace => AfterOpen::SetAside,
         Err(error) => AfterOpen::Stop(because_of(error)),
     }
 }

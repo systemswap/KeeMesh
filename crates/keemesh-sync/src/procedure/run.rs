@@ -158,7 +158,8 @@ impl<'t> Run<'t> {
     ) -> Step<State> {
         let now = self.access.control().now();
         let latest = opened.as_ref().map(|opened| opened.latest_change);
-        let opened = match (after_open(latest, self.agreed, now), opened) {
+        let after = after_open(latest, self.access.capabilities(), self.agreed, now);
+        let opened = match (after, opened) {
             (AfterOpen::Merge, Ok(opened)) => opened,
             (AfterOpen::SetAside, _) => return Ok(State::Waiting(Waiting::SetAside(basis))),
             (AfterOpen::Stop(status), _) => return Err(Halt::Stop(status)),
@@ -242,6 +243,9 @@ impl<'t> Run<'t> {
     }
 
     /// The working copy includes the file `basis`.
+    ///
+    /// Whether the file has everything as well is not known. That a working copy
+    /// had arrived earlier does not count any more: it was in another file.
     fn note_merged(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
         self.known.fingerprint = Some(Fingerprint {
             look: basis.look,
@@ -249,6 +253,7 @@ impl<'t> Run<'t> {
             is_old_format,
         });
         self.known.includes = Some(working_copy);
+        self.known.arrived = None;
     }
 
     /// The same, and the file has everything that is in the working copy.

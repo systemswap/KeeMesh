@@ -14,10 +14,10 @@ use keemesh_sync::{
     decide::{AfterLoad, AfterOpen, Agreed, after_load, after_open, because_of},
     fingerprint::{Fingerprint, Known},
     status::{Problem, Question, Status},
-    target::Moment,
+    target::{Capabilities, Moment},
 };
 
-use crate::{NOTHING_TOLD, NOW, all_permissions, at, check, sum};
+use crate::{NOTHING_TOLD, NOW, all_capabilities, all_permissions, at, check, sum};
 
 /// Contents are numbers. The loaded file is always number 1.
 #[derive(Debug)]
@@ -215,7 +215,14 @@ fn all_errors() -> Vec<(Error, Reason)> {
 struct Failed {
     error: Error,
     reason: Reason,
+    capabilities: Capabilities,
     agreed: Agreed,
+}
+
+impl Failed {
+    fn may_be_replaced(&self) -> bool {
+        self.agreed.replace_unreadable && self.capabilities.is_writable
+    }
 }
 
 /// Only a file that nobody can read is ever replaced, and only if the user has
@@ -224,23 +231,26 @@ struct Failed {
 fn after_every_failure_to_open() {
     let mut cases = Vec::new();
     for (error, reason) in all_errors() {
-        cases.extend(all_permissions().into_iter().map(|agreed| Failed {
-            error: error.clone(),
-            reason,
-            agreed,
-        }));
+        for capabilities in all_capabilities() {
+            cases.extend(all_permissions().into_iter().map(|agreed| Failed {
+                error: error.clone(),
+                reason,
+                capabilities,
+                agreed,
+            }));
+        }
     }
     check(
         &cases,
         &[
             (
                 "it is damaged, and the user wants a new one",
-                |it| it.reason == Reason::Damaged && it.agreed.replace_unreadable,
+                |it| it.reason == Reason::Damaged && it.may_be_replaced(),
                 true,
             ),
             (
-                "it is damaged, and the user has not agreed",
-                |it| it.reason == Reason::Damaged && !it.agreed.replace_unreadable,
+                "it is damaged, and the user has not agreed or nobody can write there",
+                |it| it.reason == Reason::Damaged && !it.may_be_replaced(),
                 false,
             ),
             (
@@ -249,7 +259,7 @@ fn after_every_failure_to_open() {
                 false,
             ),
         ],
-        |case| match after_open(Err(&case.error), case.agreed, at(NOW)) {
+        |case| match after_open(Err(&case.error), case.capabilities, case.agreed, at(NOW)) {
             AfterOpen::SetAside => true,
             AfterOpen::Stop(status) => {
                 assert_eq!(status, because_of(&case.error));
@@ -319,6 +329,13 @@ fn a_file_from_the_future_waits_for_the_user() {
                 })),
             ),
         ],
-        |case| after_open(Ok(case.latest), case.agreed, at(NOW)),
+        |case| {
+            let results = all_capabilities().into_iter().map(|capabilities| {
+                after_open(Ok(case.latest), capabilities, case.agreed, at(NOW))
+            });
+            let results: Vec<_> = results.collect();
+            assert!(results.iter().all(|result| *result == results[0]));
+            results[0].clone()
+        },
     );
 }

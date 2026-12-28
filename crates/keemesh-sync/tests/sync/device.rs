@@ -84,6 +84,8 @@ pub(crate) struct Device {
     pub(crate) has_looked: Cell<bool>,
     /// Whether its medium has no room for a new working copy.
     pub(crate) is_full: Cell<bool>,
+    /// Whether it may only read at its targets at present.
+    pub(crate) is_read_only: Cell<bool>,
     files: Cell<u64>,
 }
 
@@ -140,6 +142,7 @@ impl Device {
             is_forgetful: Cell::new(false),
             has_looked: Cell::new(false),
             is_full: Cell::new(false),
+            is_read_only: Cell::new(false),
             files: Cell::new(files),
         }
     }

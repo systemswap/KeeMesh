@@ -141,6 +141,41 @@ fn an_old_file_is_converted_only_with_consent() {
     assert!(scene.has_target(0, "from device 0"));
 }
 
+/// Somebody puts an older file at a target that must not be written. The working
+/// copy had arrived there before, and that does not count any more: the target
+/// lacks something as long as the older file is there.
+#[test]
+fn an_older_file_that_must_not_be_replaced_is_never_in_sync() {
+    let agreed_later = [
+        (false, Status::ReadOnly),
+        (true, Status::Confirm(Question::Conversion)),
+    ];
+    for (is_conversion, expected) in agreed_later {
+        let mut scene = Scene::in_sync(SHARE);
+        let older = scene.disk(0);
+        scene.enter(0, "from device 0");
+        assert_eq!(scene.sync(0), [Status::Synced]);
+        scene.wait(3600);
+        assert_eq!(scene.sync(0), [Status::Synced]);
+
+        overwritten(older.clone())(&mut scene.stage.world());
+        let device = &mut scene.devices[0];
+        if is_conversion {
+            let mut old_files = device.old_files.borrow_mut();
+            old_files.insert(Checksum::of(&older));
+        } else {
+            device.links[0].is_writable = false;
+        }
+        for _ in 0..3 {
+            scene.wait(3600);
+            assert_eq!(scene.sync(0)[..], *std::slice::from_ref(&expected));
+            assert_eq!(scene.sync_locked(0), [Some(expected.clone())]);
+            assert_ne!(scene.arrived(0), Some(Checksum::of(&scene.disk(0))));
+        }
+        assert_eq!(*scene.file(0).unwrap().content, older);
+    }
+}
+
 /// The second login after a refused one could lock the device out (NET-24).
 #[test]
 fn nobody_knocks_again_after_a_refused_login() {

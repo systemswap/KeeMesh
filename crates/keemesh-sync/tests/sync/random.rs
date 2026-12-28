@@ -184,6 +184,7 @@ impl Play {
             device.edits.set(0);
             device.naps.set(0);
             device.is_full.set(false);
+            device.is_read_only.set(false);
             device.ends_in.set(None);
             if device.has_ended.get() {
                 device.restart();
@@ -285,6 +286,10 @@ fn live(device: &Device, is_strict: bool, is_crowded: bool) {
         let naps = if is_crowded { 60 } else { 30 };
         device.naps.set(rng.one_of(&[0, 0, 0, naps]));
         device.is_full.set(rng.below(12) == 0);
+        // A missing permission stays for a while.
+        if rng.below(4) == 0 {
+            device.is_read_only.set(rng.below(4) == 0);
+        }
         let agreed = Agreed {
             create_again: rng.below(2) == 0,
             replace_unreadable: rng.below(2) == 0,
