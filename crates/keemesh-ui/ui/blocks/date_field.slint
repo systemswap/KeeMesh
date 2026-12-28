@@ -1,5 +1,5 @@
 // Text field for a date with a calendar beside it (UI-50b). The user types or chooses; the
-// caret is in the field all the time.
+// caret is in the field all the time. A field that is not enabled stays visible, in grey.
 
 import { DateOwner, DatePicker, DayMove } from "../state/date_picker.slint";
 import { IconName } from "../theme/icons.slint";
@@ -97,6 +97,8 @@ export component DateField inherits FocusScope {
     field := TextField {
         width: root.width;
         name: root.name;
+        enabled: root.enabled;
+        placeholder: root.enabled ? "" : @tr("No date");
         problem: root.problem;
         trailing-space: 20px;
         edited(text) => { root.edited(text); }
@@ -104,6 +106,7 @@ export component DateField inherits FocusScope {
     }
     // The first click opens the calendar, the next ones move the caret.
     if !root.is-open: TouchArea {
+        enabled: root.enabled;
         mouse-cursor: MouseCursor.text;
         clicked => { root.open(); }
     }
@@ -111,6 +114,7 @@ export component DateField inherits FocusScope {
         x: parent.width - self.width - 3px;
         visible-size: 24px;
         name: @tr("Calendar");
+        enabled: root.enabled;
         icon: IconName.calendar;
         checkable: true;
         checked: root.is-open;

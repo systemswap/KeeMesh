@@ -1,6 +1,9 @@
 //! New groups and their properties (UI-15).
 
-use keemesh_core::{edit, model::Uuid};
+use keemesh_core::{
+    edit,
+    model::{Time, Uuid},
+};
 use slint::ComponentHandle;
 
 use super::{
@@ -80,7 +83,8 @@ impl Desk {
         let (form, local) = (self.date_form(), self.local_time.as_ref());
         let database = self.tab(id).and_then(|tab| tab.session.database());
         let group = database.and_then(|database| database.group(group));
-        match group.map(|group| GroupForm::of_existing(group, form, local)) {
+        let now = Time::now();
+        match group.map(|group| GroupForm::of_existing(group, form, local, now)) {
             Some(Ok(form)) => self.open_group_dialog(id, form),
             Some(Err(error)) => self.report_problem(Some(id), error.code()),
             None => {}
@@ -121,7 +125,7 @@ impl Desk {
     fn set_group_expires(&mut self, expires: bool) {
         let (form, local) = (self.date_form(), self.local_time.as_ref());
         // A year from today, for a group that had no date.
-        let now = keemesh_core::model::Time::now();
+        let now = Time::now();
         let suggestion = date::day_in_months(now, 12, local);
         let suggestion = suggestion.map(|time| date::expiry_text(time, form, local));
         let mut is_empty = false;

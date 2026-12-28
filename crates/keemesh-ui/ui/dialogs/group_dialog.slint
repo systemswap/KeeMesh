@@ -63,7 +63,8 @@ export component GroupDialog inherits Card {
                 checked: GroupForm.expires;
                 toggled(on) => { GroupForm.set-expires(on); }
             }
-            if GroupForm.expires: DateField {
+            DateField {
+                enabled: GroupForm.expires;
                 name: @tr("Expiry date");
                 owner: DateOwner.group;
                 problem: GroupForm.expiry-problem != "";

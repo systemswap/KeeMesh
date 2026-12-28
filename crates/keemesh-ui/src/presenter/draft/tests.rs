@@ -2,6 +2,8 @@ use keemesh_core::{edit, model::Time, secret::SecretBytes};
 
 use super::*;
 
+const NOW: Time = Time::from_seconds(100_000);
+
 struct Utc;
 
 impl LocalTime for Utc {
@@ -37,7 +39,7 @@ fn database() -> (Database, Uuid) {
 
 fn draft(database: &Database, entry: Uuid) -> Draft {
     let version = &database.entry(entry).unwrap().current;
-    Draft::of_existing(database, version, DateForm::International, &Utc).unwrap()
+    Draft::of_existing(database, version, DateForm::International, &Utc, NOW).unwrap()
 }
 
 #[test]
@@ -149,6 +151,38 @@ fn the_exact_time_of_the_expiry_stays_until_the_date_is_changed() {
     let version = draft.finish(&Utc).unwrap();
     assert_eq!(version.times.as_ref().unwrap().expires.get(), Some(false));
     assert_eq!(expiry(&version), exact);
+}
+
+#[test]
+fn a_date_that_is_over_is_not_offered_to_an_entry_without_expiry() {
+    let (mut database, entry) = database();
+    let version = &mut database.entry_mut(entry).unwrap().current;
+    version.times.as_mut().unwrap().expires = Value::Known(false);
+    let before = version.clone();
+    let mut draft = draft(&database, entry);
+    assert_eq!((draft.expires(), draft.expiry_text()), (false, ""));
+    // The file keeps it.
+    assert!(!draft.is_changed());
+    assert_eq!(draft.finish(&Utc).unwrap(), before);
+    // It does not come back behind an empty field either.
+    draft.set_expires(true);
+    let expected = Obstacle {
+        place: Place::Expiry,
+        code: problem::DATE,
+    };
+    assert_eq!(draft.obstacles(&Utc), [expected]);
+    draft.set_expiry_text("2030-02-01");
+    let times = draft.finish(&Utc).unwrap().times.unwrap();
+    assert_eq!(times.expiry.get(), date::parse("2030-02-01", &Utc));
+    // One that is still to come is offered again.
+    let version = &mut database.entry_mut(entry).unwrap().current;
+    let times = version.times.as_mut().unwrap();
+    times.expiry = Value::Known(date::parse("2030-02-01", &Utc).unwrap());
+    let draft = self::draft(&database, entry);
+    assert_eq!(
+        (draft.expires(), draft.expiry_text()),
+        (false, "2030-02-01")
+    );
 }
 
 #[test]
@@ -342,7 +376,7 @@ fn a_one_time_code_is_added_changed_and_removed() {
     assert!(!stored.is_empty() && totp::agree(&stored));
 
     // Another program has more fields for it. None of them is an own field.
-    let mut draft = Draft::of_existing(&database, &version, DateForm::German, &Utc).unwrap();
+    let mut draft = Draft::of_existing(&database, &version, DateForm::German, &Utc, NOW).unwrap();
     assert_eq!(draft.own_fields().len(), 2);
     assert!(!draft.is_changed());
     draft
@@ -355,7 +389,7 @@ fn a_one_time_code_is_added_changed_and_removed() {
         (60, totp::CodeForm::Digits(8))
     );
 
-    let mut draft = Draft::of_existing(&database, &version, DateForm::German, &Utc).unwrap();
+    let mut draft = Draft::of_existing(&database, &version, DateForm::German, &Utc, NOW).unwrap();
     draft.code.set_text("");
     assert!(draft.is_changed());
     let version = draft.finish(&Utc).unwrap();

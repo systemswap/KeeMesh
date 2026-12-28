@@ -298,6 +298,54 @@ fn an_expiry_that_nobody_touches_stays_exact_to_the_second() {
 }
 
 #[test]
+fn without_expiry_the_date_is_visible_but_not_usable() {
+    let bench = Bench::new();
+    bench.create_database("Example");
+    bench.add_entry("Mail");
+    let is_usable = || {
+        let is_usable = field(&bench).accessible_enabled().unwrap();
+        assert_eq!(bench.is_enabled("Calendar"), is_usable);
+        is_usable
+    };
+    let expires = |expires| {
+        let editor = bench.window.global::<EntryEditor>();
+        editor.invoke_set_expires(expires);
+        bench.settle();
+    };
+    bench.run(Command::EditEntry);
+    assert!(!is_usable() && !bench.is_enabled("In a year"));
+    // The file has a date for every entry, here the one of its creation.
+    assert_eq!(bench.text_in(FIELD), "");
+    bench.click_at(&field(&bench), 1);
+    bench.type_text("2030-01-01");
+    bench.enter(FIELD, "2030-01-01");
+    assert!(!is_open(&bench));
+    assert_eq!(bench.text_in(FIELD), "");
+
+    // A year from today, and not a day that is over.
+    expires(true);
+    assert!(is_usable() && bench.is_enabled("In a year"));
+    let suggested = bench.text_in(FIELD);
+    let today = date::expiry_text(Time::now(), DateForm::International, &TwoHoursAhead);
+    assert!(suggested > today, "{suggested} after {today}");
+    // Switched off, the date stays to be seen, and it comes back.
+    bench.enter(FIELD, "2031-05-06");
+    open(&bench);
+    expires(false);
+    assert!(!is_open(&bench) && !is_usable());
+    assert_eq!(bench.text_in(FIELD), "2031-05-06");
+    expires(true);
+    assert_eq!(bench.text_in(FIELD), "2031-05-06");
+    bench.press("Save");
+
+    bench.run(Command::NewGroup);
+    assert!(!is_usable());
+    bench.window.global::<GroupForm>().invoke_set_expires(true);
+    bench.settle();
+    assert!(is_usable() && !bench.text_in(FIELD).is_empty());
+}
+
+#[test]
 fn a_group_has_the_same_calendar() {
     let bench = Bench::new();
     bench.create_database("Example");

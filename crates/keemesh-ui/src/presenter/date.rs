@@ -50,6 +50,15 @@ pub(crate) fn expiry_text(time: Time, form: DateForm, local: &dyn LocalTime) -> 
     }
 }
 
+/// The date in the file that the field for the expiry starts with.
+///
+/// Every object has one, also if it does not expire: mostly the time at which
+/// it was made. Such a date that is over says nothing, and with it the object
+/// would have expired as soon as somebody switches the expiry on.
+pub(crate) fn expiry_to_show(stored: Option<Time>, expires: bool, now: Time) -> Option<Time> {
+    stored.filter(|time| expires || time.seconds() > now.seconds())
+}
+
 /// Reads a date with an optional time. Both forms are understood in every
 /// language. `None` if it is not a date, or one outside the years 1 to 9999 in
 /// UTC: other programs cannot read a file with such a time.
@@ -258,6 +267,23 @@ mod tests {
         );
         assert_eq!(with("28.12.2026 99:99", DateForm::German), "29.02.2028");
         assert_eq!(with("", DateForm::German), "29.02.2028");
+    }
+
+    #[test]
+    fn a_date_that_is_over_counts_only_with_the_expiry() {
+        let now = Time::from_seconds(1_000);
+        for (seconds, expires, is_shown) in [
+            (999, false, false),
+            (1_000, false, false),
+            (1_001, false, true),
+            (999, true, true),
+            (1_001, true, true),
+        ] {
+            let stored = Some(Time::from_seconds(seconds));
+            let expected = stored.filter(|_| is_shown);
+            assert_eq!(expiry_to_show(stored, expires, now), expected);
+        }
+        assert_eq!(expiry_to_show(None, true, now), None);
     }
 
     #[test]

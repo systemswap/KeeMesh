@@ -32,6 +32,8 @@ pub(crate) struct GroupForm {
     pub(crate) icon: IconChoice,
     pub(crate) expiry_text: String,
     base_expiry_text: String,
+    /// The time behind the text from the beginning.
+    base_expiry: Option<Time>,
 }
 
 /// Why the form cannot be saved. The codes are for the name and the expiry.
@@ -49,23 +51,29 @@ impl GroupForm {
             icon: 48,
             ..GroupProperties::default()
         };
-        Self::start(Target::New { parent }, properties, String::new())
+        Self::start(Target::New { parent }, properties, None, String::new())
     }
 
     pub(crate) fn of_existing(
         group: &Group,
         form: DateForm,
         local: &dyn LocalTime,
+        now: Time,
     ) -> Result<Self> {
         let properties = GroupProperties::of(group)?;
-        let text = properties
-            .expiry
-            .map(|time| date::expiry_text(time, form, local));
+        let expiry = date::expiry_to_show(properties.expiry, properties.expires, now);
+        let text = expiry.map(|time| date::expiry_text(time, form, local));
         let target = Target::Existing { group: group.uuid };
-        Ok(Self::start(target, properties, text.unwrap_or_default()))
+        let text = text.unwrap_or_default();
+        Ok(Self::start(target, properties, expiry, text))
     }
 
-    fn start(target: Target, properties: GroupProperties, expiry_text: String) -> Self {
+    fn start(
+        target: Target,
+        properties: GroupProperties,
+        expiry: Option<Time>,
+        expiry_text: String,
+    ) -> Self {
         Self {
             target,
             icon: IconChoice::new(IconRef {
@@ -75,6 +83,7 @@ impl GroupForm {
             base: properties.clone(),
             properties,
             base_expiry_text: expiry_text.clone(),
+            base_expiry: expiry,
             expiry_text,
         }
     }
@@ -110,7 +119,7 @@ impl GroupForm {
     /// The exact time stays as long as the text for it is untouched.
     fn expiry(&self, local: &dyn LocalTime) -> Option<Time> {
         if self.expiry_text == self.base_expiry_text {
-            self.base.expiry
+            self.base_expiry
         } else {
             date::parse(&self.expiry_text, local)
         }
@@ -155,6 +164,8 @@ mod tests {
 
     use super::*;
 
+    const NOW: Time = Time::from_seconds(100_000);
+
     struct Utc;
 
     impl LocalTime for Utc {
@@ -185,7 +196,7 @@ mod tests {
                 times.expiry = Value::Known(Time::from_seconds(seconds));
             }
             times.expires = Value::Known(true);
-            let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc).unwrap();
+            let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc, NOW).unwrap();
             form.set_name("Other").unwrap();
             assert_eq!(form.obstacles(&Utc), Obstacles::default());
             let expected = GroupProperties {
@@ -202,7 +213,7 @@ mod tests {
         let times = group.times.get_or_insert_default();
         times.expiry = Value::Known(Time::from_seconds(12_345));
         times.expires = Value::Known(true);
-        let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc).unwrap();
+        let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc, NOW).unwrap();
         assert!(!form.is_changed());
         assert_eq!(form.finish(&Utc), GroupProperties::of(&group).unwrap());
         form.expiry_text = "1.2.2030".to_owned();
@@ -210,5 +221,23 @@ mod tests {
         assert_eq!(form.finish(&Utc).expiry, date::parse("2030-02-01", &Utc));
         form.expiry_text = "never".to_owned();
         assert_eq!(form.obstacles(&Utc).expiry, Some(problem::DATE));
+    }
+
+    #[test]
+    fn a_date_that_is_over_is_not_offered_to_a_group_without_expiry() {
+        let mut group = Group::new("Example").unwrap();
+        let times = group.times.get_or_insert_default();
+        times.expiry = Value::Known(Time::from_seconds(12_345));
+        times.expires = Value::Known(false);
+        let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc, NOW).unwrap();
+        assert_eq!(form.expiry_text, "");
+        // The file keeps it.
+        assert_eq!(form.finish(&Utc), GroupProperties::of(&group).unwrap());
+        // It does not come back behind an empty field either.
+        form.properties.expires = true;
+        assert_eq!(form.obstacles(&Utc).expiry, Some(problem::DATE));
+        form.expiry_text = "1.2.2030".to_owned();
+        assert_eq!(form.obstacles(&Utc), Obstacles::default());
+        assert_eq!(form.finish(&Utc).expiry, date::parse("2030-02-01", &Utc));
     }
 }

@@ -5,7 +5,7 @@
 
 use keemesh_core::{
     edit,
-    model::{EntryVersion, Uuid, field_name},
+    model::{EntryVersion, Time, Uuid, field_name},
     secret::{SecretBytes, SecretText},
 };
 use slint::ComponentHandle;
@@ -106,7 +106,7 @@ impl Desk {
         else {
             return;
         };
-        let draft = Draft::of_existing(database, &object.current, form, local);
+        let draft = Draft::of_existing(database, &object.current, form, local, Time::now());
         let history = HistoryView::of(database, entry);
         self.open_editor(id, draft, history);
     }

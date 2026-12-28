@@ -17,6 +17,7 @@ export component TextField inherits Rectangle {
     in property <IconName> icon;
     // The content is not usable as it is.
     in property <bool> problem;
+    in property <bool> enabled: true;
     // Dots instead of characters.
     in property <bool> secret;
     // Characters that are easy to tell apart (SEC-32).
@@ -69,23 +70,28 @@ export component TextField inherits Rectangle {
     forward-focus: input;
     accessible-role: AccessibleRole.text-input;
     accessible-label: root.name;
+    accessible-enabled: root.enabled;
     accessible-placeholder-text: root.placeholder;
     // A screen reader hears the length of a hidden text, never the text.
     accessible-value: root.secret ? "" : root.text;
     accessible-description: root.secret ? @tr("{n} character" | "{n} characters" % root.text.character-count) : "";
     accessible-action-set-value(value) => {
-        root.text = value;
-        root.edited(value);
+        if (root.enabled) {
+            root.text = value;
+            root.edited(value);
+        }
     }
 
     FieldFrame {
         focused: input.has-focus;
         hovered: touch.has-hover;
         problem: root.problem;
+        opacity: root.enabled ? 1 : 0.45;
     }
 
     touch := TouchArea {
         height: max(root.height, Metrics.tap-target);
+        enabled: root.enabled;
         mouse-cursor: MouseCursor.text;
         clicked => { input.focus(); }
     }
@@ -94,6 +100,7 @@ export component TextField inherits Rectangle {
         padding-left: root.has-icon ? 9px : 11px;
         padding-right: 11px + root.trailing-space;
         spacing: 8px;
+        opacity: root.enabled ? 1 : 0.45;
 
         if root.has-icon: VerticalLayout {
             alignment: center;
@@ -114,6 +121,7 @@ export component TextField inherits Rectangle {
             input := TextInput {
                 property <length> scroll;
 
+                enabled: root.enabled;
                 x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll));
                 width: max(parent.width - self.text-cursor-width, self.preferred-width);
                 height: 100%;

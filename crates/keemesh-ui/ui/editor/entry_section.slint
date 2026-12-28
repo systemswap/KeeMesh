@@ -57,11 +57,13 @@ component UsualPeriods inherits HorizontalLayout {
     Button {
         kind: quiet;
         text: @tr("In 3 months");
+        enabled: EntryEditor.expires;
         clicked => { EntryEditor.expire-in(3); }
     }
     Button {
         kind: quiet;
         text: @tr("In a year");
+        enabled: EntryEditor.expires;
         clicked => { EntryEditor.expire-in(12); }
     }
 }
@@ -142,7 +144,8 @@ export component EntrySection inherits VerticalLayout {
                 checked: EntryEditor.expires;
                 toggled(on) => { EntryEditor.set-expires(on); }
             }
-            if EntryEditor.expires: DateField {
+            DateField {
+                enabled: EntryEditor.expires;
                 name: @tr("Expiry date");
                 owner: DateOwner.entry;
                 problem: EntryEditor.expiry-problem != "";
@@ -150,10 +153,10 @@ export component EntrySection inherits VerticalLayout {
                 edited(text) => { EntryEditor.edited(EditorField.expiry, text); }
                 accepted => { EntryEditor.save(); }
             }
-            if EntryEditor.expires && !root.narrow: UsualPeriods { }
+            if !root.narrow: UsualPeriods { }
             Rectangle { }
         }
-        if EntryEditor.expires && root.narrow: UsualPeriods { }
+        if root.narrow: UsualPeriods { }
         if EntryEditor.expiry-problem != "": Problem { code: EntryEditor.expiry-problem; }
     }
     FormField {

@@ -18,6 +18,10 @@ msgstr "Heute"
 msgid "Calendar"
 msgstr "Kalender"
 
+#: ui/blocks/date_field.slint
+msgid "No date"
+msgstr "Kein Datum"
+
 #: ui/blocks/calendar.slint
 msgid "Previous month"
 msgstr "Voriger Monat"

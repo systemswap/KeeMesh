@@ -67,6 +67,14 @@ struct ExpiryDraft {
 }
 
 impl ExpiryDraft {
+    fn new(base: Option<Time>, text: String) -> Self {
+        Self {
+            base_text: text.clone(),
+            text,
+            base,
+        }
+    }
+
     fn is_changed(&self) -> bool {
         self.text != self.base_text
     }
@@ -95,30 +103,36 @@ impl Draft {
     /// The editor for a new entry.
     pub(crate) fn of_new(database: &Database, group: Uuid) -> Result<Self> {
         let version = edit::new_entry(database)?;
-        Self::start(database, Target::New { group }, version, String::new())
+        let expiry = ExpiryDraft::new(None, String::new());
+        Self::start(database, Target::New { group }, version, expiry)
     }
 
-    /// The editor for an entry. `expiry_text` is its expiry date in the form
-    /// of the language.
+    /// The editor for an entry. Its expiry date is shown in the form of the
+    /// language.
     pub(crate) fn of_existing(
         database: &Database,
         version: &EntryVersion,
         form: DateForm,
         local: &dyn LocalTime,
+        now: Time,
     ) -> Result<Self> {
-        let expiry = version.times.as_ref().and_then(|times| times.expiry.get());
+        let expiry = version.times.as_ref().and_then(|times| {
+            let expires = times.expires();
+            date::expiry_to_show(times.expiry.get(), expires, now)
+        });
         let text = expiry.map(|time| date::expiry_text(time, form, local));
         let target = Target::Existing {
             entry: version.uuid,
         };
-        Self::start(database, target, version.copy()?, text.unwrap_or_default())
+        let expiry = ExpiryDraft::new(expiry, text.unwrap_or_default());
+        Self::start(database, target, version.copy()?, expiry)
     }
 
     fn start(
         database: &Database,
         target: Target,
         version: EntryVersion,
-        expiry: String,
+        expiry: ExpiryDraft,
     ) -> Result<Self> {
         let code = CodeDraft::of(&version)?;
         let times = version.times.as_ref();
@@ -126,11 +140,7 @@ impl Draft {
             target,
             base: version.copy()?,
             expires: times.is_some_and(keemesh_core::model::Times::expires),
-            expiry: ExpiryDraft {
-                text: expiry.clone(),
-                base_text: expiry,
-                base: times.and_then(|times| times.expiry.get()),
-            },
+            expiry,
             code,
             icon: IconChoice::new(IconRef::of_version(&version)),
             own: Vec::new(),
