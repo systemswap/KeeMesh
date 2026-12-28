@@ -5,6 +5,7 @@
 //! stands in it.
 
 mod document;
+mod moved;
 mod store;
 mod target_document;
 mod targets;
@@ -20,6 +21,7 @@ use std::{
 
 use keemesh_core::{generator, model::Uuid};
 
+pub(crate) use moved::FormerFile;
 pub use store::{ConfigJob, ConfigNotice, ConfigStore, databases_in_data_folder};
 pub use targets::{PENDING_AT_MOST, Target, is_overdue};
 
@@ -156,6 +158,8 @@ pub(crate) struct Notes {
     targets: Vec<Target>,
     /// See [`Config::pending_since`].
     pending_since: Option<SystemTime>,
+    /// See [`Config::formers`].
+    former: Vec<FormerFile>,
 }
 
 impl Config {
@@ -200,36 +204,6 @@ impl Config {
     pub fn remove(&mut self, path: &Path) {
         self.databases.retain(|database| database.path != path);
         self.notes.remove(path);
-    }
-
-    /// The file of a database lies at another place now, see
-    /// [`crate::Session::relocated`]. Its place in the list and everything that
-    /// was remembered of it stay, above all its sync targets. If its name is the
-    /// one of the file, it follows the file.
-    ///
-    /// An entry for the new place is one for a file that was missing there, and
-    /// it goes. Rescued states of that file are not forgotten.
-    pub fn relocate(&mut self, from: &Path, to: &Path) {
-        if from == to {
-            return;
-        }
-        if self.find(from).is_some() {
-            self.databases.retain(|database| database.path != to);
-        }
-        if let Some(database) = self.find(from) {
-            to.clone_into(&mut database.path);
-            let name_of = |file: &Path| {
-                let name = file.file_stem().unwrap_or_default();
-                name.to_string_lossy().into_owned()
-            };
-            if database.name == name_of(from) {
-                database.name = name_of(to);
-            }
-        }
-        let gone = self.notes.remove(to).unwrap_or_default();
-        let mut notes = self.notes.remove(from).unwrap_or_default();
-        notes.rescued.extend(gone.rescued);
-        self.notes.insert(to.to_owned(), notes);
     }
 
     /// The groups that the user has expanded in the tree on this device

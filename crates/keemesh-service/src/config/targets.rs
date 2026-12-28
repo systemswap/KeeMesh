@@ -135,12 +135,18 @@ impl Config {
     /// Adds a target. Its file need not exist yet (SYNC-32). Nothing is done with
     /// it before the next sync.
     ///
+    /// If it is a former file of the database, it is one no longer: the user has
+    /// decided what it is used for.
+    ///
     /// # Errors
     ///
     /// [`keemesh_core::Error::NoRandomNumbers`].
     pub fn add_target(&mut self, database: &Path, place: TargetPlace) -> Result<TargetId> {
         let id = TargetId(Uuid::new_random()?);
-        self.notes_of(database).targets.push(Target::new(id, place));
+        let TargetPlace::LocalPath(path) = &place;
+        let notes = self.notes_of(database);
+        notes.forget_former_at(path);
+        notes.targets.push(Target::new(id, place));
         Ok(id)
     }
 

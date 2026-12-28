@@ -40,7 +40,7 @@ impl Session {
     /// meantime is saved there.
     ///
     /// The former file is as it was. It has to stay until the configuration with
-    /// the new place is written, see [`Config::relocate`]: until then the next
+    /// the new place is written, see [`Config::relocated`]: until then the next
     /// start of the program opens it. If that fails, [`Session::back_to`] is the
     /// way back.
     ///
@@ -68,7 +68,8 @@ impl Session {
     }
 
     /// Goes back to the former file, because the configuration with the new place
-    /// could not be written. The database can be open or locked.
+    /// could not be written, see [`Config::back_to`]. The database can be open or
+    /// locked.
     ///
     /// Returns `false` and changes nothing if the database was saved at the new
     /// place already. The former file is an older state then.

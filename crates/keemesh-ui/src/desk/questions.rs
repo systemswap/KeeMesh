@@ -169,14 +169,14 @@ impl Desk {
                 Subject::Tab(id),
             ) => self.answered_about_central(id, question, answer),
             (
-                question @ (Question::OtherName
-                | Question::FormerFile
+                question @ (Question::FormerFile
                 | Question::SharedFormerFile
                 | Question::FormerFileAsCentral
                 | Question::FormerFileOnlyAsCentral
                 | Question::FormerFileForGood),
                 Subject::Tab(id),
-            ) => self.answered_about_place(id, question, answer),
+            ) => self.answered_about_former(id, question, answer),
+            (Question::OtherName, Subject::Tab(id)) => self.answered_about_name(id, answer),
             (_, _) if answer != Answer::Yes => {}
             (Question::RemoveIcons, _) => self.remove_icons(),
             (Question::RemoveUnusedIcons, Subject::Tab(id)) => self.remove_unused_icons(id),

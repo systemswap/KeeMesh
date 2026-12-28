@@ -34,7 +34,7 @@ use crate::{
 #[derive(Debug, Default)]
 pub(super) struct Choice {
     /// The place that is being looked at.
-    checking: Option<(PathBuf, Expected)>,
+    pub(super) checking: Option<(PathBuf, Expected)>,
     /// The code of the error why the last one cannot be used.
     problem: &'static str,
 }

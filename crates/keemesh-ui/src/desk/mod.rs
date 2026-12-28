@@ -23,6 +23,7 @@ mod editor_input;
 mod entered;
 mod events;
 mod files;
+mod former;
 mod forms;
 mod generator;
 mod groups;
@@ -74,11 +75,11 @@ use self::{
     dialogs::OpenDialog,
     events::Announced,
     files::PathRequest,
+    former::AboutFormer,
     icon_list::IconList,
     icon_removal::IconRemoval,
     lists::Lists,
     questions::Pending,
-    relocate::Asked,
     removal::Doomed,
     secrets::Secrets,
     shell::Shown,
@@ -156,7 +157,7 @@ pub(crate) struct Desk {
     /// The file that the open question is about.
     doomed: Option<Doomed>,
     /// The former file of a database, for the question about it.
-    former: Option<Asked>,
+    former: AboutFormer,
     /// The icons that the open question is about.
     icon_removal: Option<IconRemoval>,
     preferences_section: PreferencesSection,
@@ -190,6 +191,7 @@ impl Handle {
         let result = act(&mut desk);
         desk.take_held_results();
         desk.give_up_former();
+        desk.go_on_with_formers();
         desk.show();
         desk.let_the_system_go_on();
         result
@@ -257,7 +259,7 @@ impl Desk {
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
-            former: None,
+            former: AboutFormer::default(),
             icon_removal: None,
             preferences_section: PreferencesSection::General,
             icon_list: IconList::default(),

@@ -1,16 +1,16 @@
-//! Moving the file of an open database to another place, and the question what is
-//! to become of the former file.
+//! Moving the file of an open database to another place.
 //!
 //! The service copies the file and proves the copy. The order of everything else
 //! is kept here: nothing is saved or synced until the configuration with the new
-//! place is on the disk, and only then somebody is asked about the former file.
+//! place is on the disk, and only then somebody is asked about the former file,
+//! see [`super::former`].
 
-use std::path::{Path, PathBuf};
-
-use keemesh_service::{
-    Error, Former, Occasion, Relocated, RemovableFile, Removal, Removed, WithoutTrash,
-    config::Registered, free_name, sync::Expected,
+use std::{
+    collections::VecDeque,
+    path::{Path, PathBuf},
 };
+
+use keemesh_service::{Error, Former, Occasion, Relocated, config::Registered, free_name};
 
 use super::{
     Desk,
@@ -39,6 +39,9 @@ pub(super) struct Relocation {
     pub(super) problem: String,
     /// A free name, because there is a file with the one that was chosen.
     other_name: Option<PathBuf>,
+    /// The former files about which the user is still to be asked, one after the
+    /// other. Each of them comes once while the database is open.
+    pub(super) formers: VecDeque<Former>,
 }
 
 impl Relocation {
@@ -50,22 +53,12 @@ impl Relocation {
         }
         self.problem.clear();
         self.other_name = None;
+        // They are noted in the configuration, for the next time it is opened.
+        self.formers.clear();
     }
 }
 
-/// The former file of a database that has moved, until the user has decided
-/// about it.
-pub(super) struct Asked {
-    former: Former,
-    file: Option<Doomed>,
-}
-
-enum Doomed {
-    ToTrash(RemovableFile),
-    ForGood(WithoutTrash),
-}
-
-fn shown(path: &Path) -> String {
+pub(super) fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
@@ -81,10 +74,9 @@ impl Desk {
         if tab.relocation.moving.is_some() || tab.session.path() == to {
             return;
         }
-        tab.relocation = Relocation {
-            moving: Some(Moving::Waiting(to)),
-            ..Relocation::default()
-        };
+        tab.relocation.moving = Some(Moving::Waiting(to));
+        tab.relocation.problem.clear();
+        tab.relocation.other_name = None;
         // What it has not sent yet goes from the new place.
         tab.session.cancel_sync();
         self.save(id);
@@ -190,7 +182,8 @@ impl Desk {
                 return;
             }
         };
-        self.move_in_config(id, former.path(), former.new_path());
+        self.config.relocated(&former);
+        self.follow_name(id, former.new_path());
         let job = self.store.save_job(&self.config);
         self.config_jobs += 1;
         self.jobs.run(
@@ -203,9 +196,9 @@ impl Desk {
         );
     }
 
-    fn move_in_config(&mut self, id: TabId, from: &Path, to: &Path) {
-        self.config.relocate(from, to);
-        let is_it = |known: &&Registered| known.path == to;
+    /// The name in the list can have followed the file.
+    fn follow_name(&mut self, id: TabId, path: &Path) {
+        let is_it = |known: &&Registered| known.path == path;
         let name = self.config.databases.iter().find(is_it);
         if let Some(name) = name.map(|known| known.name.clone())
             && let Some(tab) = self.tab_mut(id)
@@ -219,18 +212,18 @@ impl Desk {
     /// that is used.
     fn new_place_noted(&mut self, id: TabId, former: Former, is_written: bool) {
         if !is_written {
-            let (from, to) = (former.path().to_owned(), former.new_path().to_owned());
             // Without a tab, no session has the new file.
             let is_back = self
                 .tab_mut(id)
                 .is_none_or(|tab| tab.session.back_to(&former));
             if is_back {
-                self.move_in_config(id, &to, &from);
+                self.config.back_to(&former);
+                self.follow_name(id, former.path());
                 self.save_config();
                 let notice = Notice {
                     topic: Topic::NotMoved,
-                    first: shown(&from).as_str().into(),
-                    second: shown(&to).as_str().into(),
+                    first: shown(former.path()).as_str().into(),
+                    second: shown(former.new_path()).as_str().into(),
                     ..Notice::default()
                 };
                 self.notify(None, notice);
@@ -238,7 +231,7 @@ impl Desk {
             self.relocation_ended(id);
             return;
         }
-        self.look_at_former(id, former);
+        self.remember_formers(id);
         self.relocation_ended(id);
     }
 
@@ -258,167 +251,12 @@ impl Desk {
         self.start_due_sync(id);
     }
 
-    /// Looks at the former file before the user is asked about it.
-    fn look_at_former(&mut self, id: TabId, former: Former) {
-        let job = former.removal_job();
-        self.jobs.run(
-            move || job.run(),
-            move |desk, result| match result {
-                Some(Ok(Removal::File(file))) => desk.ask_about_former(id, former, Some(file)),
-                Some(Err(Error::Changed)) => desk.former_was_changed(&former),
-                // Nothing is left to decide about.
-                Some(Err(Error::Read(std::io::ErrorKind::NotFound))) => {}
-                // A link, or a file that is protected: it is not to be deleted.
-                _ => desk.ask_about_former(id, former, None),
-            },
-        );
-    }
-
-    fn ask_about_former(&mut self, id: TabId, former: Former, file: Option<RemovableFile>) {
-        let tab = self.tab(id);
-        let tab = tab.filter(|tab| tab.has_content() && tab.leaving.is_none());
-        let has_central = !self.config.targets(former.new_path()).is_empty();
-        let question = match (former.is_shared(), has_central, &file) {
-            _ if tab.is_none() => None,
-            (true, false, Some(_)) => Some(Question::FormerFileAsCentral),
-            (true, false, None) => Some(Question::FormerFileOnlyAsCentral),
-            (true, true, Some(_)) => Some(Question::SharedFormerFile),
-            (false, _, Some(_)) => Some(Question::FormerFile),
-            (_, _, None) => None,
-        };
-        let Some(question) = question else {
-            return self.former_stays(&former);
-        };
-        self.ask_with_former(id, question, former, file.map(Doomed::ToTrash));
-    }
-
-    fn ask_with_former(
-        &mut self,
-        id: TabId,
-        question: Question,
-        former: Former,
-        file: Option<Doomed>,
-    ) {
-        let facts = FileFacts {
-            path: shown(former.path()),
-            // Where the database is now.
-            link: shown(former.new_path()),
-            ..FileFacts::default()
-        };
-        // Another database can have moved meanwhile. Its former file stays.
-        if let Some(earlier) = self.former.replace(Asked { former, file }) {
-            self.former_stays(&earlier.former);
-        }
-        self.ask(Pending::about(question, Subject::Tab(id)).with_file(facts));
-    }
-
-    /// The user has decided about the former file, or about another name.
-    pub(super) fn answered_about_place(&mut self, id: TabId, question: Question, answer: Answer) {
-        if question == Question::OtherName {
-            let tab = self.tab_mut(id);
-            let other_name = tab.and_then(|tab| tab.relocation.other_name.take());
-            if let Some(to) = other_name.filter(|_| answer == Answer::Yes) {
-                self.relocate(id, to);
-            }
-            return;
-        }
-        let Some(Asked { former, file }) = self.former.take() else {
-            return;
-        };
-        let is_for_central = matches!(
-            question,
-            Question::FormerFileAsCentral | Question::FormerFileOnlyAsCentral
-        );
-        match answer {
-            Answer::Back => {}
-            Answer::Yes if is_for_central => {
-                self.choose_central(id, former.path().to_owned(), Expected::Database);
-            }
-            Answer::Yes | Answer::Other => match file {
-                Some(Doomed::ToTrash(file)) => self.trash_former(id, former, file),
-                Some(Doomed::ForGood(file)) => self.delete_former(former, file),
-                None => {}
-            },
-        }
-    }
-
-    fn trash_former(&mut self, id: TabId, former: Former, file: RemovableFile) {
-        let trash = std::sync::Arc::clone(&self.trash);
-        let job = former.trash_job(file);
-        self.jobs.run(
-            move || job?.run(trash.as_ref()),
-            move |desk, result| match result {
-                Some(Ok(Removed::InTrash)) => {}
-                Some(Ok(Removed::WithoutTrash(file))) => {
-                    if desk.tab(id).is_none_or(|tab| !tab.has_content()) {
-                        return desk.former_stays(&former);
-                    }
-                    let question = Question::FormerFileForGood;
-                    desk.ask_with_former(id, question, former, Some(Doomed::ForGood(file)));
-                }
-                Some(Err(error)) => desk.former_not_deleted(&former, &error),
-                None => desk.former_stays(&former),
-            },
-        );
-    }
-
-    fn delete_former(&mut self, former: Former, file: WithoutTrash) {
-        let job = former.delete_job(file);
-        self.jobs.run(
-            move || job?.run(),
-            move |desk, result| match result {
-                Some(Ok(())) => {}
-                Some(Err(error)) => desk.former_not_deleted(&former, &error),
-                None => desk.former_stays(&former),
-            },
-        );
-    }
-
-    fn former_not_deleted(&mut self, former: &Former, error: &Error) {
-        if *error == Error::Changed {
-            self.former_was_changed(former);
-        } else {
-            self.former_stays(former);
-        }
-    }
-
-    /// What another program has written there since the copy is not in the
-    /// database. The user has to know it.
-    fn former_was_changed(&mut self, former: &Former) {
-        self.tell_about(former, Topic::FormerFileChanged);
-    }
-
-    /// Nobody could decide about the former file, so it is still there.
-    fn former_stays(&mut self, former: &Former) {
-        self.tell_about(former, Topic::FormerFileStays);
-    }
-
-    fn tell_about(&mut self, former: &Former, topic: Topic) {
-        let notice = Notice {
-            topic,
-            first: shown(former.path()).as_str().into(),
-            second: shown(former.new_path()).as_str().into(),
-            ..Notice::default()
-        };
-        self.notify(None, notice);
-    }
-
-    /// The question about a former file has gone without an answer.
-    pub(super) fn give_up_former(&mut self) {
-        let is_about_it = |pending: &Pending| {
-            matches!(
-                pending.question,
-                Question::FormerFile
-                    | Question::SharedFormerFile
-                    | Question::FormerFileAsCentral
-                    | Question::FormerFileOnlyAsCentral
-                    | Question::FormerFileForGood
-            )
-        };
-        if !self.questions.iter().any(is_about_it)
-            && let Some(asked) = self.former.take()
-        {
-            self.former_stays(&asked.former);
+    /// The user has decided about another name.
+    pub(super) fn answered_about_name(&mut self, id: TabId, answer: Answer) {
+        let tab = self.tab_mut(id);
+        let other_name = tab.and_then(|tab| tab.relocation.other_name.take());
+        if let Some(to) = other_name.filter(|_| answer == Answer::Yes) {
+            self.relocate(id, to);
         }
     }
 }

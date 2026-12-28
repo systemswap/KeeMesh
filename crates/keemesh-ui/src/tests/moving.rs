@@ -11,7 +11,7 @@ use keemesh_platform::testing::TestFolder;
 use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
-    bench::{Bench, LONG, Setup, start_again},
+    bench::{Bench, Setup, start_again},
     central::{AFTER_A_SAVE, create_central, state},
     sample,
 };
@@ -20,18 +20,18 @@ use crate::generated::{
 };
 
 /// An open database with one entry, and the folder to which it moves.
-struct Place {
-    bench: Bench,
-    from: PathBuf,
-    to: PathBuf,
+pub(super) struct Place {
+    pub(super) bench: Bench,
+    pub(super) from: PathBuf,
+    pub(super) to: PathBuf,
 }
 
 impl Place {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_trash(true)
     }
 
-    fn with_trash(has_trash: bool) -> Self {
+    pub(super) fn with_trash(has_trash: bool) -> Self {
         let folder = Arc::new(TestFolder::new());
         let path = |name| folder.path().join(name);
         for name in ["shelf", "new", "shared", "trash"] {
@@ -53,7 +53,7 @@ impl Place {
     }
 
     /// The same with a central file that is in sync.
-    fn synced() -> (Self, PathBuf) {
+    pub(super) fn synced() -> (Self, PathBuf) {
         let place = Self::new();
         let central = place.folder("shared").join("Family.kdbx");
         create_central(&place.bench, &central);
@@ -61,20 +61,20 @@ impl Place {
         (place, central)
     }
 
-    fn folder(&self, name: &str) -> PathBuf {
+    pub(super) fn folder(&self, name: &str) -> PathBuf {
         self.bench.folder.path().join(name)
     }
 
-    fn page(&self) -> DatabaseSettings<'_> {
+    pub(super) fn page(&self) -> DatabaseSettings<'_> {
         self.bench.window.global::<DatabaseSettings>()
     }
 
-    fn shown_path(&self) -> String {
+    pub(super) fn shown_path(&self) -> String {
         self.page().get_path().into()
     }
 
     /// Moves the file, up to the first question or to the end.
-    fn move_file(&self) {
+    pub(super) fn move_file(&self) {
         self.bench.run(Command::DatabaseSettings);
         self.bench.dialog.answer_later(vec![self.to.clone()]);
         self.bench.press("Change place…");
@@ -82,7 +82,7 @@ impl Place {
 
     /// Begins, and stops as soon as `is_so_far`. The job that runs then has not
     /// reported its end yet.
-    fn move_until(&self, is_so_far: impl Fn(&Self) -> bool) {
+    pub(super) fn move_until(&self, is_so_far: impl Fn(&Self) -> bool) {
         self.bench.run(Command::DatabaseSettings);
         self.bench.dialog.answer_later(vec![self.to.clone()]);
         self.page().invoke_relocate();
@@ -94,16 +94,20 @@ impl Place {
         }
     }
 
+    pub(super) fn is_moving(&self) -> bool {
+        self.page().get_moving()
+    }
+
     fn move_until_copying(&self) {
-        self.move_until(|place| place.page().get_moving());
+        self.move_until(Self::is_moving);
     }
 
     /// The session has the new file, and the configuration is being written.
-    fn move_until_noting(&self) {
+    pub(super) fn move_until_noting(&self) {
         self.move_until(|place| Path::new(&place.shown_path()) == place.to);
     }
 
-    fn topics(&self) -> Vec<Topic> {
+    pub(super) fn topics(&self) -> Vec<Topic> {
         let notices = self.bench.window.global::<Shell>().get_notices();
         notices.iter().map(|notice| notice.topic).collect()
     }
@@ -137,7 +141,7 @@ impl Place {
         self.assert_found_again(&self.from, &["Mail", "Bank"]);
     }
 
-    fn files(&self, folder: &str) -> Vec<String> {
+    pub(super) fn files(&self, folder: &str) -> Vec<String> {
         let entries = fs::read_dir(self.folder(folder)).unwrap();
         let names = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap());
         let mut names: Vec<_> = names.collect();
@@ -147,7 +151,7 @@ impl Place {
 }
 
 /// Another program saves a new entry.
-fn change_outside(path: &Path) {
+pub(super) fn change_outside(path: &Path) {
     sample::add_outside(path, "From outside");
 }
 
@@ -400,9 +404,12 @@ fn a_lock_after_the_change_leaves_both_files() {
     bench.run(Command::Lock);
     assert_eq!(bench.page(), Page::Unlock);
     assert_eq!(bench.question(), Question::None);
-    assert_eq!(place.topics(), [Topic::FormerFileStays]);
+    assert_eq!(place.topics(), []);
     assert_eq!(place.files("shelf"), ["Example.kdbx"]);
     bench.unlock();
+    // Only now somebody can decide about it.
+    assert_eq!(bench.question(), Question::FormerFile);
+    bench.press("Keep it");
     bench.add_entry("Bank");
     place.assert_found_again(&place.to, &["Mail", "Bank"]);
 }
@@ -419,19 +426,6 @@ fn a_lock_and_settings_that_cannot_be_saved_lead_back() {
     bench.unlock();
     bench.run(Command::DatabaseSettings);
     place.assert_as_before();
-}
-
-#[test]
-fn a_question_that_nobody_answers_leaves_the_former_file() {
-    let place = Place::new();
-    place.move_file();
-    assert_eq!(place.bench.question(), Question::FormerFile);
-    place.bench.pass(LONG);
-    place.bench.settle();
-    assert_eq!(place.bench.page(), Page::Unlock);
-    assert_eq!(place.bench.question(), Question::None);
-    assert_eq!(place.topics(), [Topic::FormerFileStays]);
-    assert_eq!(place.files("shelf"), ["Example.kdbx"]);
 }
 
 #[test]

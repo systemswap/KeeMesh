@@ -20,6 +20,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Config, Language, Layout, Notes, Registered, RescueCopy, Settings, Theme, Window,
+    moved::{FORMER_FILES, take_former_object},
     target_document,
 };
 
@@ -130,14 +131,19 @@ pub(super) fn write(document: &mut Object, config: &Config) {
     });
 
     let mut old: Vec<Value> = databases(document).cloned().collect();
-    let mut new = Vec::new();
-    for registered in &config.databases {
+    let mut take = |registered: &Registered| {
         let is_it = |value: &Value| {
             let database = value.as_object();
             database.and_then(path_of).as_ref() == Some(&registered.path)
         };
         let found = old.iter().position(is_it);
-        let found = found.map(|place| old.remove(place));
+        found.map(|place| old.remove(place))
+    };
+    let found: Vec<_> = config.databases.iter().map(&mut take).collect();
+    let mut new = Vec::new();
+    for (registered, found) in config.databases.iter().zip(found) {
+        let notes = config.notes.get(&registered.path);
+        let found = found.or_else(|| take_former_object(&mut old, &registered.path, notes));
         let mut database = match found {
             Some(Value::Object(database)) => database,
             _ => Object::new(),
@@ -172,6 +178,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     set(database, "rescued", &notes.rescued, Vec::new());
     target_document::write(database, &notes.targets);
     set(database, "pending_since", &notes.pending_since, None);
+    set(database, FORMER_FILES, &notes.former, Vec::new());
 }
 
 fn read_notes(database: &Object) -> Notes {
@@ -180,6 +187,7 @@ fn read_notes(database: &Object) -> Notes {
         rescued: get(database, "rescued", Vec::new()),
         targets: target_document::read(database),
         pending_since: get(database, "pending_since", None),
+        former: get(database, FORMER_FILES, Vec::new()),
     }
 }
 
@@ -496,19 +504,14 @@ impl Field for BTreeSet<Uuid> {
     }
 }
 
-impl Field for Vec<RescueCopy> {
+/// Elements that make no sense are left out.
+impl<T: Field> Field for Vec<T> {
     fn read(value: &Value) -> Option<Self> {
-        Some(
-            value
-                .as_array()?
-                .iter()
-                .filter_map(RescueCopy::read)
-                .collect(),
-        )
+        Some(value.as_array()?.iter().filter_map(T::read).collect())
     }
 
     fn write(&self) -> Value {
-        self.iter().map(RescueCopy::write).collect()
+        self.iter().map(T::write).collect()
     }
 }
 

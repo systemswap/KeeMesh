@@ -2819,8 +2819,8 @@ msgstr "An diesem Ort liegt eine zentrale KDBX. Die lokale Datei muss eine zweit
 msgid "The place was not changed, because the settings could not be saved. KeeMesh goes on with “{0}”. The copy “{1}” is not used."
 msgstr "Der Speicherort wurde nicht geändert, weil sich die Einstellungen nicht speichern ließen. KeeMesh arbeitet weiter mit „{0}“. Die Kopie „{1}“ wird nicht benutzt."
 
-msgid "The database is now in “{1}”. The former file “{0}” is still there, and KeeMesh does not use it any more."
-msgstr "Die Datenbank liegt jetzt in „{1}“. Die alte Datei „{0}“ ist noch da, KeeMesh benutzt sie aber nicht mehr."
+msgid "The database is now in “{1}”. The former file “{0}” is still there, and the database does not use it any more."
+msgstr "Die Datenbank liegt jetzt in „{1}“. Die alte Datei „{0}“ ist noch da, die Datenbank benutzt sie aber nicht mehr."
 
 msgid "Another program has changed the former file “{0}” since it was copied, so it stays where it is. These changes are not in the database. To bring both together, use it as the central file."
 msgstr "Ein anderes Programm hat die alte Datei „{0}“ nach dem Kopieren geändert, deshalb bleibt sie liegen. Diese Änderungen fehlen in der Datenbank. Um beides zusammenzuführen, benutzen Sie sie als zentrale KDBX."

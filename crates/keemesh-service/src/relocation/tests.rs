@@ -1,13 +1,15 @@
 //! Whatever fails and whenever the program ends: the file under the registered
 //! name is complete, and nothing that somebody has written is lost.
 
+mod former;
+
 use std::{cell::Cell, fs};
 
-use keemesh_platform::testing::{FolderTrash, TestFolder};
+use keemesh_platform::testing::TestFolder;
 
 use super::*;
 use crate::{
-    Removal, Removed, Session,
+    Session,
     config::{Config, ConfigStore, Registered},
     storage::Step,
     sync::{NoRules, SyncRequest, TargetPlace},
@@ -74,7 +76,7 @@ impl Place {
     fn relocate(&mut self) -> Former {
         let done = self.run().unwrap();
         let former = self.session.relocated(done).unwrap();
-        self.config.relocate(&self.from, &self.to);
+        self.config.relocated(&former);
         self.store.save_job(&self.config).run().unwrap();
         former
     }
@@ -205,9 +207,9 @@ fn an_end_of_the_program_at_any_step_leaves_a_complete_file() {
     let mut place = Place::new();
     let done = place.run().unwrap();
     assert_eq!(place.after_a_restart(), ["Mail"]);
-    place.session.relocated(done).unwrap();
+    let former = place.session.relocated(done).unwrap();
     assert_eq!(place.after_a_restart(), ["Mail"]);
-    place.config.relocate(&place.from, &place.to);
+    place.config.relocated(&former);
     place.store.save_job(&place.config).run().unwrap();
     assert_eq!(place.after_a_restart(), ["Mail"]);
     fs::remove_file(&place.from).unwrap();
@@ -431,7 +433,8 @@ fn the_way_back_leads_to_the_former_file() {
         let mut place = Place::new();
         let done = place.run().unwrap();
         let former = place.session.relocated(done).unwrap();
-        place.config.relocate(&place.from, &place.to);
+        let before = place.config.clone();
+        place.config.relocated(&former);
         // The configuration could not be written.
         if is_locked {
             place.session.lock().unwrap();
@@ -439,7 +442,9 @@ fn the_way_back_leads_to_the_former_file() {
             add(&mut place.session, "Bank");
         }
         assert!(place.session.back_to(&former));
-        place.config.relocate(&place.to, &place.from);
+        place.config.back_to(&former);
+        // Also no file is one that was left behind.
+        assert_eq!(place.config, before);
         assert_eq!(place.session.path(), place.from);
         if !is_locked {
             assert_eq!(save(&mut place.session), crate::SaveReport::Done);
@@ -457,56 +462,6 @@ fn there_is_no_way_back_to_an_older_state() {
     save(&mut place.session);
     assert!(!place.session.back_to(&former));
     assert_eq!(place.session.path(), place.to);
-}
-
-#[test]
-fn the_former_file_goes_only_with_the_content_that_was_copied() {
-    let mut place = Place::new();
-    let trash = TestFolder::new();
-    let bin = FolderTrash::new(trash.path().to_owned());
-    let former = place.relocate();
-    // The new file has changes already. They say nothing about the former one.
-    add(&mut place.session, "Bank");
-    save(&mut place.session);
-    let Removal::File(file) = former.removal_job().run().unwrap() else {
-        panic!("it is no link");
-    };
-    let mut other = open(&place.from);
-    add(&mut other, "From outside");
-    save(&mut other);
-    let result = former.trash_job(file).unwrap().run(&bin);
-    assert_eq!(result.unwrap_err(), Error::Changed);
-    assert_eq!(former.removal_job().run().unwrap_err(), Error::Changed);
-    assert_eq!(titles_in(&place.from), ["Mail", "From outside"]);
-    assert_eq!(trash.names(), [""; 0]);
-
-    let mut place = Place::new();
-    let former = place.relocate();
-    let Removal::File(file) = former.removal_job().run().unwrap() else {
-        panic!("it is no link");
-    };
-    let result = former.trash_job(file).unwrap().run(&bin).unwrap();
-    assert!(matches!(result, Removed::InTrash));
-    assert_eq!(place.names("old"), [""; 0]);
-    assert_eq!(place.after_a_restart(), ["Mail"]);
-}
-
-#[test]
-fn a_file_that_others_may_use_is_noticed() {
-    let mut place = Place::new();
-    assert!(!place.relocate().is_shared());
-    // The folder of a sync program.
-    let mut place = Place::new();
-    fs::write(place.folder.path().join("old").join(".stfolder"), b"").unwrap();
-    assert!(place.relocate().is_shared());
-    // The target of another database.
-    let mut place = Place::new();
-    let work = place.folder.path().join("Work.kdbx");
-    let from = TargetPlace::LocalPath(place.from.clone());
-    place.config.register(registered(&work));
-    place.config.add_target(&work, from).unwrap();
-    let done = place.run().unwrap();
-    assert!(place.session.relocated(done).unwrap().is_shared());
 }
 
 #[test]

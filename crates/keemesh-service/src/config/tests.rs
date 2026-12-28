@@ -1,5 +1,6 @@
 //! The setup of the user survives (CFG-01 to CFG-07).
 
+mod moved;
 mod targets;
 
 use std::{

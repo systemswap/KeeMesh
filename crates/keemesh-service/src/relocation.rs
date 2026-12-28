@@ -6,14 +6,20 @@
 //! 1. [`Session::relocate_job`] copies the file to the new place, where nothing
 //!    may be, reads the copy back, opens it and compares it with the database.
 //!    The present file is only read.
-//! 2. [`Session::relocated`] goes on with the copy, and [`Config::relocate`]
-//!    with everything that is remembered. The configuration is written now.
+//! 2. [`Session::relocated`] goes on with the copy, and [`Config::relocated`]
+//!    with everything that is remembered. The configuration is written now, with
+//!    the new place and the former file.
 //! 3. Only then the user is asked what is to become of the [`Former`] file. It is
-//!    deleted only if it still has the content that was copied.
+//!    deleted only if it still has the content that was copied. If the program ends
+//!    before there is an answer, the question comes again when the database is
+//!    opened the next time, see [`Config::formers`].
 //!
 //! [`Session::relocate_job`]: crate::Session::relocate_job
 //! [`Session::relocated`]: crate::Session::relocated
-//! [`Config::relocate`]: crate::config::Config::relocate
+//! [`Config::relocated`]: crate::config::Config::relocated
+//! [`Config::formers`]: crate::config::Config::formers
+
+mod former;
 
 use std::{
     fmt, io,
@@ -26,21 +32,19 @@ use keemesh_core::{
     kdbx::{Confirmed, Limits},
     model::Database,
 };
-use keemesh_platform::{
-    AppPaths,
-    files::{is_kept_in_sync, is_same_file},
-};
+use keemesh_platform::{AppPaths, files::is_same_file};
 use keemesh_sync::fingerprint::Checksum;
 
 use crate::{
     error::{Error, Result},
     keys::KeyRing,
-    removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
     storage::{
         Candidate, FileState, Latest, OnMedium, StoredFile, Watch, check_folder_of, create_folder,
         create_new, delete_for_ever, no_watch, suggest_free,
     },
 };
+
+pub use former::{Former, FormerJob, FormerState};
 
 /// A name in the same folder that nobody has, if there is a file with this one.
 /// Whoever writes the file looks again.
@@ -68,16 +72,6 @@ pub struct Relocated {
     pub(crate) former: Former,
 }
 
-/// The file in which the database was before it was moved.
-pub struct Former {
-    pub(crate) path: PathBuf,
-    pub(crate) new_path: PathBuf,
-    pub(crate) file: Arc<Latest<StoredFile>>,
-    /// What was copied.
-    pub(crate) content: Checksum,
-    is_shared: bool,
-}
-
 /// Without any name or path.
 macro_rules! debug_without_paths {
     ($($name:ident),*) => {
@@ -88,7 +82,7 @@ macro_rules! debug_without_paths {
         })*
     };
 }
-debug_without_paths!(RelocateJob, Relocated, Former);
+debug_without_paths!(RelocateJob, Relocated, Former, FormerJob);
 
 impl RelocateJob {
     /// Runs the job. A file that exists is never replaced, also if it appears
@@ -126,12 +120,10 @@ impl RelocateJob {
             let (new, content) = self.copy(present, watch)?;
             Ok::<_, Error>((Latest::with(new, *number), content))
         })?;
-        let is_target = |target: &PathBuf| is_same_file(&self.from, target).unwrap_or(false);
         Ok(Relocated {
             file: Arc::new(new),
             path: self.to.clone(),
             former: Former {
-                is_shared: is_kept_in_sync(&self.from) || self.targets.iter().any(is_target),
                 path: self.from,
                 new_path: self.to,
                 file: self.file,
@@ -200,67 +192,6 @@ impl Relocated {
     /// Deletes the copy, because the database does not go on in it.
     pub fn undo(self) {
         delete_copy(&self.path, self.former.content);
-    }
-}
-
-impl Former {
-    /// The former file.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// The file in which the database is now.
-    #[must_use]
-    pub fn new_path(&self) -> &Path {
-        &self.new_path
-    }
-
-    /// Whether other devices may use this file: it lies in a folder that a sync
-    /// program keeps in sync, or is the sync target of a database.
-    #[must_use]
-    pub fn is_shared(&self) -> bool {
-        self.is_shared
-    }
-
-    /// Looks at the file before the user is asked whether it is to be deleted.
-    /// Only after the configuration with the new place is written.
-    ///
-    /// The job ends with [`Error::Changed`] if the file has another content than
-    /// the one that was copied. The following steps look again.
-    #[must_use]
-    pub fn removal_job(&self) -> RemovalJob {
-        let copied = StoredFile::with_content(&self.path, self.content);
-        RemovalJob {
-            path: self.path.clone(),
-            known: Some(Arc::new(Latest::new(copied))),
-        }
-    }
-
-    /// Moves the file to the trash after the user has agreed.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Changed`] if the user was asked for another file.
-    pub fn trash_job(&self, file: RemovableFile) -> Result<TrashJob> {
-        if file.belongs_to(&self.path) {
-            Ok(TrashJob(file))
-        } else {
-            Err(Error::Changed)
-        }
-    }
-
-    /// Deletes the file for ever after the user has agreed to that as well.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Former::trash_job`].
-    pub fn delete_job(&self, file: WithoutTrash) -> Result<DeleteJob> {
-        if file.belongs_to(&self.path) {
-            Ok(DeleteJob(file))
-        } else {
-            Err(Error::Changed)
-        }
     }
 }
 

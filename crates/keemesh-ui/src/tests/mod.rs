@@ -14,6 +14,7 @@ mod events;
 mod fingers;
 mod first_way;
 mod forgetting;
+mod former;
 mod hidden;
 mod icon_list;
 mod icons;
