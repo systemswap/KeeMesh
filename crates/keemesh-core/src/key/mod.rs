@@ -18,6 +18,7 @@ use crate::{
     crypto::sha256_key,
     error::{Error, Result},
     secret::{SecretBytes, SecretKey},
+    stack::leave_no_trace,
 };
 
 /// The components that lock a database.
@@ -72,6 +73,24 @@ impl CompositeKey {
         }
         let parts: Vec<&[u8]> = parts.iter().map(SecretBytes::expose).collect();
         Ok(sha256_key(&parts))
+    }
+
+    /// Whether both open the same files: the master password, the key file and
+    /// everything else are the same (PW-11).
+    ///
+    /// The keys that were derived from them cannot tell, because another salt
+    /// gives another one. The components are asked once more for `file`, which
+    /// can be any file.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`CompositeKey::combine`]. There is none if both are the same
+    /// object.
+    pub fn is_same(&self, other: &Self, file: &FileContext<'_>) -> Result<bool> {
+        if core::ptr::eq(self, other) {
+            return Ok(true);
+        }
+        leave_no_trace(|| Ok(self.combine(file)?.expose() == other.combine(file)?.expose()))
     }
 }
 
@@ -172,6 +191,40 @@ mod tests {
         let expected = sha256(&[&sha256(&[b"p"]), &sha256(&[b"answer", &salt])]);
         assert_eq!(ask(&salt).unwrap().expose(), &expected);
         assert_ne!(ask(&[2; 32]).unwrap().expose(), &expected);
+    }
+
+    #[test]
+    fn keys_from_the_same_components_are_the_same() {
+        let key = |components| CompositeKey::new(components).unwrap();
+        let file = FileContext::new(&[9; 32]);
+        let own = key(vec![password("p"), key_file(b"file")]);
+        assert_eq!(own.is_same(&own, &file), Ok(true));
+        let again = key(vec![key_file(b"file"), password("p")]);
+        assert_eq!(own.is_same(&again, &file), Ok(true));
+        for other in [
+            vec![password("P"), key_file(b"file")],
+            vec![password("p"), key_file(b"another")],
+            vec![password("p")],
+            vec![key_file(b"file")],
+        ] {
+            let other = key(other);
+            assert_eq!(own.is_same(&other, &file), Ok(false));
+            assert_eq!(other.is_same(&own, &file), Ok(false));
+        }
+    }
+
+    /// "Another one" would be a guess.
+    #[test]
+    fn a_key_that_is_not_at_hand_cannot_be_compared() {
+        static DEVICE: HardwareKey = HardwareKey {
+            plugged_in: AtomicBool::new(false),
+            touched: AtomicBool::new(false),
+        };
+        let [one, other] = [(); 2].map(|()| CompositeKey::new(vec![Box::new(&DEVICE)]).unwrap());
+        let file = FileContext::new(&[9; 32]);
+        let missing = Error::KeyComponentMissing(ComponentKind::Provider);
+        assert_eq!(one.is_same(&other, &file), Err(missing));
+        assert_eq!(one.is_same(&one, &file), Ok(true));
     }
 
     #[test]
