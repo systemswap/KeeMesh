@@ -287,8 +287,8 @@ component Comparison inherits VerticalLayout {
     }
     if History.problem != "": Banner {
         kind: BannerKind.error;
-        // Only files of other programs lead to these two.
-        text: History.problem == "edit-characters" || History.problem == "edit-repeated-name" ? @tr("This part cannot be taken over by itself. Restore the whole version instead.") : ErrorTexts.text(History.problem);
+        // Content of other programs, or a name that has been given to something else since.
+        text: History.problem == "edit-characters" || History.problem == "edit-repeated-name" || History.problem == "edit-similar-name" ? @tr("This part cannot be taken over by itself. Restore the whole version instead.") : ErrorTexts.text(History.problem);
     }
     Rectangle {
         height: 30px;

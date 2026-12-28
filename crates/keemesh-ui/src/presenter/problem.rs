@@ -7,6 +7,8 @@ pub(crate) const DATE: &str = "date";
 pub(crate) const NAME_MISSING: &str = "name-missing";
 /// A name is there already.
 pub(crate) const NAME_REPEATED: &str = "edit-repeated-name";
+/// Other programs take a name for one that is there already.
+pub(crate) const NAME_SIMILAR: &str = "edit-similar-name";
 /// There is a character that a database cannot store.
 pub(crate) const CHARACTERS: &str = "edit-characters";
 /// No path was entered.

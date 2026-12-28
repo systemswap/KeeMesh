@@ -49,7 +49,11 @@ impl Editor {
         content: Result<SecretBytes, &'static str>,
     ) {
         match content {
-            Ok(content) => self.draft.add_attachment(name, content),
+            Ok(content) => {
+                if let Err(error) = self.draft.add_attachment(name, content) {
+                    self.problem = error.code();
+                }
+            }
             Err(code) => self.problem = code,
         }
     }

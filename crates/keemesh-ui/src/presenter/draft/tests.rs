@@ -1,4 +1,4 @@
-use keemesh_core::{edit, model::Time};
+use keemesh_core::{edit, model::Time, secret::SecretBytes};
 
 use super::*;
 
@@ -139,12 +139,41 @@ fn the_exact_time_of_the_expiry_stays_until_the_date_is_changed() {
         code: problem::DATE,
     };
     assert_eq!(draft.obstacles(&Utc), [expected]);
+    // Back to what the field showed at first.
+    draft.set_expiry_text("0001-01-01 03:25");
+    assert_eq!(expiry(&draft.finish(&Utc).unwrap()), exact);
+    draft.set_expiry_text("tomorrow");
     // Without expiry the date does not matter.
     draft.set_expires(false);
     assert_eq!(draft.obstacles(&Utc), []);
     let version = draft.finish(&Utc).unwrap();
     assert_eq!(version.times.as_ref().unwrap().expires.get(), Some(false));
     assert_eq!(expiry(&version), exact);
+}
+
+#[test]
+fn an_expiry_that_nobody_could_enter_stays_as_it_is() {
+    // Other programs write the ends of what a file can hold for "never".
+    for seconds in [None, Some(0), Some(1), Some(315_537_897_599)] {
+        let (mut database, entry) = database();
+        let version = &mut database.entry_mut(entry).unwrap().current;
+        let times = version.times.as_mut().unwrap();
+        times.expiry = seconds.map_or(Value::Absent, |seconds| {
+            Value::Known(Time::from_seconds(seconds))
+        });
+        let before = times.expiry.clone();
+        let mut draft = draft(&database, entry);
+        assert!(!draft.is_changed());
+        draft.set_text(field_name::TITLE, "Other").unwrap();
+        assert_eq!(draft.obstacles(&Utc), []);
+        for version in [
+            draft.finish(&Utc).unwrap(),
+            draft.finish_without_asking(&Utc).unwrap(),
+        ] {
+            let times = version.times.as_ref().unwrap();
+            assert_eq!((&times.expiry, times.expires()), (&before, true));
+        }
+    }
 }
 
 #[test]
@@ -170,14 +199,126 @@ fn locking_takes_over_what_can_be_stored() {
     assert!(edit::change_entry(&mut database, entry, version, Time::now()).unwrap());
 }
 
+/// The names of the fields that a user has added.
+fn own_names(draft: &Draft) -> Vec<&str> {
+    let own = draft.own_fields().iter();
+    own.map(|own| own.field.name.expose()).collect()
+}
+
+fn rename(draft: &mut Draft, index: usize, name: &str) {
+    draft.own_field_mut(index).unwrap().field.name = text(name);
+}
+
+#[test]
+fn a_name_that_other_programs_take_for_another_one_is_an_obstacle() {
+    let (database, entry) = database();
+    let mut draft = draft(&database, entry);
+    rename(&mut draft, 0, "Straße");
+    rename(&mut draft, 1, "Strasse");
+    // Both are new, so the second one has to give way.
+    assert_eq!(draft.name_problem(0), None);
+    assert_eq!(draft.name_problem(1), Some(problem::NAME_SIMILAR));
+    // A name from the file stays, whichever comes first.
+    let name = own_names(&self::draft(&database, entry))[1].to_owned();
+    rename(&mut draft, 0, &name);
+    rename(&mut draft, 1, &name);
+    assert_eq!(draft.name_problem(0), Some(problem::NAME_REPEATED));
+    assert_eq!(draft.name_problem(1), None);
+}
+
+#[test]
+fn similar_names_that_a_file_has_already_are_no_obstacle() {
+    let (mut database, entry) = database();
+    // Only another program can write this.
+    let version = &mut database.entry_mut(entry).unwrap().current;
+    for name in ["Straße", "Strasse", "Twice", "Twice"] {
+        version.fields.push(Field {
+            name: text(name),
+            value: text("1"),
+            protected: false,
+            unknown: Unknown::default(),
+        });
+    }
+    let mut draft = draft(&database, entry);
+    draft.set_text(field_name::TITLE, "Other").unwrap();
+    assert_eq!(draft.obstacles(&Utc), []);
+    let version = draft.finish(&Utc).unwrap();
+    assert_eq!(
+        version
+            .fields
+            .iter()
+            .filter(|field| field.name.expose() == "Twice")
+            .count(),
+        2
+    );
+    assert!(edit::change_entry(&mut database, entry, version, Time::now()).unwrap());
+}
+
+#[test]
+fn locking_gives_a_number_to_a_similar_name() {
+    let (mut database, entry) = database();
+    for (names, expected) in [
+        (["Straße", "Strasse"], ["Straße", "Strasse (2)"]),
+        // Whatever follows, the original takes it for the beginning.
+        (["Fuss", "Fußball"], ["Fuss", "(2) Fußball"]),
+        (["Fußball", "Fuss"], ["Fußball", "Fuss (2)"]),
+    ] {
+        let mut draft = draft(&database, entry);
+        rename(&mut draft, 0, names[0]);
+        rename(&mut draft, 1, names[1]);
+        let version = draft.finish_without_asking(&Utc).unwrap();
+        assert_eq!(own_names(&draft), expected);
+        // The core accepts it.
+        edit::change_entry(&mut database, entry, version, Time::now()).unwrap();
+        edit::restore_version(&mut database, entry, 0, Time::now()).unwrap();
+    }
+}
+
+fn add_file(draft: &mut Draft, name: &str) {
+    let content = SecretBytes::copy_of(b"new").unwrap();
+    draft.add_attachment(name, content).unwrap();
+}
+
+#[test]
+fn an_attachment_with_a_similar_name_gets_a_number() {
+    let (mut database, entry) = database();
+    let mut draft = draft(&database, entry);
+    for name in [
+        "Straße.pdf",
+        "Strasse.pdf",
+        "Fuss",
+        "Fußball.pdf",
+        "a\u{1}b",
+        "\u{1}",
+        "\u{1}.txt",
+    ] {
+        add_file(&mut draft, name);
+    }
+    let names: Vec<_> = draft.attachments().map(|(name, _)| name).collect();
+    assert_eq!(
+        names,
+        [
+            "note.txt",
+            "Straße.pdf",
+            "Strasse (2).pdf",
+            "Fuss",
+            "(2) Fußball.pdf",
+            "ab",
+            "2",
+            ".txt",
+        ]
+    );
+    let version = draft.finish(&Utc).unwrap();
+    assert!(edit::change_entry(&mut database, entry, version, Time::now()).unwrap());
+}
+
 #[test]
 fn an_attachment_with_the_same_name_replaces_nothing() {
     let (database, entry) = database();
     let mut draft = draft(&database, entry);
-    for _ in 0..2 {
-        draft.add_attachment("note.txt", SecretBytes::copy_of(b"new").unwrap());
+    for name in ["note.txt", "note.txt", ".hidden"] {
+        add_file(&mut draft, name);
     }
-    draft.add_attachment(".hidden", SecretBytes::copy_of(b"new").unwrap());
     let names: Vec<_> = draft.attachments().map(|(name, _)| name).collect();
     assert_eq!(
         names,

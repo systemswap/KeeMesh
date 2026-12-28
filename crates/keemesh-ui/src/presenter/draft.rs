@@ -5,13 +5,14 @@
 //! saved (KDBX-05).
 
 mod code;
+mod names;
 
 pub(crate) use code::CodeDraft;
 use keemesh_core::{
     Result, edit,
     kdbx::Attachment,
     model::{Database, EntryVersion, Field, Time, Unknown, Uuid, Value, field_name},
-    secret::{SecretBytes, SharedText},
+    secret::SharedText,
     totp, xml,
 };
 
@@ -53,13 +54,20 @@ pub(crate) struct OwnField {
     place: usize,
 }
 
-/// The text of the expiry date. As long as it is untouched, the time behind it
-/// stays exact to the second.
+/// The text of the expiry date. As long as it is the one from the beginning,
+/// the time behind it stays exact to the second, also one that nobody could
+/// enter.
 #[derive(Debug)]
 struct ExpiryDraft {
     text: String,
-    original: Option<Time>,
-    is_touched: bool,
+    base_text: String,
+    base: Option<Time>,
+}
+
+impl ExpiryDraft {
+    fn is_changed(&self) -> bool {
+        self.text != self.base_text
+    }
 }
 
 /// A field of the editor whose content cannot be used.
@@ -117,9 +125,9 @@ impl Draft {
             base: version.copy()?,
             expires: times.is_some_and(keemesh_core::model::Times::expires),
             expiry: ExpiryDraft {
-                text: expiry,
-                original: times.and_then(|times| times.expiry.get()),
-                is_touched: false,
+                text: expiry.clone(),
+                base_text: expiry,
+                base: times.and_then(|times| times.expiry.get()),
             },
             code,
             own: Vec::new(),
@@ -199,20 +207,26 @@ impl Draft {
 
     pub(crate) fn set_expiry_text(&mut self, text: &str) {
         text.clone_into(&mut self.expiry.text);
-        self.expiry.is_touched = true;
     }
 
     fn expiry(&self, local: &dyn LocalTime) -> Option<Time> {
-        if self.expiry.is_touched {
+        if self.expiry.is_changed() {
             date::parse(&self.expiry.text, local)
         } else {
-            self.expiry.original
+            self.expiry.base
         }
     }
 
-    /// The code of the problem with the expiry date.
+    /// Whether the expiry has to be written anew.
+    fn is_expiry_changed(&self) -> bool {
+        self.expires != self.base_expires() || (self.expires && self.expiry.is_changed())
+    }
+
+    /// The code of the problem with the expiry date. One that was in the file
+    /// is never a problem, not even if it is missing there.
     pub(crate) fn expiry_problem(&self, local: &dyn LocalTime) -> Option<&'static str> {
-        (self.expires && self.expiry(local).is_none()).then_some(problem::DATE)
+        let is_unusable = self.expires && self.is_expiry_changed() && self.expiry(local).is_none();
+        is_unusable.then_some(problem::DATE)
     }
 
     pub(crate) fn icon(&self) -> super::icon::IconRef {
@@ -265,45 +279,10 @@ impl Draft {
         }
     }
 
-    /// The code of the problem with the name of an own field.
-    pub(crate) fn name_problem(&self, index: usize) -> Option<&'static str> {
-        let own = self.own.get(index)?;
-        let name = own.field.name.expose();
-        // An empty row that nobody has filled in is left out when saving.
-        if name.is_empty() {
-            return (!own.field.value.is_empty()).then_some(problem::NAME_MISSING);
-        }
-        let is_taken = field_name::STANDARD.contains(&name)
-            || self.version.field(name).is_some()
-            || self
-                .own
-                .iter()
-                .take(index)
-                .any(|other| other.field.name.expose() == name);
-        is_taken.then_some(problem::NAME_REPEATED)
-    }
-
     /// The attachments: names and sizes in bytes.
     pub(crate) fn attachments(&self) -> impl Iterator<Item = (&str, usize)> {
         let files = self.version.attachments.iter();
         files.map(|file| (file.name.expose(), file.content.data().len()))
-    }
-
-    /// Adds a file. If there is an attachment with this name, the new one gets
-    /// a number behind its name instead of replacing it.
-    pub(crate) fn add_attachment(&mut self, name: &str, content: SecretBytes) {
-        let (stem, extension) = match name.rsplit_once('.') {
-            Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
-            _ => (name, String::new()),
-        };
-        let mut free = name.to_owned();
-        let mut number = 2;
-        while self.version.attachment(&free).is_some() {
-            free = format!("{stem} ({number}){extension}");
-            number += 1;
-        }
-        self.version
-            .set_attachment(&free, Attachment::new(content, false));
     }
 
     pub(crate) fn attachment(&self, index: usize) -> Option<(&str, &Attachment)> {
@@ -321,8 +300,7 @@ impl Draft {
     /// found out, the answer is yes: a question too many loses nothing.
     pub(crate) fn is_changed(&self) -> bool {
         let is_same = |version: EntryVersion| edit::is_same_content(&version, &self.base);
-        self.expires != self.base_expires()
-            || (self.expires && self.expiry.is_touched)
+        self.is_expiry_changed()
             || self.code.is_changed()
             || !self.assembled().and_then(is_same).unwrap_or(false)
     }
@@ -391,7 +369,7 @@ impl Draft {
     /// usable is left as it was before.
     pub(crate) fn finish(&self, local: &dyn LocalTime) -> Result<EntryVersion> {
         let mut version = self.assembled()?;
-        if self.expires != self.base_expires() || (self.expires && self.expiry.is_touched) {
+        if self.is_expiry_changed() {
             let expiry = self.expiry(local);
             let times = version.times.get_or_insert_default();
             // An expiry without a date would be one that nobody notices.
@@ -428,23 +406,11 @@ impl Draft {
                     *text = SharedText::copy_of(&storable(text.expose()))?;
                 }
             }
-            let name = own.field.name.expose().to_owned();
-            let mut number = 2;
-            while self.name_problem(index).is_some() {
-                let free = if name.is_empty() {
-                    format!("{number}")
-                } else {
-                    format!("{name} ({number})")
-                };
-                number += 1;
-                if let Some(own) = self.own.get_mut(index) {
-                    own.field.name = SharedText::copy_of(&free)?;
-                }
-            }
+            self.number_name(index)?;
         }
         if self.expiry_problem(local).is_some() {
             self.expires = self.base_expires();
-            self.expiry.is_touched = false;
+            self.expiry.text.clone_from(&self.expiry.base_text);
         }
         if self.code.problem().is_some() {
             self.code.keep_original();

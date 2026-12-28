@@ -372,14 +372,15 @@ impl Desk {
     }
 }
 
-/// The code of what is wrong with an own field.
+/// The code of what is wrong with an own field. That a name is taken is said
+/// while it is typed, everything else after the first try to save.
 fn own_problem(editor: &Editor, index: usize, own: &OwnField) -> Option<&'static str> {
+    let problem = editor.draft.name_problem(index);
     if !editor.is_tried {
-        return None;
+        return problem.filter(|code| *code != problem::NAME_MISSING);
     }
     let texts = [&own.field.name, &own.field.value];
     let is_storable = texts.iter().all(|text| xml::can_hold(text.expose()));
-    let problem = editor.draft.name_problem(index);
     problem.or((!is_storable).then_some(problem::CHARACTERS))
 }
 

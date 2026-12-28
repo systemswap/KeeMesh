@@ -300,6 +300,15 @@ impl Desk {
             (None, None) => tab.name.clone(),
         };
         tab.name.clone_from(&name);
+        tab.notices
+            .retain(|notice| notice.topic != Topic::SimilarNames);
+        let remarks = tab.session.remarks();
+        if remarks.is_some_and(|remarks| remarks.document.similar_names > 0) {
+            tab.notices.push(Notice {
+                topic: Topic::SimilarNames,
+                ..Notice::default()
+            });
+        }
         for leftover in tab.session.leftovers() {
             let notice = Notice {
                 topic: Topic::Leftover,

@@ -73,7 +73,11 @@ impl GroupForm {
 
     /// Whether anything was entered that closing would lose.
     pub(crate) fn is_changed(&self) -> bool {
-        self.properties != self.base
+        self.properties != self.base || self.is_expiry_changed()
+    }
+
+    fn is_expiry_changed(&self) -> bool {
+        self.properties.expires != self.base.expires
             || (self.properties.expires && self.expiry_text != self.base_expiry_text)
     }
 
@@ -105,8 +109,11 @@ impl GroupForm {
             } else {
                 unusable(name)
             },
-            expiry: (self.properties.expires && self.expiry(local).is_none())
-                .then_some(problem::DATE),
+            // What was in the file is never a problem.
+            expiry: (self.properties.expires
+                && self.is_expiry_changed()
+                && self.expiry(local).is_none())
+            .then_some(problem::DATE),
             notes: unusable(self.properties.notes.expose()),
         }
     }
@@ -123,6 +130,8 @@ impl GroupForm {
 
 #[cfg(test)]
 mod tests {
+    use keemesh_core::model::Value;
+
     use super::*;
 
     struct Utc;
@@ -147,11 +156,31 @@ mod tests {
     }
 
     #[test]
+    fn an_expiry_that_nobody_could_enter_stays_as_it_is() {
+        for ends_of_time in [None, Some(0), Some(1), Some(315_537_897_599)] {
+            let mut group = Group::new("Example").unwrap();
+            let times = group.times.get_or_insert_default();
+            if let Some(seconds) = ends_of_time {
+                times.expiry = Value::Known(Time::from_seconds(seconds));
+            }
+            times.expires = Value::Known(true);
+            let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc).unwrap();
+            form.set_name("Other").unwrap();
+            assert_eq!(form.obstacles(&Utc), Obstacles::default());
+            let expected = GroupProperties {
+                name: SharedText::copy_of("Other").unwrap(),
+                ..GroupProperties::of(&group).unwrap()
+            };
+            assert_eq!(form.finish(&Utc), expected);
+        }
+    }
+
+    #[test]
     fn an_untouched_expiry_stays_exact() {
         let mut group = Group::new("Example").unwrap();
         let times = group.times.get_or_insert_default();
-        times.expiry = keemesh_core::model::Value::Known(Time::from_seconds(12_345));
-        times.expires = keemesh_core::model::Value::Known(true);
+        times.expiry = Value::Known(Time::from_seconds(12_345));
+        times.expires = Value::Known(true);
         let mut form = GroupForm::of_existing(&group, DateForm::German, &Utc).unwrap();
         assert!(!form.is_changed());
         assert_eq!(form.finish(&Utc), GroupProperties::of(&group).unwrap());

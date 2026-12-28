@@ -45,6 +45,7 @@ export global ErrorTexts {
         // Editing
         if (code == "edit-characters") { return @tr("The text contains a character that a database cannot store."); }
         if (code == "edit-repeated-name") { return @tr("There is already a field or an attachment with this name."); }
+        if (code == "edit-similar-name") { return @tr("This name is too similar to one that is there already. Some KeePass programs take both for the same and would lose one of them."); }
         if (code == "edit-into-itself") { return @tr("A group cannot be moved into itself."); }
         if (code == "edit-topmost-group") { return @tr("The topmost group stays where it is."); }
         if (code == "edit-unknown-object" || code == "edit-unknown-version") { return @tr("This is no longer there."); }

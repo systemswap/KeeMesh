@@ -1,11 +1,14 @@
 //! The calendar beside the field for an expiry date (UI-50b).
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use keemesh_core::model::Time;
+use keemesh_core::model::{Time, Value};
 use keemesh_platform::testing::TestFolder;
 use slint::{ComponentHandle, Model, platform::Key};
 
-use super::bench::{Bench, LONG, Setup, TREE, TwoHoursAhead};
+use super::{
+    bench::{Bench, LONG, Setup, TREE, TwoHoursAhead, open_filled_on_shelf},
+    sample,
+};
 use crate::{
     generated::{
         CalendarDay, Command, DateOwner, DatePicker, EntryEditor, GroupForm, Page, Question,
@@ -240,6 +243,58 @@ fn there_is_nothing_beyond_the_last_year() {
         bench.press("Previous month");
     }
     assert_eq!(month(&bench), (1, 1));
+}
+
+/// 9999-12-31 23:59:59 in UTC, which other programs write for "never", and a
+/// usual time with seconds that the field does not show.
+const EXACT: [i64; 2] = [315_537_897_599, 63_902_131_187];
+
+#[test]
+fn an_expiry_that_nobody_touches_stays_exact_to_the_second() {
+    for seconds in EXACT {
+        std::thread::spawn(move || {
+            let exact = Value::Known(Time::from_seconds(seconds));
+            let (bench, path) = open_filled_on_shelf(Vec::new(), |database, now| {
+                let root = database.root.uuid;
+                let group = sample::group(database, root, "Shops", 1, now)?;
+                let usual = sample::usual("Mail", "somebody", "", 0);
+                sample::entry(database, root, &usual, now, |version| {
+                    let times = version.times.get_or_insert_default();
+                    (times.expires, times.expiry) = (Value::Known(true), exact.clone());
+                    Ok(())
+                })?;
+                let group = database.group_mut(group).expect("just added");
+                let times = group.times.get_or_insert_default();
+                (times.expires, times.expiry) = (Value::Known(true), exact.clone());
+                Ok(())
+            });
+            bench.select("Mail");
+            bench.run(Command::EditEntry);
+            // Whoever only looks at the calendar changes nothing.
+            open(&bench);
+            bench.press("Next month");
+            bench.key(Key::Escape);
+            bench.enter("Title", "Post");
+            bench.press("Save");
+            assert_eq!(bench.page(), Page::Main);
+            bench.select_in_tree("Shops");
+            bench.run(Command::EditGroup);
+            open(&bench);
+            bench.key(Key::Escape);
+            bench.enter("Name", "Stores");
+            bench.press("Save");
+            sample::read(&path, |database| {
+                let group = &database.root.groups[0];
+                let entry = &database.root.entries[0].current;
+                assert_eq!((group.name(), entry.title()), ("Stores", "Post"));
+                for times in [&group.times, &entry.times] {
+                    assert_eq!(times.as_ref().unwrap().expiry, exact);
+                }
+            });
+        })
+        .join()
+        .unwrap();
+    }
 }
 
 #[test]

@@ -13,6 +13,7 @@ mod forgetting;
 mod hidden;
 mod leaving;
 mod meanwhile;
+mod names;
 mod pictures;
 mod removal;
 mod sample;
