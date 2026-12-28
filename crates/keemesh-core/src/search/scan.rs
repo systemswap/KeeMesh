@@ -40,6 +40,7 @@ pub(crate) struct Scan<'q> {
     /// Bytes that have to stay in the buffer: a term can begin at its end.
     overlap: usize,
     folded: usize,
+    limit: usize,
 }
 
 impl<'q> Scan<'q> {
@@ -52,7 +53,15 @@ impl<'q> Scan<'q> {
             found: Vec::new(),
             overlap: longest.saturating_sub(1),
             folded: 0,
+            limit: usize::MAX,
         }
+    }
+
+    /// Takes texts only until their folded length is larger than `limit`.
+    /// Whoever sets it has to look at [`Scan::len`]: nothing is known about
+    /// what was not taken any more.
+    pub(crate) fn limit_to(&mut self, limit: usize) {
+        self.limit = limit;
     }
 
     /// Forgets the texts.
@@ -65,7 +74,7 @@ impl<'q> Scan<'q> {
     /// Adds a text.
     pub(crate) fn add(&mut self, text: &str) -> Result<()> {
         let mut rest = text;
-        while !rest.is_empty() {
+        while !rest.is_empty() && self.folded <= self.limit {
             let (piece, behind) = rest
                 .split_at_checked(rest.floor_char_boundary(PIECE))
                 .unwrap_or((rest, ""));
@@ -231,5 +240,14 @@ mod tests {
         assert_eq!((scan.len(), scan.is_match()), (0, false));
         scan.add("needle").unwrap();
         assert!(scan.is_match());
+    }
+
+    #[test]
+    fn a_limit_ends_the_work_early() {
+        let query = Query::parse("needle").unwrap();
+        let mut scan = Scan::new(&query);
+        scan.limit_to(1 << 20);
+        scan.add(&"a".repeat(100 << 20)).unwrap();
+        assert!(scan.len() > 1 << 20 && scan.len() < 2 << 20);
     }
 }

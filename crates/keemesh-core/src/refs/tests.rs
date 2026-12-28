@@ -340,20 +340,34 @@ fn at_most_a_hundred_references_are_looked_up() {
 }
 
 /// A single reference can also be made so that it takes minutes: with a
-/// hundred thousand different terms, none of which is in the title.
+/// hundred thousand different terms, or with fewer ones and a long title that
+/// contains none of them.
 #[test]
 fn a_reference_with_many_terms_is_given_up() {
-    let title = "a".repeat(1000);
-    let database = database(vec![entry(1, &[("Title", &title)])]);
-    let with_terms = |count| {
+    for (title, count, reason) in [
+        (1000, 10_000, None),
+        (10_000, 10_000, Some(Reason::TooMany)),
+        (1, 100_000, Some(Reason::TooMany)),
+    ] {
+        let database = database(vec![entry(1, &[("Title", &"a".repeat(title))])]);
         let terms: String = (0..count).map(|number| format!("-{number} ")).collect();
-        format!("{{REF:U@T:{terms}}}")
-    };
-    for (count, reason) in [(60_000, None), (100_000, Some(Reason::TooMany))] {
-        let resolved = resolve_text(&database, &with_terms(count)).unwrap();
+        let resolved = resolve_text(&database, &format!("{{REF:U@T:{terms}}}")).unwrap();
         let found = resolved.unresolved.first().map(|one| one.reason);
-        assert_eq!(found, reason, "{count}");
+        assert_eq!(found, reason, "{title}, {count}");
     }
+}
+
+/// Taking a long text apart is work as well: after the first reference that
+/// is too long for it, the others are not even looked at.
+#[test]
+fn many_references_with_many_terms_are_given_up_together() {
+    let database = database(vec![entry(1, &[("Title", "x"), ("UserName", "anna")])]);
+    let terms = "a ".repeat(200_000);
+    let text = format!("{{REF:U@T:x}}{{REF:U@T:{terms}}}{{REF:U@T:x}}");
+    let resolved = resolve_text(&database, &text).unwrap();
+    assert!(resolved.text.expose().starts_with("anna{REF:"));
+    let reasons: Vec<_> = resolved.unresolved.iter().map(|one| one.reason).collect();
+    assert_eq!(reasons, [Reason::TooMany; 2]);
 }
 
 #[test]

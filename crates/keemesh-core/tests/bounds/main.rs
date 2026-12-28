@@ -33,6 +33,7 @@ mod support;
 #[allow(dead_code)]
 mod xml;
 
+mod references;
 mod searching;
 mod tags;
 mod unpacking;

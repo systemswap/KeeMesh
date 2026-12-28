@@ -47,6 +47,11 @@ pub const MAX_LENGTH: usize = 1 << 20;
 /// file with huge notes in which something is searched again and again.
 const MAX_WORK: usize = 64 << 20;
 
+/// How much of this work it is to take a byte of the searched text apart. Every
+/// word needs memory of its own, a hundred times as much as its text, so this
+/// also limits the memory for the words of all references together.
+const WORK_OF_A_BYTE: usize = 256;
+
 const START: &str = "{REF:";
 
 /// A text with its references resolved.
@@ -429,6 +434,11 @@ impl<'a> Resolver<'a> {
             return Ok(found.ok_or(Reason::NoTarget));
         }
 
+        let cost = text.len().saturating_mul(WORK_OF_A_BYTE);
+        self.work = self.work.saturating_add(cost);
+        if self.work > MAX_WORK {
+            return Ok(Err(Reason::TooMany));
+        }
         let query = Query::parse(text)?;
         if query.is_empty() {
             return Ok(Err(Reason::Malformed));
@@ -437,6 +447,10 @@ impl<'a> Resolver<'a> {
         let mut texts = Scan::new(&query);
         for entry in self.database.entries() {
             texts.clear();
+            // A text of hundreds of MiB is not folded to its end if that is
+            // more than is left to do.
+            let left = MAX_WORK.saturating_sub(self.work);
+            texts.limit_to(left.checked_div(query.len()).unwrap_or(left));
             match searched {
                 Searched::Field(Wanted::Uuid) => texts.add(&hexadecimal(entry))?,
                 Searched::Field(field) => texts.add(entry.current.text(field.name()))?,
