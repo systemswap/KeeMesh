@@ -1,15 +1,14 @@
-// The entry editor in place of the main view (UI-12).
+// The entry editor in place of the list and the details (UI-12).
 
 import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button } from "../blocks/button.slint";
 import { Heading, Label } from "../blocks/label.slint";
 import { ScrollArea } from "../blocks/scroll_area.slint";
-import { SideRow } from "../blocks/side_row.slint";
+import { SectionTab, SectionTabs } from "../blocks/section_tabs.slint";
 import { HistoryView } from "../history/history_view.slint";
 import { EditorSection, EntryEditor } from "../state/editor.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { Shell } from "../state/shell.slint";
-import { IconName } from "../theme/icons.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { CodeSection } from "code_section.slint";
@@ -18,18 +17,15 @@ import { FurtherSection } from "further_section.slint";
 import { IconSection } from "icon_section.slint";
 
 component Header inherits Rectangle {
+    in property <bool> narrow;
+
     height: 56px;
     vertical-stretch: 0;
 
-    Rectangle {
-        y: parent.height - self.height;
-        height: Metrics.hairline;
-        background: Theme.line;
-    }
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
-        spacing: 12px;
+        spacing: root.narrow ? 8px : 12px;
         cross-axis-alignment: center;
 
         Rectangle {
@@ -45,10 +41,24 @@ component Header inherits Rectangle {
             }
         }
         Heading {
+            property <string> long: EntryEditor.is-new ? @tr("New entry in “{}”", EntryEditor.group) : EntryEditor.name == "" ? @tr("Edit entry") : @tr("Edit “{}”", EntryEditor.name);
+            // The name alone: the tree beside it says the rest.
+            property <string> short: EntryEditor.is-new ? @tr("New entry") : EntryEditor.name == "" ? @tr("Edit entry") : EntryEditor.name;
+
             horizontal-stretch: 1;
-            text: EntryEditor.is-new ? @tr("New entry in “{}”", EntryEditor.group) : EntryEditor.name == "" ? @tr("Edit entry") : @tr("Edit “{}”", EntryEditor.name);
+            text: root.narrow ? self.short : self.long;
+            accessible-label: self.long;
         }
-        if EntryEditor.changed: Label {
+        // The dot has the same meaning as on a tab.
+        if EntryEditor.changed && root.narrow: Rectangle {
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: Theme.accent;
+            accessible-role: AccessibleRole.image;
+            accessible-label: @tr("Not saved yet");
+        }
+        if EntryEditor.changed && !root.narrow: Label {
             text: @tr("Not saved yet");
             muted: true;
             font-size: Metrics.font-small;
@@ -66,55 +76,19 @@ component Header inherits Rectangle {
     }
 }
 
-component Sections inherits Rectangle {
-    callback chosen(section: EditorSection);
-
-    width: 190px;
-    horizontal-stretch: 0;
-    accessible-role: AccessibleRole.groupbox;
-    accessible-label: @tr("Sections");
-
-    VerticalLayout {
-        padding-top: 8px;
-        alignment: start;
-
-        SideRow {
-            text: @tr("Entry");
-            icon: IconName.key;
-            selected: EntryEditor.section == EditorSection.entry;
-            activated => { root.chosen(EditorSection.entry); }
-        }
-        SideRow {
-            text: @tr("Fields and files");
-            icon: IconName.list;
-            count: EntryEditor.fields.length + EntryEditor.attachments.length;
-            selected: EntryEditor.section == EditorSection.further;
-            activated => { root.chosen(EditorSection.further); }
-        }
-        SideRow {
-            text: @tr("One-time code");
-            icon: IconName.timer;
-            selected: EntryEditor.section == EditorSection.one-time-code;
-            activated => { root.chosen(EditorSection.one-time-code); }
-        }
-        SideRow {
-            text: @tr("Icon");
-            icon: IconName.image;
-            selected: EntryEditor.section == EditorSection.icon;
-            activated => { root.chosen(EditorSection.icon); }
-        }
-        if !EntryEditor.is-new: SideRow {
-            text: @tr("History");
-            icon: IconName.history;
-            selected: EntryEditor.section == EditorSection.history;
-            activated => { root.chosen(EditorSection.history); }
-        }
-    }
-}
-
 export component EditorPage inherits Rectangle {
     property <int> focus-requests: Shell.focus-requests;
     property <length> column: min(620px, content.width - 48px);
+    property <bool> narrow: root.width < 560px;
+
+    // The sections in the order of the row. A new entry has no history.
+    pure function section-at(index: int) -> EditorSection {
+        return index == 1 ? EditorSection.further : index == 2 ? EditorSection.one-time-code : index == 3 ? EditorSection.icon : index == 4 ? EditorSection.history : EditorSection.entry;
+    }
+
+    pure function place-of(section: EditorSection) -> int {
+        return section == EditorSection.further ? 1 : section == EditorSection.one-time-code ? 2 : section == EditorSection.icon ? 3 : section == EditorSection.history ? 4 : 0;
+    }
 
     background: Theme.background;
     forward-focus: keys;
@@ -134,69 +108,90 @@ export component EditorPage inherits Rectangle {
         }
 
         VerticalLayout {
-            Header { }
+            Header { narrow: root.narrow; }
+            tabs := SectionTabs {
+                property <[SectionTab]> usual: [
+                    { text: @tr("Entry") },
+                    { text: @tr("Fields and files"), count: EntryEditor.fields.length + EntryEditor.attachments.length },
+                    { text: @tr("One-time code") },
+                    { text: @tr("Icon") },
+                ];
+                property <[SectionTab]> with-history: [
+                    self.usual[0],
+                    self.usual[1],
+                    self.usual[2],
+                    self.usual[3],
+                    { text: @tr("History") },
+                ];
+
+                name: @tr("Sections");
+                narrow: root.narrow;
+                tabs: EntryEditor.is-new ? self.usual : self.with-history;
+                current: root.place-of(EntryEditor.section);
+                selected(index) => {
+                    // The field with the caret goes away with its section.
+                    if (!self.has-focus) {
+                        keys.focus();
+                    }
+                    EntryEditor.choose-section(root.section-at(index));
+                }
+            }
             if EntryEditor.problem != "": Banner {
                 kind: BannerKind.error;
                 text: ErrorTexts.text(EntryEditor.problem);
             }
-            HorizontalLayout {
+            content := Rectangle {
                 vertical-stretch: 1;
+                background: Theme.surface;
+                clip: true;
 
-                Sections {
-                    chosen(section) => { EntryEditor.choose-section(section); }
+                if EntryEditor.section == EditorSection.entry: ScrollArea {
+                    content-height: entry.preferred-height + 40px;
+
+                    init => {
+                        if (!tabs.has-focus) {
+                            entry.take-focus();
+                        }
+                    }
+
+                    entry := EntrySection {
+                        x: 24px;
+                        y: 18px;
+                        width: root.column;
+                        height: self.preferred-height;
+                    }
                 }
-                Rectangle {
-                    width: Metrics.hairline;
-                    background: Theme.line;
+                if EntryEditor.section == EditorSection.further: ScrollArea {
+                    content-height: further.preferred-height + 40px;
+
+                    further := FurtherSection {
+                        x: 24px;
+                        y: 18px;
+                        width: root.column;
+                        height: self.preferred-height;
+                    }
                 }
-                content := Rectangle {
-                    background: Theme.surface;
-                    clip: true;
+                if EntryEditor.section == EditorSection.one-time-code: ScrollArea {
+                    content-height: code.preferred-height + 40px;
 
-                    if EntryEditor.section == EditorSection.entry: ScrollArea {
-                        content-height: entry.preferred-height + 40px;
-
-                        init => { entry.take-focus(); }
-
-                        entry := EntrySection {
-                            x: 24px;
-                            y: 18px;
-                            width: root.column;
-                            height: self.preferred-height;
-                        }
+                    code := CodeSection {
+                        x: 24px;
+                        y: 18px;
+                        width: root.column;
+                        height: self.preferred-height;
                     }
-                    if EntryEditor.section == EditorSection.further: ScrollArea {
-                        content-height: further.preferred-height + 40px;
-
-                        further := FurtherSection {
-                            x: 24px;
-                            y: 18px;
-                            width: root.column;
-                            height: self.preferred-height;
-                        }
-                    }
-                    if EntryEditor.section == EditorSection.one-time-code: ScrollArea {
-                        content-height: code.preferred-height + 40px;
-
-                        code := CodeSection {
-                            x: 24px;
-                            y: 18px;
-                            width: root.column;
-                            height: self.preferred-height;
-                        }
-                    }
-                    if EntryEditor.section == EditorSection.icon: ScrollArea {
-                        content-height: icons.preferred-height + 40px;
-
-                        icons := IconSection {
-                            x: 24px;
-                            y: 18px;
-                            width: root.column;
-                            height: self.preferred-height;
-                        }
-                    }
-                    if EntryEditor.section == EditorSection.history: HistoryView { }
                 }
+                if EntryEditor.section == EditorSection.icon: ScrollArea {
+                    content-height: icons.preferred-height + 40px;
+
+                    icons := IconSection {
+                        x: 24px;
+                        y: 18px;
+                        width: root.column;
+                        height: self.preferred-height;
+                    }
+                }
+                if EntryEditor.section == EditorSection.history: HistoryView { }
             }
         }
     }

@@ -11,13 +11,13 @@ use std::{
 };
 
 use keemesh_platform::testing::TestFolder;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, platform::Key};
 
 use super::{
     bench::{Bench, Setup, fill},
     sample,
 };
-use crate::generated::{Command, Page, Preferences, Question, ThemeChoice};
+use crate::generated::{Browser, Command, EntryEditor, Page, Preferences, Question, ThemeChoice};
 
 /// One way through the program with pictures on the way.
 struct Tour {
@@ -147,7 +147,7 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Back");
     bench.run(Command::About);
     tour.picture("24-about");
-    bench.press("Close");
+    bench.press_on_top("Close");
     bench.run(Command::Preferences);
     tour.picture("25-settings");
     bench.press("Done");
@@ -169,17 +169,17 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Generate password");
     tour.picture("32-generator");
     bench.press("Use password");
-    bench.press("Fields and files");
+    bench.select_tab("Fields and files");
     bench.press("Add field");
     let value = fill(&bench.say("Value of {}"), &[&bench.say("New field")]);
     bench.enter(&value, "1");
     bench.press("Save");
     tour.picture("33-editor-fields");
-    bench.press("One-time code");
+    bench.select_tab("One-time code");
     tour.picture("34-editor-code");
-    bench.press("Icon");
+    bench.select_tab("Icon");
     tour.picture("35-editor-icon");
-    bench.press("History");
+    bench.select_tab("History");
     tour.picture("36-editor-history-blocked");
     bench.press("Cancel");
     assert_eq!(bench.question(), Question::LeaveEditor);
@@ -188,6 +188,42 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
     bench.stage.resize(bench.window.window(), (760, 480), 1.0);
     bench.press("Edit");
     tour.picture("38-editor-small");
+    bench.key(Key::Escape);
+}
+
+/// The smallest window with the widest tree: nothing of the editor and of the
+/// history may be cut off (UI-12).
+fn narrow(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    tour.open_family();
+    bench.unlock();
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    let browser = bench.window.global::<Browser>();
+    browser.set_tree_width(339.0);
+    bench.redraw();
+    bench.select(tour.name("Money", "Geld"));
+    bench.select(tour.name("Credit card", "Kreditkarte"));
+    bench.press("Edit");
+    bench.window.global::<EntryEditor>().invoke_expire_in(12);
+    bench.settle();
+    tour.picture("60-narrow-editor");
+    bench.press("Cancel");
+    bench.press("Discard");
+    bench.select(tour.name("Example Bank", "Beispielbank"));
+    bench.press("Edit");
+    for (section, name) in [
+        ("Fields and files", "61-narrow-fields"),
+        ("One-time code", "62-narrow-code"),
+        ("Icon", "63-narrow-icon"),
+        ("History", "64-narrow-editor-history"),
+    ] {
+        bench.select_tab(section);
+        tour.picture(name);
+    }
+    bench.press("Cancel");
+    bench.press(&fill(&bench.say("History ({})"), &["2"]));
+    tour.picture("65-narrow-history");
 }
 
 /// What happens if something goes wrong.
@@ -242,7 +278,7 @@ fn trouble(out: &Path, is_german: bool, is_dark: bool) {
 fn pictures() {
     let out = PathBuf::from(std::env::var_os("KEEMESH_PICTURES").expect("a folder"));
     std::fs::create_dir_all(&out).unwrap();
-    let tours: [fn(&Path, bool, bool); 4] = [beginning, browsing, editing, trouble];
+    let tours: [fn(&Path, bool, bool); 5] = [beginning, browsing, editing, narrow, trouble];
     std::thread::scope(|threads| {
         for tour in tours {
             for (is_german, is_dark) in [(false, false), (false, true), (true, false), (true, true)]

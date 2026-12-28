@@ -3,7 +3,7 @@
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
-import { Label } from "label.slint";
+import { TabMark, TabName } from "tab_face.slint";
 
 export struct TabInfo {
     title: string,
@@ -63,11 +63,10 @@ component Tab inherits FocusScope {
                 size: 14px;
                 tint: root.selected ? Theme.text : Theme.text-muted;
             }
-            Label {
+            TabName {
                 text: root.info.title;
-                muted: !root.selected && !touch.has-hover;
-                font-weight: root.selected ? 600 : 400;
-                accessible-role: AccessibleRole.none;
+                selected: root.selected;
+                hovered: touch.has-hover;
             }
             // The dot has the shape of a mark behind the name, not only a colour (UI-43).
             if root.info.unsaved && !root.info.failed: Rectangle {
@@ -87,14 +86,12 @@ component Tab inherits FocusScope {
         }
     }
 
-    Rectangle {
+    TabMark {
         x: 10px;
         y: parent.height - self.height;
         width: parent.width - 20px;
-        height: 2px;
-        border-radius: 1px;
-        background: root.selected ? Theme.accent : root.has-focus ? Theme.outline-hover : Theme.none;
-        animate background { duration: Metrics.fast; }
+        selected: root.selected;
+        focused: root.has-focus;
     }
 }
 

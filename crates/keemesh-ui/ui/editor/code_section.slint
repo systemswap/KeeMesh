@@ -12,7 +12,23 @@ import { EditorField, EntryEditor } from "../state/editor.slint";
 import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
+component Calculation inherits FormField {
+    caption: @tr("Calculation");
+
+    DropDown {
+        name: @tr("Calculation");
+        width: 120px;
+        choices: [{ text: "SHA-1" }, { text: "SHA-256" }, { text: "SHA-512" }];
+        current: EntryEditor.code-algorithm;
+        chosen(index) => {
+            EntryEditor.set-code-settings(EntryEditor.code-digits, EntryEditor.code-period, index, EntryEditor.code-steam);
+        }
+    }
+}
+
 export component CodeSection inherits VerticalLayout {
+    // The three settings do not fit into one line.
+    property <bool> narrow: root.width < 480px;
     // Whoever sees the key can make the codes for ever (SEC-30).
     property <bool> revealed;
     property <int> opened: EntryEditor.opened;
@@ -124,19 +140,12 @@ export component CodeSection inherits VerticalLayout {
                 }
             }
         }
-        FormField {
-            caption: @tr("Calculation");
+        if !root.narrow: Calculation { }
+    }
+    if EntryEditor.has-code && root.narrow: HorizontalLayout {
+        alignment: start;
 
-            DropDown {
-                name: @tr("Calculation");
-                width: 120px;
-                choices: [{ text: "SHA-1" }, { text: "SHA-256" }, { text: "SHA-512" }];
-                current: EntryEditor.code-algorithm;
-                chosen(index) => {
-                    root.set(EntryEditor.code-digits, EntryEditor.code-period, index, EntryEditor.code-steam);
-                }
-            }
-        }
+        Calculation { }
     }
     if EntryEditor.has-code: Switch {
         text: @tr("Codes for Steam (five letters and digits)");

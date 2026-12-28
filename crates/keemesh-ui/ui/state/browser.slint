@@ -1,4 +1,5 @@
-// Main view: tree, entry list and the details of the selected entry (UI-10).
+// Main view: tree, entry list and the details of the selected entry (UI-10). The tree and the
+// bar above it are also there while an editor or a history covers the list (UI-12).
 
 import { EntryColumn } from "../blocks/entry_list.slint";
 import { EntryRow } from "../blocks/entry_row.slint";
@@ -11,8 +12,9 @@ import { PartKind } from "parts.slint";
 export enum ListContent { group, expired, search }
 
 export global Browser {
-    in property <[TreeRow]> groups;
-    in property <int> current-group: -1;
+    in property <[TreeRow]> tree;
+    // What is selected, or open in place of the list. -1: nothing is marked.
+    in property <int> current-row: -1;
     in property <[EntryRow]> entries;
     in property <int> current-entry: -1;
     in property <ListContent> content;
@@ -30,15 +32,17 @@ export global Browser {
 
     // Set by the program to bring a row into view; it counts up so that the same row can be
     // asked for again.
-    in property <int> group-to-show: -1;
-    in property <int> group-requests;
+    in property <int> row-to-show: -1;
+    in property <int> row-requests;
     in property <int> entry-to-show: -1;
     in property <int> entry-requests;
     in property <int> search-requests;
 
-    callback select-group(index: int);
-    callback toggle-group(index: int);
-    callback navigate-groups(move: TreeMove, page: int) -> int;
+    callback select-row(index: int);
+    // Opens the editor for an entry of the tree.
+    callback open-row(index: int);
+    callback toggle-row(index: int);
+    callback navigate-tree(move: TreeMove, page: int) -> int;
     callback select-entry(index: int);
     callback show-expired();
     callback search(text: string);
@@ -46,7 +50,7 @@ export global Browser {
     callback sizes-changed();
 
     // Dragging (UI-15). The names are for what follows the mouse.
-    callback drag-group(index: int);
+    callback drag-row(index: int);
     callback drag-entry(index: int);
     in property <string> dragged-name;
     callback accepts-drop(index: int) -> bool;

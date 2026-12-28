@@ -1,0 +1,224 @@
+//! What is shown of a database: the tree, the list and what is selected in
+//! them (UI-10, UI-15, UI-16).
+
+use std::collections::BTreeSet;
+
+use keemesh_core::model::{Database, Time, Uuid};
+use keemesh_platform::Moment;
+
+use super::{switching::Wish, tab::Tab};
+use crate::presenter::{
+    details::{self, Details},
+    draft::Target,
+    entries::{self, EntryRow, Order},
+    tree::{self, Members, TreeRow},
+};
+
+/// What the list shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) enum Content {
+    /// The entries of the selected group.
+    #[default]
+    Group,
+    Expired,
+    /// The entries that match this text.
+    Search(String),
+}
+
+impl Content {
+    /// What a text in the field for the search asks for. Without a text the
+    /// group comes back.
+    pub(super) fn for_search(text: &str) -> Self {
+        if text.trim().is_empty() {
+            Self::Group
+        } else {
+            Self::Search(text.to_owned())
+        }
+    }
+
+    /// The text of the search.
+    pub(super) fn search_text(&self) -> &str {
+        match self {
+            Self::Search(text) => text,
+            Self::Group | Self::Expired => "",
+        }
+    }
+}
+
+/// The tree, the list and the details of a database.
+pub(super) struct View {
+    /// Change with everything that the tree or the list shows, so that the
+    /// window gets the rows only then.
+    pub(super) tree_revision: u64,
+    pub(super) list_revision: u64,
+    pub(super) expanded: BTreeSet<Uuid>,
+    pub(super) tree: Vec<TreeRow>,
+    pub(super) group: Uuid,
+    pub(super) content: Content,
+    pub(super) entries: Vec<EntryRow>,
+    pub(super) entry: Option<Uuid>,
+    pub(super) order: Order,
+    pub(super) details: Option<Details>,
+    pub(super) revealed: details::Revealed,
+    /// The entries that have expired.
+    pub(super) expired: BTreeSet<Uuid>,
+    /// The group or the entry that is dragged with the mouse.
+    pub(super) dragged: Option<Uuid>,
+    /// What the user has chosen while the editor has changes. It waits for the
+    /// answer to the question about them.
+    pub(super) wish: Option<Wish>,
+    /// When the file was looked at for the last time (DB-09).
+    pub(super) looked_at: Option<Moment>,
+    /// The minute for which it is known what has expired.
+    pub(super) minute: i64,
+}
+
+impl Default for View {
+    /// For a locked database: nothing.
+    fn default() -> Self {
+        Self {
+            tree_revision: 0,
+            list_revision: 0,
+            expanded: BTreeSet::new(),
+            tree: Vec::new(),
+            group: Uuid::ZERO,
+            content: Content::default(),
+            entries: Vec::new(),
+            entry: None,
+            order: Order::default(),
+            details: None,
+            revealed: details::Revealed::new(),
+            expired: BTreeSet::new(),
+            dragged: None,
+            wish: None,
+            looked_at: None,
+            minute: 0,
+        }
+    }
+}
+
+impl View {
+    /// Reads everything anew from the database. What was selected stays
+    /// selected if it is still there.
+    pub(super) fn refresh(&mut self, database: &Database, icon_names: &[&str], now: Time) {
+        if database.group(self.group).is_none() {
+            self.group = database.root.uuid;
+        }
+        // An error is a lack of memory. The next change tries it again.
+        self.expired = entries::expired(database, now).unwrap_or_default();
+        self.minute = now.seconds().div_euclid(60);
+        self.read_tree(database, now);
+        self.read_list(database, icon_names, now);
+    }
+
+    /// Reads the rows of the tree anew.
+    pub(super) fn read_tree(&mut self, database: &Database, now: Time) {
+        let members = Members::All {
+            expired: &self.expired,
+        };
+        self.tree = tree::visible(database, &self.expanded, members, now);
+        self.tree_revision += 1;
+    }
+
+    /// Reads the list and the details anew.
+    pub(super) fn read_list(&mut self, database: &Database, icon_names: &[&str], now: Time) {
+        let (expired, order) = (&self.expired, self.order);
+        let rows = match &self.content {
+            Content::Group => {
+                let group = database.group(self.group).unwrap_or(&database.root);
+                entries::of_group(database, group, expired, order)
+            }
+            Content::Expired => entries::of_expired(database, now, order),
+            Content::Search(text) => entries::of_search(database, text, icon_names, expired, order)
+                .map(Option::unwrap_or_default),
+        };
+        let before = self.entry_place();
+        // An error is a lack of memory or a search that cannot be used. The
+        // list is empty then, and the next change reads it again.
+        self.entries = rows.unwrap_or_default();
+        if self.entry_place().is_none() {
+            // The neighbour of an entry that has gone, so that the keyboard
+            // can go on from there.
+            let last = self.entries.len().checked_sub(1);
+            let near = before.zip(last).map(|(before, last)| before.min(last));
+            let near = near.and_then(|near| self.entries.get(near));
+            self.entry = near.map(|row| row.uuid);
+            self.revealed.clear();
+        }
+        self.read_details(database, now);
+        self.list_revision += 1;
+    }
+
+    /// Reads the details of the selected entry anew.
+    fn read_details(&mut self, database: &Database, now: Time) {
+        let entry = self.entry.and_then(|entry| database.entry(entry));
+        self.details = entry.and_then(|entry| Details::of(database, entry, now).ok());
+    }
+
+    /// Selects an entry of the list.
+    pub(super) fn select_entry(&mut self, entry: Option<Uuid>, database: &Database, now: Time) {
+        if self.entry != entry {
+            self.entry = entry;
+            // What was shown is hidden again (SEC-30).
+            self.revealed.clear();
+            self.read_details(database, now);
+        }
+    }
+
+    /// Lets the list show something else, with nothing selected.
+    pub(super) fn turn_to(
+        &mut self,
+        content: Content,
+        database: &Database,
+        icon_names: &[&str],
+        now: Time,
+    ) {
+        self.content = content;
+        self.entry = None;
+        self.revealed.clear();
+        self.read_list(database, icon_names, now);
+    }
+
+    pub(super) fn entry_place(&self) -> Option<usize> {
+        let entry = self.entry?;
+        self.entries.iter().position(|row| row.uuid == entry)
+    }
+}
+
+impl Tab {
+    /// The group or the entry that is marked in the tree: what is open in
+    /// place of the list, otherwise what is selected there.
+    fn marked(&self) -> Option<Uuid> {
+        if let Some(editor) = &self.editor {
+            return Some(match editor.draft.target {
+                Target::New { group } => group,
+                Target::Existing { entry } => entry,
+            });
+        }
+        if let Some(history) = &self.history {
+            return Some(history.entry());
+        }
+        match self.view.content {
+            Content::Group => self.view.entry.or(Some(self.view.group)),
+            // The mark says where the entry was found.
+            Content::Expired | Content::Search(_) => self.view.entry,
+        }
+    }
+
+    /// The row of the tree that is marked.
+    pub(super) fn marked_row(&self) -> Option<usize> {
+        let database = self.session.database()?;
+        tree::place_of(&self.view.tree, database, self.marked()?)
+    }
+
+    /// The group for something new: the one that is marked in the tree, or in
+    /// which the marked entry lies.
+    pub(super) fn group_for_new(&self) -> Uuid {
+        let group = self.session.database().zip(self.marked());
+        let group = group.and_then(|(database, marked)| {
+            let group = tree::path_to(database, marked).last()?.uuid;
+            Some(group)
+        });
+        group.unwrap_or(self.view.group)
+    }
+}

@@ -6,8 +6,6 @@ import { GroupDialog } from "dialogs/group_dialog.slint";
 import { PathDialogView } from "dialogs/path_dialog.slint";
 import { QuestionDialog } from "dialogs/question_dialog.slint";
 import { TargetDialog } from "dialogs/target_dialog.slint";
-import { EditorPage } from "editor/editor_page.slint";
-import { HistoryPage } from "history/history_page.slint";
 import { MainView } from "main/main_view.slint";
 import { NewDatabasePage } from "pages/new_database_page.slint";
 import { Notices } from "pages/notices.slint";
@@ -101,9 +99,8 @@ export component MainWindow inherits Window {
                     if Shell.page == Page.start: StartPageView { }
                     if Shell.page == Page.new-database: NewDatabasePage { }
                     if Shell.page == Page.unlock: UnlockPage { }
-                    if Shell.page == Page.main: MainView { }
-                    if Shell.page == Page.entry-editor: EditorPage { }
-                    if Shell.page == Page.history: HistoryPage { }
+                    // An editor and a history are part of the main view (UI-12).
+                    if Shell.page == Page.main || Shell.page == Page.entry-editor || Shell.page == Page.history: MainView { }
                     if Shell.page == Page.preferences: PreferencesPage { }
                 }
             }

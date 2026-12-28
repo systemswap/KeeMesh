@@ -100,10 +100,95 @@ component Value inherits Label {
     accessible-value: self.text;
 }
 
+component PartName inherits HorizontalLayout {
+    in property <ComparedPart> part;
+    in property <string> name;
+
+    spacing: 6px;
+    alignment: start;
+
+    VerticalLayout {
+        alignment: start;
+        padding-top: 1px;
+        width: 14px;
+
+        if root.part.differs: Icon { name: IconName.differs; size: 14px; tint: Theme.accent; }
+    }
+    Label {
+        text: root.name;
+        width: root.width - 22px;
+        font-weight: root.part.differs ? 600 : 400;
+        muted: !root.part.differs;
+        wrap: word-wrap;
+        overflow: clip;
+        vertical-alignment: top;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+component PartTools inherits VerticalLayout {
+    in property <ComparedPart> part;
+    in property <string> name;
+    in property <bool> can-take-over;
+    callback reveal();
+    callback take-over();
+
+    width: 128px;
+    alignment: start;
+
+    HorizontalLayout {
+        height: 20px;
+        spacing: 2px;
+        alignment: end;
+        cross-axis-alignment: center;
+
+        if root.part.protected: IconButton {
+            visible-size: 26px;
+            name: root.part.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
+            icon: root.part.revealed ? IconName.eye : IconName.eye-off;
+            clicked => { root.reveal(); }
+        }
+        if root.part.differs && root.part.single && root.can-take-over: Button {
+            kind: quiet;
+            height: 26px;
+            text: @tr("Take over");
+            clicked => { root.take-over(); }
+        }
+    }
+}
+
+// Both values of a part side by side.
+component Values inherits HorizontalLayout {
+    in property <ComparedPart> part;
+    in property <string> version;
+
+    horizontal-stretch: 1;
+    spacing: 12px;
+
+    Value {
+        horizontal-stretch: 1;
+        preferred-width: 0px;
+        part: root.part;
+        value: root.part.earlier;
+        length: root.part.earlier-length;
+        version: root.version;
+    }
+    Value {
+        horizontal-stretch: 1;
+        preferred-width: 0px;
+        part: root.part;
+        value: root.part.current;
+        length: root.part.current-length;
+        version: @tr("Current version");
+    }
+}
+
 component PartRow inherits Rectangle {
     in property <ComparedPart> part;
     in property <bool> can-take-over;
     in property <string> version;
+    // Too narrow for one line: the values go below the name.
+    in property <bool> narrow;
 
     callback reveal();
     callback take-over();
@@ -124,109 +209,76 @@ component PartRow inherits Rectangle {
         height: Metrics.hairline;
         background: Theme.line;
     }
-    HorizontalLayout {
+    VerticalLayout {
         padding: 9px;
         padding-left: 14px;
         padding-right: 10px;
-        spacing: 12px;
+        spacing: 5px;
 
         HorizontalLayout {
-            width: 132px;
-            spacing: 6px;
-            alignment: start;
+            spacing: 12px;
 
-            VerticalLayout {
-                alignment: start;
-                padding-top: 1px;
-                width: 14px;
-
-                if root.part.differs: Icon { name: IconName.differs; size: 14px; tint: Theme.accent; }
+            PartName {
+                width: root.narrow ? root.width - 164px : 132px;
+                part: root.part;
+                name: root.name;
             }
-            Label {
-                text: root.name;
-                width: 110px;
-                font-weight: root.part.differs ? 600 : 400;
-                muted: !root.part.differs;
-                wrap: word-wrap;
-                overflow: clip;
-                vertical-alignment: top;
-                accessible-role: AccessibleRole.none;
+            if !root.narrow: Values { part: root.part; version: root.version; }
+            PartTools {
+                part: root.part;
+                name: root.name;
+                can-take-over: root.can-take-over;
+                reveal => { root.reveal(); }
+                take-over => { root.take-over(); }
             }
         }
-        Value {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            part: root.part;
-            value: root.part.earlier;
-            length: root.part.earlier-length;
-            version: root.version;
-        }
-        Value {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            part: root.part;
-            value: root.part.current;
-            length: root.part.current-length;
-            version: @tr("Current version");
-        }
-        VerticalLayout {
-            width: 128px;
-            alignment: start;
-
-            HorizontalLayout {
-                height: 20px;
-                spacing: 2px;
-                alignment: end;
-                cross-axis-alignment: center;
-
-                if root.part.protected: IconButton {
-                    visible-size: 26px;
-                    name: root.part.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
-                    icon: root.part.revealed ? IconName.eye : IconName.eye-off;
-                    clicked => { root.reveal(); }
-                }
-                if root.part.differs && root.part.single && root.can-take-over: Button {
-                    kind: quiet;
-                    height: 26px;
-                    text: @tr("Take over");
-                    clicked => { root.take-over(); }
-                }
-            }
-        }
+        if root.narrow: Values { part: root.part; version: root.version; }
     }
+}
+
+component RestoreButton inherits Button {
+    text: @tr("Restore whole version");
+    has-icon: true;
+    icon: IconName.restore;
+    enabled: !History.blocked;
+    clicked => { History.restore(); }
 }
 
 component Comparison inherits VerticalLayout {
     property <VersionRow> version: History.versions[History.selected];
     property <bool> usable: !History.read-only && !History.blocked;
+    property <bool> narrow: root.width < 560px;
 
-    HorizontalLayout {
+    VerticalLayout {
         padding: 10px;
         padding-left: 14px;
         padding-right: 14px;
-        spacing: 12px;
-        cross-axis-alignment: center;
+        spacing: 8px;
         vertical-stretch: 0;
 
-        VerticalLayout {
-            horizontal-stretch: 1;
+        HorizontalLayout {
+            spacing: 12px;
+            cross-axis-alignment: center;
 
-            Label {
-                text: @tr("Version of {}", root.version.time);
-                font-weight: 600;
+            VerticalLayout {
+                horizontal-stretch: 1;
+
+                Label {
+                    text: @tr("Version of {}", root.version.time);
+                    font-weight: 600;
+                }
+                Paragraph {
+                    text: @tr("Restoring keeps the present version in the history.");
+                    muted: true;
+                    font-size: Metrics.font-small;
+                }
             }
-            Label {
-                text: @tr("Restoring keeps the present version in the history.");
-                muted: true;
-                font-size: Metrics.font-small;
-            }
+            if !History.read-only && !root.narrow: RestoreButton { }
         }
-        if !History.read-only: Button {
-            text: @tr("Restore whole version");
-            has-icon: true;
-            icon: IconName.restore;
-            enabled: root.usable;
-            clicked => { History.restore(); }
+        if !History.read-only && root.narrow: HorizontalLayout {
+            alignment: start;
+
+            RestoreButton { }
         }
     }
     if History.blocked: Banner {
@@ -252,7 +304,7 @@ component Comparison inherits VerticalLayout {
             padding-right: 10px;
             spacing: 12px;
 
-            Rectangle { width: 132px; }
+            if !root.narrow: Rectangle { width: 132px; }
             Label {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
@@ -267,7 +319,7 @@ component Comparison inherits VerticalLayout {
                 muted: true;
                 font-size: Metrics.font-small;
             }
-            Rectangle { width: 128px; }
+            if !root.narrow: Rectangle { width: 128px; }
         }
     }
     ScrollArea {
@@ -281,6 +333,7 @@ component Comparison inherits VerticalLayout {
 
             for part[index] in History.parts: PartRow {
                 part: part;
+                narrow: root.narrow;
                 version: @tr("This version");
                 can-take-over: root.usable;
                 reveal => { History.reveal(index); }
@@ -291,37 +344,37 @@ component Comparison inherits VerticalLayout {
 }
 
 export component HistoryView inherits Rectangle {
+    // Too narrow for both side by side: the versions above, the comparison below.
+    property <bool> stacked: root.width < 780px;
+    property <length> list-width: root.stacked ? root.width : 250px;
+    property <length> list-height: root.stacked ? min(versions.preferred-height, max(110px, root.height * 0.35)) : root.height;
+
     background: Theme.surface;
 
-    HorizontalLayout {
-        VerticalLayout {
-            width: 250px;
-            horizontal-stretch: 0;
+    ScrollArea {
+        x: 0px;
+        y: 0px;
+        width: root.list-width;
+        height: root.list-height;
+        content-height: versions.preferred-height;
+        accessible-role: AccessibleRole.list;
+        accessible-label: @tr("Versions");
 
-            ScrollArea {
-                vertical-stretch: 1;
-                content-height: versions.preferred-height;
-                accessible-role: AccessibleRole.list;
-                accessible-label: @tr("Versions");
+        versions := VerticalLayout {
+            y: 0px;
+            width: root.list-width;
+            height: self.preferred-height;
+            padding-top: 6px;
+            padding-bottom: 6px;
 
-                versions := VerticalLayout {
-                    y: 0px;
-                    width: parent.width;
-                    height: self.preferred-height;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-
-                    for version[index] in History.versions: VersionRowView {
-                        version: version;
-                        selected: index == History.selected;
-                        activated => { History.select(index); }
-                    }
-                }
+            for version[index] in History.versions: VersionRowView {
+                version: version;
+                selected: index == History.selected;
+                activated => { History.select(index); }
             }
             if History.shortened: VerticalLayout {
                 padding: 14px;
                 padding-top: 8px;
-                vertical-stretch: 0;
 
                 Paragraph {
                     text: @tr("The history has reached the limit of this database. Older versions are no longer there.");
@@ -330,21 +383,27 @@ export component HistoryView inherits Rectangle {
                 }
             }
         }
-        Rectangle {
-            width: Metrics.hairline;
-            background: Theme.line;
-        }
-        Rectangle {
-            horizontal-stretch: 1;
+    }
+    Rectangle {
+        x: root.stacked ? 0px : root.list-width;
+        y: root.stacked ? root.list-height : 0px;
+        width: root.stacked ? root.width : Metrics.hairline;
+        height: root.stacked ? Metrics.hairline : root.height;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: root.stacked ? 0px : root.list-width + Metrics.hairline;
+        y: root.stacked ? root.list-height + Metrics.hairline : 0px;
+        width: root.width - self.x;
+        height: root.height - self.y;
 
-            if History.selected > 0: Comparison { }
-            if History.selected <= 0: Label {
-                width: parent.width - 48px;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-                muted: true;
-                text: History.versions.length < 2 ? @tr("There is no earlier version yet. Every change adds one.") : @tr("Select an earlier version to compare it with the current one.");
-            }
+        if History.selected > 0: Comparison { }
+        if History.selected <= 0: Label {
+            width: parent.width - 48px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            muted: true;
+            text: History.versions.length < 2 ? @tr("There is no earlier version yet. Every change adds one.") : @tr("Select an earlier version to compare it with the current one.");
         }
     }
 }

@@ -48,6 +48,11 @@ impl HistoryView {
         view.refresh(database).then_some(view)
     }
 
+    /// The entry whose history this is.
+    pub(super) fn entry(&self) -> Uuid {
+        self.entry
+    }
+
     /// Reads the entry anew. Returns whether it is still there.
     fn refresh(&mut self, database: &Database) -> bool {
         let Some(entry) = database.entry(self.entry) else {
@@ -144,6 +149,7 @@ impl Desk {
             && let Some(database) = tab.session.database()
         {
             tab.history = HistoryView::of(database, entry);
+            self.show_in_tree(id, entry);
         }
     }
 

@@ -116,7 +116,7 @@ impl Desk {
         self.auto_lock
             .set_minutes(self.config.settings.lock_after_minutes);
         // The rows contain dates in the form of the language.
-        self.shown.view = 0;
+        self.shown.list = 0;
     }
 
     fn set_save_automatically(&mut self, is_on: bool) {

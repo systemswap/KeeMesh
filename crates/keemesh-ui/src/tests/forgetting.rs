@@ -11,7 +11,7 @@ use keemesh_core::{
 use slint::{ComponentHandle, Model, ModelRc, SharedString, platform::Key};
 
 use super::{
-    bench::{Bench, LONG, open_filled_on_shelf},
+    bench::{Bench, LONG, TREE, open_filled_on_shelf},
     sample,
 };
 #[allow(clippy::wildcard_imports)]
@@ -51,7 +51,7 @@ macro_rules! properties {
 /// texts as well.
 fn properties(window: &MainWindow) -> Vec<(String, String)> {
     properties! { window;
-        Browser: get_groups get_entries get_search_text get_group_menu get_entry_menu
+        Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry;
@@ -151,6 +151,11 @@ fn traces(bench: &Bench) -> Vec<String> {
 fn shows_and_forgets(act: impl FnOnce(&Bench)) {
     let (bench, _) = open_filled_on_shelf(Vec::new(), fill);
     bench.select("Group quokka");
+    if bench.row("Group quokka", TREE).accessible_expanded() == Some(false) {
+        bench.toggle("Group quokka");
+    }
+    // The tree has the name of the entry as well.
+    assert_eq!(bench.rows(TREE).last().unwrap(), "Title quokka");
     bench.select("Title quokka");
     act(&bench);
     assert!(!traces(&bench).is_empty());
@@ -180,9 +185,11 @@ fn the_editor_is_forgotten() {
         bench.press("Edit");
         bench.press("Show password");
         for section in ["Fields and files", "One-time code", "Icon", "History"] {
-            bench.press(section);
+            bench.select_tab(section);
         }
-        assert!(traces(bench).contains(&"EntryEditor.password".to_owned()));
+        for name in ["EntryEditor.password", "Browser.tree"] {
+            assert!(traces(bench).contains(&name.to_owned()));
+        }
     });
 }
 

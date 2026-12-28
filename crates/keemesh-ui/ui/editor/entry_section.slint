@@ -47,7 +47,27 @@ component PasswordRow inherits TextField {
     }
 }
 
+component UsualPeriods inherits HorizontalLayout {
+    spacing: 2px;
+    alignment: start;
+    cross-axis-alignment: center;
+
+    Button {
+        kind: quiet;
+        text: @tr("In 3 months");
+        clicked => { EntryEditor.expire-in(3); }
+    }
+    Button {
+        kind: quiet;
+        text: @tr("In a year");
+        clicked => { EntryEditor.expire-in(12); }
+    }
+}
+
 export component EntrySection inherits VerticalLayout {
+    // Not everything about the expiry fits into one line.
+    property <bool> narrow: root.width < 510px;
+
     public function take-focus() {
         title.focus();
     }
@@ -128,24 +148,10 @@ export component EntrySection inherits VerticalLayout {
                 edited(text) => { EntryEditor.edited(EditorField.expiry, text); }
                 accepted => { EntryEditor.save(); }
             }
-            if EntryEditor.expires: HorizontalLayout {
-                spacing: 2px;
-                alignment: start;
-                cross-axis-alignment: center;
-
-                Button {
-                    kind: quiet;
-                    text: @tr("In 3 months");
-                    clicked => { EntryEditor.expire-in(3); }
-                }
-                Button {
-                    kind: quiet;
-                    text: @tr("In a year");
-                    clicked => { EntryEditor.expire-in(12); }
-                }
-            }
+            if EntryEditor.expires && !root.narrow: UsualPeriods { }
             Rectangle { }
         }
+        if EntryEditor.expires && root.narrow: UsualPeriods { }
         if EntryEditor.expiry-problem != "": Problem { code: EntryEditor.expiry-problem; }
     }
     FormField {

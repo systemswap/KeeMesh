@@ -1,0 +1,86 @@
+// The bar above the tree and the list: search, new entry, lock, menu (UI-12).
+
+import { Button, ButtonKind, IconButton } from "../blocks/button.slint";
+import { MenuButton } from "../blocks/menu.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { Browser } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Page, Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component Toolbar inherits Rectangle {
+    out property <bool> has-focus: search.has-focus;
+    callback to-list();
+
+    public function to-search() {
+        search.select-all();
+    }
+
+    height: 48px;
+    vertical-stretch: 0;
+    background: Theme.background;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        search := TextField {
+            max-width: 380px;
+            name: @tr("Search");
+            placeholder: @tr("Search");
+            has-icon: true;
+            icon: IconName.search;
+            trailing-space: Browser.search-text == "" ? 0px : 20px;
+            text <=> Browser.search-text;
+            // Beside an editor "Back" leads to what was entered there.
+            comes-back: Shell.page == Page.main;
+            edited(text) => { Browser.search(text); }
+            accepted => { root.to-list(); }
+            leave-down => { root.to-list(); }
+
+            if Browser.search-text != "": IconButton {
+                x: parent.width - self.width - 3px;
+                visible-size: 24px;
+                icon-size: 12px;
+                name: @tr("Clear search");
+                icon: IconName.close;
+                clicked => { Browser.search(""); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        // An editor has its own button, for the entry.
+        if Shell.saves-by-hand && Shell.page != Page.entry-editor: Button {
+            text: Commands.text(Command.save);
+            has-icon: true;
+            icon: IconName.save;
+            enabled: Shell.unsaved && !Shell.saving;
+            clicked => { Commands.run(Command.save); }
+        }
+        if !Browser.read-only: Button {
+            text: Commands.text(Command.new-entry);
+            // One button stands out. In the editor that is "Save".
+            kind: Shell.page == Page.entry-editor ? ButtonKind.normal : ButtonKind.primary;
+            has-icon: true;
+            icon: IconName.plus;
+            clicked => { Commands.run(Command.new-entry); }
+        }
+        IconButton {
+            name: Commands.text(Command.lock);
+            shortcut: Commands.shortcut(Command.lock);
+            icon: IconName.lock;
+            clicked => { Commands.run(Command.lock); }
+        }
+        MenuButton {
+            name: @tr("Menu");
+            entries: Browser.main-menu;
+        }
+    }
+}

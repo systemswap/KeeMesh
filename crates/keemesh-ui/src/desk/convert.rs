@@ -10,12 +10,12 @@ use keemesh_core::{
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::{
-    generated::{ObjectIcon, PartKind, Strength, StrengthLevel, TreeRow},
+    generated::{self, ObjectIcon, PartKind, Strength, StrengthLevel},
     presenter::{
-        groups::GroupRow,
         history::Part,
         icon::IconRef,
         strength::{self, Level},
+        tree::{Kind, TreeRow},
     },
 };
 
@@ -89,17 +89,35 @@ pub(super) fn part_kind(part: &Part) -> (PartKind, &str) {
     }
 }
 
-pub(super) fn group_row(row: &GroupRow, database: &Database, pictures: &Pictures) -> TreeRow {
-    TreeRow {
+/// A row of the tree as the window draws it.
+pub(super) fn tree_row(
+    row: &TreeRow,
+    database: &Database,
+    pictures: &Pictures,
+) -> generated::TreeRow {
+    let common = generated::TreeRow {
         level: int(row.level),
-        title: row.name.as_str().into(),
-        subtitle: "".into(),
-        count: int(row.count),
+        title: row.title.as_str().into(),
         icon: pictures.icon(row.icon, database),
-        entry: false,
-        expandable: row.is_expandable,
-        expanded: row.is_expanded,
         expired: row.is_expired,
+        ..generated::TreeRow::default()
+    };
+    match &row.kind {
+        Kind::Group {
+            count,
+            is_expandable,
+            is_expanded,
+        } => generated::TreeRow {
+            count: int(*count),
+            expandable: *is_expandable,
+            expanded: *is_expanded,
+            ..common
+        },
+        Kind::Entry { user_name } => generated::TreeRow {
+            entry: true,
+            subtitle: user_name.as_str().into(),
+            ..common
+        },
     }
 }
 

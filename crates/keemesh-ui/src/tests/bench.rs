@@ -45,6 +45,11 @@ const PATIENCE: Duration = Duration::from_secs(600);
 /// locks.
 pub(super) const LONG: u64 = 6 * 60;
 
+/// The rows of the list of the entries, for [`Bench::row`].
+pub(super) const LIST: &str = "EntryRowView";
+/// The rows of the tree.
+pub(super) const TREE: &str = "TreeRowView";
+
 /// A time zone without daylight saving time.
 pub(super) struct TwoHoursAhead;
 
@@ -393,13 +398,98 @@ impl Bench {
             .unwrap_or_default()
     }
 
-    /// Selects a row of a list or one of several choices.
+    /// Selects a row of a list or one of several choices. An entry that is in
+    /// the tree as well is selected in the list.
     #[track_caller]
     pub(super) fn select(&self, name: &str) {
-        self.act_on(
-            name,
-            &[AccessibleRole::ListItem, AccessibleRole::RadioButton],
-        );
+        if self.rows_in(name, LIST).is_empty() {
+            self.act_on(
+                name,
+                &[AccessibleRole::ListItem, AccessibleRole::RadioButton],
+            );
+        } else {
+            self.row(name, LIST).invoke_accessible_default_action();
+            self.settle();
+        }
+    }
+
+    #[track_caller]
+    pub(super) fn select_in_tree(&self, name: &str) {
+        self.row(name, TREE).invoke_accessible_default_action();
+        self.settle();
+    }
+
+    fn rows_in(&self, name: &str, list: &str) -> Vec<ElementHandle> {
+        let mut rows = self.all(name);
+        rows.retain(|row| row.type_name().is_some_and(|name| name == list));
+        rows
+    }
+
+    /// The only row with this name in [`LIST`] or [`TREE`].
+    #[track_caller]
+    pub(super) fn row(&self, name: &str, list: &str) -> ElementHandle {
+        let mut rows = self.rows_in(name, list);
+        assert_eq!(rows.len(), 1, "\"{name}\" as {list}");
+        rows.remove(0)
+    }
+
+    /// The names of the rows of the tree or of the list that are drawn.
+    pub(super) fn rows(&self, list: &str) -> Vec<String> {
+        let rows = ElementHandle::find_by_element_type_name(&self.window, list);
+        let names = rows.filter_map(|row| row.accessible_label());
+        names.map(String::from).collect()
+    }
+
+    /// The name of the row that is marked in the tree or in the list.
+    pub(super) fn marked(&self, list: &str) -> Option<String> {
+        let rows = ElementHandle::find_by_element_type_name(&self.window, list);
+        let mut marked = rows.filter(|row| row.accessible_item_selected() == Some(true));
+        let name = marked.next()?.accessible_label().map(String::from);
+        assert!(marked.next().is_none(), "only one row is marked");
+        name
+    }
+
+    /// Opens or closes a group of the tree.
+    #[track_caller]
+    pub(super) fn toggle(&self, name: &str) {
+        self.row(name, TREE).invoke_accessible_expand_action();
+        self.settle();
+    }
+
+    /// Drags a row onto a group of the tree with the mouse.
+    #[track_caller]
+    pub(super) fn drag(&self, from: &ElementHandle, group: &str) {
+        let to = self.row(group, TREE);
+        let middle = |element: &ElementHandle| {
+            let (corner, size) = (element.absolute_position(), element.size());
+            LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
+        };
+        let (from, to) = (middle(from), middle(&to));
+        let window = self.window.window();
+        let button = PointerEventButton::Left;
+        let send = |event| {
+            window.dispatch_event(event);
+            self.redraw();
+        };
+        send(WindowEvent::PointerMoved { position: from });
+        send(WindowEvent::PointerPressed {
+            position: from,
+            button,
+        });
+        for step in 1..=10_u8 {
+            let part = f32::from(step) / 10.0;
+            let position = LogicalPosition::new(
+                from.x + (to.x - from.x) * part,
+                from.y + (to.y - from.y) * part,
+            );
+            send(WindowEvent::PointerMoved { position });
+        }
+        send(WindowEvent::PointerReleased {
+            position: to,
+            button,
+        });
+        window.dispatch_event(WindowEvent::PointerExited);
+        self.settle();
     }
 
     #[track_caller]

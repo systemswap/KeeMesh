@@ -60,17 +60,17 @@ impl Order {
     }
 }
 
-/// The entries of a group.
+/// The entries of a group. Which entries have expired is known already, see
+/// [`expired`].
 pub(crate) fn of_group(
     database: &Database,
     group: &Group,
-    now: Time,
+    expired: &BTreeSet<Uuid>,
     order: Order,
 ) -> Result<Vec<EntryRow>> {
-    let expired = expired_entries(database, now)?;
     let mut references = References::new(database);
     let rows = group.entries.iter();
-    let rows = rows.map(|entry| row(&mut references, entry, String::new(), &expired));
+    let rows = rows.map(|entry| row(&mut references, entry, String::new(), expired));
     let mut rows = rows.collect::<Result<Vec<_>>>()?;
     sort(&mut rows, order);
     Ok(rows)
@@ -78,12 +78,13 @@ pub(crate) fn of_group(
 
 /// All entries that have expired.
 pub(crate) fn of_expired(database: &Database, now: Time, order: Order) -> Result<Vec<EntryRow>> {
-    of_found(database, &search::expired(database, now)?, now, order)
+    let found = search::expired(database, now)?;
+    of_found(database, &found, &entries_in(&found), order)
 }
 
-/// How many entries have expired.
-pub(crate) fn count_expired(database: &Database, now: Time) -> Result<usize> {
-    Ok(search::expired(database, now)?.matches().len())
+/// The entries that have expired.
+pub(crate) fn expired(database: &Database, now: Time) -> Result<BTreeSet<Uuid>> {
+    Ok(entries_in(&search::expired(database, now)?))
 }
 
 /// All entries that match a search. A group whose name matches stands for the
@@ -92,7 +93,7 @@ pub(crate) fn of_search(
     database: &Database,
     text: &str,
     icon_names: &[&str],
-    now: Time,
+    expired: &BTreeSet<Uuid>,
     order: Order,
 ) -> Result<Option<Vec<EntryRow>>> {
     let query = Query::parse(text)?;
@@ -100,38 +101,34 @@ pub(crate) fn of_search(
         return Ok(None);
     }
     let found = search::search(database, &query, icon_names)?;
-    of_found(database, &found, now, order).map(Some)
+    of_found(database, &found, expired, order).map(Some)
 }
 
 fn of_found(
     database: &Database,
     found: &Found<'_>,
-    now: Time,
+    expired: &BTreeSet<Uuid>,
     order: Order,
 ) -> Result<Vec<EntryRow>> {
-    let expired = expired_entries(database, now)?;
     let mut references = References::new(database);
     let mut rows = Vec::new();
     for found_here in found.matches() {
         if let Object::Entry(entry) = found_here.object {
             let path = path_text(&found.path(found_here));
-            rows.push(row(&mut references, entry, path, &expired)?);
+            rows.push(row(&mut references, entry, path, expired)?);
         }
     }
     sort(&mut rows, order);
     Ok(rows)
 }
 
-fn expired_entries(database: &Database, now: Time) -> Result<BTreeSet<Uuid>> {
-    let expired = search::expired(database, now)?;
-    let entries = expired
-        .matches()
-        .iter()
-        .filter_map(|found| match found.object {
-            Object::Entry(entry) => Some(entry.uuid()),
-            Object::Group(_) => None,
-        });
-    Ok(entries.collect())
+fn entries_in(found: &Found<'_>) -> BTreeSet<Uuid> {
+    let objects = found.matches().iter();
+    let entries = objects.filter_map(|found| match found.object {
+        Object::Entry(entry) => Some(entry.uuid()),
+        Object::Group(_) => None,
+    });
+    entries.collect()
 }
 
 fn row<'a>(
@@ -213,7 +210,8 @@ mod tests {
     #[test]
     fn upper_and_lower_case_do_not_matter_for_the_order() {
         let database = database(&["pear", "Apple", "melon", "Quince"]);
-        let rows = |order| of_group(&database, &database.root, Time::now(), order).unwrap();
+        let none = BTreeSet::new();
+        let rows = |order| of_group(&database, &database.root, &none, order).unwrap();
         let order = Order::default();
         assert_eq!(titles(&rows(order)), ["Apple", "melon", "pear", "Quince"]);
         let order = order.after_click(Column::Title);
@@ -226,7 +224,8 @@ mod tests {
     #[test]
     fn a_search_finds_entries_with_their_path() {
         let database = database(&["pear", "Apple"]);
-        let find = |text| of_search(&database, text, &[], Time::now(), Order::default()).unwrap();
+        let none = BTreeSet::new();
+        let find = |text| of_search(&database, text, &[], &none, Order::default()).unwrap();
         let rows = find("PEAR").unwrap();
         assert_eq!(titles(&rows), ["pear"]);
         assert_eq!(rows[0].path, "Example");
@@ -251,7 +250,8 @@ mod tests {
         );
         let root = database.root.uuid;
         edit::add_entry(&mut database, root, version, Time::now()).unwrap();
-        let rows = of_group(&database, &database.root, Time::now(), Order::default()).unwrap();
+        let none = BTreeSet::new();
+        let rows = of_group(&database, &database.root, &none, Order::default()).unwrap();
         assert_eq!(titles(&rows), ["pear", "pear"]);
     }
 }

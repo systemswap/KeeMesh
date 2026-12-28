@@ -11,6 +11,7 @@ use super::{
     Desk, Handle, Place, connect,
     dialogs::OpenDialog,
     questions::{Pending, Subject},
+    switching::Wish,
     tab::TabId,
 };
 use crate::generated::{
@@ -49,7 +50,7 @@ impl MenuEntry {
 
 impl Desk {
     /// Runs a command. One that does not fit the page does nothing.
-    fn run(&mut self, command: Command) {
+    pub(super) fn run(&mut self, command: Command) {
         match command {
             Command::Lock => self.lock_current(),
             Command::LockAll => self.lock_all(Occasion::Lock),
@@ -65,28 +66,36 @@ impl Desk {
             Command::Preferences => self.open_preferences(),
             Command::About => self.open_dialog = OpenDialog::About,
             Command::Save => self.save_by_command(),
-            _ => {
-                let id = self.usable_tab();
-                if let Some(id) =
-                    id.filter(|id| self.tab(*id).is_some_and(|tab| tab.page() == Page::Main))
-                {
-                    self.run_in_browser(id, command);
-                }
-            }
+            _ => self.run_beside_the_tree(command),
         }
     }
 
-    /// Runs a command of the main view.
-    fn run_in_browser(&mut self, id: TabId, command: Command) {
+    /// Runs a command of the page with the tree. The list is not there while
+    /// an editor is open, so nothing acts on what is selected in it (UI-12).
+    fn run_beside_the_tree(&mut self, command: Command) {
+        let Some(id) = self.usable_tab() else { return };
         let Some(tab) = self.tab(id) else { return };
-        let (entry, group) = (tab.entry(), tab.view.group);
-        let is_read_only = tab.session.is_read_only();
-        let window = self.window();
-        let browser = window.global::<Browser>();
         match command {
             Command::Search => {
+                let window = self.window();
+                let browser = window.global::<Browser>();
                 browser.set_search_requests(browser.get_search_requests().wrapping_add(1));
             }
+            _ if tab.page() == Page::Main => self.run_in_browser(id, command),
+            Command::NewEntry | Command::NewGroup if !tab.session.is_read_only() => {
+                self.turn_to(id, Wish::Run(command));
+            }
+            _ => {}
+        }
+    }
+
+    /// Runs a command for what is selected in the tree or in the list.
+    pub(super) fn run_in_browser(&mut self, id: TabId, command: Command) {
+        let Some(tab) = self.tab(id) else { return };
+        let (entry, group) = (tab.entry(), tab.view.group);
+        let for_new = tab.group_for_new();
+        let is_read_only = tab.session.is_read_only();
+        match command {
             Command::CopyUserName => self.copy_field(field_name::USER_NAME),
             Command::CopyPassword => self.copy_field(field_name::PASSWORD),
             Command::CopyAddress => self.copy_field(field_name::URL),
@@ -98,7 +107,7 @@ impl Desk {
             }
             // Everything below changes the database.
             _ if is_read_only => {}
-            Command::NewEntry => self.open_new_entry(id, group),
+            Command::NewEntry => self.open_new_entry(id, for_new),
             Command::EditEntry => {
                 if let Some(entry) = entry {
                     self.open_entry(id, entry);
@@ -114,7 +123,7 @@ impl Desk {
                     self.choose_target(id, entry);
                 }
             }
-            Command::NewGroup => self.open_new_group(id, group),
+            Command::NewGroup => self.open_new_group(id, for_new),
             Command::EditGroup => self.open_group(id, group),
             Command::MoveGroup => self.choose_target(id, group),
             Command::DeleteGroup => self.delete(id, group, Question::DeleteGroupForGood),

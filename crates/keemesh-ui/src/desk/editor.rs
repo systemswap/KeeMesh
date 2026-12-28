@@ -97,6 +97,10 @@ impl Desk {
         };
         self.next_editor += 1;
         let number = self.next_editor;
+        let object = match draft.target {
+            Target::New { group } => group,
+            Target::Existing { entry } => entry,
+        };
         if let Some(tab) = self.tab_mut(id) {
             tab.editor = Some(Editor {
                 number,
@@ -107,6 +111,8 @@ impl Desk {
                 problem: "",
                 history,
             });
+            // The user sees all the time where the entry is (UI-12).
+            self.show_in_tree(id, object);
         }
     }
 
@@ -209,6 +215,7 @@ impl Desk {
             self.stay(id);
         } else {
             self.go_on_leaving(id);
+            self.fulfil_wish(id);
         }
     }
 
@@ -218,6 +225,7 @@ impl Desk {
             tab.editor = None;
         }
         self.go_on_leaving(id);
+        self.fulfil_wish(id);
     }
 
     /// Puts a password of the generator into the editor.

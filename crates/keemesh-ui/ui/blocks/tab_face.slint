@@ -1,0 +1,44 @@
+// What all tabs have in common: the name and the line below the selected one.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+
+// Name of a tab. It has the width of the bold name, so nothing moves when another tab is
+// selected.
+export component TabName inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> hovered;
+    in property <length> font-size: Metrics.font-body;
+
+    min-width: 0px;
+    preferred-width: bold.preferred-width;
+
+    bold := Label {
+        visible: false;
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: 600;
+        accessible-role: AccessibleRole.none;
+    }
+    Label {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        muted: !root.selected && !root.hovered;
+        font-size: root.font-size;
+        font-weight: root.selected ? 600 : 400;
+        horizontal-alignment: center;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+export component TabMark inherits Rectangle {
+    in property <bool> selected;
+    in property <bool> focused;
+
+    height: 2px;
+    border-radius: 1px;
+    background: root.selected ? Theme.accent : root.focused ? Theme.outline-hover : Theme.none;
+    animate background { duration: Metrics.fast; }
+}

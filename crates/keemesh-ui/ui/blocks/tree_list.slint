@@ -21,9 +21,12 @@ export component TreeList inherits Rectangle {
     in property <bool> two-lines;
     callback activated(index: int);
     callback toggled(index: int);
+    // Double-click on an entry.
+    callback opened(index: int);
     callback menu(index: int, x: length, y: length);
     // A key moves the selection. Returns the index of the row to show.
     callback navigate(move: TreeMove, page: int) -> int;
+    // Enter on the current row.
     callback accepted();
     // The user drags a row of the tree; the owner draws what is dragged.
     callback dragged(index: int, x: length, y: length);
@@ -170,6 +173,7 @@ export component TreeList inherits Rectangle {
                     root.activated(index);
                 }
                 toggled => { root.toggled(index); }
+                opened => { root.opened(index); }
                 menu(x, y) => { root.menu(index, x, y); }
                 dragged(x, y) => { root.dragged(index, x, y); }
                 dropped => { root.drop(); }

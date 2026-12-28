@@ -17,8 +17,9 @@ use crate::{
         date,
         draft::{Draft, OwnField, Place, Target},
         icon::{self, IconRef},
-        path_text, path_to_group, problem,
+        path_text, problem,
         strength::Strength,
+        tree::path_to,
     },
 };
 
@@ -382,7 +383,7 @@ fn own_problem(editor: &Editor, index: usize, own: &OwnField) -> Option<&'static
 /// Which entry it is and where it is, for the title of the page.
 fn show_place(page: &EntryEditor<'_>, draft: &Draft, database: &Database) {
     let (group, name) = match draft.target {
-        Target::New { group } => (path_text(&path_to_group(database, group)), ""),
+        Target::New { group } => (path_text(&path_to(database, group)), ""),
         Target::Existing { entry } => {
             let entry = database.entry(entry);
             (

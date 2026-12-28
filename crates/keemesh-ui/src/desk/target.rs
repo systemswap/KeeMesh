@@ -6,19 +6,15 @@ use keemesh_core::model::{Database, Time, Uuid};
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle,
-    browse::tree_step,
-    connect,
-    convert::{group_row, index, place},
+    Desk, Handle, connect,
+    convert::{index, place, tree_row},
     dialogs::OpenDialog,
     tab::TabId,
+    tree::tree_step,
 };
 use crate::{
     generated::{MainWindow, TargetGroup, TreeMove},
-    presenter::{
-        groups::{self, GroupRow, Outcome},
-        path_to_entry,
-    },
+    presenter::tree::{self, Members, Outcome, TreeRow},
 };
 
 /// The dialog with a tree of its own.
@@ -27,7 +23,7 @@ pub(super) struct TargetDialog {
     /// The group or the entry that is moved.
     object: Uuid,
     expanded: BTreeSet<Uuid>,
-    groups: Vec<GroupRow>,
+    groups: Vec<TreeRow>,
     group: Uuid,
 }
 
@@ -37,7 +33,7 @@ impl TargetDialog {
     }
 
     fn refresh(&mut self, database: &Database) {
-        self.groups = groups::visible(database, &self.expanded, Time::now());
+        self.groups = tree::visible(database, &self.expanded, Members::Groups, Time::now());
     }
 
     fn select(&mut self, index: usize) {
@@ -52,7 +48,7 @@ impl TargetDialog {
         };
         if !self.expanded.remove(&uuid) {
             self.expanded.insert(uuid);
-        } else if groups::is_inside(database, self.group, uuid) {
+        } else if tree::is_inside(database, self.group, uuid) {
             self.group = uuid;
         }
         self.refresh(database);
@@ -93,17 +89,12 @@ impl Desk {
         let Some(database) = tab.session.database() else {
             return;
         };
-        let around = if database.group(object).is_some() {
-            groups::above(database, object).last().copied()
-        } else {
-            path_to_entry(database, object)
-                .last()
-                .map(|group| group.uuid)
-        };
         // The topmost group stays where it is.
-        let Some(group) = around else { return };
+        let Some(group) = tree::around(database, object).pop() else {
+            return;
+        };
         let mut expanded = tab.view.expanded.clone();
-        expanded.extend(groups::above(database, group));
+        expanded.extend(tree::around(database, group));
         let mut dialog = TargetDialog {
             tab: id,
             object,
@@ -118,7 +109,7 @@ impl Desk {
     fn step_target(&mut self, step: TreeMove, page: i32) -> i32 {
         let mut selected = -1;
         self.with_target(|dialog, database| {
-            match groups::step(&dialog.groups, dialog.place(), tree_step(step, page)) {
+            match tree::step(&dialog.groups, dialog.place(), tree_step(step, page)) {
                 Outcome::Select(row) => dialog.select(row),
                 Outcome::Toggle(row) => dialog.toggle(row, database),
             }
@@ -130,7 +121,7 @@ impl Desk {
     fn move_to_target(&mut self) {
         let mut target = None;
         self.with_target(|dialog, database| {
-            if groups::can_move_to(database, dialog.object, dialog.group) {
+            if tree::can_move_to(database, dialog.object, dialog.group) {
                 target = Some((dialog.tab, dialog.object, dialog.group));
             }
         });
@@ -154,11 +145,11 @@ impl Desk {
         let rows = dialog
             .groups
             .iter()
-            .map(|row| group_row(row, database, &tab.pictures));
+            .map(|row| tree_row(row, database, &tab.pictures));
         self.lists.target_groups.set(rows.collect());
         page.set_object(self.name_of(dialog.tab, dialog.object).into());
         page.set_current(index(dialog.place()));
-        page.set_possible(groups::can_move_to(database, dialog.object, dialog.group));
+        page.set_possible(tree::can_move_to(database, dialog.object, dialog.group));
     }
 
     pub(super) fn clear_target(&self, window: &MainWindow) {

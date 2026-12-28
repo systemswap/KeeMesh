@@ -33,7 +33,7 @@ pub(super) struct Lists {
     pub(super) databases: Rows<DatabaseRow>,
     pub(super) costs: Rows<CostRow>,
     pub(super) unwatched: Rows<Unwatched>,
-    pub(super) groups: Rows<TreeRow>,
+    pub(super) tree: Rows<TreeRow>,
     pub(super) entries: Rows<EntryRow>,
     pub(super) group_menu: Rows<MenuEntry>,
     pub(super) entry_menu: Rows<MenuEntry>,
@@ -59,7 +59,7 @@ impl Lists {
             databases: Rows::new(),
             costs: Rows::new(),
             unwatched: Rows::new(),
-            groups: Rows::new(),
+            tree: Rows::new(),
             entries: Rows::new(),
             group_menu: Rows::new(),
             entry_menu: Rows::new(),
@@ -87,7 +87,7 @@ impl Lists {
             .global::<Preferences>()
             .set_unwatched(lists.unwatched.model());
         let browser = window.global::<Browser>();
-        browser.set_groups(lists.groups.model());
+        browser.set_tree(lists.tree.model());
         browser.set_entries(lists.entries.model());
         browser.set_group_menu(lists.group_menu.model());
         browser.set_entry_menu(lists.entry_menu.model());
@@ -120,8 +120,9 @@ impl Lists {
 pub(super) struct Shown {
     pub(super) page: Page,
     pub(super) tab: Option<TabId>,
-    /// The state of the tree and the list, see `View::revision`.
-    pub(super) view: u64,
+    /// The state of the tree and of the list, see `View`. 0: not shown.
+    pub(super) tree: u64,
+    pub(super) list: u64,
     /// The editor whose texts are in the fields.
     pub(super) editor: u64,
     /// The question, and how many there were before it.
@@ -155,6 +156,12 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     });
 }
 
+/// Whether the tree is there. What is beside it changes: the list, the editor
+/// or the history (UI-12).
+fn has_tree(page: Page) -> bool {
+    matches!(page, Page::Main | Page::EntryEditor | Page::History)
+}
+
 /// Whether a message is still of use when the database is locked. It must not
 /// contain anything from the content.
 pub(super) fn outlives_lock(topic: Topic) -> bool {
@@ -177,17 +184,23 @@ impl Desk {
         let tab = self.current_tab();
         if (self.shown.page, self.shown.tab) != (page, tab) {
             self.clear_page(&window, self.shown.page);
+            if self.shown.tab != tab || !has_tree(page) {
+                self.clear_tree(&window);
+            }
             self.secrets.clear();
             (self.shown.page, self.shown.tab) = (page, tab);
             if page == Page::Start {
                 self.look_for_files();
             }
         }
+        if has_tree(page) {
+            self.show_tree(&window);
+        }
         match page {
             Page::Start => self.show_start_page(),
             Page::NewDatabase => self.show_new_database(&window),
             Page::Unlock => self.show_unlock(&window),
-            Page::Main => self.show_browser(&window),
+            Page::Main => self.show_list(&window),
             Page::EntryEditor => self.show_editor(&window),
             Page::History => self.show_history(&window),
             Page::Preferences => self.show_preferences(&window),
@@ -202,7 +215,7 @@ impl Desk {
     /// above all not after locking (SEC-03).
     fn clear_page(&mut self, window: &MainWindow, page: Page) {
         match page {
-            Page::Main => self.clear_browser(window),
+            Page::Main => self.clear_list(window),
             Page::EntryEditor => self.clear_editor(window),
             Page::History => self.clear_history(window),
             _ => {}

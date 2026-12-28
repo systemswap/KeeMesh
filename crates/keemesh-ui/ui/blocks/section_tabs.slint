@@ -1,0 +1,119 @@
+// Row of tabs for the sections of a page (UI-12). Like the tab bar of the window, but with
+// fixed sections: the arrow keys go from one to the next.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+import { TabMark, TabName } from "tab_face.slint";
+
+export struct SectionTab {
+    text: string,
+    // Not shown if 0.
+    count: int,
+}
+
+export component SectionTabs inherits FocusScope {
+    in property <string> name;
+    in property <[SectionTab]> tabs;
+    in property <int> current;
+    // Little room: smaller, so that every name can be read in full.
+    in property <bool> narrow;
+    callback selected(index: int);
+
+    function step(to: int) {
+        if (to >= 0 && to < root.tabs.length) {
+            root.selected(to);
+        }
+    }
+
+    height: 36px;
+    vertical-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.tab-list;
+    accessible-label: root.name;
+    accessible-item-count: root.tabs.length;
+    accessible-delegate-focus: root.current;
+
+    key-pressed(event) => {
+        if (event.modifiers.control || event.modifiers.alt) {
+            return reject;
+        }
+        if (event.text == Key.LeftArrow) {
+            root.step(root.current - 1);
+            return accept;
+        }
+        if (event.text == Key.RightArrow) {
+            root.step(root.current + 1);
+            return accept;
+        }
+        if (event.text == Key.Home) {
+            root.step(0);
+            return accept;
+        }
+        if (event.text == Key.End) {
+            root.step(root.tabs.length - 1);
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: root.narrow ? 6px : 12px;
+        padding-right: self.padding-left;
+        alignment: start;
+
+        for tab[index] in root.tabs: touch := TouchArea {
+            property <bool> selected: index == root.current;
+
+            horizontal-stretch: 0;
+            accessible-role: AccessibleRole.tab;
+            accessible-label: tab.text;
+            accessible-item-index: index;
+            accessible-item-count: root.tabs.length;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.selected;
+            accessible-action-default => { root.selected(index); }
+            clicked => { root.selected(index); }
+
+            // The frame for those who work with the keyboard.
+            if self.selected && root.has-focus: Rectangle {
+                x: 2px;
+                y: 5px;
+                width: parent.width - 4px;
+                height: parent.height - 11px;
+                border-radius: Metrics.control-radius;
+                border-width: 1.5px;
+                border-color: Theme.accent;
+            }
+            HorizontalLayout {
+                padding-left: root.narrow ? 7px : 12px;
+                padding-right: self.padding-left;
+                spacing: 5px;
+
+                TabName {
+                    text: tab.text;
+                    selected: index == root.current;
+                    hovered: touch.has-hover;
+                    font-size: root.narrow ? Metrics.font-small : Metrics.font-body;
+                }
+                if tab.count > 0 && !root.narrow: Label {
+                    text: tab.count;
+                    muted: true;
+                    font-size: Metrics.font-small;
+                    overflow: clip;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+            TabMark {
+                x: root.narrow ? 5px : 9px;
+                y: parent.height - self.height;
+                width: parent.width - 2 * self.x;
+                selected: touch.selected;
+            }
+        }
+    }
+}

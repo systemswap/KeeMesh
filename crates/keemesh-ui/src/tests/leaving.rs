@@ -85,7 +85,7 @@ fn an_editor_that_cannot_be_saved_yet_stays_open() {
     let file = bench.create_database("Example");
     bench.press("New entry");
     bench.type_text("One");
-    bench.press("Fields and files");
+    bench.select_tab("Fields and files");
     bench.press("Add field");
     bench.enter("Value of New field", "a value");
     bench.run(Command::CloseTab);

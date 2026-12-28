@@ -24,6 +24,8 @@ export component TextField inherits Rectangle {
     in property <InputType> input-type: InputType.text;
     // Space at the right end for controls that lie on the field.
     in property <length> trailing-space;
+    // Whether the caret comes back here after a dialog.
+    in property <bool> comes-back: true;
     in-out property <string> text <=> input.text;
     out property <bool> has-focus: input.has-focus;
     callback edited(text: string);
@@ -47,7 +49,7 @@ export component TextField inherits Rectangle {
     property <int> turn;
     property <int> calls: FocusMemory.calls;
     changed calls => {
-        if (FocusMemory.is-next(root.turn)) {
+        if (root.comes-back && FocusMemory.is-next(root.turn)) {
             input.focus();
         }
     }

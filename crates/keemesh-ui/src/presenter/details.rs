@@ -10,7 +10,7 @@ use keemesh_core::{
     totp::{self, Setup},
 };
 
-use super::{STANDARD_ORDER, icon::IconRef, path_text, path_to_entry, shown_text};
+use super::{STANDARD_ORDER, icon::IconRef, path_text, shown_text, tree::path_to};
 
 /// The details of an entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,7 +90,7 @@ impl Details {
         Ok(Self {
             entry: entry.uuid(),
             title: shown_text(&mut references, entry, field_name::TITLE)?,
-            path: path_text(&path_to_entry(database, entry.uuid())),
+            path: path_text(&path_to(database, entry.uuid())),
             icon: IconRef::of_version(version),
             fields,
             notes: match notes {

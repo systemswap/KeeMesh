@@ -10,7 +10,7 @@ use keemesh_core::{
 use keemesh_platform::testing::TestFolder;
 
 use super::{
-    bench::{Bench, Setup, start_again},
+    bench::{Bench, LIST, Setup, start_again},
     sample,
 };
 use crate::generated::{Command, Page, Question};
@@ -62,12 +62,12 @@ fn a_database_is_created_filled_changed_locked_and_unlocked() {
     bench.enter("Address", "https://shop.example");
     bench.press("Generate password");
     bench.press("Use password");
-    bench.press("Fields and files");
+    bench.select_tab("Fields and files");
     bench.press("Add field");
     bench.enter("Name of the field", "Customer number");
     bench.enter("Value of Customer number", "104");
     bench.press("Add attachment…");
-    bench.press("One-time code");
+    bench.select_tab("One-time code");
     bench.enter("Key or address", "JBSWY3DPEHPK3PXP");
     assert_eq!(bench.page(), Page::EntryEditor);
     bench.press("Save");
@@ -115,11 +115,11 @@ fn a_database_is_created_filled_changed_locked_and_unlocked() {
 
     // Search over all groups.
     bench.select("Example");
-    assert!(!bench.has("An example shop"));
+    assert_eq!(bench.rows(LIST), Vec::<String>::new());
     bench.enter("Search", "EXAMPLE shop");
     bench.select("An example shop");
     bench.enter("Search", "nothing like it");
-    assert!(!bench.has("An example shop") && bench.has("Nothing found."));
+    assert!(bench.rows(LIST).is_empty() && bench.has("Nothing found."));
 
     // Locked and unlocked.
     bench.run(Command::Lock);

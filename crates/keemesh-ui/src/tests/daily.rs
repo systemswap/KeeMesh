@@ -3,13 +3,10 @@
 
 use std::path::PathBuf;
 
-use slint::{
-    ComponentHandle, LogicalPosition, Model,
-    platform::{Key, PointerEventButton, WindowEvent},
-};
+use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
-    bench::{Bench, open_filled_on_shelf, open_on_shelf, start_again},
+    bench::{Bench, LIST, open_filled_on_shelf, open_on_shelf, start_again},
     sample,
 };
 use crate::generated::{
@@ -172,36 +169,7 @@ fn the_settings_are_kept() {
 #[test]
 fn an_entry_is_dragged_into_a_group() {
     let (bench, file) = with_an_entry();
-    let middle = |name: &str| {
-        let element = bench.all(name).remove(0);
-        let (corner, size) = (element.absolute_position(), element.size());
-        LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
-    };
-    let (from, to) = (middle("One"), middle("Shopping"));
-    let window = bench.window.window();
-    let button = PointerEventButton::Left;
-    let send = |event| {
-        window.dispatch_event(event);
-        bench.redraw();
-    };
-    send(WindowEvent::PointerMoved { position: from });
-    send(WindowEvent::PointerPressed {
-        position: from,
-        button,
-    });
-    for step in 1..=10_u8 {
-        let part = f32::from(step) / 10.0;
-        let position = LogicalPosition::new(
-            from.x + (to.x - from.x) * part,
-            from.y + (to.y - from.y) * part,
-        );
-        send(WindowEvent::PointerMoved { position });
-    }
-    send(WindowEvent::PointerReleased {
-        position: to,
-        button,
-    });
-    bench.settle();
+    bench.drag(&bench.row("One", LIST), "Shopping");
     sample::read(&file, |database| {
         assert_eq!(database.root.entries.len(), 0);
         assert_eq!(database.root.groups[0].entries.len(), 1);

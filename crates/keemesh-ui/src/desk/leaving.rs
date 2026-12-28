@@ -39,6 +39,7 @@ impl Desk {
             occasion = earlier;
         }
         tab.leaving = Some(occasion);
+        self.drop_wish(id);
         self.go_on_leaving(id);
     }
 
@@ -146,6 +147,7 @@ impl Desk {
         if let Some(tab) = self.tab_mut(id) {
             tab.leaving = tab.hidden_for;
         }
+        self.drop_wish(id);
         // One "back" stops the end of the program.
         self.call_off_the_end();
     }

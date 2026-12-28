@@ -10,16 +10,16 @@ pub(crate) mod details;
 pub(crate) mod draft;
 pub(crate) mod entries;
 pub(crate) mod group_form;
-pub(crate) mod groups;
 pub(crate) mod history;
 pub(crate) mod icon;
 pub(crate) mod problem;
 pub(crate) mod size;
 pub(crate) mod strength;
+pub(crate) mod tree;
 
 use keemesh_core::{
     Result,
-    model::{Database, Entry, Group, field_name},
+    model::{Entry, Group, field_name},
     refs::{self, References},
 };
 
@@ -50,45 +50,6 @@ pub(crate) fn shown_text<'a>(
 pub(crate) fn path_text(groups: &[&Group]) -> String {
     let names: Vec<&str> = groups.iter().map(|group| group.name()).collect();
     names.join(" / ")
-}
-
-/// The groups from the topmost one to the one that contains `entry`.
-pub(crate) fn path_to_entry(database: &Database, entry: keemesh_core::model::Uuid) -> Vec<&Group> {
-    fn walk<'a>(
-        group: &'a Group,
-        entry: keemesh_core::model::Uuid,
-        path: &mut Vec<&'a Group>,
-    ) -> bool {
-        path.push(group);
-        let is_here = group.entries.iter().any(|member| member.uuid() == entry);
-        if is_here || group.groups.iter().any(|group| walk(group, entry, path)) {
-            return true;
-        }
-        path.pop();
-        false
-    }
-    let mut path = Vec::new();
-    walk(&database.root, entry, &mut path);
-    path
-}
-
-/// The groups from the topmost one to `wanted` itself.
-pub(crate) fn path_to_group(database: &Database, wanted: keemesh_core::model::Uuid) -> Vec<&Group> {
-    fn walk<'a>(
-        group: &'a Group,
-        wanted: keemesh_core::model::Uuid,
-        path: &mut Vec<&'a Group>,
-    ) -> bool {
-        path.push(group);
-        if group.uuid == wanted || group.groups.iter().any(|group| walk(group, wanted, path)) {
-            return true;
-        }
-        path.pop();
-        false
-    }
-    let mut path = Vec::new();
-    walk(&database.root, wanted, &mut path);
-    path
 }
 
 /// The order in which texts are listed: upper case and lower case are the

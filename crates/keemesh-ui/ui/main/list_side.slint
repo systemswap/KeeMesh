@@ -1,0 +1,72 @@
+// The list of the entries and the details of the selected one, beside the tree (UI-10).
+
+import { Divider } from "../blocks/divider.slint";
+import { EntryList } from "../blocks/entry_list.slint";
+import { Browser, ListContent } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Shell } from "../state/shell.slint";
+import { Metrics } from "../theme/theme.slint";
+import { DetailPane } from "detail_pane.slint";
+
+export component ListSide inherits Rectangle {
+    // Whether the keyboard is in use beside the list. It stays there then.
+    in property <bool> keyboard-is-elsewhere;
+    callback menu(x: length, y: length);
+    // An entry follows the mouse, and is let go.
+    callback dragged(index: int, x: length, y: length);
+    callback dropped();
+
+    // Requests of the program, see `Browser`.
+    property <int> entry-requests: Browser.entry-requests;
+    property <int> focus-requests: Shell.focus-requests;
+    changed entry-requests => { list.show-row(Browser.entry-to-show); }
+    changed focus-requests => { list.focus(); }
+
+    forward-focus: list;
+
+    init => {
+        if (!root.keyboard-is-elsewhere) {
+            list.focus();
+        }
+    }
+
+    // After an editor the list is a new one, at its beginning.
+    Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            list.show-row(Browser.current-entry);
+        }
+    }
+
+    list := EntryList {
+        y: 0px;
+        height: Browser.list-height;
+        entries: Browser.entries;
+        current: Browser.current-entry;
+        show-path: Browser.content != ListContent.group;
+        sorted-by: Browser.sorted-by;
+        descending: Browser.descending;
+        empty-text: Browser.content == ListContent.search ? @tr("Nothing found.") : Browser.content == ListContent.expired ? @tr("No entry has expired.") : @tr("There are no entries in this group.");
+        activated(index) => { Browser.select-entry(index); }
+        opened(index) => { Commands.run(Command.edit-entry); }
+        sort(column) => { Browser.sort(column); }
+        menu(index, x, y) => { root.menu(x, y); }
+        dragged(index, x, y) => { root.dragged(index, x, y); }
+        dropped => { root.dropped(); }
+    }
+    DetailPane {
+        y: Browser.list-height + Metrics.hairline;
+        height: parent.height - self.y;
+    }
+    Divider {
+        vertical: false;
+        name: @tr("Height of the entry list");
+        position <=> Browser.list-height;
+        minimum: 124px;
+        maximum: max(124px, root.height - 140px);
+        extent: root.width;
+        settled => { Browser.sizes-changed(); }
+    }
+}

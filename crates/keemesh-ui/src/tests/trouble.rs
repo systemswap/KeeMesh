@@ -136,7 +136,7 @@ fn an_automatic_lock_saves_what_is_in_the_editor() {
     let (bench, path) = open_on_shelf(Vec::new());
     bench.press("New entry");
     bench.type_text("Half an ent\u{7}ry");
-    bench.press("Fields and files");
+    bench.select_tab("Fields and files");
     bench.press("Add field");
     bench.enter("Value of New field", "a value without a name");
     bench.wait(LONG);

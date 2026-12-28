@@ -2,6 +2,7 @@
 //! screen reader does, and looks at the files on the disk.
 
 mod bench;
+mod beside;
 mod catalogue;
 mod contrast;
 mod daily;

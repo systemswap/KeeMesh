@@ -11,8 +11,99 @@ import { EditedField, EntryEditor } from "../state/editor.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
+component FieldName inherits TextField {
+    in property <EditedField> field;
+    // The row belongs to the user while it is edited, see `FieldValue`.
+    property <string> given: root.field.name;
+
+    name: @tr("Name of the field");
+    placeholder: @tr("Name");
+    problem: root.field.name-problem != "";
+    init => { self.text = self.given; }
+    changed given => {
+        if (self.text != self.given) {
+            self.text = self.given;
+        }
+    }
+}
+
+component FieldValue inherits VerticalLayout {
+    in property <EditedField> field;
+    in property <string> label;
+    callback changed-to(value: string);
+
+    property <bool> hidden: root.field.protected && !root.field.revealed;
+
+    horizontal-stretch: 1;
+    alignment: start;
+
+    if root.hidden: Rectangle {
+        height: Metrics.field-height;
+        border-radius: Metrics.control-radius;
+        background: Theme.hover;
+
+        Label {
+            x: 11px;
+            text: @tr("Hidden");
+            muted: true;
+            accessible-label: root.label;
+            accessible-value: self.text;
+        }
+    }
+    if !root.hidden: TextArea {
+        // Follows the program only when the value there is another one: the field would
+        // lose its cursor with every key otherwise.
+        property <string> given: root.field.value;
+
+        name: @tr("Value of {}", root.label);
+        smallest: Metrics.field-height;
+        tallest: 160px;
+        monospace: root.field.protected;
+        init => { self.text = self.given; }
+        changed given => {
+            if (self.text != self.given) {
+                self.text = self.given;
+            }
+        }
+        edited(text) => { root.changed-to(text); }
+    }
+}
+
+component FieldTools inherits HorizontalLayout {
+    in property <EditedField> field;
+    in property <string> label;
+    callback protect(on: bool);
+    callback reveal(on: bool);
+    callback remove();
+
+    height: Metrics.field-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    spacing: 2px;
+
+    if root.field.protected: IconButton {
+        name: root.field.revealed ? @tr("Hide {}", root.label) : @tr("Show {}", root.label);
+        icon: root.field.revealed ? IconName.eye : IconName.eye-off;
+        clicked => { root.reveal(!root.field.revealed); }
+    }
+    IconButton {
+        name: @tr("Protect {}", root.label);
+        icon: root.field.protected ? IconName.lock : IconName.unlock;
+        checkable: true;
+        checked: root.field.protected;
+        clicked => { root.protect(!root.field.protected); }
+    }
+    IconButton {
+        name: @tr("Remove {}", root.label);
+        icon: IconName.trash;
+        clicked => { root.remove(); }
+    }
+}
+
 component OwnFieldRow inherits VerticalLayout {
     in property <EditedField> field;
+    // Too narrow for one line: the value goes below the name.
+    in property <bool> narrow;
     callback renamed(name: string);
     callback changed-to(value: string);
     callback protect(on: bool);
@@ -20,7 +111,6 @@ component OwnFieldRow inherits VerticalLayout {
     callback remove();
 
     property <string> label: root.field.name == "" ? @tr("New field") : root.field.name;
-    property <bool> hidden: root.field.protected && !root.field.revealed;
 
     spacing: 5px;
     vertical-stretch: 0;
@@ -30,81 +120,37 @@ component OwnFieldRow inherits VerticalLayout {
 
         VerticalLayout {
             alignment: start;
-            width: 180px;
+            horizontal-stretch: root.narrow ? 1 : 0;
 
-            name := TextField {
-                // The row belongs to the user while it is edited, see `value`.
-                property <string> given: root.field.name;
-
-                name: @tr("Name of the field");
-                placeholder: @tr("Name");
-                problem: root.field.name-problem != "";
-                init => { self.text = self.given; }
-                changed given => {
-                    if (self.text != self.given) {
-                        self.text = self.given;
-                    }
-                }
+            FieldName {
+                min-width: root.narrow ? 60px : 180px;
+                max-width: root.narrow ? 10000px : 180px;
+                field: root.field;
                 edited(text) => { root.renamed(text); }
             }
         }
-        if root.hidden: Rectangle {
-            horizontal-stretch: 1;
-            height: Metrics.field-height;
-            border-radius: Metrics.control-radius;
-            background: Theme.hover;
-
-            Label {
-                x: 11px;
-                text: @tr("Hidden");
-                muted: true;
-                accessible-label: root.label;
-                accessible-value: self.text;
-            }
-        }
-        if !root.hidden: TextArea {
-            // Follows the program only when the value there is another one: the field would
-            // lose its cursor with every key otherwise.
-            property <string> given: root.field.value;
-
-            name: @tr("Value of {}", root.label);
-            smallest: Metrics.field-height;
-            tallest: 160px;
-            monospace: root.field.protected;
-            horizontal-stretch: 1;
-            init => { self.text = self.given; }
-            changed given => {
-                if (self.text != self.given) {
-                    self.text = self.given;
-                }
-            }
-            edited(text) => { root.changed-to(text); }
+        if !root.narrow: FieldValue {
+            field: root.field;
+            label: root.label;
+            changed-to(value) => { root.changed-to(value); }
         }
         VerticalLayout {
             alignment: start;
+            horizontal-stretch: 0;
 
-            HorizontalLayout {
-                spacing: 2px;
-
-                if root.field.protected: IconButton {
-                    name: root.field.revealed ? @tr("Hide {}", root.label) : @tr("Show {}", root.label);
-                    icon: root.field.revealed ? IconName.eye : IconName.eye-off;
-                    clicked => { root.reveal(!root.field.revealed); }
-                }
-                IconButton {
-                    name: @tr("Protect {}", root.label);
-                    icon: root.field.protected ? IconName.lock : IconName.unlock;
-                    checkable: true;
-                    checked: root.field.protected;
-                    clicked => { root.protect(!root.field.protected); }
-                }
-                IconButton {
-                    name: @tr("Remove {}", root.label);
-                    icon: IconName.trash;
-                    clicked => { root.remove(); }
-                }
+            FieldTools {
+                field: root.field;
+                label: root.label;
+                protect(on) => { root.protect(on); }
+                reveal(on) => { root.reveal(on); }
+                remove => { root.remove(); }
             }
         }
+    }
+    if root.narrow: FieldValue {
+        field: root.field;
+        label: root.label;
+        changed-to(value) => { root.changed-to(value); }
     }
     if root.field.name-problem != "": Problem { code: root.field.name-problem; }
 }
@@ -159,6 +205,7 @@ export component FurtherSection inherits VerticalLayout {
     }
     for field[index] in EntryEditor.fields: OwnFieldRow {
         field: field;
+        narrow: root.width < 480px;
         renamed(name) => { EntryEditor.rename-field(index, name); }
         changed-to(value) => { EntryEditor.change-field(index, value); }
         protect(on) => { EntryEditor.protect-field(index, on); }

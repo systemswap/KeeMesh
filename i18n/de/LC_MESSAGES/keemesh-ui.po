@@ -46,6 +46,7 @@ msgid "Entries"
 msgstr "Einträge"
 
 #: ui/blocks/entry_row.slint
+#: ui/blocks/tree_row.slint
 #: ui/main/detail_pane.slint
 msgid "(no title)"
 msgstr "(ohne Titel)"
@@ -470,13 +471,16 @@ msgid "Move “{}” to"
 msgstr "„{}“ verschieben nach"
 
 #: ui/dialogs/target_dialog.slint
-#: ui/main/main_view.slint
 msgid "Groups"
 msgstr "Gruppen"
 
 #: ui/dialogs/target_dialog.slint
 msgid "Move"
 msgstr "Verschieben"
+
+#: ui/editor/code_section.slint
+msgid "Calculation"
+msgstr "Berechnung"
 
 #: ui/editor/code_section.slint
 msgid "Many websites ask for a code when you sign in. Enter the key that the website shows, or its address that starts with “otpauth://”."
@@ -530,10 +534,6 @@ msgid "seconds"
 msgstr "Sekunden"
 
 #: ui/editor/code_section.slint
-msgid "Calculation"
-msgstr "Berechnung"
-
-#: ui/editor/code_section.slint
 msgid "Codes for Steam (five letters and digits)"
 msgstr "Codes für Steam (fünf Buchstaben und Ziffern)"
 
@@ -555,12 +555,13 @@ msgid "Edit “{}”"
 msgstr "„{}“ bearbeiten"
 
 #: ui/editor/editor_page.slint
-msgid "Not saved yet"
-msgstr "Noch nicht gespeichert"
+#: ui/state/commands.slint
+msgid "New entry"
+msgstr "Neuer Eintrag"
 
 #: ui/editor/editor_page.slint
-msgid "Sections"
-msgstr "Abschnitte"
+msgid "Not saved yet"
+msgstr "Noch nicht gespeichert"
 
 #: ui/editor/editor_page.slint
 #: ui/main/main_view.slint
@@ -577,6 +578,10 @@ msgstr "Felder und Dateien"
 msgid "History"
 msgstr "Historie"
 
+#: ui/editor/editor_page.slint
+msgid "Sections"
+msgstr "Abschnitte"
+
 #: ui/editor/entry_section.slint
 #: ui/state/parts.slint
 msgid "Password"
@@ -585,6 +590,14 @@ msgstr "Passwort"
 #: ui/editor/entry_section.slint
 msgid "Generate password"
 msgstr "Passwort erzeugen"
+
+#: ui/editor/entry_section.slint
+msgid "In 3 months"
+msgstr "In 3 Monaten"
+
+#: ui/editor/entry_section.slint
+msgid "In a year"
+msgstr "In einem Jahr"
 
 #: ui/editor/entry_section.slint
 #: ui/state/parts.slint
@@ -600,18 +613,6 @@ msgstr "Schlagwörter"
 #: ui/editor/entry_section.slint
 msgid "Separated by commas"
 msgstr "Durch Kommas getrennt"
-
-#: ui/editor/entry_section.slint
-msgid "In 3 months"
-msgstr "In 3 Monaten"
-
-#: ui/editor/entry_section.slint
-msgid "In a year"
-msgstr "In einem Jahr"
-
-#: ui/editor/further_section.slint
-msgid "New field"
-msgstr "Neues Feld"
 
 #: ui/editor/further_section.slint
 msgid "Name of the field"
@@ -645,6 +646,10 @@ msgstr "{} schützen"
 #: ui/editor/further_section.slint
 msgid "Remove {}"
 msgstr "{} entfernen"
+
+#: ui/editor/further_section.slint
+msgid "New field"
+msgstr "Neues Feld"
 
 #: ui/editor/further_section.slint
 #: ui/main/detail_rows.slint
@@ -723,20 +728,20 @@ msgstr[0] "Verdeckt · {n} Zeichen"
 msgstr[1] "Verdeckt · {n} Zeichen"
 
 #: ui/history/history_view.slint
-msgid "{}, different"
-msgstr "{}, verschieden"
-
-#: ui/history/history_view.slint
 msgid "Take over"
 msgstr "Übernehmen"
 
 #: ui/history/history_view.slint
-msgid "Restoring keeps the present version in the history."
-msgstr "Die jetzige Fassung bleibt beim Wiederherstellen in der Historie."
+msgid "{}, different"
+msgstr "{}, verschieden"
 
 #: ui/history/history_view.slint
 msgid "Restore whole version"
 msgstr "Ganze Fassung wiederherstellen"
+
+#: ui/history/history_view.slint
+msgid "Restoring keeps the present version in the history."
+msgstr "Die jetzige Fassung bleibt beim Wiederherstellen in der Historie."
 
 #: ui/history/history_view.slint
 msgid "Save or cancel your changes first. Then you can take something back from the history."
@@ -798,38 +803,42 @@ msgstr "{} öffnen"
 msgid "Copy {}"
 msgstr "{} kopieren"
 
-#: ui/main/main_view.slint
-#: ui/state/commands.slint
-msgid "Search"
-msgstr "Suchen"
-
-#: ui/main/main_view.slint
-msgid "Clear search"
-msgstr "Suche leeren"
-
-#: ui/main/main_view.slint
-msgid "Menu"
-msgstr "Menü"
-
-#: ui/main/main_view.slint
+#: ui/main/list_side.slint
 msgid "Nothing found."
 msgstr "Nichts gefunden."
 
-#: ui/main/main_view.slint
+#: ui/main/list_side.slint
 msgid "No entry has expired."
 msgstr "Kein Eintrag ist abgelaufen."
 
-#: ui/main/main_view.slint
+#: ui/main/list_side.slint
 msgid "There are no entries in this group."
 msgstr "In dieser Gruppe sind keine Einträge."
 
-#: ui/main/main_view.slint
+#: ui/main/list_side.slint
 msgid "Height of the entry list"
 msgstr "Höhe der Eintragsliste"
 
 #: ui/main/main_view.slint
+msgid "Groups and entries"
+msgstr "Gruppen und Einträge"
+
+#: ui/main/main_view.slint
 msgid "Width of the group tree"
 msgstr "Breite des Gruppenbaums"
+
+#: ui/main/toolbar.slint
+#: ui/state/commands.slint
+msgid "Search"
+msgstr "Suchen"
+
+#: ui/main/toolbar.slint
+msgid "Clear search"
+msgstr "Suche leeren"
+
+#: ui/main/toolbar.slint
+msgid "Menu"
+msgstr "Menü"
 
 #: ui/pages/new_database_page.slint
 #: ui/pages/start_page.slint
@@ -1160,10 +1169,6 @@ msgstr "Wird entsperrt…"
 #: ui/pages/unlock_page.slint
 msgid "Unlock"
 msgstr "Entsperren"
-
-#: ui/state/commands.slint
-msgid "New entry"
-msgstr "Neuer Eintrag"
 
 #: ui/state/commands.slint
 msgid "Copy username"

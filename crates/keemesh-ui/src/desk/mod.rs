@@ -30,9 +30,12 @@ mod saving;
 mod secrets;
 mod shell;
 mod start;
+mod switching;
 mod tab;
 mod target;
+mod tree;
 mod unlock;
+mod view;
 
 use std::{
     cell::RefCell,
@@ -234,6 +237,7 @@ impl Desk {
         unlock::connect(window, &handle);
         commands::connect(window, &handle);
         browse::connect(window, &handle);
+        tree::connect(window, &handle);
         details::connect(window, &handle);
         editor_input::connect(window, &handle);
         history::connect(window, &handle);

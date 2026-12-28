@@ -32,16 +32,18 @@ export component TreeRowView inherits Rectangle {
     in property <bool> target;
     callback activated();
     callback toggled();
+    callback opened();
     callback menu(x: length, y: length);
     callback dragged(x: length, y: length);
     callback dropped();
 
+    property <string> title: root.item.entry && root.item.title == "" ? @tr("(no title)") : root.item.title;
     // UI-21: 16 dp per level, no further indentation from level 5.
     property <length> indent: min(root.item.level, 5) * 16px;
 
     height: root.two-lines ? 56px : 28px;
     accessible-role: AccessibleRole.list-item;
-    accessible-label: root.item.title;
+    accessible-label: root.title;
     accessible-description: root.item.expired ? @tr("Expired") : root.item.subtitle;
     accessible-item-index: root.index;
     accessible-item-count: root.count;
@@ -77,6 +79,8 @@ export component TreeRowView inherits Rectangle {
         double-clicked => {
             if (!root.two-lines && root.item.expandable) {
                 root.toggled();
+            } else if (root.item.entry) {
+                root.opened();
             }
         }
     }
@@ -110,18 +114,18 @@ export component TreeRowView inherits Rectangle {
         Rectangle {
             horizontal-stretch: 1;
 
-            title := Label {
+            name := Label {
                 x: 0px;
                 width: min(self.preferred-width, parent.width);
                 height: 100%;
-                text: root.item.title;
-                muted: root.item.expired;
+                text: root.title;
+                muted: root.item.expired || root.item.title == "";
                 accessible-role: AccessibleRole.none;
             }
             // Struck through, together with the clock (UI-15).
             if root.item.expired: Rectangle {
                 x: 0px;
-                width: title.width;
+                width: name.width;
                 height: Metrics.hairline;
                 background: Theme.text-muted;
             }
@@ -148,7 +152,7 @@ export component TreeRowView inherits Rectangle {
         spacing: 2px;
 
         Label {
-            text: root.item.title;
+            text: root.title;
             accessible-role: AccessibleRole.none;
         }
         Label {
