@@ -238,3 +238,17 @@ fn the_text_is_not_handed_over_at_the_end() {
         assert_eq!(manager.text().unwrap_or_default(), "");
     });
 }
+
+/// The text fields of the user interface have a connection of their own.
+#[test]
+fn the_text_goes_although_the_program_stays_connected() {
+    with_x11("the_text_goes_although_the_program_stays_connected", || {
+        let _text_field = SystemClipboard::new().unwrap();
+        let mut clipboard = SystemClipboard::new().unwrap();
+        clipboard.copy("invented").unwrap();
+        let other = Program::start();
+        assert_eq!(other.text().as_deref(), Some("invented"));
+        drop(clipboard);
+        assert_eq!(other.text().unwrap_or_default(), "");
+    });
+}

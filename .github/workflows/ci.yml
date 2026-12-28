@@ -50,11 +50,14 @@ jobs:
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
       - name: Tests
-        run: cargo test --workspace --locked -- --skip storage::tests::disks
-      # Two tests mount a small disk, to fill it and to take it away. The system
-      # lets a user without rights do that only during this step. The number
-      # makes sure that the tests were there.
-      - name: Tests with a disk of their own
+        run: >-
+          cargo test --workspace --locked --
+          --skip storage::tests::disks --skip the_clock_counts_standby
+      # Two tests mount a small disk, to fill it and to take it away, and one
+      # sets a clock as after a long standby. The system lets a user without
+      # rights do that only during this step. The numbers make sure that the
+      # tests were there.
+      - name: Tests with a disk and a clock of their own
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -64,6 +67,9 @@ jobs:
           cargo test -p keemesh-service --locked --lib storage::tests::disks |
             tee "$RUNNER_TEMP/disks.txt"
           grep --quiet '^test result: ok. 2 passed' "$RUNNER_TEMP/disks.txt"
+          cargo test -p keemesh-platform --locked --lib the_clock_counts_standby |
+            tee "$RUNNER_TEMP/clock.txt"
+          grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/clock.txt"
       # Only an optimised build says something about the program that is shipped.
       - name: No secret stays in memory
         if: runner.os == 'Linux'

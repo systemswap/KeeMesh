@@ -73,9 +73,9 @@ impl Clipboard for SystemClipboard {
 }
 
 impl Drop for SystemClipboard {
-    /// The library offers the text to the clipboard manager of the desktop
-    /// when it is released, so that a copied text outlives the program. That
-    /// must not happen with a password.
+    /// The library hands out the text beyond this: under Wayland until the
+    /// program ends, under X11 as long as the program has another connection
+    /// to the clipboard, for example that of a text field.
     fn drop(&mut self) {
         let _ = self.clear_own();
     }

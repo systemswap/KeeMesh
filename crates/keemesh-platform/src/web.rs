@@ -83,6 +83,7 @@ mod tests {
             "example.org",
             "cmd://calc",
             "file:///etc/passwd",
+            "file://localhost/etc/passwd",
             "javascript://example.org/%0aalert(1)",
             "ftp://example.org",
             "https:example.org",

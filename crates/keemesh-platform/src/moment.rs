@@ -60,11 +60,43 @@ mod tests {
     }
 
     /// The clock of the kernel that counts standby is the one that
-    /// `/proc/uptime` shows.
+    /// `/proc/uptime` shows. On a computer that has never slept all clocks
+    /// agree, so the test runs itself again in a namespace whose computer has
+    /// slept for days.
     #[cfg(target_os = "linux")]
     #[test]
     fn the_clock_counts_standby() {
+        use std::{env, process::Command};
+
+        const INSIDE: &str = "KEEMESH_TEST_STANDBY";
+        if env::var_os(INSIDE).is_none() {
+            let unshare = || {
+                let mut command = Command::new("unshare");
+                command.args(["--user", "--map-root-user", "--fork"]);
+                command.args(["--time", "--boottime", "1000000"]);
+                command
+            };
+            let is_possible = unshare().arg("true").output();
+            if !is_possible.is_ok_and(|output| output.status.success()) {
+                let reason = "a user without rights cannot set a clock of their own here";
+                return crate::testing::skip("unshare", reason);
+            }
+            let output = unshare()
+                .arg(env::current_exe().unwrap())
+                .args(["--exact", "moment::tests::the_clock_counts_standby"])
+                .env(INSIDE, "1")
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && text.contains("1 passed"),
+                "{text}"
+            );
+            return;
+        }
+
         let before = Moment::now();
+        assert!(before.0 >= Duration::from_secs(1_000_000));
         let uptime = std::fs::read_to_string("/proc/uptime").unwrap();
         let uptime: f64 = uptime.split(' ').next().unwrap().parse().unwrap();
         let difference = uptime - before.0.as_secs_f64();
