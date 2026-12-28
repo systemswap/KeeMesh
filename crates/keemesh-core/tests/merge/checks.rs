@@ -2,7 +2,7 @@
 
 use keemesh_core::{
     edit::{GroupProperties, change_group},
-    merge::{Merged, merge},
+    merge::{Changes, Merged, ObjectChange, merge},
     model::{Database, Entry, EntryVersion, Group, Time, Times, Uuid, Value},
 };
 
@@ -168,8 +168,8 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
         &without_view(&back.database),
         "the direction makes a difference",
     );
-    assert_eq!(merged.local, back.remote);
-    assert_eq!(merged.remote, back.local);
+    assert_target_needs_less(&back.remote, &merged.local);
+    assert_target_needs_less(&merged.remote, &back.local);
     let result = &merged.database;
     for side in [local, remote] {
         let again = merge(result, side).unwrap();
@@ -186,4 +186,12 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
     let itself = merge(result, result).unwrap();
     assert!(itself.database == *result);
     merged
+}
+
+/// The same side needs at most as much as the target as it needs as the local
+/// one: some of what it lacks is no reason to write the file there.
+fn assert_target_needs_less(target: &Changes, local: &Changes) {
+    let is_needed = |change: &ObjectChange| local.objects.contains(change);
+    assert!(target.objects.iter().all(is_needed), "{target:?} {local:?}");
+    assert!(local.others || !target.others, "{target:?} {local:?}");
 }

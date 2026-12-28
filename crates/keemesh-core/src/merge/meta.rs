@@ -5,12 +5,14 @@
 //! whole. The state of the view is the one of the local side: it belongs to the
 //! device and never counts as a difference.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::{
     Conflict, Setting, Subject,
     checksum::Checksum,
+    compare::has_unknown,
     encoding::Digester,
+    fuller::{attributes, fill_item},
     lists::{numbered, unite_lists},
     side::{Both, Side},
     unknown::{Priority, unite},
@@ -18,10 +20,9 @@ use super::{
 };
 use crate::{
     error::Result,
-    memory::{add, collect, push, try_collect},
+    memory::{add, insert, push},
     model::{
-        Attributes, CustomData, CustomDataItem, MemoryProtection, Meta, NOTHING, Time, Unknown,
-        Uuid, Value,
+        CustomData, CustomDataItem, MemoryProtection, Meta, NOTHING, Time, Unknown, Uuid, Value,
     },
     secret::SharedText,
 };
@@ -155,9 +156,6 @@ fn write_general(meta: &Meta, out: &mut Digester) -> Result<()> {
     for name in crate::model::field_name::STANDARD {
         out.flag(meta.protects(name))?;
     }
-    let default = MemoryProtection::default();
-    let protection = meta.memory_protection.as_ref().unwrap_or(&default);
-    out.unknown(&protection.unknown)?;
     out.optional(meta.history_max_items(), Digester::number)?;
     out.optional(meta.history_max_size(), Digester::number)
 }
@@ -208,8 +206,7 @@ fn give_attributes(elements: &[&str], from: &Unknown, to: &mut Unknown) -> Resul
         return Ok(());
     }
     for name in elements {
-        let attributes = Attributes::new(collect(from.value_attributes(name).iter().cloned())?)?;
-        to.set_value_attributes(SharedText::from(*name), attributes)?;
+        to.set_value_attributes(SharedText::from(*name), attributes(from, name)?)?;
     }
     Ok(())
 }
@@ -265,8 +262,10 @@ impl Settings {
             let keys = meta.try_map(|meta| block.key(meta, digester))?;
             let side = block.side(meta, &keys, &has_group);
             if keys.is_same() {
+                // The attributes stay those of both sides together: one of them
+                // can lack some.
                 let alone = meta.try_map(|meta| block.alone(meta))?;
-                block.give(alone.get(alone.greater()), &mut united)?;
+                (block.copy)(alone.get(alone.greater()), &mut united)?;
                 continue;
             }
             block.give(meta.get(side), &mut united)?;
@@ -277,6 +276,12 @@ impl Settings {
                 };
                 push(conflicts, conflict)?;
             }
+        }
+        let protection = meta.map(unknown_protection);
+        let protection = unite(&protection, self.priority(), digester)?;
+        if !protection.is_empty() || united.memory_protection.is_some() {
+            let settings = united.memory_protection.get_or_insert_default();
+            settings.unknown = protection;
         }
         self.unite_master_key(meta, &mut united)?;
         united.custom_data = unite_data(meta, self.priority(), digester, conflicts)?;
@@ -316,6 +321,12 @@ impl Settings {
     }
 }
 
+/// What is unknown among the marks for the standard fields.
+fn unknown_protection(meta: &Meta) -> &Unknown {
+    let settings = meta.memory_protection.as_ref();
+    settings.map_or(&NOTHING, |settings| &settings.unknown)
+}
+
 /// How an item of the custom data is found on the other side: by its name, or
 /// by its content if it has none.
 type ItemKey<'m> = ((Option<&'m str>, Option<Checksum>), usize);
@@ -325,7 +336,7 @@ type ItemKey<'m> = ((Option<&'m str>, Option<Checksum>), usize);
 fn items<'m>(
     meta: &'m Meta,
     digester: &mut Digester,
-) -> Result<Vec<(ItemKey<'m>, &'m CustomDataItem)>> {
+) -> Result<Vec<(ItemKey<'m>, CustomDataItem)>> {
     let items = meta.custom_data.iter().flat_map(|data| &data.items);
     let mut names = HashSet::new();
     let mut keyed = Vec::new();
@@ -336,7 +347,7 @@ fn items<'m>(
             Some(name) => (Some(name), None),
             None => (None, Some(digester.item(item)?)),
         };
-        push(&mut keyed, (key, item))?;
+        push(&mut keyed, (key, item.copy()?))?;
     }
     keyed.reverse();
     numbered(keyed)
@@ -347,6 +358,22 @@ fn item_key(item: &CustomDataItem, digester: &mut Digester) -> Result<Key> {
         time: item.last_modified.get(),
         checksum: digester.item(item)?,
     })
+}
+
+/// The item of both sides, each one with what its file lacks, if they are the
+/// same apart from that.
+fn items_with_fuller_forms(
+    both: Both<CustomDataItem>,
+    digester: &mut Digester,
+) -> Result<Both<CustomDataItem>> {
+    if both.is_same() {
+        return Ok(both);
+    }
+    let mut filled = both.as_ref().try_map(CustomDataItem::copy)?;
+    fill_item(&mut filled.local, &both.remote, digester)?;
+    fill_item(&mut filled.remote, &both.local, digester)?;
+    let keys = filled.as_ref().try_map(|item| item_key(item, digester))?;
+    Ok(if keys.is_same() { filled } else { both })
 }
 
 /// Unites the custom data of the database, item by item. Nothing says that an
@@ -365,7 +392,8 @@ fn unite_data(
     let unknown = unite(&unknown, priority, digester)?;
     let items = meta.try_map(|meta| items(meta, digester))?;
     let items = unite_lists(items, |_, both| {
-        let keys = both.try_map(|item| item_key(item, digester))?;
+        let both = items_with_fuller_forms(both, digester)?;
+        let keys = both.as_ref().try_map(|item| item_key(item, digester))?;
         if keys.is_same() {
             return Ok(both.local.max(both.remote));
         }
@@ -382,15 +410,23 @@ fn unite_data(
             };
             push(conflicts, conflict)?;
         }
-        Ok(*both.get(side))
+        Ok(both.into_side(side))
     })?;
-    let items = try_collect(items.into_iter().map(CustomDataItem::copy))?;
     Ok(Some(CustomData { items, unknown }))
 }
 
-/// Whether two databases have the same settings, apart from the state of the
-/// view and the custom icons.
-pub(super) fn are_same_settings(meta: &Both<&Meta>, digester: &mut Digester) -> Result<bool> {
+/// Whether a side has the settings of the merged database, apart from the state
+/// of the view and the custom icons. The target may lack what `fuller` lists.
+pub(super) fn has_all_settings(
+    merged: &Meta,
+    known: &Meta,
+    is_target: bool,
+    digester: &mut Digester,
+) -> Result<bool> {
+    let meta = Both {
+        local: merged,
+        remote: known,
+    };
     for block in &BLOCKS {
         if !meta.try_map(|meta| block.key(meta, digester))?.is_same() {
             return Ok(false);
@@ -400,18 +436,37 @@ pub(super) fn are_same_settings(meta: &Both<&Meta>, digester: &mut Digester) -> 
         let is_forced = meta.is_master_key_change_forced_once();
         (meta.master_key_changed.get(), is_forced)
     });
-    let items = meta.try_map(|meta| {
-        let mut keys = Vec::new();
-        for (key, item) in items(meta, digester)? {
-            push(&mut keys, (key, item_key(item, digester)?))?;
-        }
-        keys.sort_unstable();
-        Ok(keys)
-    })?;
-    let unknown_data = meta.map(|meta| {
+    if !master_key.is_same() || !has_all_data(&meta, is_target, digester)? {
+        return Ok(false);
+    }
+    let data = meta.map(|meta| {
         let data = meta.custom_data.as_ref();
         data.map_or(&NOTHING, |data| &data.unknown)
     });
-    let unknown = meta.map(|meta| &meta.unknown);
-    Ok(master_key.is_same() && items.is_same() && unknown_data.is_same() && unknown.is_same())
+    let mut has =
+        |unknown: Both<&Unknown>| has_unknown(unknown.local, unknown.remote, is_target, digester);
+    Ok(has(meta.map(|meta| &meta.unknown))? && has(meta.map(unknown_protection))? && has(data)?)
+}
+
+fn has_all_data(meta: &Both<&Meta>, is_target: bool, digester: &mut Digester) -> Result<bool> {
+    let items = meta.try_map(|meta| items(meta, digester))?;
+    if items.local.len() != items.remote.len() {
+        return Ok(false);
+    }
+    let mut known = HashMap::new();
+    for (key, item) in items.remote {
+        insert(&mut known, key, item)?;
+    }
+    for (key, item) in items.local {
+        let Some(mut known) = known.remove(&key) else {
+            return Ok(false);
+        };
+        if is_target {
+            fill_item(&mut known, &item, digester)?;
+        }
+        if item_key(&item, digester)? != item_key(&known, digester)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

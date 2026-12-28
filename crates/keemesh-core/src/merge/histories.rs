@@ -187,7 +187,7 @@ pub(super) fn unite_histories(
             // Mostly both sides have the version in the same form.
             let others = forms.filter(|known| known.version != first.version);
             let others = try_collect(others.map(|known| known.version.copy_to_keep()))?;
-            let version = same_form(first.version.copy_to_keep()?, others)?;
+            let version = same_form(first.version.copy_to_keep()?, others, digester)?;
             push(&mut versions, version)?;
         }
     }
@@ -216,10 +216,11 @@ pub(super) fn unite_histories(
 /// The keys of the newest versions that are within the limits, in the order of
 /// the keys.
 ///
-/// Of several versions with the same time, the checksum without the icon says
-/// which one goes first. The icon can change: a version gets the reference to
-/// an icon that is back only while a side has the same version with it, and
-/// that must not decide which one stays.
+/// Of several versions with the same time, the checksum of the bare version
+/// without the icon says which one goes first. The rest can change: a version
+/// gets the reference to an icon that is back, or what its form lacks, only
+/// while a side has the same version with it, and that must not decide which
+/// one stays.
 fn newest(
     mut all: Vec<Known<'_>>,
     current: Option<Time>,
@@ -236,7 +237,7 @@ fn newest(
         for same in all.chunk_by_mut(|one, next| one.key.time == next.key.time) {
             if same.len() > 1 {
                 let ranked = same.iter().map(|known| {
-                    let checksum = known.version.checksum_without_icon(digester)?;
+                    let checksum = known.version.bare()?.checksum_without_icon(digester)?;
                     Ok((checksum, known.key, *known))
                 });
                 let mut ranked = try_collect(ranked)?;

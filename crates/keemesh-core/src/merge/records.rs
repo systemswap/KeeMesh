@@ -4,14 +4,15 @@ use std::collections::HashSet;
 
 use super::{
     encoding::Digester,
+    fuller::fill_unknown,
     lists::unite_lists,
     side::{Both, Index, newest_record},
     unknown::{Priority, unite},
 };
 use crate::{
     error::Result,
-    memory::{add, push, try_collect},
-    model::{DeletedObject, DeletedObjects, NOTHING, Uuid},
+    memory::{add, push},
+    model::{DeletedObjects, NOTHING, Uuid},
 };
 
 /// Unites the lists without the records of objects that stay. Each object is
@@ -37,17 +38,22 @@ pub(super) fn unite_records(
                 continue;
             }
             if let Some(newest) = side.records.get(&uuid) {
-                push(&mut records, (uuid, *newest))?;
+                push(&mut records, (uuid, newest.copy()?))?;
             }
         }
         Ok(records)
     })?;
     let records = unite_lists(records, |_, both| {
-        Ok(newest_record(both.local, both.remote))
+        let mut newest = newest_record(&both.local, &both.remote).copy()?;
+        if both.as_ref().map(|record| record.deleted.get()).is_same() {
+            fill_unknown(&mut newest.unknown, &both.local.unknown, digester)?;
+            fill_unknown(&mut newest.unknown, &both.remote.unknown, digester)?;
+        }
+        Ok(newest)
     })?;
     let unknown = lists.map(|list| list.map_or(&NOTHING, |list| &list.unknown));
     Ok(Some(DeletedObjects {
-        objects: try_collect(records.into_iter().map(DeletedObject::copy))?,
+        objects: records,
         unknown: unite(&unknown, priority, digester)?,
     }))
 }

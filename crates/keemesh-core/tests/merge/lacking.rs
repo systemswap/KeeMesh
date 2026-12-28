@@ -1,0 +1,282 @@
+//! What a file can lack although nobody has taken it away, as a list that knows
+//! nothing of the merge.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use keemesh_core::model::{
+    CustomData, Database, EntryVersion, Group, Time, Times, Unknown, Uuid, Value,
+};
+
+use crate::contents::numbers_of_unknown;
+
+/// Which of these parts a program leaves out when it saves a file.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Lacks {
+    /// Unknown elements and attributes.
+    pub(crate) unknown: bool,
+    /// What came with version 4.1 of the format.
+    pub(crate) newer: bool,
+}
+
+/// Another program has saved the file. It leaves out what it cannot hold, and no
+/// time tells that.
+pub(crate) fn drop_parts(database: &mut Database, lacks: Lacks) {
+    if lacks.unknown {
+        database.unknown = Unknown::default();
+        database.root_unknown = Unknown::default();
+        let meta = &mut database.meta;
+        meta.unknown = Unknown::default();
+        if let Some(settings) = &mut meta.memory_protection {
+            settings.unknown = Unknown::default();
+        }
+        if let Some(icons) = &mut meta.custom_icons {
+            icons.unknown = Unknown::default();
+            for icon in &mut icons.icons {
+                icon.unknown = Unknown::default();
+            }
+        }
+        if let Some(deleted) = &mut database.deleted_objects {
+            deleted.unknown = Unknown::default();
+            for record in &mut deleted.objects {
+                record.unknown = Unknown::default();
+            }
+        }
+    }
+    if lacks.newer {
+        let icons = database.meta.custom_icons.iter_mut();
+        for icon in icons.flat_map(|all| &mut all.icons) {
+            forget(&mut icon.unknown, icon.name.is_some());
+            forget(&mut icon.unknown, !icon.last_modified.is_absent());
+            icon.name = None;
+            icon.last_modified = Value::Absent;
+        }
+    }
+    drop_from_data(database.meta.custom_data.as_mut(), lacks);
+    let mut open = vec![&mut database.root];
+    while let Some(group) = open.pop() {
+        if lacks.newer {
+            let has_place = !group.previous_parent.is_absent();
+            forget(&mut group.unknown, group.tags.is_some() || has_place);
+            group.tags = None;
+            group.previous_parent = Value::Absent;
+        }
+        if lacks.unknown {
+            group.unknown = Unknown::default();
+        }
+        drop_from_times(group.times.as_mut(), lacks);
+        drop_from_data(group.custom_data.as_mut(), lacks);
+        for entry in &mut group.entries {
+            drop_from_version(&mut entry.current, lacks);
+            if let Some(history) = &mut entry.history {
+                if lacks.unknown {
+                    history.unknown = Unknown::default();
+                }
+                let versions = history.versions.iter_mut();
+                versions.for_each(|version| drop_from_version(version, lacks));
+            }
+        }
+        open.extend(&mut group.groups);
+    }
+}
+
+/// The attributes of a value are gone with it. The model does not show which ones
+/// they are.
+fn forget(unknown: &mut Unknown, has_value: bool) {
+    if has_value {
+        *unknown = Unknown::default();
+    }
+}
+
+fn drop_from_version(version: &mut EntryVersion, lacks: Lacks) {
+    if lacks.newer {
+        let has_place = !version.previous_parent.is_absent();
+        let has_quality = !version.quality_check.is_absent();
+        forget(&mut version.unknown, has_quality || has_place);
+        version.quality_check = Value::Absent;
+        version.previous_parent = Value::Absent;
+    }
+    drop_from_times(version.times.as_mut(), lacks);
+    drop_from_data(version.custom_data.as_mut(), lacks);
+    if !lacks.unknown {
+        return;
+    }
+    version.unknown = Unknown::default();
+    for field in &mut version.fields {
+        field.unknown = Unknown::default();
+    }
+    for file in &mut version.attachments {
+        file.unknown = Unknown::default();
+    }
+    if let Some(auto_type) = &mut version.auto_type {
+        auto_type.unknown = Unknown::default();
+        for association in &mut auto_type.associations {
+            association.unknown = Unknown::default();
+        }
+    }
+}
+
+fn drop_from_times(times: Option<&mut Times>, lacks: Lacks) {
+    if let Some(times) = times.filter(|_| lacks.unknown) {
+        times.unknown = Unknown::default();
+    }
+}
+
+fn drop_from_data(data: Option<&mut CustomData>, lacks: Lacks) {
+    let Some(data) = data else { return };
+    if lacks.unknown {
+        data.unknown = Unknown::default();
+    }
+    for item in &mut data.items {
+        if lacks.newer {
+            forget(&mut item.unknown, !item.last_modified.is_absent());
+            item.last_modified = Value::Absent;
+        }
+        if lacks.unknown {
+            item.unknown = Unknown::default();
+        }
+    }
+}
+
+/// The target with what it may lack of a database that was merged with it. All
+/// that is different then would have been a reason to write the file there.
+pub(crate) fn filled(target: &Database, full: &Database) -> Database {
+    let mut filled = target.clone();
+    fill_unknown(&mut filled.unknown, &full.unknown);
+    fill_unknown(&mut filled.root_unknown, &full.root_unknown);
+    fill_unknown(&mut filled.meta.unknown, &full.meta.unknown);
+    let settings = filled.meta.memory_protection.as_mut();
+    if let Some((own, other)) = settings.zip(full.meta.memory_protection.as_ref()) {
+        fill_unknown(&mut own.unknown, &other.unknown);
+    }
+    if let Some((own, other)) = filled
+        .deleted_objects
+        .as_mut()
+        .zip(full.deleted_objects.as_ref())
+    {
+        fill_unknown(&mut own.unknown, &other.unknown);
+        let others: BTreeMap<Uuid, _> = other.objects.iter().map(|own| (own.uuid, own)).collect();
+        for record in &mut own.objects {
+            if let Some(other) = others.get(&record.uuid) {
+                fill_unknown(&mut record.unknown, &other.unknown);
+            }
+        }
+    }
+    let icons = filled.meta.custom_icons.as_mut();
+    if let Some((own, other)) = icons.zip(full.meta.custom_icons.as_ref()) {
+        fill_unknown(&mut own.unknown, &other.unknown);
+        for icon in &mut own.icons {
+            let Some(other) = other.icons.iter().find(|other| other.uuid == icon.uuid) else {
+                continue;
+            };
+            fill(&mut icon.last_modified, &other.last_modified);
+            if icon.name.as_ref().is_none_or(|name| name.is_empty()) {
+                icon.name.clone_from(&other.name);
+            }
+            fill_unknown(&mut icon.unknown, &other.unknown);
+        }
+    }
+    fill_data(
+        filled.meta.custom_data.as_mut(),
+        full.meta.custom_data.as_ref(),
+    );
+    let mut open = vec![&mut filled.root];
+    while let Some(group) = open.pop() {
+        if let Some(other) = full.group(group.uuid) {
+            fill_group(group, other);
+        }
+        for entry in &mut group.entries {
+            let Some(other) = full.entry(entry.uuid()) else {
+                continue;
+            };
+            fill_version(&mut entry.current, &other.current);
+            let seconds = |versions: &[EntryVersion]| -> BTreeSet<Option<Time>> {
+                versions.iter().map(changed).collect()
+            };
+            // Every second is there: more is not needed.
+            if seconds(entry.earlier_versions()) == seconds(other.earlier_versions()) {
+                entry.history.clone_from(&other.history);
+            }
+        }
+        open.extend(&mut group.groups);
+    }
+    filled
+}
+
+fn changed(version: &EntryVersion) -> Option<Time> {
+    version.times.as_ref()?.last_modified.get()
+}
+
+fn fill<T: Clone>(own: &mut Value<T>, other: &Value<T>) {
+    if own.is_absent() {
+        own.clone_from(other);
+    }
+}
+
+/// The model does not show more of what is unknown than how much it is. The
+/// tests with single parts say what happens if only the values differ.
+fn fill_unknown(own: &mut Unknown, other: &Unknown) {
+    let (own_numbers, numbers) = (numbers_of_unknown(own), numbers_of_unknown(other));
+    let is_poorer = own_numbers.0 <= numbers.0 && own_numbers.1 <= numbers.1;
+    if is_poorer && own_numbers != numbers {
+        own.clone_from(other);
+    }
+}
+
+fn fill_times(own: &mut Option<Times>, other: &Option<Times>) {
+    if let Some((own, other)) = own.as_mut().zip(other.as_ref()) {
+        fill_unknown(&mut own.unknown, &other.unknown);
+    }
+}
+
+fn fill_data(own: Option<&mut CustomData>, other: Option<&CustomData>) {
+    let Some((own, other)) = own.zip(other) else {
+        return;
+    };
+    fill_unknown(&mut own.unknown, &other.unknown);
+    for item in &mut own.items {
+        if let Some(other) = other.items.iter().find(|other| other.key == item.key) {
+            fill(&mut item.last_modified, &other.last_modified);
+            fill_unknown(&mut item.unknown, &other.unknown);
+        }
+    }
+}
+
+fn fill_group(own: &mut Group, other: &Group) {
+    if own.tags().unwrap().is_empty() {
+        own.tags.clone_from(&other.tags);
+    }
+    fill(&mut own.previous_parent, &other.previous_parent);
+    fill_unknown(&mut own.unknown, &other.unknown);
+    fill_times(&mut own.times, &other.times);
+    fill_data(own.custom_data.as_mut(), other.custom_data.as_ref());
+}
+
+fn fill_version(own: &mut EntryVersion, other: &EntryVersion) {
+    if own.is_quality_checked() {
+        own.quality_check.clone_from(&other.quality_check);
+    }
+    fill(&mut own.previous_parent, &other.previous_parent);
+    fill_unknown(&mut own.unknown, &other.unknown);
+    fill_times(&mut own.times, &other.times);
+    fill_data(own.custom_data.as_mut(), other.custom_data.as_ref());
+    for field in &mut own.fields {
+        if let Some(other) = other.fields.iter().find(|other| other.name == field.name) {
+            fill_unknown(&mut field.unknown, &other.unknown);
+        }
+    }
+    for file in &mut own.attachments {
+        if let Some(other) = other
+            .attachments
+            .iter()
+            .find(|other| other.name == file.name)
+        {
+            fill_unknown(&mut file.unknown, &other.unknown);
+        }
+    }
+    if let Some((own, other)) = own.auto_type.as_mut().zip(other.auto_type.as_ref()) {
+        fill_unknown(&mut own.unknown, &other.unknown);
+        for (own, other) in own.associations.iter_mut().zip(&other.associations) {
+            fill_unknown(&mut own.unknown, &other.unknown);
+        }
+    }
+}

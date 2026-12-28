@@ -8,6 +8,7 @@ use super::{
     encoding::Digester,
     histories::{Limits, join_marks_of_loser, unite_histories},
     icon_references::Disputed,
+    same_version::with_common_forms,
     side::{Both, Index, Placed, Side},
     tree::{Position, place_groups},
     versions::{Key, Location, Versioned, changed, current, key},
@@ -91,7 +92,7 @@ fn verdict<T>(
 }
 
 /// The versions of an object to be compared: those of the sides, or their
-/// copies with the same references to icons.
+/// copies with common forms.
 fn with_copies<'c, T>(
     versions: Versions<'c, T>,
     copies: Option<&'c Both<Option<T>>>,
@@ -129,7 +130,7 @@ impl Objects {
             }
             let kept_after = self.keep(uuid, verdict)?;
             let objects = entry.map(|entry| entry.map(|entry| entry.object));
-            let copies = rules.icons.with_same_references(&objects, rules.digester)?;
+            let copies = with_common_forms(&objects, rules.icons, rules.digester)?;
             let entry = with_copies(entry, copies.as_ref());
             if let Some(merged) = merge_entry(&entry, kept_after, rules)? {
                 insert(&mut self.entries, uuid, merged)?;
@@ -182,7 +183,7 @@ impl Objects {
                 )?;
             }
             let objects = group.map(|group| group.map(|group| group.object));
-            let copies = rules.icons.with_same_references(&objects, rules.digester)?;
+            let copies = with_common_forms(&objects, rules.icons, rules.digester)?;
             let group = with_copies(group, copies.as_ref());
             let location = &position.location;
             let merged = merge_group(&group, kept_after, location, rules)?;
@@ -285,7 +286,7 @@ fn merge_entry(
     let keys = versions.try_map(|version| key(version, rules.digester))?;
     let places = both.map(|entry| Location::of(&entry.object.current, entry.parent));
     let location = places.get(places.greater());
-    let mut merged = current(&versions, &keys, location)?;
+    let mut merged = current(&versions, &keys, location, rules.digester)?;
     change_kept(&mut merged, kept_after);
     let current = Key {
         time: changed(&merged),
@@ -343,7 +344,7 @@ fn merge_group(
                 };
                 push(&mut rules.log.conflicts, conflict)?;
             }
-            current(&groups, &keys, location)?
+            current(&groups, &keys, location, rules.digester)?
         }
         (Some(only), None) | (None, Some(only)) => only.object.copy_alone()?,
         (None, None) => return Ok(None),

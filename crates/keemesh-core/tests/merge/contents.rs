@@ -24,6 +24,13 @@ fn records(database: &Database) -> BTreeMap<Uuid, Time> {
 /// Everything in a version that a user has entered, as a text. What counts as
 /// the same when it is empty or absent is left out if it is empty.
 fn content(version: &EntryVersion) -> String {
+    let mut parts = known_content(version);
+    parts.push(format!("unknown = {}", number_of_unknown(&version.unknown)));
+    parts.sort();
+    parts.join("\n")
+}
+
+fn known_content(version: &EntryVersion) -> Vec<String> {
     let mut parts = Vec::new();
     let mut note = |name: &str, value: String| {
         if !value.is_empty() {
@@ -73,17 +80,27 @@ fn content(version: &EntryVersion) -> String {
         let texts = [&item.key, &item.value].map(|text| text.as_ref().map(|text| text.expose()));
         note("item", format!("{texts:?}"));
     }
-    note("unknown", number_of_unknown(&version.unknown));
     parts.sort();
-    parts.join("\n")
+    parts
 }
 
 /// The model does not show what is unknown, only how many elements there are.
 /// The attributes do not count: those of a reference go with it if its icon is
 /// deleted.
-fn number_of_unknown(unknown: &Unknown) -> String {
+fn number_of_unknown(unknown: &Unknown) -> usize {
+    numbers_of_unknown(unknown).0
+}
+
+/// The numbers of the unknown elements and attributes. The model does not show
+/// more of them.
+pub(crate) fn numbers_of_unknown(unknown: &Unknown) -> (usize, usize) {
     let shown = format!("{unknown:?}");
-    shown.split(',').next().unwrap().to_owned()
+    let number = |part: &str| {
+        let digits: String = part.chars().filter(char::is_ascii_digit).collect();
+        digits.parse().unwrap()
+    };
+    let (elements, attributes) = shown.split_once(',').unwrap();
+    (number(elements), number(attributes))
 }
 
 fn changed(version: &EntryVersion) -> Option<Time> {
@@ -138,7 +155,15 @@ fn rescued(side: &Database, other: &Database) -> BTreeMap<Uuid, Time> {
 
 fn is_there(entry: &Entry, version: &EntryVersion) -> bool {
     let wanted = (changed(version), content(version));
-    entry.versions().any(|own| (changed(own), content(own)) == wanted)
+    // A file can lack what its program does not know.
+    let is_fuller = |own: &EntryVersion| {
+        changed(own) == wanted.0
+            && known_content(own) == known_content(version)
+            && number_of_unknown(&own.unknown) > number_of_unknown(&version.unknown)
+    };
+    entry
+        .versions()
+        .any(|own| (changed(own), content(own)) == wanted || is_fuller(own))
         // The current version can count as changed a second after a deletion.
         || content(&entry.current) == wanted.1 && changed(&entry.current) >= wanted.0
 }

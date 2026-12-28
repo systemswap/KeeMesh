@@ -6,10 +6,13 @@
 //! and everything stays as it was (SYNC-25a): an old state can be merged again,
 //! a lost password is gone.
 
+mod forms;
+
 use std::collections::HashSet;
 
 use super::{
-    Checksum, Log, MergeProblem, Merged, compare,
+    Checksum, Log, MergeProblem, Merged,
+    compare::{self, Losers},
     encoding::Digester,
     side::{Both, Index, Side},
     versions::{Versioned, changed},
@@ -41,9 +44,10 @@ pub(super) fn proven(
     let unchanged = sides.as_ref();
     let unchanged = unchanged.try_map(|side| merged.same_entries(side))?;
     prove(sides, &merged, &unchanged, &log, digester)?;
+    let losers = Losers::of(&log)?;
     let mut changes = |side| {
-        let unchanged = unchanged.get(side);
-        compare::changes(&merged, sides.get(side), unchanged, digester)
+        let (known, unchanged) = (sides.get(side), unchanged.get(side));
+        compare::changes(&merged, (side, known), unchanged, &losers, digester)
     };
     let changes = Both {
         local: changes(Side::Local)?,
@@ -69,6 +73,8 @@ pub(super) fn proven(
 ///   log says that it is not.
 /// * Every earlier version of both sides is there as well, unless the limits of
 ///   the merged database leave no room for it.
+/// * A version of the result can have more than the one of a side, but only what
+///   a file can lack although nobody has taken it away, see `forms`.
 /// * Every icon that something in the result refers to is there, if one of the
 ///   sides had it.
 ///
@@ -165,7 +171,7 @@ impl Proof<'_, '_> {
             if !self.unchanged.get(side).contains(uuid)
                 && let Some(merged) = self.merged.entries.get(uuid)
                 && !(self.has_current(side, entry.object, merged.object)?
-                    && self.has_earlier(entry.object, merged.object)?)
+                    && self.has_earlier(side, entry.object, merged.object)?)
             {
                 return Ok(false);
             }
@@ -179,8 +185,9 @@ impl Proof<'_, '_> {
         // Mostly the version is there as it was, and no checksum is needed.
         if merged.versions().any(|version| version == own)
             || self.named.contains(&(own.uuid, changed(own)))
-            || self.are_among(&[own], merged, Marks::Joined)?
+            || self.not_among(&[own], merged, Marks::Joined)?.is_empty()
             || self.holds(&merged.current, own)?
+            || self.are_in_fuller_form(side, &[own], merged)?
         {
             return Ok(true);
         }
@@ -190,7 +197,8 @@ impl Proof<'_, '_> {
         let other = self.sides.get(side.other()).entries.get(&own.uuid);
         match other {
             Some(other) if limits.is_no_history() => {
-                self.are_among(&[own], other.object, Marks::Ignored)
+                let missing = self.not_among(&[own], other.object, Marks::Ignored)?;
+                Ok(missing.is_empty() || self.is_on_both_sides(own, other.object)?)
             }
             _ => Ok(false),
         }
@@ -198,7 +206,7 @@ impl Proof<'_, '_> {
 
     /// Whether every earlier version of an entry is in the result, unless the
     /// history there has no room for it (KDBX-11).
-    fn has_earlier(&mut self, own: &Entry, merged: &Entry) -> Result<bool> {
+    fn has_earlier(&mut self, side: Side, own: &Entry, merged: &Entry) -> Result<bool> {
         // Mostly both histories have the same versions in the same order.
         let mut kept = merged.earlier_versions().iter().peekable();
         let mut missing = Vec::new();
@@ -221,15 +229,21 @@ impl Proof<'_, '_> {
                 push(&mut wanted, version)?;
             }
         }
-        self.are_among(&wanted, merged, Marks::Joined)
+        let missing = self.not_among(&wanted, merged, Marks::Joined)?;
+        Ok(missing.is_empty() || self.are_in_fuller_form(side, &missing, merged)?)
     }
 
-    /// Whether each of the wanted versions is among the earlier ones of an entry,
-    /// with the same time and everything in it.
+    /// The wanted versions that are not among the earlier ones of an entry with
+    /// the same time and everything in them.
     ///
     /// The checksums only tell which ones to look at. Without them, each version
     /// would be compared with each one of a long history.
-    fn are_among(&mut self, wanted: &[&EntryVersion], entry: &Entry, marks: Marks) -> Result<bool> {
+    fn not_among<'v>(
+        &mut self,
+        wanted: &[&'v EntryVersion],
+        entry: &Entry,
+        marks: Marks,
+    ) -> Result<Vec<&'v EntryVersion>> {
         let mut times = HashSet::new();
         for wanted in wanted {
             add(&mut times, changed(*wanted))?;
@@ -240,11 +254,13 @@ impl Proof<'_, '_> {
                 push(&mut known, (self.rank(version)?, version))?;
             }
         }
-        if known.is_empty() {
-            return Ok(wanted.is_empty());
-        }
+        let mut missing = Vec::new();
         known.sort_unstable_by_key(|(rank, _)| *rank);
         for wanted in wanted {
+            if known.is_empty() {
+                push(&mut missing, *wanted)?;
+                continue;
+            }
             let rank = self.rank(wanted)?;
             let is_of_same_key = |place: &usize| {
                 let known = known.get(*place);
@@ -264,10 +280,10 @@ impl Proof<'_, '_> {
                 None => false,
             };
             if !is_there {
-                return Ok(false);
+                push(&mut missing, *wanted)?;
             }
         }
-        Ok(true)
+        Ok(missing)
     }
 
     fn rank(&mut self, version: &EntryVersion) -> Result<Rank> {

@@ -47,7 +47,8 @@ fn elements_with_one_name_are_one_element() {
     let merged = merged(&local, &remote);
     let expected = "<NewA>1</NewA><NewB>1</NewB><NewC>1</NewC>";
     assert_eq!(unknown_of(&merged.database), expected);
-    assert!(merged.local.others && merged.remote.others);
+    // What another program leaves out is no reason to write the file again.
+    assert!(merged.local.others && !merged.remote.others);
 }
 
 /// The newer settings say which one of two different elements counts. If both

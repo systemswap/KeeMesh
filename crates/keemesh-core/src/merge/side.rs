@@ -49,6 +49,13 @@ impl<T> Both<T> {
         }
     }
 
+    pub(super) fn into_side(self, side: Side) -> T {
+        match side {
+            Side::Local => self.local,
+            Side::Remote => self.remote,
+        }
+    }
+
     pub(super) fn as_ref(&self) -> Both<&T> {
         Both {
             local: &self.local,

@@ -15,6 +15,7 @@ use crate::{
     checks::{assert_same, merged, without_view},
     contents::assert_nothing_is_lost,
     example::at,
+    lacking::{Lacks, drop_parts, filled},
     maker::Maker,
     steps::Kind,
 };
@@ -68,6 +69,13 @@ fn save_elsewhere(maker: &mut Maker, database: &mut Database) {
     }
 }
 
+/// What a program leaves out, in one of its files or in all of them.
+fn lacks(maker: &mut Maker) -> Lacks {
+    let unknown = maker.once_in(2);
+    let newer = !unknown || maker.once_in(2);
+    Lacks { unknown, newer }
+}
+
 /// How often something happened, to see that the random changes reach all
 /// rules.
 #[derive(Default)]
@@ -118,6 +126,9 @@ fn two_devices() {
         change(&mut maker, &mut remote, 12, 100);
         if maker.once_in(4) {
             save_elsewhere(&mut maker, &mut remote);
+        }
+        if maker.once_in(3) {
+            drop_parts(&mut remote, lacks(&mut maker));
         }
         let before = (local.clone(), remote.clone());
         let merged = merged(&local, &remote);
@@ -301,6 +312,12 @@ fn three_devices_and_one_target() {
             if maker.once_in(8) {
                 save_elsewhere(&mut maker, device);
             }
+            if maker.once_in(8) {
+                drop_parts(device, lacks(&mut maker));
+            }
+            if maker.once_in(8) {
+                drop_parts(&mut target, lacks(&mut maker));
+            }
             if maker.once_in(2) {
                 sync(device, &mut target, seed);
             }
@@ -318,10 +335,10 @@ fn three_devices_and_one_target() {
             assert!(rounds <= 3, "seed {seed}: the devices do not come to rest");
         }
         late += usize::from(rounds > 1);
-        let expected = normal(&target);
         for (number, device) in devices.iter().enumerate() {
             let what = format!("seed {seed}, device {number}");
-            assert_same(&normal(device), &expected, &what);
+            let target = filled(&target, device);
+            assert_same(&normal(device), &normal(&target), &what);
         }
     }
     assert!(late <= 1 + seeds.count() / 30, "{late}");

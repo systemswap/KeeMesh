@@ -6,6 +6,7 @@ use super::{
     Checksum, Conflict, Subject,
     deletions::{Verdict, change_after, judge},
     encoding::Digester,
+    fuller::fill_icon,
     icon_references::Disputed,
     lists::{numbered, unite_lists},
     side::{Both, Index},
@@ -15,7 +16,7 @@ use super::{
 use crate::{
     edit::newest_icon_uses,
     error::Result,
-    memory::{insert, push, try_collect},
+    memory::{insert, push},
     model::{CustomIcon, CustomIcons, NOTHING, Uuid},
 };
 
@@ -89,8 +90,9 @@ impl Icons {
         let all = sides.as_ref();
         let all = all.map(|side| side.database.meta.custom_icons.as_ref());
         let keyed = all.try_map(|icons| self.keyed(icons, digester))?;
-        let icons = unite_lists(keyed, |_, both| {
-            let keys = both.try_map(|icon| key(icon, digester))?;
+        let mut icons = unite_lists(keyed, |_, both| {
+            let both = with_fuller_forms(both, digester)?;
+            let keys = both.as_ref().try_map(|icon| key(icon, digester))?;
             if keys.is_same() {
                 return Ok(both.local.max(both.remote));
             }
@@ -104,9 +106,8 @@ impl Icons {
                 };
                 push(conflicts, conflict)?;
             }
-            Ok(*both.get(side))
+            Ok(both.into_side(side))
         })?;
-        let mut icons = try_collect(icons.into_iter().map(CustomIcon::copy))?;
         for icon in &mut icons {
             let verdict = icon.uuid.and_then(|uuid| self.verdicts.get(&uuid));
             if let Some(Verdict::Kept(Some(deleted))) = verdict {
@@ -121,11 +122,11 @@ impl Icons {
 
     /// The icons of one side that stay, with what they are matched by. An icon
     /// without an identifier is only the same as one with the same content.
-    fn keyed<'d>(
+    fn keyed(
         &self,
-        icons: Option<&'d CustomIcons>,
+        icons: Option<&CustomIcons>,
         digester: &mut Digester,
-    ) -> Result<Vec<(IconKey, &'d CustomIcon)>> {
+    ) -> Result<Vec<(IconKey, CustomIcon)>> {
         let mut keyed = Vec::new();
         for icon in icons.iter().flat_map(|all| &all.icons) {
             let verdict = icon.uuid.and_then(|uuid| self.verdicts.get(&uuid));
@@ -136,10 +137,23 @@ impl Icons {
                 Some(_) => None,
                 None => Some(digester.icon(icon)?),
             };
-            push(&mut keyed, ((icon.uuid, checksum), icon))?;
+            push(&mut keyed, ((icon.uuid, checksum), icon.copy()?))?;
         }
         numbered(keyed)
     }
+}
+
+/// The icon of both sides, each one with what its file lacks, if they are the
+/// same apart from that.
+fn with_fuller_forms(both: Both<CustomIcon>, digester: &mut Digester) -> Result<Both<CustomIcon>> {
+    if both.is_same() {
+        return Ok(both);
+    }
+    let mut filled = both.as_ref().try_map(CustomIcon::copy)?;
+    fill_icon(&mut filled.local, &both.remote, digester)?;
+    fill_icon(&mut filled.remote, &both.local, digester)?;
+    let is_same = filled.as_ref().try_map(|icon| key(icon, digester))?;
+    Ok(if is_same.is_same() { filled } else { both })
 }
 
 type IconKey = ((Option<Uuid>, Option<Checksum>), usize);

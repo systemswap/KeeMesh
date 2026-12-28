@@ -4,6 +4,9 @@
 use super::{
     checksum::{Checksum, sorted},
     encoding::Digester,
+    fuller::{
+        bare_group, bare_version, fill_group, fill_version, has_same_parts, has_same_parts_of_group,
+    },
     side::Both,
 };
 use crate::{
@@ -51,6 +54,22 @@ pub(super) trait Versioned: Ord + Sized {
     ///
     /// [`crate::Error::OutOfMemory`].
     fn join_marks(&mut self, other: &Self) -> Result<()>;
+    /// Takes from another form of the same version what a file can lack, see
+    /// `fuller`.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    fn fill(&mut self, other: &Self, digester: &mut Digester) -> Result<()>;
+    /// A copy without anything that a file can lack.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    fn bare(&self) -> Result<Self>;
+    /// Whether another version certainly has the same of what a file can lack,
+    /// and the same custom icon.
+    fn has_same_parts(&self, other: &Self) -> bool;
 }
 
 impl Versioned for EntryVersion {
@@ -95,14 +114,32 @@ impl Versioned for EntryVersion {
             &mut self.fields,
             &other.fields,
             |field| field.name.expose(),
-            |own, other| own.protected |= other.protected,
+            |own, other| {
+                own.protected |= other.protected;
+                Ok(())
+            },
         )?;
         join_pairs(
             &mut self.attachments,
             &other.attachments,
             |file| file.name.expose(),
-            |own, other| own.content.join_flags(&other.content),
+            |own, other| {
+                own.content.join_flags(&other.content);
+                Ok(())
+            },
         )
+    }
+
+    fn fill(&mut self, other: &Self, digester: &mut Digester) -> Result<()> {
+        fill_version(self, other, digester)
+    }
+
+    fn bare(&self) -> Result<Self> {
+        bare_version(self)
+    }
+
+    fn has_same_parts(&self, other: &Self) -> bool {
+        has_same_parts(self, other)
     }
 }
 
@@ -146,6 +183,18 @@ impl Versioned for Group {
     fn join_marks(&mut self, _: &Self) -> Result<()> {
         Ok(())
     }
+
+    fn fill(&mut self, other: &Self, digester: &mut Digester) -> Result<()> {
+        fill_group(self, other, digester)
+    }
+
+    fn bare(&self) -> Result<Self> {
+        bare_group(self)
+    }
+
+    fn has_same_parts(&self, other: &Self) -> bool {
+        has_same_parts_of_group(self, other)
+    }
 }
 
 /// When a version was changed.
@@ -163,11 +212,15 @@ pub(super) fn key(version: &impl Versioned, digester: &mut Digester) -> Result<K
 
 /// Calls `join` for the members of two lists that belong together: those with
 /// the same name and, if there are several, the same place among them.
-fn join_pairs<T>(
+///
+/// # Errors
+///
+/// Those of `join` and [`crate::Error::OutOfMemory`].
+pub(super) fn join_pairs<T>(
     own: &mut [T],
     other: &[T],
     name: impl Fn(&T) -> &str,
-    mut join: impl FnMut(&mut T, &T),
+    mut join: impl FnMut(&mut T, &T) -> Result<()>,
 ) -> Result<()> {
     let mut own = collect(own.iter_mut().enumerate())?;
     own.sort_unstable_by(|(place, left), (other_place, right)| {
@@ -178,7 +231,7 @@ fn join_pairs<T>(
     for (_, own) in own {
         while other.next_if(|other| name(other) < name(own)).is_some() {}
         if let Some(other) = other.next_if(|other| name(other) == name(own)) {
-            join(own, other);
+            join(own, other)?;
         }
     }
     Ok(())
@@ -231,6 +284,7 @@ pub(super) fn current<T: Versioned>(
     versions: &Both<&T>,
     keys: &Both<Key>,
     location: &Location,
+    digester: &mut Digester,
 ) -> Result<T> {
     let uses = versions.map(|version| {
         let times = version.times();
@@ -260,15 +314,16 @@ pub(super) fn current<T: Versioned>(
         return Ok(winner);
     }
     let other = settled(versions.get(keys.greater().other()))?;
-    same_form(winner, [other])
+    same_form(winner, [other], digester)
 }
 
 /// One of several forms of the same version, on every device the same one: the
 /// one that was moved and used last. What is protected in one of them is
-/// protected.
+/// protected, and what it lacks comes from the others.
 pub(super) fn same_form<T: Versioned>(
     mut first: T,
     others: impl IntoIterator<Item = T>,
+    digester: &mut Digester,
 ) -> Result<T> {
     // First all get the same marks. Otherwise the marks could decide about the
     // form, and with it the order in which devices meet.
@@ -290,6 +345,13 @@ pub(super) fn same_form<T: Versioned>(
         let order = age(one).cmp(&age(other));
         order.then_with(|| one.cmp(other)).is_gt()
     };
-    let newer = |one: T, other: T| if is_newer(&other, &one) { other } else { one };
-    Ok(others.into_iter().fold(first, newer))
+    for other in &mut others {
+        if is_newer(other, &first) {
+            core::mem::swap(&mut first, other);
+        }
+    }
+    for other in &others {
+        first.fill(other, digester)?;
+    }
+    Ok(first)
 }

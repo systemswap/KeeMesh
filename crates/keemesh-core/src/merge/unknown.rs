@@ -49,15 +49,15 @@ struct Element<'u> {
 
 /// Unites unknown content.
 ///
-/// An element that only one side has is taken. If both have one with the same
-/// name, `priority` says which one counts. If one side has several with the
+/// An element or attribute that only one side has is taken. If both have one with
+/// the same name, `priority` says which one counts. If one side has several with the
 /// same name, they are a list, and all different ones are taken.
 ///
 /// Texts beside the elements mean nothing in any known file. All those of one
 /// side are taken together: if the texts of both sides were joined, they would
 /// grow with every merge.
-pub(super) fn unite(
-    unknown: &Both<&Unknown>,
+pub(super) fn unite<'u>(
+    unknown: &Both<&'u Unknown>,
     priority: Priority,
     digester: &mut Digester,
 ) -> Result<Unknown> {
@@ -68,22 +68,30 @@ pub(super) fn unite(
         return unknown.remote.copy();
     }
     let mut united = Unknown::default();
-    let attributes = unknown.try_map(|unknown| {
-        let attributes = unknown.attributes().iter();
-        collect(attributes.map(|own| (own.name.expose(), own)))
-    })?;
-    let attributes: Vec<&Attribute> =
-        unite_lists(attributes, |_, both| Ok(*both.get(priority.choose(&both))))?;
+    let attributes = unite_attributes(&unknown.map(Unknown::attributes), priority)?;
     for attribute in attributes {
         united.add_attribute(attribute.clone())?;
     }
-    let values = unknown.try_map(|unknown| {
-        let values = unknown.all_value_attributes();
-        collect(values.map(|(value, attributes)| (value.expose(), (value, attributes))))
+    let values = |unknown: &'u Unknown, side: Side| {
+        let values = unknown.all_value_attributes().map(|(value, attributes)| {
+            let mut both: Both<&[Attribute]> = Both::default();
+            *both.get_mut(side) = attributes;
+            (value.expose(), (value, both))
+        });
+        collect(values)
+    };
+    let values = Both {
+        local: values(unknown.local, Side::Local)?,
+        remote: values(unknown.remote, Side::Remote)?,
+    };
+    let values = unite_lists(values, |_, both| {
+        let (value, Both { local, .. }) = both.local;
+        let (_, Both { remote, .. }) = both.remote;
+        Ok((value, Both { local, remote }))
     })?;
-    let values = unite_lists(values, |_, both| Ok(*both.get(priority.choose(&both))))?;
     for (value, attributes) in values {
-        let attributes = Attributes::new(collect(attributes.iter().cloned())?)?;
+        let attributes = unite_attributes(&attributes, priority)?;
+        let attributes = Attributes::new(collect(attributes.into_iter().cloned())?)?;
         united.set_value_attributes(value.clone(), attributes)?;
     }
     for part in unite_content(unknown, priority, digester)? {
@@ -91,6 +99,16 @@ pub(super) fn unite(
     }
     united.settle()?;
     Ok(united)
+}
+
+/// All attributes of both sides, each name once.
+fn unite_attributes<'u>(
+    attributes: &Both<&'u [Attribute]>,
+    priority: Priority,
+) -> Result<Vec<&'u Attribute>> {
+    let named = |own: &'u Attribute| (own.name.expose(), own);
+    let attributes = attributes.try_map(|attributes| collect(attributes.iter().map(named)))?;
+    unite_lists(attributes, |_, both| Ok(*both.get(priority.choose(&both))))
 }
 
 /// How an element is found on the other side: by its name, or by its content

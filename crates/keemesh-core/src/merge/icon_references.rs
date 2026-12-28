@@ -229,7 +229,8 @@ impl Disputed {
     }
 }
 
-fn key_without_icon(version: &impl Versioned, digester: &mut Digester) -> Result<Key> {
+/// The key of a version as if it had no custom icon.
+pub(super) fn key_without_icon(version: &impl Versioned, digester: &mut Digester) -> Result<Key> {
     Ok(Key {
         time: changed(version),
         checksum: version.checksum_without_icon(digester)?,
