@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::{count, tree::name_versions};
 use crate::{
-    crypto::sha256,
+    crypto::CommonStart,
     error::Result,
     memory::{out_of_memory, push},
     model::{Database, Entry, Group, Times, Uuid},
@@ -136,21 +136,22 @@ impl Names<'_> {
         let created = times.and_then(|times| times.created.get());
         let seconds = created.map_or(0, |time| time.seconds());
         let length = u64::try_from(name.len()).unwrap_or(u64::MAX);
-        let hash = |number: u64| {
-            sha256(&[
-                DOMAIN,
-                &[
-                    kind as u8,
-                    u8::from(parent.is_some()),
-                    u8::from(created.is_some()),
-                ],
-                parent.unwrap_or(Uuid::ZERO).as_bytes(),
-                &seconds.to_le_bytes(),
-                &length.to_le_bytes(),
-                name.as_bytes(),
-                &number.to_le_bytes(),
-            ])
-        };
+        // A file can have any number of objects with exactly the identifiers
+        // that this one would get, and a name of hundreds of MiB. The name is
+        // read once and not again for every number.
+        let start = CommonStart::new(&[
+            DOMAIN,
+            &[
+                kind as u8,
+                u8::from(parent.is_some()),
+                u8::from(created.is_some()),
+            ],
+            parent.unwrap_or(Uuid::ZERO).as_bytes(),
+            &seconds.to_le_bytes(),
+            &length.to_le_bytes(),
+            name.as_bytes(),
+        ]);
+        let hash = |number: u64| start.finish(&number.to_le_bytes());
         let first = hash(0);
         self.next.try_reserve(1).map_err(out_of_memory)?;
         self.taken.try_reserve(1).map_err(out_of_memory)?;

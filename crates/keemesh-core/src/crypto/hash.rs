@@ -19,6 +19,25 @@ pub(crate) fn sha256(parts: &[&[u8]]) -> [u8; 32] {
     hash.finalize().into()
 }
 
+/// The SHA-256 of many texts that begin with the same parts, for data that is
+/// not secret. These parts are read once and not again for every text.
+pub(crate) struct CommonStart(Sha256);
+
+impl CommonStart {
+    pub(crate) fn new(parts: &[&[u8]]) -> Self {
+        let mut hash = Sha256::new();
+        for part in parts {
+            hash.update(part);
+        }
+        Self(hash)
+    }
+
+    /// The hash of the common parts with `end` behind them.
+    pub(crate) fn finish(&self, end: &[u8]) -> [u8; 32] {
+        self.0.clone().chain_update(end).finalize().into()
+    }
+}
+
 /// SHA-256 of the parts one after the other, for a result that is a key.
 pub(crate) fn sha256_key(parts: &[&[u8]]) -> SecretKey<32> {
     let mut key = SecretKey::zeroed();

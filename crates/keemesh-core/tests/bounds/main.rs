@@ -38,6 +38,7 @@ mod xml;
 
 mod header_hash;
 mod icons;
+mod reading;
 mod references;
 mod searching;
 mod tags;
