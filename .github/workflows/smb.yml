@@ -1,0 +1,85 @@
+name: SMB server
+
+# The test of the SMB target against a real server. The server is the Samba of the
+# distribution and runs on the same machine. The usual tests have a small server of
+# their own and do not need this.
+#
+# It only runs when somebody starts it by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  samba:
+    name: Samba up to ${{ matrix.protocol }}
+    strategy:
+      fail-fast: false
+      matrix:
+        protocol: [SMB3_00, SMB3_02, SMB3_11]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Samba
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends samba
+          sudo systemctl stop smbd.service
+      # A server of its own with one share, only for this machine. The password is
+      # a new one every time.
+      - name: Start the server
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
+        run: |
+          umask 077
+          place="$RUNNER_TEMP/samba"
+          mkdir -p "$place/files/a folder" "$place/private" "$place/state"
+          cat >"$place/smb.conf" <<END
+          [global]
+            server role = standalone server
+            smb ports = 4445
+            interfaces = 127.0.0.1
+            bind interfaces only = yes
+            map to guest = never
+            server min protocol = SMB3_00
+            server max protocol = $PROTOCOL
+            private dir = $place/private
+            state directory = $place/state
+            cache directory = $place/state
+            lock directory = $place/state
+            pid directory = $place/state
+            ncalrpc dir = $place/state/ncalrpc
+            log file = $place/state/log
+          [the share]
+            path = $place/files
+            read only = no
+          END
+          password="$(openssl rand -hex 16)"
+          printf '%s\n' "username = $USER" "password = $password" >"$place/login"
+          printf '%s\n' "$password" "$password" |
+            sudo smbpasswd -c "$place/smb.conf" -s -a "$USER"
+          sudo smbd --configfile="$place/smb.conf" --daemon
+          timeout 30 bash -c 'until : 2>/dev/null </dev/tcp/127.0.0.1/4445; do sleep 1; done'
+      - name: Test
+        shell: bash
+        env:
+          KEEMESH_SMB_SERVER: 127.0.0.1:4445
+          KEEMESH_SMB_SHARE: the share
+          KEEMESH_SMB_FOLDER: a folder
+          KEEMESH_SMB_LOGIN: ${{ runner.temp }}/samba/login
+        run: |
+          cargo test -p keemesh-sync --locked --test smb -- --ignored --exact \
+            real::against_a_real_server --nocapture | tee "$RUNNER_TEMP/smb.txt"
+          grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/smb.txt"
+      - name: Nothing is left in the folder
+        run: test -z "$(ls -A "$RUNNER_TEMP/samba/files/a folder")"
