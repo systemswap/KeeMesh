@@ -90,6 +90,7 @@ impl Desk {
         {
             tab.pictures.update(database);
         }
+        self.icon_list.mark_outdated(id);
         self.with_view_of(id, View::refresh);
         self.refresh_history(id);
     }

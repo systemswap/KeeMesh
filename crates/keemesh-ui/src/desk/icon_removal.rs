@@ -1,4 +1,5 @@
-//! Removing icons from a database, with what takes their place (ICON-22).
+//! Removing icons from a database, with what takes their place (ICON-22,
+//! ICON-23).
 
 use keemesh_core::{
     edit::{self, IconUses},
@@ -115,6 +116,44 @@ impl Desk {
             self.forget_icons(removal.tab, &icons, replacement);
         }
         self.report(removal.tab, result);
+    }
+
+    /// Asks before all icons are removed that nothing uses (ICON-23).
+    pub(super) fn ask_to_remove_unused_icons(&mut self, id: TabId) {
+        let count = self.unused_icons(id).len();
+        if count > 0 {
+            let question = Question::RemoveUnusedIcons;
+            self.ask(Pending::about(question, Subject::Tab(id)).with_count(count));
+        }
+    }
+
+    pub(super) fn remove_unused_icons(&mut self, id: TabId) {
+        let icons = self.unused_icons(id);
+        let result = self.change(id, |database, now| {
+            edit::delete_icons(database, &icons, None, now)
+        });
+        self.report(id, result);
+    }
+
+    /// The icons that nothing in the database uses. Those that an open form
+    /// has chosen are about to be used.
+    pub(super) fn unused_icons(&self, id: TabId) -> Vec<Uuid> {
+        let Some(tab) = self.tab(id) else {
+            return Vec::new();
+        };
+        let database = tab.session.database();
+        // An error is a lack of memory. Then nothing is offered.
+        let uses = database.and_then(|database| edit::icon_uses(database).ok());
+        let editor = tab.editor.as_ref();
+        let in_editor = editor.and_then(|editor| editor.draft.icon.chosen().custom);
+        let in_dialog = match &self.open_dialog {
+            OpenDialog::Group(dialog) if dialog.tab == id => dialog.form.icon.chosen().custom,
+            _ => None,
+        };
+        let is_chosen = |icon: Uuid| [in_editor, in_dialog].contains(&Some(icon));
+        let uses = uses.into_iter().flatten();
+        let unused = uses.filter(|(icon, uses)| uses.is_unused() && !is_chosen(*icon));
+        unused.map(|(icon, _)| icon).collect()
     }
 
     /// Lets the open forms do without icons that are gone from the database,

@@ -7,6 +7,7 @@ use super::{
     files::PathRequest,
     generator::GeneratorDialog,
     groups::GroupDialog,
+    icon_name::IconNameDialog,
     questions::{Pending, Subject},
     tab::TabId,
     target::TargetDialog,
@@ -21,6 +22,7 @@ pub(super) enum OpenDialog {
     About,
     Generator(GeneratorDialog),
     Group(Box<GroupDialog>),
+    IconName(IconNameDialog),
     Target(TargetDialog),
 }
 
@@ -31,6 +33,7 @@ impl OpenDialog {
             Self::None | Self::About => None,
             Self::Generator(dialog) => dialog.for_editor_of,
             Self::Group(dialog) => Some(dialog.tab),
+            Self::IconName(dialog) => Some(dialog.tab),
             Self::Target(dialog) => Some(dialog.tab),
         }
     }
@@ -59,6 +62,7 @@ impl Desk {
     fn question_about_the_dialog(&self) -> Option<Question> {
         match &self.open_dialog {
             OpenDialog::Group(dialog) if dialog.is_changed() => Some(Question::LeaveGroupForm),
+            OpenDialog::IconName(dialog) if dialog.is_changed() => Some(Question::LeaveIconName),
             _ => None,
         }
     }
@@ -68,6 +72,7 @@ impl Desk {
     pub(super) fn save_dialog_without_asking(&mut self) {
         match &self.open_dialog {
             OpenDialog::Group(dialog) if dialog.form.is_changed() => self.save_group_at_once(),
+            OpenDialog::IconName(dialog) if dialog.is_changed() => self.save_icon_name(),
             _ => {}
         }
     }
@@ -75,8 +80,12 @@ impl Desk {
     /// Closes the dialog at once. What it holds is gone.
     pub(super) fn close_dialogs_without_asking(&mut self) {
         self.open_dialog = OpenDialog::None;
-        self.questions
-            .retain(|pending| pending.question != Question::LeaveGroupForm);
+        self.questions.retain(|pending| {
+            !matches!(
+                pending.question,
+                Question::LeaveGroupForm | Question::LeaveIconName
+            )
+        });
     }
 
     /// Closes what is open for a database that is locked now. A database can be
@@ -99,6 +108,7 @@ impl Desk {
             OpenDialog::About => Dialog::About,
             OpenDialog::Generator(_) => Dialog::Generator,
             OpenDialog::Group(_) => Dialog::Group,
+            OpenDialog::IconName(_) => Dialog::IconName,
             OpenDialog::Target(_) => Dialog::TargetGroup,
         };
         let shell = window.global::<Shell>();
@@ -108,6 +118,7 @@ impl Desk {
             match before {
                 Dialog::Generator => self.clear_generator(window),
                 Dialog::Group => self.clear_group(window),
+                Dialog::IconName => self.clear_icon_name(window),
                 Dialog::TargetGroup => self.clear_target(window),
                 Dialog::None | Dialog::About => {}
             }
@@ -115,6 +126,7 @@ impl Desk {
         match dialog {
             Dialog::Generator => self.show_generator(window),
             Dialog::Group => self.show_group(window),
+            Dialog::IconName => self.show_icon_name(window),
             Dialog::TargetGroup => self.show_target(window),
             Dialog::None | Dialog::About => {}
         }

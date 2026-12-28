@@ -25,6 +25,8 @@ mod generator;
 mod groups;
 mod history;
 mod icon_files;
+mod icon_list;
+mod icon_name;
 mod icon_picker;
 mod icon_removal;
 mod leaving;
@@ -64,6 +66,7 @@ use self::{
     dialogs::OpenDialog,
     events::Announced,
     files::PathRequest,
+    icon_list::IconList,
     icon_removal::IconRemoval,
     questions::Pending,
     removal::Doomed,
@@ -139,6 +142,7 @@ pub(crate) struct Desk {
     /// The icons that the open question is about.
     icon_removal: Option<IconRemoval>,
     preferences_section: PreferencesSection,
+    icon_list: IconList,
     /// Whether the program ends as soon as every database is settled.
     is_quitting: bool,
     /// Whether everything is settled and only the configuration is written.
@@ -231,6 +235,7 @@ impl Desk {
             doomed: None,
             icon_removal: None,
             preferences_section: PreferencesSection::General,
+            icon_list: IconList::default(),
             is_quitting: false,
             has_quit: false,
             lists: Lists::new(window),
@@ -268,6 +273,8 @@ impl Desk {
         preferences::connect(window, &handle);
         icon_picker::connect(window, &handle);
         icon_removal::connect(window, &handle);
+        icon_list::connect(window, &handle);
+        icon_name::connect(window, &handle);
         desk
     }
 

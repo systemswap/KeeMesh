@@ -15,11 +15,11 @@ use super::{
 };
 use crate::{
     generated::{
-        AttachmentRow, Browser, CalendarDay, CodeRow, ComparedPart, CostRow, DatabaseRow,
+        AttachmentRow, Browser, CalendarDay, Choice, CodeRow, ComparedPart, CostRow, DatabaseRow,
         DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow, Generator, History,
-        IconPicker, IconRemoval, ImportNote, MainWindow, MenuEntry, NamedIcon, Notice, Page,
-        Preferences, Question, Shell, StartPage, TabInfo, TargetGroup, Topic, TreeRow, Unlock,
-        Unwatched, VersionRow,
+        IconList, IconPicker, IconRemoval, IconRow, ImportNote, MainWindow, MenuEntry, NamedIcon,
+        Notice, Page, Preferences, Question, Shell, StartPage, TabInfo, TargetGroup, Topic,
+        TreeRow, Unlock, Unwatched, VersionRow,
     },
     rows::Rows,
 };
@@ -49,6 +49,9 @@ pub(super) struct Lists {
     pub(super) built_in_icons: Rows<i32>,
     pub(super) picker_notes: Rows<ImportNote>,
     pub(super) replacements: Rows<NamedIcon>,
+    pub(super) icon_databases: Rows<Choice>,
+    pub(super) icon_rows: Rows<IconRow>,
+    pub(super) icon_notes: Rows<ImportNote>,
     pub(super) versions: Rows<VersionRow>,
     pub(super) compared: Rows<ComparedPart>,
     pub(super) target_groups: Rows<TreeRow>,
@@ -79,6 +82,9 @@ impl Lists {
             built_in_icons: Rows::new(),
             picker_notes: Rows::new(),
             replacements: Rows::new(),
+            icon_databases: Rows::new(),
+            icon_rows: Rows::new(),
+            icon_notes: Rows::new(),
             versions: Rows::new(),
             compared: Rows::new(),
             target_groups: Rows::new(),
@@ -116,6 +122,10 @@ impl Lists {
         window
             .global::<IconRemoval>()
             .set_replacements(lists.replacements.model());
+        let icons = window.global::<IconList>();
+        icons.set_databases(lists.icon_databases.model());
+        icons.set_rows(lists.icon_rows.model());
+        icons.set_notes(lists.icon_notes.model());
         let history = window.global::<History>();
         history.set_versions(lists.versions.model());
         history.set_parts(lists.compared.model());
@@ -243,6 +253,7 @@ impl Desk {
             Page::Main => self.clear_list(window),
             Page::EntryEditor => self.clear_editor(window),
             Page::History => self.clear_history(window),
+            Page::Preferences => self.show_icon_list(window),
             _ => {}
         }
     }
@@ -287,11 +298,17 @@ impl Desk {
         shell.set_page(page);
     }
 
+    /// The database whose messages are shown: that of the page, or the one
+    /// whose icons are managed in the settings.
+    pub(super) fn noticed_tab(&self) -> Option<TabId> {
+        self.current_tab().or_else(|| self.database_of_icons())
+    }
+
     /// The messages above the page: those of the program, then those of the
     /// database that is shown.
     fn shown_notices(&self) -> Vec<Notice> {
         let mut notices = self.notices.clone();
-        let Some(tab) = self.current_tab().and_then(|id| self.tab(id)) else {
+        let Some(tab) = self.noticed_tab().and_then(|id| self.tab(id)) else {
             return notices;
         };
         // The page of a hidden database says it itself.
@@ -324,7 +341,7 @@ impl Desk {
         if let Some(place) = self.notices.iter().position(|notice| *notice == wanted) {
             return Some((&mut self.notices, place));
         }
-        let tab = self.current_tab()?;
+        let tab = self.noticed_tab()?;
         let notices = &mut self.tab_mut(tab)?.notices;
         let place = notices.iter().position(|notice| *notice == wanted)?;
         Some((notices, place))
@@ -336,7 +353,7 @@ impl Desk {
         };
         let notice = notices.remove(place);
         if notice.topic == Topic::Rescued
-            && let Some(tab) = self.current_tab().and_then(|id| self.tab(id))
+            && let Some(tab) = self.noticed_tab().and_then(|id| self.tab(id))
         {
             // The user knows of the file now. It stays where it is.
             let path = tab.session.path().to_owned();
@@ -421,13 +438,13 @@ impl Desk {
     }
 
     fn retry_current_save(&mut self) {
-        if let Some(id) = self.current_tab() {
+        if let Some(id) = self.noticed_tab() {
             self.retry_save(id);
         }
     }
 
     fn ask_to_discard(&mut self) {
-        if let Some(id) = self.current_tab() {
+        if let Some(id) = self.noticed_tab() {
             self.ask(Pending::about(Question::DiscardChanges, Subject::Tab(id)));
         }
     }

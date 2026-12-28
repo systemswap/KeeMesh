@@ -225,6 +225,12 @@ impl Desk {
             self.secrets.clear();
         }
         self.close_dialogs_of(id);
+        self.icon_list.forget(id);
+        if self.place == Place::Preferences {
+            // The page stays, but what was typed there can be the name of an
+            // icon. On other pages, `show` does this.
+            self.window().invoke_forget_typed_text(true);
+        }
         if let Some(tab) = self.tab_mut(id) {
             tab.forget_view();
             tab.unlock.start_afresh();

@@ -1,6 +1,7 @@
-// The custom icons of a database (ICON-10): choosing one for an entry or a group, and removing
-// them.
+// The custom icons of a database (ICON-10): choosing one for an entry or a group, removing
+// them, and the list in the settings.
 
+import { Choice } from "../blocks/drop_down.slint";
 import { ObjectIcon } from "../theme/standard_icons.slint";
 
 export struct NamedIcon {
@@ -68,4 +69,64 @@ export global IconTexts {
             root.joined(entries == 0 ? "" : @tr("{n} entry" | "{n} entries" % entries), groups == 0 ? "" : @tr("{n} group" | "{n} groups" % groups)),
             earlier-versions == 0 ? "" : @tr("{n} earlier version" | "{n} earlier versions" % earlier-versions));
     }
+}
+
+export struct IconRow {
+    icon: ObjectIcon,
+    // Empty if the icon has no name.
+    name: string,
+    // The size of the picture in the file, with its unit.
+    size: string,
+    entries: int,
+    groups: int,
+    earlier-versions: int,
+    selected: bool,
+}
+
+// How a row is selected.
+export enum Pick {
+    // This row and no other.
+    one,
+    // This row in addition to the others, or no longer.
+    toggle,
+    // All rows from the one that was picked last.
+    range,
+}
+
+// The list of the icons in the settings (ICON-20, ICON-21, ICON-23).
+export global IconList {
+    // The names of the databases in the tabs.
+    in property <[Choice]> databases;
+    in property <int> database: -1;
+    // Nothing of the database can be seen.
+    in property <bool> locked;
+    in property <bool> read-only;
+    // The file does not have the last changes yet, and the user has to save them (DB-08a).
+    in property <bool> unsaved;
+    in property <bool> saving;
+
+    in-out property <string> search;
+    // Counts how often the user has asked for the search field with the keyboard.
+    in property <int> search-requests;
+    // Those that fit the search.
+    in property <[IconRow]> rows;
+    // The row where the keyboard is, or -1.
+    in property <int> current: -1;
+    in property <int> selected;
+    // The numbers of all icons in the database and of those that nothing uses.
+    in property <int> count;
+    in property <int> unused;
+    in property <bool> importing;
+    in property <[ImportNote]> notes;
+
+    callback choose-database(index: int);
+    callback find(text: string);
+    callback pick(index: int, how: Pick);
+    callback pick-all();
+    callback add();
+    callback rename();
+    callback replace();
+    callback remove();
+    callback remove-unused();
+    callback save();
 }

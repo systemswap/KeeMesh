@@ -1,0 +1,244 @@
+// The custom icons of a database (ICON-20 to ICON-25). Other than the rest of the settings they
+// belong to a database, so the section says to which one.
+
+import { ListView } from "std-widgets.slint";
+import { Button, ButtonKind } from "../../blocks/button.slint";
+import { DropDown } from "../../blocks/drop_down.slint";
+import { IconRowView } from "../../blocks/icon_row.slint";
+import { ImportNotes } from "../../blocks/import_notes.slint";
+import { Label, Paragraph } from "../../blocks/label.slint";
+import { ScrollBar } from "../../blocks/scroll_bar.slint";
+import { TextField } from "../../blocks/text_field.slint";
+import { IconList, Pick } from "../../state/icons.slint";
+import { Shell } from "../../state/shell.slint";
+import { IconName } from "../../theme/icons.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+
+component Rows inherits Rectangle {
+    property <int> focus-requests: Shell.focus-requests;
+    property <int> page: Math.max(1, Math.floor(list.visible-height / 40px) - 1);
+
+    function pick(index: int, how: Pick) {
+        if (IconList.rows.length > 0) {
+            IconList.pick(Math.clamp(index, 0, IconList.rows.length - 1), how);
+            list.ensure-row-visible(Math.clamp(index, 0, IconList.rows.length - 1), ScrollBehavior.instant);
+        }
+    }
+
+    border-radius: Metrics.card-radius;
+    border-width: Metrics.hairline;
+    border-color: Theme.line;
+    background: Theme.surface;
+    clip: true;
+    forward-focus: keys;
+
+    changed focus-requests => {
+        if (!IconList.locked) {
+            keys.focus();
+        }
+    }
+
+    keys := FocusScope {
+        y: 5px;
+        height: parent.height - 10px;
+        accessible-role: AccessibleRole.list;
+        accessible-label: @tr("Icons");
+        accessible-item-count: IconList.rows.length;
+        accessible-delegate-focus: IconList.current;
+
+        key-pressed(event) => {
+            let how = event.modifiers.shift ? Pick.range : Pick.one;
+
+            if (event.modifiers.control && event.text == "a") {
+                IconList.pick-all();
+                return accept;
+            }
+            if (event.modifiers.control || event.modifiers.alt) {
+                return reject;
+            }
+            if (event.text == Key.UpArrow) {
+                root.pick(IconList.current - 1, how);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.pick(IconList.current + 1, how);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.pick(IconList.current - root.page, how);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.pick(IconList.current + root.page, how);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.pick(0, how);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.pick(IconList.rows.length - 1, how);
+                return accept;
+            }
+            if (event.text == Key.Space && IconList.current >= 0) {
+                IconList.pick(IconList.current, Pick.toggle);
+                return accept;
+            }
+            if (event.text == Key.F2) {
+                IconList.rename();
+                return accept;
+            }
+            if (event.text == Key.Delete) {
+                IconList.remove();
+                return accept;
+            }
+            return reject;
+        }
+
+        list := ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            for row[index] in IconList.rows: IconRowView {
+                content: row;
+                index: index;
+                count: IconList.rows.length;
+                framed: keys.has-focus && index == IconList.current;
+                picked(add, extend) => {
+                    keys.focus();
+                    IconList.pick(index, extend ? Pick.range : add ? Pick.toggle : Pick.one);
+                }
+                toggled => {
+                    keys.focus();
+                    IconList.pick(index, Pick.toggle);
+                }
+                opened => { IconList.rename(); }
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width;
+            y: 0px;
+            height: parent.height;
+            content-height: list.content-height;
+            visible-height: list.visible-height;
+            content-y <=> list.content-y;
+        }
+    }
+    if IconList.rows.length == 0: Paragraph {
+        width: parent.width - 48px;
+        height: parent.height;
+        text: IconList.count == 0 ? @tr("This database has no icons of its own yet. Every picture in the format PNG or JPEG can become one.") : @tr("No icon has this name.");
+        muted: true;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    // After a row was picked from outside, for example a new icon.
+    property <int> current: IconList.current;
+    changed current => {
+        if (root.current >= 0 && root.current < IconList.rows.length) {
+            list.ensure-row-visible(root.current, ScrollBehavior.instant);
+        }
+    }
+}
+
+export component IconsSection inherits VerticalLayout {
+    property <bool> usable: IconList.database >= 0 && !IconList.locked;
+
+    padding-top: 14px;
+    padding-bottom: 14px;
+    spacing: 10px;
+
+    if IconList.databases.length > 0: HorizontalLayout {
+        spacing: 8px;
+        cross-axis-alignment: center;
+        vertical-stretch: 0;
+
+        // A single database needs no choice.
+        if IconList.databases.length > 1: DropDown {
+            name: @tr("Database");
+            choices: IconList.databases;
+            current: IconList.database;
+            chosen(index) => { IconList.choose-database(index); }
+        }
+        if IconList.databases.length == 1: Label {
+            text: IconList.databases[0].text;
+            font-weight: 600;
+            horizontal-stretch: 0;
+            max-width: 200px;
+        }
+        if root.usable: TextField {
+            property <int> requests: IconList.search-requests;
+            changed requests => { self.focus(); }
+
+            name: @tr("Search icons");
+            placeholder: @tr("Search icons");
+            has-icon: true;
+            icon: IconName.search;
+            text <=> IconList.search;
+            edited(text) => { IconList.find(text); }
+            leave-down => { rows.focus(); }
+        }
+        if root.usable: Button {
+            text: @tr("Add pictures…");
+            kind: ButtonKind.quiet;
+            has-icon: true;
+            icon: IconName.plus;
+            enabled: !IconList.importing && !IconList.read-only;
+            clicked => { IconList.add(); }
+        }
+    }
+    if root.usable && (IconList.importing || IconList.notes.length > 0): ImportNotes {
+        importing: IconList.importing;
+        notes: IconList.notes;
+    }
+    if !root.usable: Paragraph {
+        text: IconList.databases.length == 0 ? @tr("Icons are stored in a database. Open one to see its icons here.") : @tr("“{}” is locked. Unlock it to see its icons here.", IconList.databases[IconList.database].text);
+        muted: true;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        vertical-stretch: 1;
+    }
+    rows := Rows {
+        visible: root.usable;
+        vertical-stretch: root.usable ? 1 : 0;
+        max-height: root.usable ? 100000px : 0px;
+    }
+    if root.usable: HorizontalLayout {
+        spacing: 4px;
+        cross-axis-alignment: center;
+        vertical-stretch: 0;
+
+        Button {
+            text: @tr("Rename…");
+            kind: ButtonKind.quiet;
+            enabled: IconList.selected == 1 && !IconList.read-only;
+            clicked => { IconList.rename(); }
+        }
+        Button {
+            text: @tr("Replace picture…");
+            kind: ButtonKind.quiet;
+            enabled: IconList.selected == 1 && !IconList.read-only && !IconList.importing;
+            clicked => { IconList.replace(); }
+        }
+        Button {
+            text: IconList.selected > 1 ? @tr("Remove {}…", IconList.selected) : @tr("Remove…");
+            kind: ButtonKind.quiet;
+            enabled: IconList.selected > 0 && !IconList.read-only;
+            clicked => { IconList.remove(); }
+        }
+        Rectangle { }
+        if IconList.unused > 0: Button {
+            text: @tr("Remove {} unused…", IconList.unused);
+            kind: ButtonKind.quiet;
+            enabled: !IconList.read-only;
+            clicked => { IconList.remove-unused(); }
+        }
+        if IconList.unsaved: Button {
+            text: @tr("Save");
+            has-icon: true;
+            icon: IconName.save;
+            enabled: !IconList.saving;
+            clicked => { IconList.save(); }
+        }
+    }
+}

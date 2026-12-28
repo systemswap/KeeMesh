@@ -153,8 +153,14 @@ impl Desk {
                 Answer::Other => self.close_dialogs_without_asking(),
                 Answer::Back => {}
             },
+            (Question::LeaveIconName, _) => match answer {
+                Answer::Yes => self.save_icon_name(),
+                Answer::Other => self.close_dialogs_without_asking(),
+                Answer::Back => {}
+            },
             (_, _) if answer != Answer::Yes => {}
             (Question::RemoveIcons, _) => self.remove_icons(),
+            (Question::RemoveUnusedIcons, Subject::Tab(id)) => self.remove_unused_icons(id),
             (
                 Question::DeleteEntryForGood | Question::DeleteGroupForGood,
                 Subject::Object(id, object),

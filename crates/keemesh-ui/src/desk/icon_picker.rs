@@ -103,7 +103,7 @@ fn listed(database: &Database, choice: &IconChoice, search: &str) -> Vec<(Uuid, 
 }
 
 /// What the window says about files that did not become an icon.
-fn import_notes(report: &Report) -> Vec<ImportNote> {
+pub(super) fn import_notes(report: &Report) -> Vec<ImportNote> {
     let note = |note: &Note| match note {
         Note::Rejected { code, files } => ImportNote {
             files: files.join(", ").into(),
@@ -187,12 +187,19 @@ impl Desk {
         }
     }
 
-    /// Shows that pictures are being read for a form, and what has come of the
-    /// last ones.
+    /// Shows that pictures are being read for a form or for the list in the
+    /// settings, and what has come of the last ones.
     pub(super) fn note_icon_import(&mut self, goal: Goal, is_running: bool, report: Report) {
-        if let Some(form) = self.icon_form(goal) {
-            form.picker.is_importing = is_running;
-            form.picker.report = report;
+        match goal {
+            Goal::Form(_) => {
+                if let Some(form) = self.icon_form(goal) {
+                    form.picker.is_importing = is_running;
+                    form.picker.report = report;
+                }
+            }
+            Goal::Database(_) | Goal::Replace { .. } => {
+                self.icon_list.note_import(goal.tab(), is_running, report);
+            }
         }
     }
 

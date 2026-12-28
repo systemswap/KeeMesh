@@ -84,11 +84,13 @@ msgid "Expired"
 msgstr "Abgelaufen"
 
 #: ui/blocks/icon_grid.slint
+#: ui/blocks/icon_row.slint
 msgid "Without a name"
 msgstr "Ohne Namen"
 
 #: ui/blocks/icon_picker.slint
 #: ui/dialogs/icon_removal_view.slint
+#: ui/pages/preferences/icons_section.slint
 msgid "Search icons"
 msgstr "Symbole suchen"
 
@@ -109,8 +111,13 @@ msgid "Built-in icons"
 msgstr "Eingebaute Symbole"
 
 #: ui/blocks/icon_picker.slint
+#: ui/pages/preferences/icons_section.slint
 msgid "No icon has this name."
 msgstr "Kein Symbol heißt so."
+
+#: ui/blocks/icon_row.slint
+msgid "Not used"
+msgstr "Nicht verwendet"
 
 #: ui/blocks/import_notes.slint
 msgid "Not added: {0}. {1}"
@@ -308,6 +315,7 @@ msgstr "Jedes Zeichen nur einmal"
 
 #: ui/dialogs/generator_dialog.slint
 #: ui/dialogs/group_dialog.slint
+#: ui/dialogs/icon_name_dialog.slint
 #: ui/dialogs/path_dialog.slint
 #: ui/dialogs/target_dialog.slint
 #: ui/editor/editor_page.slint
@@ -334,6 +342,7 @@ msgid "Edit group"
 msgstr "Gruppe bearbeiten"
 
 #: ui/dialogs/group_dialog.slint
+#: ui/dialogs/icon_name_dialog.slint
 #: ui/editor/further_section.slint
 #: ui/pages/new_database_page.slint
 msgid "Name"
@@ -372,9 +381,18 @@ msgstr "Anlegen"
 #: ui/dialogs/path_dialog.slint
 #: ui/dialogs/question_dialog.slint
 #: ui/editor/editor_page.slint
+#: ui/pages/preferences/icons_section.slint
 #: ui/state/commands.slint
 msgid "Save"
 msgstr "Speichern"
+
+#: ui/dialogs/icon_name_dialog.slint
+msgid "Rename icon"
+msgstr "Symbol umbenennen"
+
+#: ui/dialogs/icon_name_dialog.slint
+msgid "Rename"
+msgstr "Umbenennen"
 
 #: ui/dialogs/icon_removal_view.slint
 msgid "It is not used anywhere in the database."
@@ -468,6 +486,14 @@ msgid "Remove the icon “{}”?"
 msgstr "Symbol „{}“ entfernen?"
 
 #: ui/dialogs/question_dialog.slint
+msgid "Remove the icons that nothing uses?"
+msgstr "Unbenutzte Symbole entfernen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Save the new name?"
+msgstr "Neuen Namen speichern?"
+
+#: ui/dialogs/question_dialog.slint
 msgid "What you have entered is not in the database yet."
 msgstr "Ihre Eingaben sind noch nicht in der Datenbank."
 
@@ -524,6 +550,16 @@ msgstr "Für diese Datei gibt es keinen Papierkorb:\n{}\nWenn Sie sie jetzt lös
 #: ui/dialogs/question_dialog.slint
 msgid "Whoever comes to this computer while you are away can see all passwords."
 msgstr "Wer an diesen Computer kommt, während Sie weg sind, kann alle Passwörter sehen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "{n} icon is removed from the database. This cannot be undone."
+msgid_plural "{n} icons are removed from the database. This cannot be undone."
+msgstr[0] "{n} Symbol wird aus der Datenbank entfernt. Das lässt sich nicht rückgängig machen."
+msgstr[1] "{n} Symbole werden aus der Datenbank entfernt. Das lässt sich nicht rückgängig machen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The name that you have entered for the icon is not in the database yet."
+msgstr "Der eingegebene Name des Symbols ist noch nicht in der Datenbank."
 
 #: ui/dialogs/question_dialog.slint
 msgid "Discard changes"
@@ -1115,6 +1151,51 @@ msgstr "Mehr ist nicht zu tun: Was Sie ändern, steht sofort in der Datei."
 msgid "Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them."
 msgstr "Änderungen bleiben im Arbeitsspeicher, bis Sie „Speichern“ drücken. Bevor eine Datenbank gesperrt oder geschlossen wird, fragt KeeMesh, was damit geschehen soll."
 
+#: ui/pages/preferences/icons_section.slint
+#: ui/pages/preferences/preferences_page.slint
+msgid "Icons"
+msgstr "Symbole"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "This database has no icons of its own yet. Every picture in the format PNG or JPEG can become one."
+msgstr "Diese Datenbank hat noch keine eigenen Symbole. Jedes Bild im Format PNG oder JPEG kann eines werden."
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Database"
+msgstr "Datenbank"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Add pictures…"
+msgstr "Bilder hinzufügen…"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Icons are stored in a database. Open one to see its icons here."
+msgstr "Symbole gehören zu einer Datenbank. Öffnen Sie eine, um ihre Symbole hier zu sehen."
+
+#: ui/pages/preferences/icons_section.slint
+msgid "“{}” is locked. Unlock it to see its icons here."
+msgstr "„{}“ ist gesperrt. Entsperren Sie die Datenbank, um ihre Symbole hier zu sehen."
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Rename…"
+msgstr "Umbenennen…"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Replace picture…"
+msgstr "Bild ersetzen…"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Remove {}…"
+msgstr "{} entfernen…"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Remove…"
+msgstr "Entfernen…"
+
+#: ui/pages/preferences/icons_section.slint
+msgid "Remove {} unused…"
+msgstr "{} unbenutzte entfernen…"
+
 #: ui/pages/preferences/preferences_page.slint
 #: ui/state/commands.slint
 msgid "Settings"
@@ -1477,6 +1558,10 @@ msgid "Add pictures as icons"
 msgstr "Bilder als Symbole hinzufügen"
 
 #: ui/state/dialogs.slint
+msgid "Replace the picture"
+msgstr "Bild ersetzen"
+
+#: ui/state/dialogs.slint
 msgid "KeePass databases"
 msgstr "KeePass-Datenbanken"
 
@@ -1687,6 +1772,10 @@ msgstr "Die Datei ist kein gültiges Bild."
 #: ui/state/error_texts.slint
 msgid "The database was locked before the chosen files were read. Add them once more."
 msgstr "Die Datenbank wurde gesperrt, bevor die gewählten Dateien gelesen waren. Fügen Sie sie noch einmal hinzu."
+
+#: ui/state/error_texts.slint
+msgid "A name has at most 64 characters and no line breaks."
+msgstr "Ein Name hat höchstens 64 Zeichen und keinen Zeilenumbruch."
 
 #: ui/state/error_texts.slint
 msgid "This is not an address of a one-time code (otpauth://…)."

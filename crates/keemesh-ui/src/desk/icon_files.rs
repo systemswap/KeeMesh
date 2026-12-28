@@ -11,10 +11,10 @@ use std::{
 };
 
 use keemesh_core::{
-    Error,
+    Error, edit,
     icon::{self, Fingerprint, IconProblem},
     model::{CustomIcons, Database, Time, Uuid},
-    secret::SharedText,
+    secret::{SecretBytes, SharedText},
 };
 use slint::Image;
 
@@ -31,6 +31,7 @@ use crate::{
     presenter::{
         icon_choice::{NewIcon, NewIcons, Stored},
         import::Report,
+        problem,
     },
 };
 
@@ -39,12 +40,22 @@ use crate::{
 pub(super) enum Goal {
     /// They belong to the form until it is saved.
     Form(FormId),
+    /// They are added to the database.
+    Database(TabId),
+    /// The picture replaces that of an icon in the database.
+    Replace { tab: TabId, icon: Uuid },
 }
 
 impl Goal {
     pub(super) fn tab(self) -> TabId {
-        let Self::Form(form) = self;
-        form.tab
+        match self {
+            Self::Form(form) => form.tab,
+            Self::Database(tab) | Self::Replace { tab, .. } => tab,
+        }
+    }
+
+    pub(super) fn takes_several(self) -> bool {
+        !matches!(self, Self::Replace { .. })
     }
 }
 
@@ -53,6 +64,11 @@ struct Import {
     goal: Goal,
     files: VecDeque<PathBuf>,
     report: Report,
+    /// What is added to the database when all files were read. A form gets each
+    /// one at once.
+    new: NewIcons,
+    /// Icons that are there already with the same picture.
+    known: Vec<Uuid>,
 }
 
 /// A file that can become an icon.
@@ -101,12 +117,15 @@ impl Desk {
         self.note_icon_import(goal, true, Report::default());
         // The program does not end in between.
         self.exports += 1;
-        let Goal::Form(form) = goal;
-        self.begin_to_read(form);
+        if let Goal::Form(form) = goal {
+            self.begin_to_read(form);
+        }
         self.read_next_icon(Import {
             goal,
             files: files.into(),
             report: Report::default(),
+            new: NewIcons::default(),
+            known: Vec::new(),
         });
     }
 
@@ -147,33 +166,53 @@ impl Desk {
         if let Some(same) = same {
             let name = self.icon_name(id, same).unwrap_or_default();
             import.report.know(file, name.expose());
+            import.known.push(same);
             if let Some(form) = self.icon_form(import.goal) {
                 form.choice.choose_own(same);
             }
             return;
         }
-        let Some(form) = self.icon_form(import.goal) else {
-            return;
-        };
-        if let Some(same) = form.choice.new.find(&icon.fingerprint) {
+        if let Goal::Form(_) = import.goal {
+            let Some(form) = self.icon_form(import.goal) else {
+                return;
+            };
+            if let Some(same) = form.choice.new.find(&icon.fingerprint) {
+                import.report.know(file, &same.name);
+                let same = same.uuid;
+                form.choice.choose_own(same);
+            } else {
+                form.choice.choose_own(icon.uuid);
+                let image = Image::from_rgba8(picture.pixels);
+                form.picker.keep_picture(icon.uuid, image);
+                form.choice.new.push(icon);
+            }
+        } else if let Some(same) = import.new.find(&icon.fingerprint) {
             import.report.know(file, &same.name);
-            let same = same.uuid;
-            form.choice.choose_own(same);
         } else {
-            form.choice.choose_own(icon.uuid);
-            let image = Image::from_rgba8(picture.pixels);
-            form.picker.keep_picture(icon.uuid, image);
-            form.choice.new.push(icon);
+            import.new.push(icon);
         }
     }
 
     /// Every file was read.
     fn icons_read(&mut self, import: Import) {
-        let Import { goal, report, .. } = import;
-        let is_usable = !report.has_rejected();
-        self.note_icon_import(goal, false, report);
-        let Goal::Form(form) = goal;
-        let result = self.end_to_read(form, is_usable);
+        let Import {
+            goal, report, new, ..
+        } = &import;
+        self.note_icon_import(*goal, false, report.clone());
+        let is_open = self.tab(goal.tab()).is_some_and(super::Tab::has_content);
+        let result = match *goal {
+            Goal::Form(form) => self.end_to_read(form, !report.has_rejected()),
+            _ if !is_open => Err(problem::FILES_NOT_ADDED),
+            Goal::Database(tab) => {
+                let known = import.known.iter().copied();
+                let added = self.store_icons(tab, new);
+                added.map(|added| self.select_icons(tab, added.into_iter().chain(known)))
+            }
+            Goal::Replace { tab, icon } => match new.iter().next() {
+                Some(new) => self.replace_picture(tab, icon, new),
+                None => Ok(()),
+            },
+        };
         self.export_ended(result.is_ok());
         self.report(goal.tab(), result);
     }
@@ -190,6 +229,28 @@ impl Desk {
         self.change(id, |database, now| {
             let stored = new.store(database, &known, now)?;
             change(database, &stored, now)
+        })
+    }
+
+    /// Adds icons to the database, all in one change.
+    fn store_icons(&mut self, id: TabId, new: &NewIcons) -> Result<Vec<Uuid>, &'static str> {
+        if new.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.change_with_icons(id, new, |_, stored, _| {
+            Ok(stored.0.iter().map(|(_, icon)| *icon).collect())
+        })
+    }
+
+    fn replace_picture(
+        &mut self,
+        id: TabId,
+        icon: Uuid,
+        new: &NewIcon,
+    ) -> Result<(), &'static str> {
+        self.change(id, |database, now| {
+            let file = SecretBytes::copy_of(new.file.expose())?;
+            edit::replace_icon_image(database, icon, file, now).map(|_| ())
         })
     }
 

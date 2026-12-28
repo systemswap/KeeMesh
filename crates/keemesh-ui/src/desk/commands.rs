@@ -15,7 +15,7 @@ use super::{
     tab::TabId,
 };
 use crate::generated::{
-    Browser, Command, Commands, FileDialogTexts, MainWindow, MenuEntry, Page, Question,
+    Browser, Command, Commands, FileDialogTexts, IconList, MainWindow, MenuEntry, Page, Question,
 };
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
@@ -66,6 +66,11 @@ impl Desk {
             Command::Preferences => self.open_preferences(),
             Command::About => self.open_dialog = OpenDialog::About,
             Command::Save => self.save_by_command(),
+            Command::Search if self.changeable_icons().is_some() => {
+                let window = self.window();
+                let icons = window.global::<IconList>();
+                icons.set_search_requests(icons.get_search_requests().wrapping_add(1));
+            }
             _ => self.run_beside_the_tree(command),
         }
     }
@@ -142,9 +147,13 @@ impl Desk {
     }
 
     /// Ctrl+S. In the editor it saves the entry; with automatic saving there
-    /// is nothing else to do (DB-08a).
+    /// is nothing else to do (DB-08a). The settings can show the icons of a
+    /// database that is not saved.
     fn save_by_command(&mut self) {
-        let Some(id) = self.usable_tab() else { return };
+        let icons = self.changeable_icons();
+        let Some(id) = self.usable_tab().or(icons) else {
+            return;
+        };
         if self.tab(id).is_some_and(|tab| tab.editor.is_some()) {
             self.save_editor(id);
         } else {

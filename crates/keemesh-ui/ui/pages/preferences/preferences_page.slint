@@ -1,12 +1,14 @@
-// The settings of the program.
+// The settings: those of the program, and the icons of a database.
 
 import { Button } from "../../blocks/button.slint";
 import { Heading } from "../../blocks/label.slint";
 import { SectionTabs } from "../../blocks/section_tabs.slint";
+import { IconList } from "../../state/icons.slint";
 import { Preferences, PreferencesSection } from "../../state/preferences.slint";
 import { Shell } from "../../state/shell.slint";
 import { Metrics, Theme } from "../../theme/theme.slint";
 import { GeneralSection } from "general_section.slint";
+import { IconsSection } from "icons_section.slint";
 import { SecuritySection } from "security_section.slint";
 
 export component PreferencesPage inherits Rectangle {
@@ -17,7 +19,12 @@ export component PreferencesPage inherits Rectangle {
     forward-focus: keys;
 
     init => { keys.focus(); }
-    changed focus-requests => { keys.focus(); }
+    changed focus-requests => {
+        // The list of the icons takes the keyboard itself, if there is one.
+        if (Preferences.section != PreferencesSection.icons || IconList.locked) {
+            keys.focus();
+        }
+    }
 
     keys := FocusScope {
         focus-on-click: false;
@@ -57,10 +64,11 @@ export component PreferencesPage inherits Rectangle {
                         tabs: [
                             { text: @tr("General") },
                             { text: @tr("Security") },
+                            { text: @tr("Icons") },
                         ];
-                        current: Preferences.section == PreferencesSection.general ? 0 : 1;
+                        current: Preferences.section == PreferencesSection.general ? 0 : Preferences.section == PreferencesSection.security ? 1 : 2;
                         selected(index) => {
-                            Preferences.choose-section(index == 0 ? PreferencesSection.general : PreferencesSection.security);
+                            Preferences.choose-section(index == 0 ? PreferencesSection.general : index == 1 ? PreferencesSection.security : PreferencesSection.icons);
                         }
                     }
                 }
@@ -70,6 +78,10 @@ export component PreferencesPage inherits Rectangle {
 
                 if Preferences.section == PreferencesSection.general: GeneralSection { column-width: root.column; }
                 if Preferences.section == PreferencesSection.security: SecuritySection { column-width: root.column; }
+                if Preferences.section == PreferencesSection.icons: IconsSection {
+                    width: root.column;
+                    height: parent.height;
+                }
             }
         }
     }

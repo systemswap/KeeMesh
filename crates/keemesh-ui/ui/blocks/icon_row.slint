@@ -1,0 +1,110 @@
+// Row of the list of icons in the settings: the picture, its name, where it is used, its size
+// (ICON-20).
+
+import { IconRow, IconTexts } from "../state/icons.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+
+component CheckMark inherits Rectangle {
+    in property <bool> checked;
+
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border-width: root.checked ? 0px : 1.25px;
+    border-color: Theme.outline-hover;
+    background: root.checked ? Theme.accent : Theme.none;
+
+    if root.checked: Icon {
+        name: IconName.check;
+        size: 12px;
+        tint: Theme.on-accent;
+    }
+}
+
+export component IconRowView inherits Rectangle {
+    in property <IconRow> content;
+    in property <int> index;
+    in property <int> count;
+    // The keyboard is here.
+    in property <bool> framed;
+    callback picked(add: bool, extend: bool);
+    callback toggled();
+    callback opened();
+
+    property <string> uses: IconTexts.uses(root.content.entries, root.content.groups, root.content.earlier-versions);
+
+    height: Metrics.compact ? 52px : 40px;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.content.name == "" ? @tr("Without a name") : root.content.name;
+    accessible-description: root.uses == "" ? @tr("Not used") : root.uses;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.content.selected;
+    accessible-action-default => { root.picked(false, false); }
+
+    Rectangle {
+        x: 6px;
+        y: 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius;
+        border-width: root.framed ? 1.5px : 0px;
+        border-color: Theme.accent;
+        background: root.content.selected ? Theme.accent-surface : touch.has-hover || check.has-hover ? Theme.hover : Theme.none;
+    }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.picked(event.modifiers.control, event.modifiers.shift);
+            }
+        }
+        double-clicked => { root.opened(); }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 22px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        check := TouchArea {
+            width: 30px;
+            height: root.height;
+            horizontal-stretch: 0;
+            clicked => { root.toggled(); }
+
+            CheckMark {
+                x: 10px;
+                checked: root.content.selected;
+            }
+        }
+        ObjectIconView {
+            icon: root.content.icon;
+            size: 24px;
+        }
+        Label {
+            text: root.content.name == "" ? @tr("Without a name") : root.content.name;
+            muted: root.content.name == "";
+            horizontal-stretch: 1;
+            accessible-role: AccessibleRole.none;
+        }
+        Label {
+            width: 190px;
+            text: root.uses == "" ? @tr("Not used") : root.uses;
+            muted: true;
+            font-size: Metrics.font-small;
+            accessible-role: AccessibleRole.none;
+        }
+        Label {
+            width: 52px;
+            text: root.content.size;
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-alignment: right;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}

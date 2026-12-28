@@ -85,6 +85,7 @@ impl Desk {
         if self.place != Place::Preferences {
             self.place_before = self.place;
             self.place = Place::Preferences;
+            self.icon_list.start_afresh();
         }
     }
 
@@ -185,7 +186,8 @@ impl Desk {
         }
     }
 
-    pub(super) fn show_preferences(&self, window: &MainWindow) {
+    pub(super) fn show_preferences(&mut self, window: &MainWindow) {
+        self.show_icon_list(window);
         let page = window.global::<Preferences>();
         page.set_section(self.preferences_section);
         let settings = &self.config.settings;

@@ -72,12 +72,13 @@ impl Purpose {
             Self::Copy => FilePurpose::DatabaseCopy,
             Self::AddAttachment => FilePurpose::Attachment,
             Self::SaveAttachment { .. } => FilePurpose::SaveAttachment,
-            Self::Icons(_) => FilePurpose::Icons,
+            Self::Icons(goal) if goal.takes_several() => FilePurpose::Icons,
+            Self::Icons(_) => FilePurpose::IconPicture,
         }
     }
 
     fn takes_several(&self) -> bool {
-        matches!(self, Self::Icons(_))
+        matches!(self, Self::Icons(goal) if goal.takes_several())
     }
 
     /// Whether a new file is written.
@@ -145,7 +146,7 @@ impl Desk {
         let (is_saving, takes_several) = (purpose.is_saving(), purpose.takes_several());
         let tab = match &purpose {
             Purpose::Icons(goal) => Some(goal.tab()),
-            _ => self.current_tab(),
+            _ => self.noticed_tab(),
         };
         self.jobs.run(
             move || {
@@ -202,7 +203,7 @@ impl Desk {
 
     /// The folder and the name that a dialog suggests.
     fn suggested_file(&self, purpose: &Purpose) -> (Option<PathBuf>, Option<String>) {
-        let tab = self.current_tab().and_then(|id| self.tab(id));
+        let tab = self.noticed_tab().and_then(|id| self.tab(id));
         let folder = tab
             .and_then(|tab| tab.session.path().parent())
             .map(Path::to_owned);
@@ -329,7 +330,7 @@ impl Desk {
 
     /// "Save copy as" for the database that is shown.
     pub(super) fn save_copy(&mut self) {
-        if let Some(tab) = self.current_tab().and_then(|id| self.tab_mut(id)) {
+        if let Some(tab) = self.noticed_tab().and_then(|id| self.tab_mut(id)) {
             // The user tries it again.
             tab.notices
                 .retain(|notice| notice.topic != Topic::CopyFailed);

@@ -1,0 +1,49 @@
+// Another name for an icon of the database (ICON-21).
+
+import { Button } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { IconRenaming } from "../state/dialogs.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
+
+export component IconNameDialog inherits Card {
+    title: @tr("Rename icon");
+    card-width: 380px;
+    closed => { IconRenaming.cancel(); }
+
+    init => { name.select-all(); }
+
+    FormField {
+        caption: @tr("Name");
+        problem: IconRenaming.problem;
+
+        HorizontalLayout {
+            spacing: 10px;
+            cross-axis-alignment: center;
+
+            ObjectIconView {
+                icon: IconRenaming.icon;
+                size: 24px;
+            }
+            name := TextField {
+                name: @tr("Name");
+                problem: IconRenaming.problem != "";
+                text <=> IconRenaming.name;
+                edited(text) => { IconRenaming.edited(text); }
+                accepted => { IconRenaming.save(); }
+            }
+        }
+    }
+    CardButtons {
+        Button {
+            text: @tr("Cancel");
+            clicked => { IconRenaming.cancel(); }
+        }
+        Button {
+            text: @tr("Rename");
+            kind: primary;
+            clicked => { IconRenaming.save(); }
+        }
+    }
+}

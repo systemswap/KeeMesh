@@ -11,6 +11,7 @@ mod events;
 mod first_way;
 mod forgetting;
 mod hidden;
+mod icon_list;
 mod icons;
 mod leaving;
 mod meanwhile;

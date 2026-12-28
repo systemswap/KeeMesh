@@ -64,6 +64,8 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
             get_created get_modified get_expiry get_icon;
         IconPicker: get_search get_own get_built_in get_notes;
         IconRemoval: get_replacements get_search;
+        IconList: get_databases get_search get_rows get_notes;
+        IconRenaming: get_name get_problem get_icon;
         GroupForm: get_parent get_name get_notes get_expiry get_name_problem
             get_expiry_problem get_problem get_icon;
         TargetGroup: get_object get_groups;
@@ -160,8 +162,14 @@ fn traces(bench: &Bench) -> Vec<String> {
 }
 
 /// Opens the database, lets `act` show something of it and locks by time.
+/// After that the page of the database asks for its password.
 #[track_caller]
 fn shows_and_forgets(act: impl FnOnce(&Bench)) {
+    shows_and_forgets_on(Page::Unlock, act);
+}
+
+#[track_caller]
+fn shows_and_forgets_on(page: Page, act: impl FnOnce(&Bench)) {
     let (bench, _) = open_filled_on_shelf(Vec::new(), fill);
     bench.select("Group quokka");
     if bench.row("Group quokka", TREE).accessible_expanded() == Some(false) {
@@ -173,7 +181,7 @@ fn shows_and_forgets(act: impl FnOnce(&Bench)) {
     act(&bench);
     assert!(!traces(&bench).is_empty());
     bench.wait(LONG);
-    assert_eq!(bench.page(), Page::Unlock);
+    assert_eq!(bench.page(), page);
     assert_eq!(traces(&bench), Vec::<String>::new());
 }
 
@@ -217,6 +225,28 @@ fn icons_are_forgotten() {
         assert_eq!(bench.question(), Question::RemoveIcons);
         assert!(traces(bench).contains(&"IconRemoval.replacements".to_owned()));
     });
+    let list = |act: fn(&Bench)| {
+        move |bench: &Bench| {
+            bench.run(Command::Preferences);
+            bench.select_tab("Icons");
+            bench.select("Icon quokka");
+            assert!(traces(bench).contains(&"IconList.rows".to_owned()));
+            act(bench);
+        }
+    };
+    let acts: [fn(&Bench); 3] = [
+        |bench| bench.enter("Search icons", MARK),
+        |bench| {
+            bench.press("Rename…");
+            assert!(traces(bench).contains(&"IconRenaming.icon".to_owned()));
+        },
+        |bench| bench.press("Remove…"),
+    ];
+    for act in acts {
+        std::thread::spawn(move || shows_and_forgets_on(Page::Preferences, list(act)))
+            .join()
+            .unwrap();
+    }
 }
 
 #[test]

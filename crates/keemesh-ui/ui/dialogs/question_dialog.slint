@@ -29,6 +29,8 @@ global QuestionTexts {
         if (question == Question.never-lock) { return @tr("Never lock automatically?"); }
         if (question == Question.remove-icons && Questions.count > 1) { return @tr("Remove {} icons?", Questions.count); }
         if (question == Question.remove-icons) { return Questions.name == "" ? @tr("Remove this icon?") : @tr("Remove the icon “{}”?", Questions.name); }
+        if (question == Question.remove-unused-icons) { return @tr("Remove the icons that nothing uses?"); }
+        if (question == Question.leave-icon-name) { return @tr("Save the new name?"); }
         return "";
     }
 
@@ -47,6 +49,8 @@ global QuestionTexts {
         if (question == Question.trash-linked-file) { return @tr("“{0}” is only a link. It leads to this file, which others may use as well:\n{1}\nThe file goes to the trash, the link stays.", Questions.link, Questions.path); }
         if (question == Question.delete-file-for-good) { return @tr("There is no trash for this file:\n{}\nIf you delete it now, nothing can bring it back.", Questions.path); }
         if (question == Question.never-lock) { return @tr("Whoever comes to this computer while you are away can see all passwords."); }
+        if (question == Question.remove-unused-icons) { return @tr("{n} icon is removed from the database. This cannot be undone." | "{n} icons are removed from the database. This cannot be undone." % Questions.count); }
+        if (question == Question.leave-icon-name) { return @tr("The name that you have entered for the icon is not in the database yet."); }
         return "";
     }
 
@@ -57,13 +61,13 @@ global QuestionTexts {
         if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move to trash"); }
         if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove from the list"); }
         if (question == Question.never-lock) { return @tr("Never lock"); }
-        if (question == Question.remove-icons) { return @tr("Remove"); }
+        if (question == Question.remove-icons || question == Question.remove-unused-icons) { return @tr("Remove"); }
         return @tr("Save");
     }
 
     // The question is whether to save. Then "yes" is the answer with which nothing gets lost.
     pure public function is-about-saving(question: Question) -> bool {
-        return question == Question.leave-editor || question == Question.leave-group-form || question == Question.unsaved-lock || question == Question.unsaved-close || question == Question.unsaved-quit;
+        return question == Question.leave-editor || question == Question.leave-group-form || question == Question.leave-icon-name || question == Question.unsaved-lock || question == Question.unsaved-close || question == Question.unsaved-quit;
     }
 
     // The second way, if the question has one.
