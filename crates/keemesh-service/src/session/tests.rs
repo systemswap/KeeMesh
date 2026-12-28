@@ -414,7 +414,16 @@ fn a_copy_changes_nothing_in_the_session() {
     assert!(!session.is_saved());
     assert_eq!(session.path(), path);
     assert!(titles_in(&path).is_empty());
-    for taken in [copy, path] {
+    // Neither an earlier copy nor the file that is open is replaced, whatever
+    // the name for it is.
+    let mut names = vec![copy, path.clone()];
+    #[cfg(unix)]
+    {
+        let link = folder.path().join("link.kdbx");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        names.push(link);
+    }
+    for taken in names {
         let content = fs::read(&taken).unwrap();
         let error = session.copy_job(taken.clone()).unwrap().run().unwrap_err();
         assert_eq!(error, Error::Write(io::ErrorKind::AlreadyExists));

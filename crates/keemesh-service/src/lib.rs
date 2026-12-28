@@ -26,7 +26,8 @@ pub use credentials::{Credentials, KeyFileContent, read_key_file};
 pub use derivation::JobControl;
 pub use error::{Error, Result};
 pub use jobs::{
-    CopyJob, CostJob, CreateJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved, UnlockJob,
+    CopyJob, CostJob, CreateJob, ExportJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport,
+    Saved, UnlockJob,
 };
 pub use removal::{
     DeleteJob, LinkedFile, RemovableFile, Removal, RemovalJob, Removed, TrashJob, WithoutTrash,

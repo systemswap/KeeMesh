@@ -15,7 +15,7 @@ use keemesh_core::{
     crypto::Control,
     edit,
     file::{self, Remarks},
-    kdbx::{Confirmed, Cost, Limits, LockedFile, Settings, TransformedKey},
+    kdbx::{Attachment, Confirmed, Cost, Limits, LockedFile, Settings, TransformedKey},
     model::{Database, Time},
 };
 
@@ -28,7 +28,7 @@ use crate::{
     session::Unlocked,
     storage::{
         FileState, Latest, Step, StoredFile, Watch, Written, check_folder_of, create_beside,
-        create_folder, create_new, leftovers, no_watch,
+        create_folder, create_new, export, leftovers, no_watch,
     },
 };
 
@@ -311,6 +311,30 @@ impl CopyJob {
     pub fn run(self) -> Result<()> {
         let data = self.content.to_file()?;
         create_new(&self.path, &data, &no_watch).map_err(|error| Error::write(&error))
+    }
+}
+
+/// Writes an attachment into a file of its own.
+#[derive(Debug)]
+pub struct ExportJob {
+    /// The attachment.
+    pub content: Attachment,
+    /// The file. The user has agreed that it is replaced if it exists.
+    pub path: PathBuf,
+}
+
+impl ExportJob {
+    /// Runs the job. The new file is written beside the old one, forced to the
+    /// medium and read back before it takes the name. After an error the old
+    /// file is still there. Only the user can read a new file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Write`], with [`io::ErrorKind::AlreadyExists`] if the name
+    /// stands for a database, also over a link. That one is never replaced.
+    pub fn run(self) -> Result<()> {
+        let data = self.content.data().expose();
+        export(&self.path, data, &no_watch).map_err(|error| Error::write(&error))
     }
 }
 

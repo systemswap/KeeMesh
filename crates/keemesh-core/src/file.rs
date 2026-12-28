@@ -8,6 +8,8 @@ use crate::{
     xml,
 };
 
+pub use crate::signature::{SIGNATURE_LENGTH, is_database};
+
 /// A file that was opened.
 #[derive(Debug)]
 pub struct Opened {

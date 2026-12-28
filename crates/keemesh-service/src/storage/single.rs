@@ -1,11 +1,12 @@
 //! Writing a file once: a new one, or one that belongs to this program alone.
 
 use std::{
-    fs::{self, DirBuilder},
-    io,
+    fs::{self, DirBuilder, File},
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 
+use keemesh_core::file::{SIGNATURE_LENGTH, is_database};
 use keemesh_platform::files::{FileRights, rename_new, sync_folder};
 
 use super::{
@@ -63,12 +64,51 @@ fn create(
 pub(crate) fn replace_any(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
     let target = follow_links(path)?;
     let old = open_file(&target).ok().flatten();
-    let rights = old.and_then(|file| Some(FileRights::of(&file, &file.metadata().ok()?)));
-    let mut new = Temporary::write(&target, content, rights.as_ref(), watch)?;
+    replace(&target, old.as_ref(), content, watch)
+}
+
+/// Writes a file for the user, who has agreed that a file with this name is
+/// replaced. A new one is private to the user, and one that is replaced keeps
+/// its rights. If the name is a link, the file is written where it leads.
+///
+/// A database is never replaced, whether it is open or not and whatever the
+/// name for it is: nobody wants that, but it is easily chosen by mistake.
+///
+/// # Errors
+///
+/// [`io::ErrorKind::AlreadyExists`] if the name stands for a database or for
+/// something that is no file, and the errors of the system. A file that was
+/// there before still has its content then, unless only the last step has
+/// failed.
+pub(crate) fn export(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
+    let target = follow_links(path)?;
+    match open_file(&target) {
+        Ok(Some(old)) if !begins_like_a_database(&old)? => {
+            replace(&target, Some(&old), content, watch)
+        }
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        // Nobody has agreed to replace a file that appears now.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            create_new(&target, content, watch)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn begins_like_a_database(file: &File) -> io::Result<bool> {
+    let mut start = Vec::with_capacity(SIGNATURE_LENGTH);
+    let length = u64::try_from(SIGNATURE_LENGTH).unwrap_or(u64::MAX);
+    file.take(length).read_to_end(&mut start)?;
+    Ok(is_database(&start))
+}
+
+fn replace(target: &Path, old: Option<&File>, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
+    let rights = old.and_then(|file| Some(FileRights::of(file, &file.metadata().ok()?)));
+    let mut new = Temporary::write(target, content, rights.as_ref(), watch)?;
     watch(Step::Rename)?;
-    new.replace(&target)?;
+    new.replace(target)?;
     watch(Step::FlushFolder)?;
-    sync_folder(folder_of(&target))
+    sync_folder(folder_of(target))
 }
 
 /// Gives a damaged file another name, so that it is kept when a new one is

@@ -52,7 +52,7 @@ pub(crate) use latest::Latest;
 pub use names::Leftover;
 pub(crate) use names::leftovers;
 pub(crate) use single::{
-    check_folder_of, create_beside, create_folder, create_new, move_aside, replace_any,
+    check_folder_of, create_beside, create_folder, create_new, export, move_aside, replace_any,
 };
 pub(crate) use stored::{StoredFile, Written};
 

@@ -16,8 +16,8 @@ use std::{
 use keemesh_platform::testing::TestFolder;
 
 use super::{
-    FileState, Step, StoredFile, Watch, Written, create_beside, create_new, leftovers, no_watch,
-    replace_any,
+    FileState, Step, StoredFile, Watch, Written, create_beside, create_new, export, leftovers,
+    no_watch, replace_any,
 };
 
 const LIMIT: u64 = 1 << 30;
@@ -142,7 +142,7 @@ fn an_error_at_any_step_leaves_the_old_file() {
 #[test]
 fn an_error_at_any_step_leaves_no_new_file() {
     let new = new_content();
-    for write in [create_new as Writing, write_beside] {
+    for write in [create_new as Writing, write_beside, export] {
         // Without the comparison.
         for number in 0..STEPS.len() - 1 {
             let folder = TestFolder::new();
@@ -167,6 +167,53 @@ fn an_error_at_any_step_leaves_the_files_of_the_program() {
         let is_placed = number == STEPS.len() - 2;
         assert!(fs::read(&path).unwrap() == if is_placed { &new } else { OLD });
         assert_eq!(folder.names(), [NAME]);
+    }
+}
+
+#[test]
+fn an_error_at_any_step_leaves_the_file_that_an_export_replaces() {
+    let new = new_content();
+    for number in 0..STEPS.len() - 1 {
+        let (folder, path, _) = example();
+        let fail = || Err(io::ErrorKind::StorageFull.into());
+        let error = export(&path, &new, &at(number, fail)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        let is_placed = number == STEPS.len() - 2;
+        assert!(fs::read(&path).unwrap() == if is_placed { &new } else { OLD });
+        assert_eq!(folder.names(), [NAME], "step {number}");
+        export(&path, &new, &no_watch).unwrap();
+        assert!(fs::read(&path).unwrap() == new);
+        assert_eq!(folder.names(), [NAME]);
+    }
+}
+
+#[test]
+fn an_export_never_replaces_a_database() {
+    let folder = TestFolder::new();
+    let path = folder.path().join(NAME);
+    crate::testing::create(&path);
+    let content = fs::read(&path).unwrap();
+    let mut names = vec![path.clone()];
+    #[cfg(unix)]
+    {
+        let (link, second) = (folder.path().join("link"), folder.path().join("second"));
+        std::os::unix::fs::symlink(NAME, &link).unwrap();
+        fs::hard_link(&path, &second).unwrap();
+        names.extend([link, second]);
+    }
+    for name in names {
+        let error = export(&name, b"new", &no_watch).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert!(fs::read(&path).unwrap() == content);
+    }
+    // Nor anything that is no file.
+    let error = export(folder.path(), b"new", &no_watch).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+    // A short file and an empty one are none.
+    for old in [&content[..7], b""] {
+        fs::write(&path, old).unwrap();
+        export(&path, b"new", &no_watch).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
     }
 }
 
@@ -616,6 +663,23 @@ mod unix {
         symlink("missing", &nowhere).unwrap();
         let error = create_new(&nowhere, b"new", &no_watch).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+    }
+
+    #[test]
+    fn an_export_goes_where_a_link_leads() {
+        let (folder, path, _) = example();
+        set_mode(&path, 0o640);
+        let link = folder.path().join("link");
+        symlink(NAME, &link).unwrap();
+        export(&link, b"new", &no_watch).unwrap();
+        assert_eq!(fs::read_link(&link).unwrap(), Path::new(NAME));
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(mode(&path), 0o640);
+        fs::remove_file(&path).unwrap();
+        export(&link, b"newer", &no_watch).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read(&path).unwrap(), b"newer");
+        assert_eq!(mode(&path), 0o600);
     }
 
     #[test]
