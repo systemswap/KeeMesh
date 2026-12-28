@@ -92,10 +92,12 @@ pub(super) struct Setup {
     pub(super) trash: Option<PathBuf>,
 }
 
+/// There is a folder for documents if the test has made one.
 pub(super) fn paths_in(folder: &Path) -> AppPaths {
     AppPaths {
         config: folder.join("config"),
         data: folder.join("data"),
+        documents: Some(folder.join("documents")).filter(|documents| documents.is_dir()),
     }
 }
 
@@ -225,7 +227,9 @@ impl Bench {
         self.type_password("Repeat master password", sample::PASSWORD);
         self.press("Create");
         assert_eq!(self.page(), Page::Main);
-        self.folder.path().join("data").join(format!("{name}.kdbx"))
+        let paths = paths_in(self.folder.path());
+        let folder = paths.documents.unwrap_or(paths.data);
+        folder.join(format!("{name}.kdbx"))
     }
 
     /// Adds an entry to the group that is selected.

@@ -150,6 +150,7 @@ fn another_program_opens_every_file() {
     let paths = AppPaths {
         config: folder.path().join("config"),
         data: folder.path().join("data"),
+        documents: None,
     };
     let rescued = session.rescue_job(&paths).unwrap().run().unwrap();
     assert_eq!(cli.titles(rescued.path()), titles(&session));

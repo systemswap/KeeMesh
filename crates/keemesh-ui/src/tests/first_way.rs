@@ -26,6 +26,20 @@ fn a_new_database_is_in_the_list_at_the_next_start() {
     });
 }
 
+#[test]
+fn a_new_database_is_suggested_among_the_documents() {
+    let folder = Arc::new(TestFolder::new());
+    let documents = folder.path().join("documents");
+    std::fs::create_dir(&documents).unwrap();
+    let bench = Bench::with(Arc::clone(&folder), Setup::default());
+    let file = bench.create_database("Example");
+    assert_eq!(file.parent(), Some(documents.as_path()));
+    sample::read(&file, |database| {
+        assert_eq!(database.root.name(), "Example")
+    });
+    assert!(!folder.path().join("data/Example.kdbx").exists());
+}
+
 /// The only entry in the group "Shopping".
 fn shop(database: &Database) -> &Entry {
     let group = &database.root.groups[0];

@@ -435,6 +435,7 @@ fn app_paths(folder: &TestFolder) -> AppPaths {
     AppPaths {
         config: folder.path().join("config"),
         data: folder.path().join("home/data"),
+        documents: None,
     }
 }
 

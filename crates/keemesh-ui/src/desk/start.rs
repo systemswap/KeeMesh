@@ -260,7 +260,7 @@ impl Desk {
         self.new_database.name_problem = "";
         let file = as_file_name(name);
         if !self.new_database.is_path_chosen && !file.is_empty() {
-            let path = self.paths.data.join(format!("{file}.kdbx"));
+            let path = self.new_database_folder().join(format!("{file}.kdbx"));
             self.new_database.path = path.to_string_lossy().into_owned();
             self.new_database.path_problem = "";
             self.fill_new_database();
@@ -275,12 +275,21 @@ impl Desk {
         self.fill_new_database();
     }
 
+    /// Where a new database goes if the user does not say otherwise: to the
+    /// documents, where it is seen and saved with everything else.
+    fn new_database_folder(&self) -> &Path {
+        let documents = self.paths.documents.as_deref();
+        documents.unwrap_or(&self.paths.data)
+    }
+
     /// The folder and the file name that the dialog suggests.
     pub(super) fn suggested_new_file(&self) -> (PathBuf, String) {
         let path = PathBuf::from(&self.new_database.path);
         let folder = path.parent().filter(|folder| folder.is_absolute());
         (
-            folder.unwrap_or(&self.paths.data).to_owned(),
+            folder
+                .unwrap_or_else(|| self.new_database_folder())
+                .to_owned(),
             file_name(&path),
         )
     }

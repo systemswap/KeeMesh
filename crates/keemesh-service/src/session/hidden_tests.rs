@@ -111,6 +111,7 @@ fn a_hidden_database_shows_nothing() {
     let paths = AppPaths {
         config: example.folder.path().into(),
         data: example.folder.path().into(),
+        documents: None,
     };
     let texts = [
         format!("{session:?}"),
@@ -266,6 +267,7 @@ fn a_rescue_that_succeeds_later_locks() {
     let paths = AppPaths {
         config: example.folder.path().join("config"),
         data: data.clone(),
+        documents: None,
     };
     let rescue = |example: &Example| example.session.rescue_job(&paths).unwrap().run();
     assert!(rescue(&example).is_err());
@@ -492,6 +494,7 @@ fn at_the_end_everything_is_tried_once_more() {
         let paths = AppPaths {
             config: example.folder.path().join("config"),
             data,
+            documents: None,
         };
         let step = next_step(Occasion::SessionEnd, &Settings::default(), &example.session);
         assert_eq!(step, NextStep::Save);

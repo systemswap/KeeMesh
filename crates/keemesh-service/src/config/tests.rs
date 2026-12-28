@@ -25,6 +25,7 @@ impl Place {
         let paths = AppPaths {
             config: folder.path().join("config"),
             data: folder.path().join("data"),
+            documents: None,
         };
         Self { folder, paths }
     }

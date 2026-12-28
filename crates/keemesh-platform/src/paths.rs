@@ -1,6 +1,10 @@
 //! The folders of the program.
 
-use std::{ffi::OsString, io, path::PathBuf};
+use std::{
+    ffi::OsString,
+    io,
+    path::{Path, PathBuf},
+};
 
 /// The name of the folders of the program.
 const FOLDER: &str = "keemesh";
@@ -10,8 +14,11 @@ const FOLDER: &str = "keemesh";
 pub struct AppPaths {
     /// For the configuration of this device.
     pub config: PathBuf,
-    /// For databases that the user has not put anywhere else.
+    /// For what the program keeps for the user, such as copies with changes
+    /// that could not be saved.
     pub data: PathBuf,
+    /// Where the user keeps documents, if there is such a folder.
+    pub documents: Option<PathBuf>,
 }
 
 impl AppPaths {
@@ -24,32 +31,73 @@ impl AppPaths {
     ///   not defined yet.
     pub fn of_system() -> io::Result<Self> {
         #[cfg(target_os = "linux")]
-        return Self::by_xdg(|name| std::env::var_os(name))
-            .ok_or_else(|| io::ErrorKind::NotFound.into());
+        return Self::by_xdg(
+            |name| std::env::var_os(name),
+            |path| std::fs::read_to_string(path).ok(),
+        )
+        .map(|paths| Self {
+            documents: paths.documents.filter(|folder| folder.is_dir()),
+            ..paths
+        })
+        .ok_or_else(|| io::ErrorKind::NotFound.into());
         #[cfg(not(target_os = "linux"))]
         Err(io::ErrorKind::Unsupported.into())
     }
 
     /// The folders by the "XDG Base Directory Specification", version 0.8.
-    /// `variable` gives the value of a variable of the environment.
+    /// `variable` gives the value of a variable of the environment, `read` the
+    /// content of a file.
     ///
     /// A relative path in a variable is invalid by the specification and is
     /// ignored: the place would depend on where the program was started.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    fn by_xdg(variable: impl Fn(&str) -> Option<OsString>) -> Option<Self> {
+    fn by_xdg(
+        variable: impl Fn(&str) -> Option<OsString>,
+        read: impl Fn(&Path) -> Option<String>,
+    ) -> Option<Self> {
         let absolute = |name| {
             let path = PathBuf::from(variable(name)?);
             path.is_absolute().then_some(path)
         };
-        let folder = |name, below_home| {
-            let base = absolute(name).or_else(|| Some(absolute("HOME")?.join(below_home)))?;
-            Some(base.join(FOLDER))
+        let base =
+            |name, below_home| absolute(name).or_else(|| Some(absolute("HOME")?.join(below_home)));
+        let config = base("XDG_CONFIG_HOME", ".config")?;
+        let documents = || {
+            let home = absolute("HOME")?;
+            documents_folder(&read(&config.join("user-dirs.dirs"))?, &home)
         };
         Some(Self {
-            config: folder("XDG_CONFIG_HOME", ".config")?,
-            data: folder("XDG_DATA_HOME", ".local/share")?,
+            documents: documents(),
+            config: config.join(FOLDER),
+            data: base("XDG_DATA_HOME", ".local/share")?.join(FOLDER),
         })
     }
+}
+
+/// The folder for documents in the file of xdg-user-dirs. Its lines have the
+/// form `XDG_DOCUMENTS_DIR="$HOME/Documents"` or name an absolute path, with a
+/// backslash before characters that mean something to a shell. The home folder
+/// itself stands for "none".
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn documents_folder(file: &str, home: &Path) -> Option<PathBuf> {
+    let value = file.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("XDG_DOCUMENTS_DIR=\"")?;
+        value.strip_suffix('"')
+    })?;
+    let (folder, rest) = match value.strip_prefix("$HOME") {
+        Some(rest) => (home, rest.strip_prefix('/')?),
+        None => (Path::new(""), value),
+    };
+    let mut path = String::new();
+    let mut characters = rest.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => path.extend(characters.next()),
+            character => path.push(character),
+        }
+    }
+    let folder = folder.join(path);
+    (folder.is_absolute() && folder != home).then_some(folder)
 }
 
 // The paths of the test are absolute only where XDG applies.
@@ -62,7 +110,7 @@ mod tests {
             let found = variables.iter().find(|(key, _)| *key == name);
             found.map(|(_, value)| OsString::from(value))
         };
-        let paths = AppPaths::by_xdg(find)?;
+        let paths = AppPaths::by_xdg(find, |_| None)?;
         let text = |path: PathBuf| path.to_str().unwrap().to_owned();
         Some((text(paths.config), text(paths.data)))
     }
@@ -86,6 +134,29 @@ mod tests {
             paths(&wrong),
             expected("/h/.config/keemesh", "/h/.local/share/keemesh")
         );
+    }
+
+    #[test]
+    fn documents_are_where_the_desktop_says() {
+        let folder = |line: &str| {
+            let file = format!("# made by a program\nXDG_MUSIC_DIR=\"/m\"\n{line}\n");
+            documents_folder(&file, Path::new("/h"))
+        };
+        let set = |value: &str| folder(&format!("XDG_DOCUMENTS_DIR=\"{value}\""));
+        assert_eq!(set("$HOME/Dokumente"), Some("/h/Dokumente".into()));
+        assert_eq!(set("/data/texts"), Some("/data/texts".into()));
+        assert_eq!(set("$HOME/a \\$ \\\"b\\\""), Some("/h/a $ \"b\"".into()));
+        for none in ["$HOME", "$HOME/", "$HOMES/a", "/h", "relative", ""] {
+            assert_eq!(set(none), None, "{none:?}");
+        }
+        assert_eq!(folder(""), None);
+        assert_eq!(folder("#XDG_DOCUMENTS_DIR=\"/x\""), None);
+
+        let home = |name: &str| (name == "HOME").then(|| OsString::from("/h"));
+        let line = "XDG_DOCUMENTS_DIR=\"$HOME/D\"".to_owned();
+        let read = |path: &Path| (path == "/h/.config/user-dirs.dirs").then(|| line.clone());
+        let paths = AppPaths::by_xdg(home, read).unwrap();
+        assert_eq!(paths.documents, Some("/h/D".into()));
     }
 
     #[test]
