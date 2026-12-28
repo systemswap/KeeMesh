@@ -137,6 +137,7 @@ impl Desk {
         let is_ready = tab.has_content()
             && !tab.session.is_read_only()
             && !tab.session.is_syncing()
+            && tab.relocation.moving.is_none()
             && tab.at_the_end.is_none();
         if !is_ready {
             return;
@@ -202,6 +203,7 @@ impl Desk {
             tab.session.sync_lost();
             tab.sync.schedule.ended(now, None);
             tab.sync.problem = Some(problem::JOB_LOST);
+            self.go_on_relocating(id);
             self.go_on_leaving(id);
             return;
         };
@@ -227,6 +229,7 @@ impl Desk {
         // If the working copy could not be written, the changes take the way of
         // every other save, with its messages.
         self.save_if_due(id, Occasion::Change);
+        self.go_on_relocating(id);
         self.go_on_leaving(id);
         self.start_due_sync(id);
     }

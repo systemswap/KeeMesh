@@ -23,6 +23,9 @@ global NoticeTexts {
         if (notice.topic == Topic.copy-saved) { return @tr("The copy was saved as “{}”.", notice.first); }
         if (notice.topic == Topic.file-not-deleted) { return @tr("The file “{0}” was not deleted, and the database is still in the list. {1}", notice.first, ErrorTexts.text(notice.error)); }
         if (notice.topic == Topic.file-gone) { return @tr("The file “{}” was not there any more. The database was only removed from the list.", notice.first); }
+        if (notice.topic == Topic.not-moved) { return @tr("The place was not changed, because the settings could not be saved. KeeMesh goes on with “{0}”. The copy “{1}” is not used.", notice.first, notice.second); }
+        if (notice.topic == Topic.former-file-stays) { return @tr("The database is now in “{1}”. The former file “{0}” is still there, and KeeMesh does not use it any more.", notice.first, notice.second); }
+        if (notice.topic == Topic.former-file-changed) { return @tr("Another program has changed the former file “{0}” since it was copied, so it stays where it is. These changes are not in the database. To bring both together, use it as the central file.", notice.first); }
         if (notice.topic == Topic.copy-failed) { return @tr("The copy was not saved. {}", ErrorTexts.text(notice.error)); }
         if (notice.topic == Topic.action-failed) { return ErrorTexts.text(notice.error); }
         if (notice.topic == Topic.config-backup-used) { return @tr("The settings were damaged. The last good state is used."); }
@@ -37,7 +40,7 @@ global NoticeTexts {
 
     public pure function kind(topic: Topic) -> BannerKind {
         if (topic == Topic.save-failed || topic == Topic.copy-failed || topic == Topic.file-not-deleted || topic == Topic.action-failed) { return BannerKind.error; }
-        if (topic == Topic.copy-saved || topic == Topic.last-sync) { return BannerKind.info; }
+        if (topic == Topic.copy-saved || topic == Topic.last-sync || topic == Topic.former-file-stays) { return BannerKind.info; }
         return BannerKind.warning;
     }
 }

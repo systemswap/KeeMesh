@@ -125,6 +125,19 @@ export component DatabasePage inherits Rectangle {
 
                     PathText { text: DatabaseSettings.path; }
                     Note { text: @tr("KeeMesh works with this file, also when nothing else can be reached."); }
+                    if DatabaseSettings.place-problem != "": Problem {
+                        text: ErrorTexts.text(DatabaseSettings.place-problem);
+                        font-size: Metrics.font-body;
+                    }
+                    Choice {
+                        text: DatabaseSettings.moving ? @tr("The file is being copied…") : @tr("Keep it in another place");
+
+                        Button {
+                            text: @tr("Change place…");
+                            enabled: !DatabaseSettings.moving;
+                            clicked => { DatabaseSettings.relocate(); }
+                        }
+                    }
                 }
                 SettingsCard {
                     title: @tr("Central file");

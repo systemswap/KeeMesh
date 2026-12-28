@@ -89,6 +89,7 @@ export component Card inherits Rectangle {
 
                         Heading {
                             text: root.title;
+                            wrap: word-wrap;
                             horizontal-stretch: 1;
                         }
                         if root.closable: IconButton {
@@ -111,8 +112,10 @@ export component Card inherits Rectangle {
     }
 }
 
-// The row of buttons at the lower end of a card. Give the most important button last.
-export component CardButtons inherits HorizontalLayout {
+// The row of buttons at the lower end of a card. Give the most important button last. On a
+// phone, buttons for which there is no room get a second row.
+export component CardButtons inherits FlexboxLayout {
+    flex-wrap: wrap;
     spacing: 8px;
     alignment: end;
     vertical-stretch: 0;

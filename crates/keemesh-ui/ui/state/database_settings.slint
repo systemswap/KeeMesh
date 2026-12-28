@@ -36,12 +36,17 @@ export global DatabaseSettings {
     // The local file.
     in property <string> path;
     in property <bool> uses-key-file;
+    // The local file is on its way to another place.
+    in property <bool> moving;
+    // The code of the error why it is still in its place.
+    in property <string> place-problem;
     in property <SyncInfo> sync;
     // A place that was chosen is being looked at.
     in property <bool> checking;
     // The code of the error why the chosen place cannot be used.
     in property <string> problem;
 
+    callback relocate();
     callback choose-central();
     callback create-central();
     callback sync-now();

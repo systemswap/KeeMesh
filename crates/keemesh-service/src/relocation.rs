@@ -38,9 +38,16 @@ use crate::{
     removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
     storage::{
         Candidate, FileState, Latest, OnMedium, StoredFile, Watch, check_folder_of, create_folder,
-        create_new, delete_for_ever, no_watch,
+        create_new, delete_for_ever, no_watch, suggest_free,
     },
 };
+
+/// A name in the same folder that nobody has, if there is a file with this one.
+/// Whoever writes the file looks again.
+#[must_use]
+pub fn free_name(file: &Path) -> PathBuf {
+    suggest_free(file)
+}
 
 /// Copies the file of a database to another place.
 pub struct RelocateJob {
@@ -201,6 +208,12 @@ impl Former {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The file in which the database is now.
+    #[must_use]
+    pub fn new_path(&self) -> &Path {
+        &self.new_path
     }
 
     /// Whether other devices may use this file: it lies in a folder that a sync

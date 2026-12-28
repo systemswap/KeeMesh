@@ -39,6 +39,7 @@ mod menus;
 mod pictures;
 mod preferences;
 mod questions;
+mod relocate;
 mod removal;
 mod saving;
 mod secrets;
@@ -77,6 +78,7 @@ use self::{
     icon_removal::IconRemoval,
     lists::Lists,
     questions::Pending,
+    relocate::Asked,
     removal::Doomed,
     secrets::Secrets,
     shell::Shown,
@@ -153,6 +155,8 @@ pub(crate) struct Desk {
     questions: VecDeque<Pending>,
     /// The file that the open question is about.
     doomed: Option<Doomed>,
+    /// The former file of a database, for the question about it.
+    former: Option<Asked>,
     /// The icons that the open question is about.
     icon_removal: Option<IconRemoval>,
     preferences_section: PreferencesSection,
@@ -185,6 +189,7 @@ impl Handle {
         };
         let result = act(&mut desk);
         desk.take_held_results();
+        desk.give_up_former();
         desk.show();
         desk.let_the_system_go_on();
         result
@@ -252,6 +257,7 @@ impl Desk {
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
+            former: None,
             icon_removal: None,
             preferences_section: PreferencesSection::General,
             icon_list: IconList::default(),

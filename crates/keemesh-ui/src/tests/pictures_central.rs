@@ -50,8 +50,46 @@ fn central(out: &Path, is_german: bool, is_dark: bool) {
     picture("e1-load");
 }
 
+fn moving(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    let picture = |name: &str| {
+        for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
+            bench.resize(size);
+            tour.picture(&format!("{name}-{layout}"));
+        }
+    };
+    let local = tour.open_family();
+    bench.unlock();
+    let folder = |name: &str| {
+        let folder = bench.folder.path().join(name);
+        std::fs::create_dir(&folder).unwrap();
+        folder
+    };
+    let [one, two] = ["Documents", "Share"].map(folder);
+    let name = local.file_name().unwrap();
+    let move_to = |path: std::path::PathBuf| {
+        bench.dialog.answer_later(vec![path]);
+        bench.press("Change place…");
+    };
+    bench.run(Command::DatabaseSettings);
+    move_to(one.join(name));
+    picture("f0-former-file");
+    bench.press("Move to trash");
+    picture("f1-no-trash");
+    bench.press("Keep it");
+    std::fs::write(two.join(name), b"").unwrap();
+    std::fs::create_dir(one.join(".stfolder")).unwrap();
+    move_to(two.join(name));
+    picture("f2-other-name");
+    bench.press("Use this name");
+    picture("f3-as-central");
+    bench.press("Use as central file");
+    picture("f4-moved");
+}
+
 #[test]
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_central_file() {
-    take(&[central]);
+    take(&[central, moving]);
 }

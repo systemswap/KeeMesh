@@ -1,7 +1,7 @@
 // A question that has to be answered before the program goes on.
 //
 // The keyboard starts at the button with which nothing gets lost, so Enter never discards or
-// deletes anything. Esc is "Back".
+// deletes anything for good. Esc is "Back".
 
 import { Button, ButtonKind } from "../blocks/button.slint";
 import { Card, CardButtons } from "../blocks/card.slint";
@@ -38,6 +38,10 @@ global QuestionTexts {
         if (question == Question.convert-database) { return @tr("Convert the database to KDBX 4?"); }
         if (question == Question.sync-with-other-clock) { return @tr("Sync although the clocks differ?"); }
         if (question == Question.forget-central) { return @tr("Stop using this central file?"); }
+        if (question == Question.other-name) { return @tr("Use another name?"); }
+        if (question == Question.former-file || question == Question.shared-former-file) { return @tr("Move the former file to the trash?"); }
+        if (question == Question.former-file-as-central || question == Question.former-file-only-as-central) { return @tr("Use the former file as the central file?"); }
+        if (question == Question.former-file-for-good) { return @tr("Delete the former file for good?"); }
         return "";
     }
 
@@ -65,14 +69,19 @@ global QuestionTexts {
         if (question == Question.convert-database) { return @tr("Very old programs cannot open the local file then. Everything that is in it stays."); }
         if (question == Question.sync-with-other-clock) { return @tr("If an entry was changed on both sides, the wrong version could win. The other one is then in the history of the entry. Choose “Always for this file” only if the clock there cannot be set."); }
         if (question == Question.forget-central) { return @tr("The file stays where it is, and other devices can go on using it. Changes from this device do not get there any more:\n{}", Questions.path); }
+        if (question == Question.other-name) { return @tr("There is already a file with this name, and KeeMesh does not replace it. This name is free:\n{}", Questions.path); }
+        if (question == Question.former-file) { return @tr("“{0}” is in its new place now:\n{1}\nThe former file is not needed any more:\n{2}", Questions.name, Questions.link, Questions.path); }
+        if (question == Question.shared-former-file) { return @tr("“{0}” is in its new place now:\n{1}\nOther devices may still use the former file. In the trash it would be gone for them as well:\n{2}", Questions.name, Questions.link, Questions.path); }
+        if (question == Question.former-file-as-central || question == Question.former-file-only-as-central) { return @tr("“{0}” is in its new place now:\n{1}\nOther devices may still use the former file. As the central file it stays in sync with this database:\n{2}", Questions.name, Questions.link, Questions.path); }
+        if (question == Question.former-file-for-good) { return @tr("There is no trash for this file:\n{}\nIf you delete it now, nothing can bring it back.", Questions.path); }
         return "";
     }
 
     pure public function yes(question: Question) -> string {
         if (question == Question.discard-changes) { return @tr("Discard changes"); }
-        if (question == Question.delete-entry-for-good || question == Question.delete-group-for-good || question == Question.delete-file-for-good) { return @tr("Delete for good"); }
+        if (question == Question.delete-entry-for-good || question == Question.delete-group-for-good || question == Question.delete-file-for-good || question == Question.former-file-for-good) { return @tr("Delete for good"); }
         if (question == Question.empty-recycle-bin) { return @tr("Empty recycle bin"); }
-        if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move to trash"); }
+        if (question == Question.trash-file || question == Question.trash-linked-file || question == Question.former-file || question == Question.shared-former-file) { return @tr("Move to trash"); }
         if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove from the list"); }
         if (question == Question.never-lock) { return @tr("Never lock"); }
         if (question == Question.remove-icons || question == Question.remove-unused-icons) { return @tr("Remove"); }
@@ -82,7 +91,25 @@ global QuestionTexts {
         if (question == Question.convert-central || question == Question.convert-database) { return @tr("Convert"); }
         if (question == Question.sync-with-other-clock) { return @tr("Only this time"); }
         if (question == Question.forget-central) { return @tr("Stop using it"); }
+        if (question == Question.other-name) { return @tr("Use this name"); }
+        if (question == Question.former-file-as-central || question == Question.former-file-only-as-central) { return @tr("Use as central file"); }
         return @tr("Save");
+    }
+
+    // The way with which everything stays as it is.
+    pure public function back(question: Question) -> string {
+        if (root.is-about-a-former-file(question)) { return @tr("Keep it"); }
+        return @tr("Back");
+    }
+
+    pure public function is-about-a-former-file(question: Question) -> bool {
+        return question == Question.former-file || question == Question.shared-former-file || question == Question.former-file-as-central || question == Question.former-file-only-as-central || question == Question.former-file-for-good;
+    }
+
+    // Whether "yes" is what the program suggests. The keyboard starts there, because nothing
+    // gets lost with it.
+    pure public function suggests-yes(question: Question) -> bool {
+        return root.is-about-saving(question) || question == Question.other-name || question == Question.former-file || question == Question.former-file-as-central || question == Question.former-file-only-as-central;
     }
 
     // The question is whether to save. Then "yes" is the answer with which nothing gets lost.
@@ -95,6 +122,7 @@ global QuestionTexts {
         if (root.is-about-saving(question)) { return @tr("Discard"); }
         if (question == Question.remove-database) { return @tr("Delete the file as well…"); }
         if (question == Question.sync-with-other-clock) { return @tr("Always for this file"); }
+        if (question == Question.former-file-as-central) { return @tr("Move to trash"); }
         return "";
     }
 
@@ -108,8 +136,8 @@ global QuestionTexts {
     }
 
     pure public function yes-kind(question: Question) -> ButtonKind {
-        if (root.is-about-saving(question)) { return ButtonKind.primary; }
-        if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock || root.is-about-the-sync(question)) { return ButtonKind.normal; }
+        if (root.suggests-yes(question)) { return ButtonKind.primary; }
+        if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock || question == Question.shared-former-file || root.is-about-the-sync(question)) { return ButtonKind.normal; }
         return ButtonKind.danger;
     }
 }
@@ -118,7 +146,7 @@ export component QuestionDialog inherits Card {
     property <Question> open: Questions.open;
 
     function take-focus() {
-        if (QuestionTexts.is-about-saving(root.open)) {
+        if (QuestionTexts.suggests-yes(root.open)) {
             yes.focus();
         } else {
             back.focus();
@@ -150,7 +178,7 @@ export component QuestionDialog inherits Card {
     }
     CardButtons {
         back := Button {
-            text: @tr("Back");
+            text: QuestionTexts.back(root.open);
             clicked => { Questions.answered(Answer.back); }
         }
         if QuestionTexts.other(root.open) != "": Button {

@@ -41,6 +41,7 @@ pub(super) struct Choice {
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<DatabaseSettings>();
+        on_relocate => |desk| desk.choose_file(Purpose::NewPlace);
         on_choose_central => |desk| desk.choose_file(Purpose::CentralFile);
         on_create_central => |desk| desk.choose_file(Purpose::NewCentralFile);
         on_sync_now => |desk| {
@@ -80,6 +81,7 @@ impl Desk {
         {
             tab.view.is_settings_open = true;
             tab.sync.choice.problem = "";
+            tab.relocation.problem.clear();
         }
     }
 
@@ -164,6 +166,8 @@ impl Desk {
             page.set_sync(SyncInfo::default());
             page.set_path("".into());
             page.set_problem("".into());
+            page.set_place_problem("".into());
+            page.set_moving(false);
             page.set_checking(false);
             page.set_uses_key_file(false);
             return;
@@ -171,6 +175,8 @@ impl Desk {
         page.set_sync(self.sync_info(tab));
         page.set_path(tab.session.path().to_string_lossy().as_ref().into());
         page.set_problem(tab.sync.choice.problem.into());
+        page.set_place_problem(tab.relocation.problem.as_str().into());
+        page.set_moving(tab.relocation.moving.is_some());
         page.set_checking(tab.sync.choice.checking.is_some());
         page.set_uses_key_file(tab.unlock.has_key_file());
     }

@@ -21,6 +21,7 @@ mod layouts;
 mod leaving;
 mod loading;
 mod meanwhile;
+mod moving;
 mod names;
 mod pictograms;
 mod pictures;

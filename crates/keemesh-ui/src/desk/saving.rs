@@ -20,6 +20,9 @@ use crate::{
 #[derive(Default)]
 pub(super) struct Saving {
     is_running: bool,
+    /// Whether every save waits, because the database is on its way to another
+    /// file.
+    is_held: bool,
     /// A copy is being written into the data folder, until the database is
     /// locked or that has failed.
     pub(super) is_rescuing: bool,
@@ -43,7 +46,18 @@ impl Saving {
 
     /// Whether the changes are on their way to a place where they are safe.
     pub(super) fn is_under_way(&self) -> bool {
-        self.is_running || self.is_rescuing
+        self.is_running || self.is_rescuing || self.is_held
+    }
+
+    /// Lets every save wait until [`Saving::release`].
+    pub(super) fn hold(&mut self) {
+        self.is_held = true;
+    }
+
+    /// Saves are possible again. Returns whether one has waited.
+    pub(super) fn release(&mut self) -> bool {
+        self.is_held = false;
+        std::mem::take(&mut self.again)
     }
 
     /// For a database that is locked now. A job that still runs reports its
@@ -68,7 +82,7 @@ impl Saving {
 
     fn is_time_to_retry(&self, now: Moment) -> bool {
         let is_over = |at: Moment| now.since(at) >= RETRY_AFTER;
-        !self.is_running && self.failed_at.is_some_and(is_over)
+        !self.is_running && !self.is_held && self.failed_at.is_some_and(is_over)
     }
 }
 
@@ -105,7 +119,7 @@ impl Desk {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
-        if tab.saving.is_running {
+        if tab.saving.is_running || tab.saving.is_held {
             tab.saving.again = true;
             return;
         }
@@ -142,6 +156,7 @@ impl Desk {
         };
         if let Some(code) = failure {
             self.save_failed(id, code);
+            self.go_on_relocating(id);
             return;
         }
         let Some(tab) = self.tab_mut(id) else { return };
@@ -160,6 +175,7 @@ impl Desk {
             return;
         }
         self.save_if_due(id, Occasion::Change);
+        self.go_on_relocating(id);
         self.go_on_leaving(id);
     }
 

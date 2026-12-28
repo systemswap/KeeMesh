@@ -204,7 +204,8 @@ impl Config {
 
     /// The file of a database lies at another place now, see
     /// [`crate::Session::relocated`]. Its place in the list and everything that
-    /// was remembered of it stay, above all its sync targets.
+    /// was remembered of it stay, above all its sync targets. If its name is the
+    /// one of the file, it follows the file.
     ///
     /// An entry for the new place is one for a file that was missing there, and
     /// it goes. Rescued states of that file are not forgotten.
@@ -217,6 +218,13 @@ impl Config {
         }
         if let Some(database) = self.find(from) {
             to.clone_into(&mut database.path);
+            let name_of = |file: &Path| {
+                let name = file.file_stem().unwrap_or_default();
+                name.to_string_lossy().into_owned()
+            };
+            if database.name == name_of(from) {
+                database.name = name_of(to);
+            }
         }
         let gone = self.notes.remove(to).unwrap_or_default();
         let mut notes = self.notes.remove(from).unwrap_or_default();

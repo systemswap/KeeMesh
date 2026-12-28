@@ -59,12 +59,27 @@ pub(super) fn create_other(path: &Path) {
     std::fs::rename(beside, path).unwrap();
 }
 
+/// Adds an entry to a file, as another program would.
+pub(super) fn add_outside(path: &Path, title: &str) {
+    let mut session = open(path);
+    let change = |database: &mut Database, now| {
+        let group = database.root.uuid;
+        entry(database, group, &usual(title, "", "", 0), now, |_| Ok(()))
+    };
+    session.change(change).unwrap();
+    session.save_job().unwrap().unwrap().run().unwrap();
+}
+
 /// Reads a file from the disk, as another program would.
 pub(super) fn read<T>(path: &Path, look: impl FnOnce(&Database) -> T) -> T {
+    look(open(path).database().unwrap())
+}
+
+fn open(path: &Path) -> Session {
     let mut session = Session::new(path.to_owned());
     let job = session.unlock_job(credentials(), Confirmed::nothing());
     session.unlocked(job.run(&NoControl).unwrap());
-    look(session.database().unwrap())
+    session
 }
 
 /// The titles of the entries in the topmost group.

@@ -137,6 +137,18 @@ export enum Question {
     sync-with-other-clock,
     // The database is no longer kept in sync. The central file stays.
     forget-central,
+    // There is a file at the new place of the database: another name, back.
+    other-name,
+    // The database is in its new place. What becomes of the former file: trash, keep.
+    former-file,
+    // The same for one that other devices may use. Keeping it is suggested.
+    shared-former-file,
+    // The same without a central file: use it as that, trash, keep.
+    former-file-as-central,
+    // The same for a file that cannot be deleted.
+    former-file-only-as-central,
+    // There is no trash for it: delete for good, keep.
+    former-file-for-good,
 }
 
 export enum Answer {
@@ -161,7 +173,8 @@ export global Questions {
     // When the first change was made that the file does not have, or when the file was changed
     // last. Empty if nobody knows.
     in property <string> time;
-    // The file that is to be deleted, and the link that leads to it.
+    // The file that is to be deleted, and the link that leads to it. For a database that has
+    // moved, the former file and the new one.
     in property <string> path;
     in property <string> link;
     // A copy of the database with changes that could not be saved.
@@ -184,7 +197,7 @@ export global PathDialog {
 }
 
 // Texts for the file dialogs of the system.
-export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture, central-file, new-central-file, working-copy }
+export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture, central-file, new-central-file, working-copy, new-place }
 
 export global FileDialogTexts {
     public pure function title(purpose: FilePurpose) -> string {
@@ -198,6 +211,7 @@ export global FileDialogTexts {
         if (purpose == FilePurpose.central-file) { return @tr("Choose the central file"); }
         if (purpose == FilePurpose.new-central-file) { return @tr("Where should the central file be?"); }
         if (purpose == FilePurpose.working-copy) { return @tr("Where should the local file be?"); }
+        if (purpose == FilePurpose.new-place) { return @tr("Where should the database be?"); }
         // icon-picture
         return @tr("Replace the picture");
     }

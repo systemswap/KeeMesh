@@ -241,6 +241,7 @@ impl Desk {
         if let Some(tab) = self.tab_mut(id) {
             tab.forget_view();
             tab.sync = super::sync::Syncing::default();
+            tab.relocation.forget_waiting();
             tab.unlock.start_afresh();
             tab.notices
                 .retain(|notice| super::shell::outlives_lock(notice.topic));

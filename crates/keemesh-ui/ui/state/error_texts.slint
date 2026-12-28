@@ -39,6 +39,7 @@ export global ErrorTexts {
         if (code == "delete-failed") { return @tr("The system refuses it."); }
         if (code == "still-open") { return @tr("The database is open. Close it first."); }
         if (code == "target-is-working-copy") { return @tr("This is the local file itself. The central file has to be a second one."); }
+        if (code == "is-sync-target") { return @tr("This is the place of a central file. The local file has to be a second one, in another folder or with another name."); }
         if (code == "old-format") { return @tr("The database has the old format KDBX 3.1 and has to be converted first."); }
         if (code == "newer-config") { return @tr("The settings were written by a newer version of KeeMesh and are not changed."); }
         if (code == "read-only") { return @tr("This database is open for reading only."); }

@@ -74,9 +74,13 @@ impl Session {
     /// place already. The former file is an older state then.
     pub fn back_to(&mut self, former: &Former) -> bool {
         let content = self.journal.as_ref().map(super::Journal::present);
-        if self.path != former.new_path || content != Some(former.content) || self.is_syncing() {
+        let is_working = self.open.is_some() && self.is_syncing();
+        if self.path != former.new_path || content != Some(former.content) || is_working {
             return false;
         }
+        // Of a locked database only what has not arrived is being sent. The next
+        // sync finds out what has become of it.
+        self.end_sync();
         if let Some(open) = &mut self.open {
             open.file = Arc::clone(&former.file);
             open.path.clone_from(&former.path);

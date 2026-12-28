@@ -401,8 +401,9 @@ impl Desk {
             .view
             .looked_at
             .is_none_or(|at| now.since(at) >= LOOK_AGAIN_AFTER);
-        // A sync looks itself, and it writes the file.
-        if !is_new || tab.saving.is_running() || tab.session.is_syncing() {
+        // A sync looks itself, and it writes the file. Moving it looks as well.
+        let is_moving = tab.relocation.moving.is_some();
+        if !is_new || is_moving || tab.saving.is_running() || tab.session.is_syncing() {
             return;
         }
         tab.view.looked_at = Some(now);

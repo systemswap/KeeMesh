@@ -37,6 +37,10 @@ export enum Topic {
     // Of a database that was taken out of the list.
     file-not-deleted,
     file-gone,
+    // A database has moved to another place (or not), and there are two files now.
+    not-moved,
+    former-file-stays,
+    former-file-changed,
     action-failed,
     config-backup-used,
     config-lost,

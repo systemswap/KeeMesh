@@ -2809,3 +2809,60 @@ msgstr "Lokale Datei auf diesem Gerät"
 #: ui/state/dialogs.slint
 msgid "Where should the local file be?"
 msgstr "Wo soll die lokale Datei liegen?"
+
+msgid "Where should the database be?"
+msgstr "Wo soll die Datenbank liegen?"
+
+msgid "This is the place of a central file. The local file has to be a second one, in another folder or with another name."
+msgstr "An diesem Ort liegt eine zentrale KDBX. Die lokale Datei muss eine zweite sein, in einem anderen Ordner oder mit einem anderen Namen."
+
+msgid "The place was not changed, because the settings could not be saved. KeeMesh goes on with “{0}”. The copy “{1}” is not used."
+msgstr "Der Speicherort wurde nicht geändert, weil sich die Einstellungen nicht speichern ließen. KeeMesh arbeitet weiter mit „{0}“. Die Kopie „{1}“ wird nicht benutzt."
+
+msgid "The database is now in “{1}”. The former file “{0}” is still there, and KeeMesh does not use it any more."
+msgstr "Die Datenbank liegt jetzt in „{1}“. Die alte Datei „{0}“ ist noch da, KeeMesh benutzt sie aber nicht mehr."
+
+msgid "Another program has changed the former file “{0}” since it was copied, so it stays where it is. These changes are not in the database. To bring both together, use it as the central file."
+msgstr "Ein anderes Programm hat die alte Datei „{0}“ nach dem Kopieren geändert, deshalb bleibt sie liegen. Diese Änderungen fehlen in der Datenbank. Um beides zusammenzuführen, benutzen Sie sie als zentrale KDBX."
+
+msgid "The file is being copied…"
+msgstr "Die Datei wird kopiert…"
+
+msgid "Keep it in another place"
+msgstr "An einem anderen Ort aufbewahren"
+
+msgid "Change place…"
+msgstr "Speicherort ändern…"
+
+msgid "Use another name?"
+msgstr "Anderen Namen benutzen?"
+
+msgid "Move the former file to the trash?"
+msgstr "Alte Datei in den Papierkorb verschieben?"
+
+msgid "Use the former file as the central file?"
+msgstr "Alte Datei als zentrale KDBX weiterverwenden?"
+
+msgid "Delete the former file for good?"
+msgstr "Alte Datei endgültig löschen?"
+
+msgid "There is already a file with this name, and KeeMesh does not replace it. This name is free:\n{}"
+msgstr "Es gibt schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Dieser Name ist frei:\n{}"
+
+msgid "“{0}” is in its new place now:\n{1}\nThe former file is not needed any more:\n{2}"
+msgstr "„{0}“ liegt jetzt am neuen Ort:\n{1}\nDie alte Datei wird nicht mehr gebraucht:\n{2}"
+
+msgid "“{0}” is in its new place now:\n{1}\nOther devices may still use the former file. In the trash it would be gone for them as well:\n{2}"
+msgstr "„{0}“ liegt jetzt am neuen Ort:\n{1}\nAndere Geräte benutzen die alte Datei vielleicht noch. Im Papierkorb wäre sie auch für sie verschwunden:\n{2}"
+
+msgid "“{0}” is in its new place now:\n{1}\nOther devices may still use the former file. As the central file it stays in sync with this database:\n{2}"
+msgstr "„{0}“ liegt jetzt am neuen Ort:\n{1}\nAndere Geräte benutzen die alte Datei vielleicht noch. Als zentrale KDBX bleibt sie mit dieser Datenbank abgeglichen:\n{2}"
+
+msgid "Use this name"
+msgstr "Diesen Namen benutzen"
+
+msgid "Use as central file"
+msgstr "Als zentrale KDBX weiterverwenden"
+
+msgid "Keep it"
+msgstr "Behalten"

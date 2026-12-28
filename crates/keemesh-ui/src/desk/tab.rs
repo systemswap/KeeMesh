@@ -7,8 +7,8 @@ use keemesh_core::{
 use keemesh_service::{Occasion, Session, SessionState};
 
 use super::{
-    Desk, editor::Editor, history::HistoryView, pictures::Pictures, saving::Saving, sync::Syncing,
-    unlock::UnlockForm, view::View,
+    Desk, editor::Editor, history::HistoryView, pictures::Pictures, relocate::Relocation,
+    saving::Saving, sync::Syncing, unlock::UnlockForm, view::View,
 };
 use crate::generated::{Notice, Page};
 
@@ -31,6 +31,7 @@ pub(super) struct Tab {
     pub(super) history: Option<HistoryView>,
     pub(super) saving: Saving,
     pub(super) sync: Syncing,
+    pub(super) relocation: Relocation,
     /// Why the database is being closed or locked, until that has happened or
     /// the user has gone back.
     pub(super) leaving: Option<Occasion>,
@@ -79,6 +80,7 @@ impl Tab {
             history: None,
             saving: Saving::default(),
             sync: Syncing::default(),
+            relocation: Relocation::default(),
             leaving: None,
             hidden_for: None,
             unsaved_since: None,
