@@ -6,9 +6,13 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use keemesh_core::{
     Error,
     crypto::NewInnerKey,
+    edit, file,
     kdbx::{Attachment, Content, Limits, LockedFile},
     key::{KeyFile, PasswordKey},
+    model::Time,
+    refs, search,
     secret::{SecretBytes, SecretKey, SecretText},
+    totp, xml,
 };
 use sha2::{Digest, Sha256};
 
@@ -163,6 +167,75 @@ fn debug_output_of_files_and_what_they_contain() {
         needles.assert_debug("Content", &content);
         needles.assert_debug("Attachment", &content.attachments[0]);
     }
+}
+
+/// The database in memory, and what the functions that work with it give back.
+#[test]
+fn debug_output_of_a_database_and_what_works_with_it() {
+    const NOTES: &str = "Tell-Tale-Notes";
+    const OTP: &str = "KRSWY3BNKRQWYZJNKNSWG4TFOQWVI33U";
+    const GROUP: &str = "Tell-Tale-Group";
+    const TAG: &str = "Tell-Tale-Tag";
+    const ICON: &str = "Tell-Tale-Icon";
+    const CUSTOM: &str = "Tell-Tale-Custom-Field";
+    let time = Time::from_unix(1_790_000_000).unwrap();
+    let (data, _) = telltale(Forge::default());
+    let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
+    let (_, key) = unlock(&data, &TestKey::password(PASSWORD)).unwrap();
+    let mut opened = file::open(&locked, &key, &Limits::DESKTOP).unwrap();
+    let database = &mut opened.database;
+    let address = format!("otpauth://totp/{TITLE}:{TITLE}?secret={OTP}&issuer={NOTES}");
+    let id = database.root.entries[0].uuid();
+    let mut version = database.root.entries[0].current.clone();
+    for (name, value) in [("Notes", NOTES), ("otp", &address), (CUSTOM, CUSTOM)] {
+        version.set_field(name, value.into(), false);
+    }
+    version.set_field("URL", format!("{{REF:P@T:{TITLE}}}").as_str().into(), false);
+    version.tags = Some(TAG.into());
+    edit::change_entry(database, id, version, time).unwrap();
+    let mut group = edit::GroupProperties::of(&database.root).unwrap();
+    group.name = GROUP.into();
+    group.notes = NOTES.into();
+    let root = database.root.uuid;
+    edit::add_group(database, root, &group, time).unwrap();
+    edit::set_name(database, GROUP, time).unwrap();
+    edit::set_description(database, NOTES, time).unwrap();
+    edit::add_icon(database, SecretBytes::copy_of(&KEY).unwrap(), ICON, time).unwrap();
+
+    let stored = totp::stored(&database.root.entries[0].current).unwrap();
+    let setup = stored[0].setup.as_ref().unwrap();
+    let codes = setup.codes(time).unwrap();
+    let resolved = refs::resolve_field(database, &database.root.entries[0], "URL").unwrap();
+    assert_eq!(resolved.text.expose(), ENTRY_PASSWORD);
+    let query = search::Query::parse(&format!("{NOTES} tag:{TAG}")).unwrap();
+    let found = search::search(database, &query, &[]).unwrap();
+    let document = xml::write(database, &Limits::DESKTOP).unwrap();
+
+    let needles = Needles::new(&[
+        PASSWORD.as_bytes(),
+        ENTRY_PASSWORD.as_bytes(),
+        TITLE.as_bytes(),
+        ATTACHMENT.as_bytes(),
+        NOTES.as_bytes(),
+        GROUP.as_bytes(),
+        TAG.as_bytes(),
+        ICON.as_bytes(),
+        CUSTOM.as_bytes(),
+        OTP.as_bytes(),
+        setup.secret().expose(),
+        codes.current.expose().as_bytes(),
+        codes.next.expose().as_bytes(),
+        &KEY,
+    ]);
+    needles.assert_debug("Database", database);
+    needles.assert_debug("GroupProperties", &group);
+    needles.assert_debug("Stored", &stored);
+    needles.assert_debug("Codes", &codes);
+    needles.assert_debug("Resolved", &resolved);
+    needles.assert_debug("Query", &query);
+    needles.assert_debug("Found", &found);
+    needles.assert_debug("Document", &document);
+    needles.assert_debug("Opened", &opened);
 }
 
 /// Everything that can go wrong with a telltale file: wrong key, damage in
