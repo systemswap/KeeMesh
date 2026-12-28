@@ -10,7 +10,7 @@ use crate::{
     Removal, Removed, Session,
     config::{Config, ConfigStore, Registered},
     storage::Step,
-    sync::TargetPlace,
+    sync::{NoRules, SyncRequest, TargetPlace},
     testing::{add, create, open, titles, titles_in},
 };
 
@@ -291,6 +291,38 @@ fn a_copy_that_is_not_like_the_database_is_not_used() {
         fs::remove_file(&place.to).unwrap();
         place.assert_as_before();
     }
+}
+
+#[test]
+fn a_file_that_is_not_like_the_database_is_not_enough() {
+    // The copy is like the file, but the file is not like the open database.
+    let mut place = Place::new();
+    let mut job = place.job();
+    let mut other = job.database.copy().unwrap();
+    other.root.entries.clear();
+    job.database = Arc::new(other);
+    let result = job.run_in(&place.paths);
+    assert_eq!(result.unwrap_err().code(), "write-not-proven");
+    place.assert_as_before();
+}
+
+#[test]
+fn nothing_is_copied_or_used_while_a_sync_works_with_the_file() {
+    let mut place = Place::new();
+    let done = place.run().unwrap();
+    let request = SyncRequest {
+        targets: Vec::new(),
+        rules: Arc::new(NoRules),
+        confirmed: Confirmed::nothing(),
+        may_convert: false,
+    };
+    let sync = place.session.sync_job(request).unwrap();
+    assert!(sync.is_some());
+    let job = place.session.relocate_job(place.to.clone(), &place.config);
+    assert!(job.unwrap().is_none());
+    place.session.relocated(done).unwrap_err().undo();
+    place.session.sync_lost();
+    place.assert_as_before();
 }
 
 fn other_database() -> Vec<u8> {

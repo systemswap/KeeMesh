@@ -1,7 +1,9 @@
-//! The trash, by the "XDG Desktop Portal".
+//! The trash of the system.
 //!
-//! The desktop knows where the trash of each drive is and remembers where a
-//! file came from.
+//! The program moves the file itself, see [`super::trash_folder`]: it knows then
+//! what has become of it, and needs no desktop. If that is not possible, for
+//! example because the program may not see the folder of the trash, the desktop
+//! is asked over the "XDG Desktop Portal".
 
 use std::{fs::File, io, path::Path};
 
@@ -10,8 +12,9 @@ use zbus::zvariant::Fd;
 use super::{
     bus::{Bus, error},
     portal::{OBJECT, SERVICE},
+    trash_folder::TrashFolders,
 };
-use crate::Trash;
+use crate::{AppPaths, Trash};
 
 const TRASH: &str = "org.freedesktop.portal.Trash";
 
@@ -19,9 +22,35 @@ const TRASH: &str = "org.freedesktop.portal.Trash";
 /// have no meaning yet.
 const SUCCEEDED: u32 = 1;
 
+/// The trash of the system.
+#[derive(Debug)]
+pub(crate) struct SystemTrash {
+    folders: TrashFolders,
+    desktop: DesktopTrash,
+}
+
+impl SystemTrash {
+    pub(crate) fn new(paths: &AppPaths, offset_at: fn(i64) -> i32) -> Self {
+        // The folders of all programs are side by side.
+        let home = paths.data.with_file_name("Trash");
+        Self {
+            folders: TrashFolders::new(home, offset_at),
+            desktop: DesktopTrash::default(),
+        }
+    }
+}
+
+impl Trash for SystemTrash {
+    fn take(&self, path: &Path, file: &File) -> io::Result<()> {
+        // After an error the file is where it was.
+        let taken = self.folders.take(path);
+        taken.or_else(|_| self.desktop.take(path, file))
+    }
+}
+
 /// The trash of the desktop.
 #[derive(Debug, Default)]
-pub(crate) struct DesktopTrash {
+struct DesktopTrash {
     bus: Bus,
 }
 
@@ -97,6 +126,34 @@ mod tests {
         let mut options = File::options();
         let file = options.read(true).write(true).open(path).unwrap();
         DesktopTrash { bus: bus.bus() }.take(path, &file)
+    }
+
+    #[test]
+    fn the_desktop_is_asked_only_if_the_program_cannot_do_it() {
+        let Some(bus) = TestBus::start() else { return };
+        let (folder, trash) = (TestFolder::new(), TestFolder::new());
+        let _desktop = start(&bus, &trash, 1);
+        let take = |home: &str, name: &str| {
+            let system = SystemTrash {
+                folders: TrashFolders {
+                    top_of: |_| Ok(None),
+                    ..TrashFolders::new(folder.path().join(home), |_| 0)
+                },
+                desktop: DesktopTrash { bus: bus.bus() },
+            };
+            let path = folder.path().join(name);
+            fs::write(&path, "content").unwrap();
+            let mut options = File::options();
+            let file = options.read(true).write(true).open(&path).unwrap();
+            system.take(&path, &file).unwrap();
+            assert!(!path.exists());
+        };
+        take("Trash", "own.kdbx");
+        assert_eq!(trash.names(), [""; 0]);
+        assert!(folder.path().join("Trash/files/own.kdbx").is_file());
+        fs::write(folder.path().join("no folder"), "").unwrap();
+        take("no folder", "desktop.kdbx");
+        assert_eq!(trash.names(), ["desktop.kdbx"]);
     }
 
     #[test]

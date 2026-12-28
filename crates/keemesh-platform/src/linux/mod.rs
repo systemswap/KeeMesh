@@ -5,10 +5,11 @@ mod clipboard;
 mod events;
 mod portal;
 mod trash;
+mod trash_folder;
 mod web;
 
 pub(crate) use clipboard::SystemClipboard;
 pub(crate) use events::watch_system;
 pub(crate) use portal::Portal;
-pub(crate) use trash::DesktopTrash;
+pub(crate) use trash::SystemTrash;
 pub(crate) use web::open_web_address;

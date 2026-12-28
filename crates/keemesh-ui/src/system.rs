@@ -44,10 +44,10 @@ impl System {
     #[must_use]
     pub fn real(paths: AppPaths) -> Self {
         Self {
+            trash: Arc::from(system_trash(&paths, offset_at)),
             paths,
             clipboard: system_clipboard().unwrap_or_else(|_| Box::new(NoClipboard)),
             dialog: Arc::from(system_file_dialog()),
-            trash: Arc::from(system_trash()),
             open_address: open_web_address,
             events: system_events(),
             clock: Box::new(Moment::now),
@@ -76,9 +76,13 @@ struct ZoneOfUser;
 
 impl LocalTime for ZoneOfUser {
     fn offset_at(&self, unix: i64) -> i32 {
-        Local
-            .timestamp_opt(unix, 0)
-            .earliest()
-            .map_or(0, |time| time.offset().local_minus_utc())
+        offset_at(unix)
     }
+}
+
+fn offset_at(unix: i64) -> i32 {
+    Local
+        .timestamp_opt(unix, 0)
+        .earliest()
+        .map_or(0, |time| time.offset().local_minus_utc())
 }

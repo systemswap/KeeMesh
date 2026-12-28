@@ -2,6 +2,8 @@
 
 use std::{fs::File, io, path::Path};
 
+use crate::AppPaths;
+
 /// Takes files that the user does not want any more and can give them back.
 pub trait Trash: Send + Sync {
     /// Moves a file to the trash. Waits for the desktop, so it is called in a
@@ -19,13 +21,17 @@ pub trait Trash: Send + Sync {
     fn take(&self, path: &Path, file: &File) -> io::Result<()>;
 }
 
-/// The trash of the system.
+/// The trash of the system. `offset_at` says how many seconds the local time is
+/// ahead of UTC at a point in time, for the note when a file was deleted.
 #[must_use]
-pub fn system_trash() -> Box<dyn Trash> {
+pub fn system_trash(paths: &AppPaths, offset_at: fn(i64) -> i32) -> Box<dyn Trash> {
     #[cfg(target_os = "linux")]
-    return Box::new(crate::linux::DesktopTrash::default());
+    return Box::new(crate::linux::SystemTrash::new(paths, offset_at));
     #[cfg(not(target_os = "linux"))]
-    Box::new(NoTrash)
+    {
+        let _ = (paths, offset_at);
+        Box::new(NoTrash)
+    }
 }
 
 /// Stands in on a platform without an implementation.
