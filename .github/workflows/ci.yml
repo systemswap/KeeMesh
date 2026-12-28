@@ -78,6 +78,13 @@ jobs:
             --ignored --exact remains::remains_in_memory
           cargo test --release -p keemesh-service --locked --test remains -- \
             --ignored --exact remains_after_locking
+      - name: No more memory is used than needed
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --release -p keemesh-core --locked --test file_layer -- \
+            --ignored --exact peak::memory_of_opening_and_saving |
+            tee "$RUNNER_TEMP/peak.txt"
+          grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/peak.txt"
 
   dependencies:
     name: Licences and known vulnerabilities
