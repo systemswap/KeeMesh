@@ -40,13 +40,16 @@ jobs:
           SCHEMA: https://keepass.info/help/download/KDBX_XML.xsd
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends keepassxc libxml2-utils
+          sudo apt-get install --yes --no-install-recommends \
+            keepassxc libxml2-utils dbus-daemon xvfb
           keepassxc-cli --version
           xmllint --version
           curl --fail --silent --show-error --location --proto '=https' \
             --retry 3 --output "$RUNNER_TEMP/downloaded.xsd" "$SCHEMA"
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
+          # Tests mount a small disk of their own, to fill it and to take it away.
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
       - name: Tests
         run: cargo test --workspace --locked
