@@ -196,6 +196,10 @@ impl<'a> Tokens<'a> {
                     let end = text.bytes().position(is_space).unwrap_or(text.len());
                     let name = text.get(..end).unwrap_or_default();
                     demand(is_name(name) && !name.eq_ignore_ascii_case("xml"))?;
+                    // The names of instructions have no prefix (Namespaces in XML
+                    // 1.0, section 7). The original refuses them like any other
+                    // wrong name.
+                    demand(!name.contains(':'))?;
                 }
                 Event::Decl(_) => {
                     demand(start == 0)?;
@@ -611,6 +615,10 @@ mod tests {
         "<a><?XML x?></a>",
         "<a><? x?></a>",
         "<a><??></a>",
+        "<a><?:x?></a>",
+        "<a><?x: x?></a>",
+        "<a><?x:y x?></a>",
+        "<?:xml version=\"1.0\"?><a/>",
         "<a><!x></a>",
         "<a><![CDATA[</a>",
         "<a><![cdata[x]]></a>",

@@ -12,7 +12,7 @@ use crate::{
 /// Ways to write the hash. `HASH` stands for it, `A` for its first letter as a
 /// number, `REST` for what follows, `ONE` and `TWO` for its parts, `BARE` for
 /// the hash without the sign at its end.
-const FORMS: [&str; 27] = [
+const FORMS: [&str; 30] = [
     "<HeaderHash>HASH</HeaderHash>",
     "<HeaderHash>\r\n\t HASH \r\n</HeaderHash>",
     "<HeaderHash>ONE\r\n\t TWO</HeaderHash>",
@@ -27,6 +27,9 @@ const FORMS: [&str; 27] = [
     "<HeaderHash>ONE<![CDATA[ TWO ]]></HeaderHash>",
     "<HeaderHash>ONE<!-- a -->TWO</HeaderHash>",
     "<HeaderHash>ONE<?a b?>TWO</HeaderHash>",
+    "<HeaderHash>ONE<?a b:c?>TWO</HeaderHash>",
+    "<HeaderHash>ONE<?a:b c?>TWO</HeaderHash>",
+    "<HeaderHash>ONE<?:a b?>TWO</HeaderHash>",
     "<HeaderHash>ONE<A/>TWO</HeaderHash>",
     "<HeaderHash>HASH<A>a</A></HeaderHash>",
     "<HeaderHash> \r\n </HeaderHash>",
