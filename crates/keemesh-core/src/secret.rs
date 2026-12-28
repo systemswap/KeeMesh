@@ -26,6 +26,11 @@ use crate::error::{Error, Result};
 const FIRST_CAPACITY: usize = 256;
 
 /// Bytes that are overwritten when they are released.
+///
+/// The room behind the content never holds a secret: it was not used yet, or
+/// it was overwritten when the content became shorter. Only the content is
+/// overwritten at the end. Writing to room that was never used would make the
+/// system provide memory for it, up to as much as the content itself takes.
 #[derive(Default)]
 pub struct SecretBytes(Vec<u8>);
 
@@ -144,15 +149,16 @@ impl SecretBytes {
 
 impl From<Vec<u8>> for SecretBytes {
     /// Takes over a buffer without copying it.
-    fn from(bytes: Vec<u8>) -> Self {
+    fn from(mut bytes: Vec<u8>) -> Self {
+        // The buffer may have held more before.
+        bytes.spare_capacity_mut().zeroize();
         Self(bytes)
     }
 }
 
 impl Drop for SecretBytes {
     fn drop(&mut self) {
-        // Overwrites the whole capacity, not only the used part.
-        self.0.zeroize();
+        self.0.as_mut_slice().zeroize();
     }
 }
 
