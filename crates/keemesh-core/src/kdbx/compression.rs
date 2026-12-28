@@ -201,10 +201,16 @@ impl<'a> PayloadReader<'a> {
     /// The next `len` bytes, or `None` if the payload ends before that. The
     /// length comes from the file: more than the limit allows is refused at
     /// once, and memory is requested only for what is really there.
+    ///
+    /// At first that is twice as much as the packed data still takes. An
+    /// attachment is mostly a picture or a document that hardly packs, so its
+    /// buffer has the right size at once. One that grows would need up to
+    /// twice the memory while it moves to a larger place.
     pub(super) fn bytes(&mut self, len: usize) -> Result<Option<SecretBytes>> {
         let end = self.unpacked.saturating_add(as_u64(len));
         check(LimitKind::Payload, end, self.maximum)?;
-        let mut out = SecretBytes::with_capacity(len.min(STEP))?;
+        let likely = self.packed_left().saturating_mul(2).max(STEP);
+        let mut out = SecretBytes::with_capacity(len.min(likely))?;
         self.append(&mut out, len)?;
         Ok((out.len() == len).then_some(out))
     }
@@ -241,12 +247,17 @@ impl<'a> PayloadReader<'a> {
         Ok(())
     }
 
+    /// Number of bytes that are not unpacked yet.
+    fn packed_left(&self) -> usize {
+        match &self.source {
+            Source::Plain(data) => data.len(),
+            Source::GZip(decoder) => decoder.0.get_ref().data.len(),
+        }
+    }
+
     /// Whether there is packed data behind the end of the payload.
     pub(super) fn has_trailing_data(&self) -> bool {
-        match &self.source {
-            Source::Plain(data) => !data.is_empty(),
-            Source::GZip(decoder) => !decoder.0.get_ref().data.is_empty(),
-        }
+        self.packed_left() > 0
     }
 }
 
@@ -281,12 +292,12 @@ struct Packer {
 }
 
 impl Packer {
-    fn new() -> Self {
+    fn new(out: SecretBytes) -> Self {
         Self {
             state: Compress::new(flate2::Compression::default(), false),
             checksum: Crc::new(),
             step: SecretBytes::new(),
-            out: SecretBytes::new(),
+            out,
         }
     }
 
@@ -340,10 +351,18 @@ impl Drop for Packer {
 }
 
 impl PayloadWriter {
-    pub(super) fn new(compression: Compression) -> Self {
+    /// A writer with room for `len` bytes of payload. More can be written;
+    /// then the packed payload moves to a larger place, for which there has to
+    /// be memory beside the old one.
+    pub(super) fn new(compression: Compression, len: usize) -> Self {
+        // What cannot be packed becomes longer by five bytes for every block
+        // of at least 16 KiB, and the cipher fills up the last block.
+        let room = len.saturating_add(len / 1024).saturating_add(STEP);
+        // Without so much memory in one piece it has to grow.
+        let out = SecretBytes::with_capacity(room).unwrap_or_default();
         let target = match compression {
-            Compression::None => Target::Plain(SecretBytes::new()),
-            Compression::GZip => Target::GZip(Box::new(Packer::new())),
+            Compression::None => Target::Plain(out),
+            Compression::GZip => Target::GZip(Box::new(Packer::new(out))),
         };
         Self {
             target,
@@ -384,7 +403,7 @@ mod tests {
     const BOTH: [Compression; 2] = [Compression::None, Compression::GZip];
 
     fn pack(compression: Compression, data: &[u8]) -> SecretBytes {
-        let mut writer = PayloadWriter::new(compression);
+        let mut writer = PayloadWriter::new(compression, 0);
         for part in data.chunks(1000) {
             writer.write(part).unwrap();
         }
@@ -418,7 +437,7 @@ mod tests {
         for len in [0, 1, 1000, 40_000, 5 * STEP + 3, 1_000_000] {
             let data: Vec<u8> = sample(len).iter().map(|byte| byte % 23).collect();
             for size in [1000, STEP, 700_000] {
-                let mut writer = PayloadWriter::new(Compression::GZip);
+                let mut writer = PayloadWriter::new(Compression::GZip, 0);
                 let level = flate2::Compression::default();
                 let mut expected = flate2::write::GzEncoder::new(Vec::new(), level);
                 for part in data.chunks(size) {

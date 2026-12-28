@@ -90,7 +90,9 @@ fn write(
     let iv = random_iv(settings.cipher)?;
     let mut file = header::write(settings, &master_seed, &iv)?;
 
-    let mut payload = PayloadWriter::new(settings.compression);
+    let attachments = content.attachments.iter().map(|one| one.data().len());
+    let len = attachments.fold(content.xml.len(), usize::saturating_add);
+    let mut payload = PayloadWriter::new(settings.compression, len);
     let inner_key = content.inner_key.inner();
     inner_header::write(
         &mut payload,
