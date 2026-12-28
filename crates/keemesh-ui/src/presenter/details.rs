@@ -76,7 +76,7 @@ impl Details {
         for field in own_fields(entry) {
             // The key of a code that is shown stays out of sight: whoever sees
             // it can make the codes for ever.
-            if !(are_codes_usable && is_part_of_code(field.name.expose())) {
+            if !(are_codes_usable && totp::is_setup_field(field.name.expose())) {
                 fields.push(ShownField::of(database, &mut references, entry, field)?);
             }
         }
@@ -143,15 +143,6 @@ impl ShownField {
 pub(crate) fn own_fields(entry: &Entry) -> impl Iterator<Item = &Field> {
     let is_own = |field: &&Field| !field_name::STANDARD.contains(&field.name.expose());
     entry.current.fields.iter().filter(is_own)
-}
-
-/// Whether a field with this name belongs to the setup of a one-time code that
-/// depends on the time.
-pub(crate) fn is_part_of_code(name: &str) -> bool {
-    let is_for_counter = name.starts_with("HmacOtp-");
-    name.starts_with("TimeOtp-")
-        || name == "TOTP Settings"
-        || (totp::is_secret_field(name) && !is_for_counter)
 }
 
 /// The one-time codes of an entry. If the programs that have written them

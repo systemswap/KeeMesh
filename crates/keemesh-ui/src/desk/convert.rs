@@ -8,7 +8,6 @@ use super::pictures::Pictures;
 use crate::{
     generated::{self, PartKind, Strength, StrengthLevel},
     presenter::{
-        history::Part,
         strength::{self, Level},
         tree::{Kind, TreeRow},
     },
@@ -63,13 +62,10 @@ pub(super) fn field_kind(name: &str) -> PartKind {
 }
 
 /// The kind of a part and its own name, if it has one.
-pub(super) fn part_kind(part: &Part) -> (PartKind, &str) {
-    let part = match part {
-        Part::One(part) => part,
-        Part::OneTimeCode => return (PartKind::OneTimeCode, ""),
-    };
+pub(super) fn part_kind(part: &EntryPart) -> (PartKind, &str) {
     match part {
         EntryPart::Field(name) => (field_kind(name.expose()), name.expose()),
+        EntryPart::OneTimeCode => (PartKind::OneTimeCode, ""),
         EntryPart::Attachment(name) => (PartKind::Attachment, name.expose()),
         EntryPart::Tags => (PartKind::Tags, ""),
         EntryPart::Icon => (PartKind::Icon, ""),

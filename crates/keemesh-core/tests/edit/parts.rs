@@ -4,7 +4,7 @@
 use keemesh_core::{
     Error,
     edit::{
-        EntryPart, change_entry, delete_icons, differences, is_same_content, restore_part,
+        EntryPart, change_entry, delete_icons, differences, is_same_content, members, restore_part,
         restore_version, set_history_limits,
     },
     error::EditProblem,
@@ -13,6 +13,7 @@ use keemesh_core::{
         AutoType, Colour, CustomData, Database, Entry, EntryVersion, Field, Group, Time, Unknown,
         Uuid, Value,
     },
+    totp::{Setup, store},
     xml,
 };
 
@@ -44,7 +45,7 @@ fn earlier(database: &Database) -> &[EntryVersion] {
 #[test]
 fn every_change_has_a_name_and_can_be_taken_back() {
     type Change = fn(&mut EntryVersion);
-    let changes: [(EntryPart, Change); 17] = [
+    let changes: [(EntryPart, Change); 18] = [
         (field("Password"), |v| {
             v.set_field("Password", "new".into(), true)
         }),
@@ -93,6 +94,10 @@ fn every_change_has_a_name_and_can_be_taken_back() {
             let mut data = CustomData::default();
             data.set(&"plugin".into(), "value".into(), Value::Absent);
             v.custom_data = Some(data);
+        }),
+        // Several fields at once.
+        (EntryPart::OneTimeCode, |v| {
+            store_code(v, "GEZDGNBVGY3TQOJQ")
         }),
     ];
     for (part, change) in changes {
@@ -190,6 +195,108 @@ fn the_names_are_in_a_fixed_order() {
     left.fields.reverse();
     left.attachments.rotate_left(1);
     assert_eq!(differences(&right, &left).unwrap(), expected);
+}
+
+fn store_code(version: &mut EntryVersion, key: &str) {
+    store(version, &Setup::from_key(key).unwrap()).unwrap();
+}
+
+/// The fields of a one-time code are one part, whichever of them differ, and
+/// come back together. A field that only looks like one of them is not hidden.
+#[test]
+fn the_fields_of_a_one_time_code_belong_together() {
+    let mut database = database();
+    changed(&mut database, 0, |version| {
+        store_code(version, "JBSWY3DPEHPK3PXP");
+        version.set_field("TimeOtp-Other", "one".into(), false);
+        version.set_field("HmacOtp-Counter", "1".into(), false);
+    });
+    let before = current(&database, 20).clone();
+    changed(&mut database, 10, |version| {
+        store_code(version, "GEZDGNBVGY3TQOJQ");
+        // The key stays in one of the places only, and something else is new.
+        version.fields.retain(|field| field.name.expose() != "otp");
+        version.set_field("TimeOtp-Period", "60".into(), false);
+        version.set_field("TimeOtp-Other", "two".into(), false);
+        version.set_field("HmacOtp-Counter", "2".into(), false);
+    });
+    let after = current(&database, 20).clone();
+    let expected = [
+        field("HmacOtp-Counter"),
+        field("TimeOtp-Other"),
+        EntryPart::OneTimeCode,
+    ];
+    assert_eq!(differences(&before, &after).unwrap(), expected);
+
+    let index = earlier(&database).len() - 1;
+    let part = EntryPart::OneTimeCode;
+    assert_eq!(
+        restore_part(&mut database, uuid(20), index, &part, at(20)),
+        Ok(true)
+    );
+    let now = current(&database, 20);
+    assert_eq!(differences(&before, now).unwrap(), expected[..2]);
+    for name in ["TimeOtp-Secret-Base32", "TimeOtp-Period", "otp"] {
+        assert_eq!(now.text(name), before.text(name), "{name}");
+    }
+    assert_eq!(now.text("TimeOtp-Other"), "two");
+}
+
+/// What the program cannot use is shown as it is, on both sides.
+#[test]
+fn the_fields_of_an_unusable_code_are_parts_of_their_own() {
+    let mut good = EntryVersion::with_uuid(uuid(1));
+    store_code(&mut good, "JBSWY3DPEHPK3PXP");
+    let mut bad = EntryVersion::with_uuid(uuid(1));
+    bad.set_field("otp", "otpauth://nothing".into(), true);
+    for (left, right) in [(&good, &bad), (&bad, &good)] {
+        let found = differences(left, right).unwrap();
+        assert!(!found.contains(&EntryPart::OneTimeCode));
+        assert!(found.contains(&field("otp")));
+        assert!(found.contains(&field("TimeOtp-Secret-Base32")));
+        assert!(
+            !members(left, right)
+                .unwrap()
+                .contains(&EntryPart::OneTimeCode)
+        );
+    }
+}
+
+/// A list of both versions side by side has everything that one of them has, and
+/// nothing twice.
+#[test]
+fn all_fields_and_attachments_of_two_versions_are_listed_once() {
+    let file = |name: &str| EntryPart::Attachment(name.into());
+    let mut first = EntryVersion::with_uuid(uuid(1));
+    for name in ["b", "Title", "both"] {
+        first.set_field(name, name.into(), false);
+        first.set_attachment(name, attachment(name));
+    }
+    let mut second = EntryVersion::with_uuid(uuid(1));
+    store_code(&mut second, "JBSWY3DPEHPK3PXP");
+    for name in ["a", "both"] {
+        second.set_field(name, name.into(), false);
+        second.set_attachment(name, attachment(name));
+    }
+    let expected = [
+        field("b"),
+        field("Title"),
+        field("both"),
+        field("a"),
+        EntryPart::OneTimeCode,
+        file("b"),
+        file("Title"),
+        file("both"),
+        file("a"),
+    ];
+    assert_eq!(members(&first, &second).unwrap(), expected);
+    let parts = members(&second, &first).unwrap();
+    assert_eq!(parts.len(), expected.len());
+    for part in differences(&first, &second).unwrap() {
+        assert!(parts.contains(&part), "{part:?}");
+    }
+    let nothing = EntryVersion::with_uuid(uuid(1));
+    assert_eq!(members(&nothing, &nothing).unwrap(), []);
 }
 
 /// Other programs can write a file in which several fields have the same name.

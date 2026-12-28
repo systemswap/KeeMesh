@@ -11,7 +11,7 @@ mod fields;
 
 use std::sync::Arc;
 
-pub use fields::{Storage, Stored, agree, is_secret_field, remove, store, stored};
+pub use fields::{Storage, Stored, agree, is_secret_field, is_setup_field, remove, store, stored};
 
 use crate::{
     crypto::{CodeHash, code_hmac},

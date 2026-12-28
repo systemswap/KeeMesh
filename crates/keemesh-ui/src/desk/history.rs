@@ -205,7 +205,9 @@ impl Desk {
             .and_then(|(view, index)| view.parts.get(index));
         let part = part.filter(|part| part.is_single && part.differs);
         if let Some(part) = part.map(|part| part.part.clone()) {
-            self.take_back(|database, entry, index, now| part.restore(database, entry, index, now));
+            self.take_back(|database, entry, index, now| {
+                edit::restore_part(database, entry, index, &part, now)
+            });
         }
     }
 

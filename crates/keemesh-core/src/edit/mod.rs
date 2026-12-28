@@ -50,7 +50,7 @@ mod restoring;
 mod settings;
 
 pub(crate) use clock::second_after;
-pub use content::{EntryPart, differences, is_same_content};
+pub use content::{EntryPart, differences, is_same_content, members};
 pub use create::new_database;
 pub use deleting::{
     Deletion, PermanentReason, delete, delete_permanently, empty_recycle_bin, recycle_bin,

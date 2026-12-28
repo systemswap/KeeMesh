@@ -6,23 +6,12 @@ use std::collections::BTreeSet;
 use keemesh_core::{
     Result,
     edit::{self, EntryPart},
-    model::{Database, Entry, EntryVersion, Field, Time, Uuid, field_name},
+    model::{Database, Entry, EntryVersion, Time, field_name},
     secret::SharedText,
     totp,
 };
 
-use super::{STANDARD_ORDER, details::is_part_of_code};
-
-/// A part of an entry as people know it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Part {
-    /// A part as the core knows it.
-    One(EntryPart),
-    /// All fields with the setup of a one-time code. Programs store it in
-    /// several fields at once; if only one of them were taken back, they would
-    /// contradict each other.
-    OneTimeCode,
-}
+use super::STANDARD_ORDER;
 
 /// A version in the list, the current one first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +21,7 @@ pub(crate) struct VersionRow {
     pub(crate) index: Option<usize>,
     pub(crate) time: Option<Time>,
     /// What is different from the version before.
-    pub(crate) changes: Vec<Part>,
+    pub(crate) changes: Vec<EntryPart>,
     pub(crate) is_oldest: bool,
     /// The version came in because the entry was changed on two devices
     /// (SYNC-21a). No merge exists yet that could say so.
@@ -84,94 +73,25 @@ pub(crate) fn is_at_limit(database: &Database, entry: &Entry) -> bool {
 
 /// The differences between two versions, the standard fields first in the
 /// order in which people know them.
-fn changes(older: &EntryVersion, newer: &EntryVersion) -> Result<Vec<Part>> {
-    let has_code = has_usable_code([older, newer])?;
-    let mut parts = Vec::new();
-    for part in edit::differences(older, newer)? {
-        add(&mut parts, Part::of(part, has_code));
-    }
-    parts.sort_by_key(Part::place);
+fn changes(older: &EntryVersion, newer: &EntryVersion) -> Result<Vec<EntryPart>> {
+    let mut parts = edit::differences(older, newer)?;
+    parts.sort_by_key(place);
     Ok(parts)
 }
 
-/// Whether there is a one-time code in one of the versions, and none that
-/// this program cannot use. Fields that it does not understand are shown one
-/// by one.
-fn has_usable_code(versions: [&EntryVersion; 2]) -> Result<bool> {
-    let mut has_code = false;
-    for version in versions {
-        let stored = totp::stored(version)?;
-        if stored.iter().any(|stored| stored.setup.is_err()) {
-            return Ok(false);
-        }
-        has_code |= !stored.is_empty();
-    }
-    Ok(has_code)
-}
-
-fn add(parts: &mut Vec<Part>, part: Part) {
-    if !parts.contains(&part) {
-        parts.push(part);
-    }
-}
-
-impl Part {
-    fn of(part: EntryPart, has_code: bool) -> Self {
-        match &part {
-            EntryPart::Field(name) if has_code && is_part_of_code(name.expose()) => {
-                Self::OneTimeCode
-            }
-            _ => Self::One(part),
-        }
-    }
-
-    /// The place in a list. The rest stays as the core sorts it.
-    fn place(&self) -> usize {
-        let last = STANDARD_ORDER.len();
-        match self {
-            Self::One(EntryPart::Field(name)) => {
-                let mut names = STANDARD_ORDER.iter();
-                names
-                    .position(|standard| *standard == name.expose())
-                    .unwrap_or(last)
-            }
-            _ => last,
-        }
-    }
-
-    /// Takes the part from an earlier version of an entry as an ordinary
-    /// change. Returns whether something was changed.
-    pub(crate) fn restore(
-        &self,
-        database: &mut Database,
-        uuid: Uuid,
-        index: usize,
-        now: Time,
-    ) -> Result<bool> {
-        match self {
-            Self::One(part) => edit::restore_part(database, uuid, index, part, now),
-            Self::OneTimeCode => {
-                let entry = database.entry(uuid);
-                let earlier = entry.and_then(|entry| entry.earlier_versions().get(index));
-                let Some((entry, earlier)) = entry.zip(earlier) else {
-                    return Ok(false);
-                };
-                let is_meant = |field: &&Field| is_part_of_code(field.name.expose());
-                let mut version = entry.current.copy()?;
-                version.fields.retain(|field| !is_meant(&field));
-                version
-                    .fields
-                    .extend(earlier.fields.iter().filter(is_meant).cloned());
-                edit::change_entry(database, uuid, version, now)
-            }
-        }
-    }
+/// The place of a part in a list. The rest stays as the core sorts it.
+fn place(part: &EntryPart) -> usize {
+    let standard = match part {
+        EntryPart::Field(name) => STANDARD_ORDER.iter().position(|own| *own == name.expose()),
+        _ => None,
+    };
+    standard.unwrap_or(STANDARD_ORDER.len())
 }
 
 /// One part of an entry in two versions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ComparedPart {
-    pub(crate) part: Part,
+    pub(crate) part: EntryPart,
     pub(crate) earlier: Content,
     pub(crate) current: Content,
     /// Hidden until the user wants to see it, in both versions.
@@ -211,32 +131,20 @@ pub(crate) fn compare(
     current: &EntryVersion,
 ) -> Result<Vec<ComparedPart>> {
     let differences = changes(earlier, current)?;
-    let has_code = has_usable_code([earlier, current])?;
-    let mut parts = Vec::new();
-    for name in STANDARD_ORDER {
-        let field = current.field(name).or_else(|| earlier.field(name));
-        if let Some(field) = field {
-            let is_empty = current.text(name).is_empty() && earlier.text(name).is_empty();
-            if !is_empty {
-                parts.push(Part::One(EntryPart::Field(field.name.clone())));
-            }
+    let mut parts = edit::members(current, earlier)?;
+    parts.retain(|part| match part {
+        EntryPart::Field(name) => {
+            let is_empty = |version: &EntryVersion| version.text(name.expose()).is_empty();
+            let is_standard = field_name::STANDARD.contains(&name.expose());
+            !(is_standard && is_empty(current) && is_empty(earlier))
         }
-    }
-    let fields = current.fields.iter().chain(&earlier.fields);
-    for field in fields.filter(|field| !field_name::STANDARD.contains(&field.name.expose())) {
-        add(
-            &mut parts,
-            Part::of(EntryPart::Field(field.name.clone()), has_code),
-        );
-    }
-    for file in current.attachments.iter().chain(&earlier.attachments) {
-        add(
-            &mut parts,
-            Part::One(EntryPart::Attachment(file.name.clone())),
-        );
-    }
+        _ => true,
+    });
+    parts.sort_by_key(place);
     for part in &differences {
-        add(&mut parts, part.clone());
+        if !parts.contains(part) {
+            parts.push(part.clone());
+        }
     }
     let compared = parts.into_iter().map(|part| {
         Ok(ComparedPart {
@@ -244,15 +152,15 @@ pub(crate) fn compare(
             current: Content::of(current, &part)?,
             is_protected: is_protected(database, &part, [earlier, current]),
             differs: differences.contains(&part),
-            is_single: part != Part::One(EntryPart::Unknown),
+            is_single: part != EntryPart::Unknown,
             part,
         })
     });
     compared.collect()
 }
 
-fn is_protected(database: &Database, part: &Part, versions: [&EntryVersion; 2]) -> bool {
-    let Part::One(EntryPart::Field(name)) = part else {
+fn is_protected(database: &Database, part: &EntryPart, versions: [&EntryVersion; 2]) -> bool {
+    let EntryPart::Field(name) = part else {
         return false;
     };
     let name = name.expose();
@@ -261,7 +169,7 @@ fn is_protected(database: &Database, part: &Part, versions: [&EntryVersion; 2]) 
 }
 
 impl Content {
-    fn of(version: &EntryVersion, part: &Part) -> Result<Self> {
+    fn of(version: &EntryVersion, part: &EntryPart) -> Result<Self> {
         let some = |is_there: bool| {
             if is_there {
                 Self::Something
@@ -269,17 +177,14 @@ impl Content {
                 Self::Missing
             }
         };
-        let part = match part {
-            Part::One(part) => part,
-            // The key stays out of sight, as in the details: whoever sees it can
-            // make the codes for ever.
-            Part::OneTimeCode => return Ok(some(!totp::stored(version)?.is_empty())),
-        };
         Ok(match part {
             EntryPart::Field(name) => {
                 let field = version.field(name.expose());
                 field.map_or(Self::Missing, |field| Self::Text(field.value.clone()))
             }
+            // The key stays out of sight, as in the details: whoever sees it can
+            // make the codes for ever.
+            EntryPart::OneTimeCode => some(!totp::stored(version)?.is_empty()),
             EntryPart::Attachment(name) => {
                 let file = version.attachment(name.expose());
                 file.map_or(Self::Missing, |file| Self::File(file.content.data().len()))
@@ -311,7 +216,10 @@ pub(crate) type Revealed = BTreeSet<usize>;
 
 #[cfg(test)]
 mod tests {
-    use keemesh_core::{model::Value, totp::Setup};
+    use keemesh_core::{
+        model::{Uuid, Value},
+        totp::Setup,
+    };
 
     use super::*;
 
@@ -336,8 +244,8 @@ mod tests {
         (database, entry)
     }
 
-    fn field(name: &str) -> Part {
-        Part::One(EntryPart::Field(text(name)))
+    fn field(name: &str) -> EntryPart {
+        EntryPart::Field(text(name))
     }
 
     #[test]
@@ -373,57 +281,42 @@ mod tests {
         }]);
         let entry = database.entry(entry).unwrap();
         let parts = compare(&database, &entry.earlier_versions()[0], &entry.current).unwrap();
-        let find = |part: &Part| parts.iter().find(|compared| compared.part == *part);
+        let find = |part: &EntryPart| parts.iter().find(|compared| compared.part == *part);
         let title = find(&field(field_name::TITLE)).unwrap();
         assert!(!title.differs && !title.is_protected);
         let password = find(&field(field_name::PASSWORD)).unwrap();
         assert!(password.differs && password.is_protected && password.is_single);
         assert_eq!(password.current, Content::Text(text("first")));
-        assert_eq!(
-            find(&Part::One(EntryPart::Icon)).unwrap().current,
-            Content::Icon(5)
-        );
+        assert_eq!(find(&EntryPart::Icon).unwrap().current, Content::Icon(5));
         // Empty in both versions, or not different and nothing people look for.
         assert_eq!(find(&field(field_name::URL)), None);
-        assert_eq!(find(&Part::One(EntryPart::Tags)), None);
+        assert_eq!(find(&EntryPart::Tags), None);
     }
 
     #[test]
-    fn a_one_time_code_is_one_part_and_comes_back_as_a_whole() {
+    fn a_one_time_code_is_one_part_whose_key_is_not_shown() {
         let store: fn(&mut EntryVersion) = |version| {
             let setup = Setup::from_key("JBSWY3DPEHPK3PXP").unwrap();
             totp::store(version, &setup).unwrap();
         };
-        let (mut database, uuid) = changed(&[store, |version| {
+        let (database, uuid) = changed(&[store, |version| {
             let setup = Setup::from_key("GEZDGNBVGY3TQOJQ").unwrap();
             totp::store(version, &setup).unwrap();
         }]);
         let entry = database.entry(uuid).unwrap();
-        assert_eq!(versions(entry).unwrap()[0].changes, [Part::OneTimeCode]);
+        assert_eq!(
+            versions(entry).unwrap()[0].changes,
+            [EntryPart::OneTimeCode]
+        );
         let before = entry.earlier_versions()[1].clone();
         let parts = compare(&database, &before, &entry.current).unwrap();
         let code = parts.last().unwrap();
         assert_eq!(
             (&code.part, &code.current),
-            (&Part::OneTimeCode, &Content::Something)
+            (&EntryPart::OneTimeCode, &Content::Something)
         );
         assert!(code.differs && code.is_single);
         assert_eq!(parts.len(), 2);
-
-        let time = Time::from_seconds(2_000);
-        assert!(
-            Part::OneTimeCode
-                .restore(&mut database, uuid, 1, time)
-                .unwrap()
-        );
-        let entry = database.entry(uuid).unwrap();
-        assert_eq!(totp::stored(&entry.current), totp::stored(&before));
-        assert_eq!(entry.earlier_versions().len(), 3);
-        assert!(
-            !Part::OneTimeCode
-                .restore(&mut database, uuid, 1, time)
-                .unwrap()
-        );
     }
 
     #[test]

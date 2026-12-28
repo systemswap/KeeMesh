@@ -18,7 +18,6 @@ use keemesh_core::{
 
 use super::{
     date::{self, DateForm, LocalTime},
-    details::is_part_of_code,
     icon::IconRef,
     icon_choice::{self, IconChoice},
     problem,
@@ -146,7 +145,7 @@ impl Draft {
         {
             let name = field.name.expose();
             let is_standard = field_name::STANDARD.contains(&name);
-            if is_standard || (hides_code && is_part_of_code(name)) {
+            if is_standard || (hides_code && totp::is_setup_field(name)) {
                 draft.version.fields.push(field);
             } else {
                 draft.own.push(OwnField {

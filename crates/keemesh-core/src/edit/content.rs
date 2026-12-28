@@ -1,6 +1,8 @@
 //! What counts as the content of an entry, and in which parts two versions of
 //! it differ.
 
+use std::collections::BTreeSet;
+
 use crate::{
     error::Result,
     memory::{collect, push},
@@ -9,6 +11,7 @@ use crate::{
         Field, Times, field_name,
     },
     secret::SharedText,
+    totp,
     xml::is_marked_in_file,
 };
 
@@ -79,6 +82,13 @@ pub enum EntryPart {
     /// The field with this name: its value and, for a field that a user has
     /// added, whether it is protected.
     Field(SharedText),
+    /// All fields with the setup of a one-time code. Programs store it in
+    /// several of them at once: if only one were taken back, they would
+    /// contradict each other.
+    ///
+    /// They are one part only as long as this program can use the code in both
+    /// versions. Otherwise each field is a part of its own.
+    OneTimeCode,
     /// The attachment with this name.
     Attachment(SharedText),
     /// The tags.
@@ -126,6 +136,10 @@ impl EntryPart {
                 let mut all = differing_fields(&left.fields, &right.fields)?.into_iter();
                 !all.any(|field| field.name == *name)
             }
+            Self::OneTimeCode => {
+                let mut all = differing_fields(&left.fields, &right.fields)?.into_iter();
+                !all.any(is_of_code)
+            }
             Self::Attachment(name) => {
                 let all = differing_attachments(&left.attachments, &right.attachments)?;
                 !all.into_iter().any(|file| file.name == *name)
@@ -148,8 +162,60 @@ impl EntryPart {
     }
 }
 
-/// What differs between two versions of an entry: first the fields, then the
-/// attachments, both in the order of their names, then the other parts.
+/// Whether a field belongs to a one-time code.
+pub(super) fn is_of_code(field: &Field) -> bool {
+    totp::is_setup_field(field.name.expose())
+}
+
+/// Whether one of the versions has a one-time code, and none has one that this
+/// program cannot use.
+fn has_usable_code(versions: [&EntryVersion; 2]) -> Result<bool> {
+    let mut has_code = false;
+    for version in versions {
+        let stored = totp::stored(version)?;
+        if stored.iter().any(|stored| stored.setup.is_err()) {
+            return Ok(false);
+        }
+        has_code |= !stored.is_empty();
+    }
+    Ok(has_code)
+}
+
+/// The fields and attachments that at least one of two versions has, each once:
+/// first the fields, then the one-time code, then the attachments, in the order
+/// of `first` and then of what only `second` has.
+///
+/// The parts are the same as in [`differences`], so a list of both versions side
+/// by side can mark those that differ.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn members(first: &EntryVersion, second: &EntryVersion) -> Result<Vec<EntryPart>> {
+    let has_code = has_usable_code([first, second])?;
+    let mut parts = Vec::new();
+    let mut names = BTreeSet::new();
+    let fields = || first.fields.iter().chain(&second.fields);
+    for field in fields().filter(|field| !(has_code && is_of_code(field))) {
+        if names.insert(field.name.expose()) {
+            push(&mut parts, EntryPart::Field(field.name.clone()))?;
+        }
+    }
+    if has_code && fields().any(is_of_code) {
+        push(&mut parts, EntryPart::OneTimeCode)?;
+    }
+    names.clear();
+    for file in first.attachments.iter().chain(&second.attachments) {
+        if names.insert(file.name.expose()) {
+            push(&mut parts, EntryPart::Attachment(file.name.clone()))?;
+        }
+    }
+    Ok(parts)
+}
+
+/// What differs between two versions of an entry: first the fields in the order
+/// of their names, then the one-time code, then the attachments in the order of
+/// their names, then the other parts.
 ///
 /// The result is empty exactly if [`is_same_content`] says that both are the
 /// same. A field or an attachment that only one of the versions has is a
@@ -164,11 +230,15 @@ impl EntryPart {
 pub fn differences(left: &EntryVersion, right: &EntryVersion) -> Result<Vec<EntryPart>> {
     let fields = differing_fields(&left.fields, &right.fields)?;
     let files = differing_attachments(&left.attachments, &right.attachments)?;
-    let fields = fields.into_iter().map(|field| field.name.clone());
-    let fields = fields.map(EntryPart::Field);
+    let has_code = has_usable_code([left, right])?;
+    let is_other_code = has_code && fields.iter().copied().any(is_of_code);
+    let fields = fields.into_iter();
+    let fields = fields.filter(|field| !(has_code && is_of_code(field)));
+    let fields = fields.map(|field| EntryPart::Field(field.name.clone()));
+    let code = is_other_code.then_some(EntryPart::OneTimeCode);
     let files = files.into_iter().map(|file| file.name.clone());
     let files = files.map(EntryPart::Attachment);
-    let mut differing = collect(fields.chain(files))?;
+    let mut differing = collect(fields.chain(code).chain(files))?;
     for part in EntryPart::SINGLE {
         if !part.is_same(left, right)? {
             push(&mut differing, part)?;

@@ -1,7 +1,7 @@
 //! Taking back a single part of an earlier version (UI-54).
 
 use super::{
-    content::EntryPart,
+    content::{EntryPart, is_of_code},
     entered::check_version,
     entries::replace,
     place::{entry_at, find_entry, problem},
@@ -62,6 +62,9 @@ impl EntryPart {
             Self::Field(name) => {
                 let is_meant = |field: &Field| field.name == *name;
                 replace_named(&mut to.fields, &from.fields, is_meant, Field::copy)?;
+            }
+            Self::OneTimeCode => {
+                replace_named(&mut to.fields, &from.fields, is_of_code, Field::copy)?;
             }
             Self::Attachment(name) => {
                 let is_meant = |file: &AttachedFile| file.name == *name;

@@ -190,6 +190,14 @@ pub fn is_secret_field(name: &str) -> bool {
     }
 }
 
+/// Whether a field with this name belongs to a setup for codes that depend on
+/// the time, be it the key, the digits or the period. The field `otp` counts,
+/// although its address can also be one for codes that depend on a counter.
+#[must_use]
+pub fn is_setup_field(name: &str) -> bool {
+    ALL.contains(&name)
+}
+
 /// Writes a setup into an entry, so that every program shows its codes.
 ///
 /// Every form that the entry already uses is written again. An entry without
@@ -257,7 +265,7 @@ pub fn store(version: &mut EntryVersion, setup: &Setup) -> Result<()> {
 pub fn remove(version: &mut EntryVersion) {
     version.fields.retain(|field| match field.name.expose() {
         ADDRESS => is_counter_based(field.value.expose()),
-        name => !ALL.contains(&name),
+        name => !is_setup_field(name),
     });
 }
 
