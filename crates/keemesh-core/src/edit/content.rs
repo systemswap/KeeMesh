@@ -1,9 +1,10 @@
-//! What counts as the content of an entry.
+//! What counts as the content of an entry, and in which parts two versions of
+//! it differ.
 
 use crate::{
     model::{
-        Association, AutoType, Colour, CustomData, CustomDataItem, EntryVersion, Field, Times,
-        field_name,
+        Association, AttachedFile, AutoType, Colour, CustomData, CustomDataItem, EntryVersion,
+        Field, Times, field_name,
     },
     secret::SharedText,
     xml::is_marked_in_file,
@@ -33,42 +34,127 @@ use crate::{
 /// whenever it saves a file, and that is no change either.
 #[must_use]
 pub fn is_same_content(left: &EntryVersion, right: &EntryVersion) -> bool {
-    // Names every part, so that a new one cannot be forgotten here.
+    // Names every value, so that a new one cannot be forgotten here: it belongs
+    // to one of the parts, or it is no content.
     let EntryVersion {
         uuid: _,
         icon: _,
         custom_icon: _,
-        foreground,
-        background,
-        override_url,
+        foreground: _,
+        background: _,
+        override_url: _,
         quality_check: _,
         tags: _,
         previous_parent: _,
-        times,
+        times: _,
         fields,
         attachments,
-        auto_type,
-        custom_data,
-        unknown,
+        auto_type: _,
+        custom_data: _,
+        unknown: _,
     } = left;
-    left.icon() == right.icon()
-        && left.custom_icon() == right.custom_icon()
-        && left.is_quality_checked() == right.is_quality_checked()
-        && is_same_colour(foreground.as_ref(), right.foreground.as_ref())
-        && is_same_colour(background.as_ref(), right.background.as_ref())
-        && is_same_text(override_url.as_ref(), right.override_url.as_ref())
-        && are_same_tags(left.tags(), right.tags())
-        && is_same_expiry(times.as_ref(), right.times.as_ref())
-        && are_same_fields(fields, &right.fields)
-        && is_same_set(
-            attachments,
-            &right.attachments,
-            |file| file.name.expose(),
-            PartialEq::eq,
-        )
-        && is_same_auto_type(auto_type.as_ref(), right.auto_type.as_ref())
-        && is_same_data(custom_data.as_ref(), right.custom_data.as_ref())
-        && *unknown == right.unknown
+    differing_fields(fields, &right.fields).is_empty()
+        && differing_attachments(attachments, &right.attachments).is_empty()
+        && EntryPart::SINGLE
+            .iter()
+            .all(|part| part.is_same(left, right))
+}
+
+/// A part of the content of an entry, as a user knows it.
+///
+/// All parts together are the content that [`is_same_content`] compares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EntryPart {
+    /// The field with this name: its value and, for a field that a user has
+    /// added, whether it is protected.
+    Field(SharedText),
+    /// The attachment with this name.
+    Attachment(SharedText),
+    /// The tags.
+    Tags,
+    /// The built-in icon and the custom one that replaces it.
+    Icon,
+    /// The colour of the text.
+    Foreground,
+    /// The colour behind the text.
+    Background,
+    /// The address that is opened instead of the one in the entry.
+    OverrideUrl,
+    /// Whether the program tells the user about a weak password.
+    QualityCheck,
+    /// Whether and when the entry expires.
+    Expiry,
+    /// The settings for auto-type.
+    AutoType,
+    /// What plugins and other programs have stored.
+    CustomData,
+    /// What this program does not know, apart from what is in one of the other
+    /// parts.
+    Unknown,
+}
+
+impl EntryPart {
+    /// The parts that every entry has exactly once.
+    const SINGLE: [Self; 10] = [
+        Self::Tags,
+        Self::Icon,
+        Self::Foreground,
+        Self::Background,
+        Self::OverrideUrl,
+        Self::QualityCheck,
+        Self::Expiry,
+        Self::AutoType,
+        Self::CustomData,
+        Self::Unknown,
+    ];
+
+    /// Whether two versions have the same in this part.
+    fn is_same(&self, left: &EntryVersion, right: &EntryVersion) -> bool {
+        match self {
+            Self::Field(name) => {
+                let mut all = differing_fields(&left.fields, &right.fields).into_iter();
+                !all.any(|field| field.name == *name)
+            }
+            Self::Attachment(name) => {
+                let all = differing_attachments(&left.attachments, &right.attachments);
+                !all.into_iter().any(|file| file.name == *name)
+            }
+            Self::Tags => are_same_tags(left.tags(), right.tags()),
+            Self::Icon => left.icon() == right.icon() && left.custom_icon() == right.custom_icon(),
+            Self::Foreground => is_same_colour(left.foreground.as_ref(), right.foreground.as_ref()),
+            Self::Background => is_same_colour(left.background.as_ref(), right.background.as_ref()),
+            Self::OverrideUrl => {
+                is_same_text(left.override_url.as_ref(), right.override_url.as_ref())
+            }
+            Self::QualityCheck => left.is_quality_checked() == right.is_quality_checked(),
+            Self::Expiry => is_same_expiry(left.times.as_ref(), right.times.as_ref()),
+            Self::AutoType => is_same_auto_type(left.auto_type.as_ref(), right.auto_type.as_ref()),
+            Self::CustomData => is_same_data(left.custom_data.as_ref(), right.custom_data.as_ref()),
+            Self::Unknown => is_same_unknown(left, right),
+        }
+    }
+}
+
+/// What differs between two versions of an entry: first the fields, then the
+/// attachments, both in the order of their names, then the other parts.
+///
+/// The result is empty exactly if [`is_same_content`] says that both are the
+/// same. A field or an attachment that only one of the versions has is a
+/// difference; one that was given another name is two of them. The order of
+/// the versions does not matter.
+///
+/// It names a password that has changed, but holds none of its values.
+#[must_use]
+pub fn differences(left: &EntryVersion, right: &EntryVersion) -> Vec<EntryPart> {
+    let fields = differing_fields(&left.fields, &right.fields);
+    let files = differing_attachments(&left.attachments, &right.attachments);
+    let fields = fields.into_iter().map(|field| field.name.clone());
+    let fields = fields.map(EntryPart::Field);
+    let files = files.into_iter().map(|file| file.name.clone());
+    let files = files.map(EntryPart::Attachment);
+    let single = EntryPart::SINGLE.into_iter();
+    let single = single.filter(|part| !part.is_same(left, right));
+    fields.chain(files).chain(single).collect()
 }
 
 /// An absent text is an empty one.
@@ -93,31 +179,67 @@ fn is_same_colour(left: Option<&Colour>, right: Option<&Colour>) -> bool {
 fn is_same_expiry(left: Option<&Times>, right: Option<&Times>) -> bool {
     let default = Times::default();
     let (left, right) = (left.unwrap_or(&default), right.unwrap_or(&default));
-    left.expiry.get() == right.expiry.get()
-        && left.expires() == right.expires()
-        && left.unknown == right.unknown
+    left.expiry.get() == right.expiry.get() && left.expires() == right.expires()
 }
 
-/// Whether two lists have the same members, in any order. Of several with the
-/// same name the order counts, because a program shows only one of them.
-fn is_same_set<'m, T: 'm>(
+/// What is unknown in the times belongs to no time that a user sees.
+fn is_same_unknown(left: &EntryVersion, right: &EntryVersion) -> bool {
+    let default = Times::default();
+    let (own, other) = (left.times.as_ref(), right.times.as_ref());
+    left.unknown == right.unknown
+        && own.unwrap_or(&default).unknown == other.unwrap_or(&default).unknown
+}
+
+/// The members that are not the same in two lists, one for each name, in the
+/// order of the names. The order of the lists does not matter. Of several
+/// members with the same name it does, because a program shows only one of
+/// them.
+fn differing<'m, T>(
     left: impl IntoIterator<Item = &'m T>,
     right: impl IntoIterator<Item = &'m T>,
-    name: impl Fn(&T) -> &str,
+    name: impl Fn(&'m T) -> &'m str,
     is_same: impl Fn(&T, &T) -> bool,
-) -> bool {
-    let sorted = |all: &mut Vec<&'m T>| all.sort_by(|left, right| name(left).cmp(name(right)));
+) -> Vec<&'m T> {
     let mut left: Vec<&T> = left.into_iter().collect();
     let mut right: Vec<&T> = right.into_iter().collect();
-    sorted(&mut left);
-    sorted(&mut right);
-    let mut pairs = left.iter().zip(&right);
-    left.len() == right.len() && pairs.all(|(left, right)| is_same(left, right))
+    left.sort_by_key(|member| name(member));
+    right.sort_by_key(|member| name(member));
+    let (mut left, mut right) = (left.as_slice(), right.as_slice());
+    let mut differing = Vec::new();
+    loop {
+        let first = [left.first(), right.first()].into_iter().flatten();
+        let Some(next) = first.min_by_key(|member| name(member)) else {
+            return differing;
+        };
+        let next: &'m T = next;
+        let own = take_named(&mut left, |member| name(member) == name(next));
+        let other = take_named(&mut right, |member| name(member) == name(next));
+        let mut pairs = own.iter().zip(other);
+        if own.len() != other.len() || !pairs.all(|(own, other)| is_same(own, other)) {
+            differing.push(next);
+        }
+    }
 }
 
-/// Whether the fields are the same, apart from empty standard fields that are
-/// only on one side.
-fn are_same_fields(left: &[Field], right: &[Field]) -> bool {
+/// Takes the members at the beginning of a sorted list that are meant.
+fn take_named<'l, 'm, T>(list: &mut &'l [&'m T], is_meant: impl Fn(&'m T) -> bool) -> &'l [&'m T] {
+    let count = list.iter().take_while(|member| is_meant(member)).count();
+    let (taken, rest) = list.split_at(count);
+    *list = rest;
+    taken
+}
+
+/// The attachments that differ, one for each name.
+fn differing_attachments<'f>(
+    left: &'f [AttachedFile],
+    right: &'f [AttachedFile],
+) -> Vec<&'f AttachedFile> {
+    differing(left, right, |file| file.name.expose(), PartialEq::eq)
+}
+
+/// The fields that differ, one for each name. An empty standard field that is
+/// only on one side does not.
+fn differing_fields<'f>(left: &'f [Field], right: &'f [Field]) -> Vec<&'f Field> {
     fn counting<'f>(own: &'f [Field], other: &[Field]) -> impl Iterator<Item = &'f Field> {
         let missing = field_name::STANDARD.map(|name| {
             let mut other = other.iter();
@@ -128,7 +250,7 @@ fn are_same_fields(left: &[Field], right: &[Field]) -> bool {
             !says_nothing || !missing.contains(&(field.name.expose(), true))
         })
     }
-    is_same_set(
+    differing(
         counting(left, right),
         counting(right, left),
         |field| field.name.expose(),
@@ -181,7 +303,7 @@ fn name_of_item(item: &CustomDataItem) -> &str {
 fn is_same_data(left: Option<&CustomData>, right: Option<&CustomData>) -> bool {
     let default = CustomData::default();
     let (left, right) = (left.unwrap_or(&default), right.unwrap_or(&default));
-    is_same_set(&left.items, &right.items, name_of_item, PartialEq::eq)
+    differing(&left.items, &right.items, name_of_item, PartialEq::eq).is_empty()
         && left.unknown == right.unknown
 }
 
@@ -190,7 +312,7 @@ mod tests {
     use super::*;
     use crate::{
         kdbx::Attachment,
-        model::{AttachedFile, Time, Uuid, Value},
+        model::{Time, Uuid, Value},
         secret::SecretBytes,
     };
 
@@ -312,11 +434,10 @@ mod tests {
         ];
         for (index, left) in different.iter().enumerate() {
             for (other, right) in different.iter().enumerate() {
-                assert_eq!(
-                    is_same_content(left, right),
-                    index == other,
-                    "{index} and {other}"
-                );
+                let parts = differences(left, right);
+                assert_eq!(parts.is_empty(), index == other, "{index} and {other}");
+                assert_eq!(is_same_content(left, right), index == other);
+                assert_eq!(parts, differences(right, left));
             }
         }
     }

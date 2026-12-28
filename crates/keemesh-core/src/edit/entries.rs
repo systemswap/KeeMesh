@@ -204,7 +204,8 @@ pub fn restore_version(
     replace(database, &place, version, now)
 }
 
-fn replace(
+/// Gives the entry at a place a new content, see [`change_entry`].
+pub(super) fn replace(
     database: &mut Database,
     place: &Place,
     mut version: EntryVersion,

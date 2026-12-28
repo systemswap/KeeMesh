@@ -45,9 +45,10 @@ mod icons;
 mod moving;
 mod place;
 mod records;
+mod restoring;
 mod settings;
 
-pub use content::is_same_content;
+pub use content::{EntryPart, differences, is_same_content};
 pub use create::new_database;
 pub use deleting::{
     Deletion, PermanentReason, delete, delete_permanently, empty_recycle_bin, recycle_bin,
@@ -60,6 +61,7 @@ pub use icons::{
     replace_icon_image,
 };
 pub use moving::move_to;
+pub use restoring::restore_part;
 pub use settings::{
     MasterKeyPolicy, ProtectedFields, note_master_key_change, note_settings_change, set_colour,
     set_default_user_name, set_description, set_entry_templates_group, set_history_limits,

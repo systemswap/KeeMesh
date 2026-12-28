@@ -57,6 +57,7 @@ mod maker;
 mod memory;
 mod moving;
 mod objects;
+mod parts;
 mod performance;
 mod random;
 mod rules;

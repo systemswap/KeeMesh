@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 
 use keemesh_core::{
     edit::{
-        Deletion, GroupProperties, ProtectedFields, add_entry, add_group, add_icon, change_entry,
-        change_group, delete, delete_icons, delete_permanently, empty_recycle_bin, move_to,
-        new_entry, remove_versions, rename_icon, replace_icon_image, restore_version, set_colour,
-        set_description, set_entry_templates_group, set_history_limits, set_memory_protection,
-        set_name, set_recycle_bin_enabled,
+        Deletion, EntryPart, GroupProperties, ProtectedFields, add_entry, add_group, add_icon,
+        change_entry, change_group, delete, delete_icons, delete_permanently, empty_recycle_bin,
+        move_to, new_entry, remove_versions, rename_icon, replace_icon_image, restore_part,
+        restore_version, set_colour, set_description, set_entry_templates_group,
+        set_history_limits, set_memory_protection, set_name, set_recycle_bin_enabled,
     },
     model::{Database, EntryVersion, Time, Uuid},
     secret::SecretBytes,
@@ -179,6 +179,10 @@ fn unknown_content_survives_every_change() {
         version.set_attachment("file", content("other", false));
         version.set_tags(&["tag"]);
         change_entry(d, entry, version, now).unwrap()
+    });
+    kept.change("a restored part", |d, now| {
+        let part = EntryPart::Field("Title".into());
+        restore_part(d, entry, 0, &part, now).unwrap()
     });
     kept.change("a restored version", |d, now| {
         restore_version(d, entry, 0, now).unwrap()
