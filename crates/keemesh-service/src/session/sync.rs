@@ -124,6 +124,13 @@ impl Session {
         Some(done.result)
     }
 
+    /// Forgets a sync that has ended without a result, because its thread could
+    /// not be started or has broken off. Otherwise it would count as running for
+    /// ever. What it has done at the targets is found out by the next one.
+    pub fn sync_lost(&mut self) {
+        self.end_sync();
+    }
+
     /// Cancels a sync and forgets it.
     pub(super) fn end_sync(&mut self) {
         if let Some(sync) = self.sync.take() {

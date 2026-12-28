@@ -40,6 +40,7 @@ mod catch_up;
 mod changes;
 mod job;
 mod merge;
+mod place;
 mod result;
 mod rules;
 mod schedule;
@@ -55,6 +56,7 @@ pub(crate) use self::merge::MergeResult;
 pub use self::{
     catch_up::CatchUpJob,
     job::{SyncJob, SyncRequest},
+    place::{CheckedPlace, Expected, PlaceJob},
     result::{FollowUp, SyncDone, SyncResult, TargetResult, TargetState},
     rules::{NetworkRules, NoRules},
     schedule::{AFTER_SAVE, LOCK_WAITS_AT_MOST, LOOK_AGAIN_AFTER, RETRIES, Schedule, Scope},

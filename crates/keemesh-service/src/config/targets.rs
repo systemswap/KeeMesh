@@ -13,7 +13,8 @@ use std::{
 use keemesh_core::model::Uuid;
 use keemesh_sync::{
     decide::Agreed,
-    fingerprint::{Checksum, Known},
+    fingerprint::{Checksum, Fingerprint, Known},
+    target::{Attributes, Look},
 };
 
 use super::{Config, Notes};
@@ -21,7 +22,9 @@ use crate::{
     Session, SessionState,
     error::Result,
     storage::{Journal, Replacement},
-    sync::{Status, SyncResult, SyncTarget, TargetId, TargetPlace, TargetState},
+    sync::{
+        CheckedPlace, Expected, Status, SyncResult, SyncTarget, TargetId, TargetPlace, TargetState,
+    },
 };
 
 /// How long changes may wait before the user is told clearly (SYNC-31).
@@ -127,6 +130,31 @@ impl Config {
     pub fn add_target(&mut self, database: &Path, place: TargetPlace) -> Result<TargetId> {
         let id = TargetId(Uuid::new_random()?);
         self.notes_of(database).targets.push(Target::new(id, place));
+        Ok(id)
+    }
+
+    /// Adds a target at a place that was looked at, from
+    /// [`PlaceJob::run`](crate::sync::PlaceJob::run).
+    ///
+    /// A database that the user has chosen exists. If it is gone before the first
+    /// sync has read it, it is missing like one that was synced already, and is
+    /// not created without asking (SYNC-32a).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Config::add_target`].
+    pub fn add_checked_target(
+        &mut self,
+        database: &Path,
+        checked: CheckedPlace,
+    ) -> Result<TargetId> {
+        let id = self.add_target(database, checked.place)?;
+        self.change_target(database, id, |target| {
+            target.mount_point = checked.mount_point;
+            if checked.expected == Expected::Database {
+                target.known.fingerprint = Some(unread_file());
+            }
+        });
         Ok(id)
     }
 
@@ -269,6 +297,26 @@ impl Notes {
             pending_since: self.pending_since,
             ..Self::default()
         }
+    }
+}
+
+/// What is known of a file that is there and that nobody has read yet. It has no
+/// attribute, so it proves nothing: the file is loaded and compared whatever it
+/// looks like.
+fn unread_file() -> Fingerprint {
+    Fingerprint {
+        look: Look {
+            attributes: Attributes {
+                size: None,
+                modified: None,
+                changed: None,
+                id: None,
+                version: None,
+            },
+            clock: None,
+        },
+        checksum: Checksum::from_bytes([0; 32]),
+        is_old_format: false,
     }
 }
 

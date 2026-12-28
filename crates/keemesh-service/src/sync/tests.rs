@@ -4,6 +4,7 @@
 //! The breaks of the procedure are skipped, see `control::breaks`. Everything
 //! else is as in the program.
 
+mod chosen;
 mod crash;
 mod disks;
 mod flow;

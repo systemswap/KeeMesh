@@ -43,6 +43,9 @@ pub enum Error {
     /// The file is of version 3, and the user has not agreed to convert it
     /// (KDBX-02).
     OldFormat,
+    /// The place that was chosen for a sync target is the working copy itself,
+    /// also over a link (NET-30).
+    IsWorkingCopy,
     /// The configuration comes from a newer version of the program, which
     /// would lose settings if this one wrote it.
     NewerConfig,
@@ -84,6 +87,8 @@ impl Error {
             Self::Discarded => "discarded",
             Self::ReadOnly => "read-only",
             Self::OldFormat => "old-format",
+            // The same text as for a target that has turned out to be it.
+            Self::IsWorkingCopy => crate::sync::TargetState::IsWorkingCopy.code(),
             Self::NewerConfig => "newer-config",
         }
     }
