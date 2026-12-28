@@ -242,7 +242,7 @@ impl Document {
     fn random(seed: u64) -> (String, [Attachment; 2]) {
         let mut document = Document {
             maker: Maker::new(seed, true),
-            text: "<KeePassFile>".into(),
+            text: "<KeePassFile xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">".into(),
         };
         document.element("Meta", 0);
         document.text.push_str("<Root>");

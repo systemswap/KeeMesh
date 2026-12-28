@@ -11,6 +11,7 @@ use quick_xml::{Reader, events::Event};
 
 use super::{
     chars::{append_with_line_ends, are_allowed, is_blank, is_name, is_space, referenced},
+    namespaces::{Declaration, Namespaces},
     weight::{self, Budget},
 };
 use crate::{
@@ -37,6 +38,24 @@ pub(super) enum Token<'a> {
 pub(super) struct Tag<'a> {
     pub(super) name: &'a str,
     pub(super) attributes: Vec<RawAttribute<'a>>,
+    /// How many elements are open with this one.
+    pub(super) depth: u64,
+    /// The declarations of prefixes in the names of this tag that stand at
+    /// elements around this one, each once.
+    pub(super) outside: Vec<Declaration<'a>>,
+}
+
+impl<'a> Tag<'a> {
+    /// The declarations that the names of this tag need and that stand outside
+    /// of the element at this depth.
+    pub(super) fn declarations_outside(
+        &self,
+        depth: u64,
+    ) -> impl Iterator<Item = &RawAttribute<'a>> {
+        let outside = self.outside.iter();
+        let outside = outside.filter(move |declaration| declaration.depth < depth);
+        outside.map(|declaration| &declaration.attribute)
+    }
 }
 
 /// An attribute whose value is still written as in the document.
@@ -67,6 +86,7 @@ pub(super) struct Tokens<'a> {
     reader: Reader<&'a [u8]>,
     depth: u64,
     place: Place,
+    namespaces: Namespaces<'a>,
     /// Most memory for the content of the document. The attributes of an
     /// element are taken apart before the content is counted, and there can be
     /// millions of them in one element.
@@ -91,7 +111,7 @@ fn malformed() -> Error {
 }
 
 /// Fails if the condition does not hold.
-fn demand(condition: bool) -> Result<()> {
+pub(super) fn demand(condition: bool) -> Result<()> {
     if condition { Ok(()) } else { Err(malformed()) }
 }
 
@@ -114,6 +134,7 @@ impl<'a> Tokens<'a> {
             reader,
             depth: 0,
             place: Place::Start,
+            namespaces: Namespaces::default(),
             maximum,
         })
     }
@@ -124,7 +145,8 @@ impl<'a> Tokens<'a> {
     ///
     /// # Errors
     ///
-    /// * [`Damage::Xml`] if the document is not well-formed,
+    /// * [`Damage::Xml`] if the document is not well-formed or a name has a
+    ///   prefix that is not declared,
     /// * [`Error::LimitExceeded`] if the elements are nested too deeply, have a
     ///   name that is too long or too many attributes.
     pub(super) fn next(&mut self) -> Result<Token<'a>> {
@@ -213,8 +235,14 @@ impl<'a> Tokens<'a> {
         let end = inner.bytes().position(is_space).unwrap_or(inner.len());
         let (name, attributes) = inner.split_at_checked(end).ok_or_else(malformed)?;
         demand(is_name(name))?;
-        let attributes = split_attributes(attributes, self.maximum)?;
-        Ok(Tag { name, attributes })
+        let mut tag = Tag {
+            name,
+            attributes: split_attributes(attributes, self.maximum)?,
+            depth: self.depth,
+            outside: Vec::new(),
+        };
+        self.namespaces.enter(&mut tag)?;
+        Ok(tag)
     }
 
     /// The end tag, or the end of an element without content, for which there
@@ -225,6 +253,7 @@ impl<'a> Tokens<'a> {
             let name = inner.map(|inner| inner.trim_end_matches([' ', '\t', '\r', '\n']));
             demand(name.is_some_and(is_name))?;
         }
+        self.namespaces.leave(self.depth);
         self.depth = self.depth.checked_sub(1).ok_or_else(malformed)?;
         if self.depth == 0 {
             self.place = Place::Finish;

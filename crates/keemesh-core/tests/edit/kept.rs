@@ -334,3 +334,37 @@ fn an_unreadable_value_keeps_every_character() {
     let (again, _) = read_with(&written, &attachments).unwrap();
     assert_eq!(write_with(&again), (written, attachments));
 }
+
+/// Content of another program can have names with a prefix, and the prefix can be
+/// declared at a group around it. In another group the declaration would be
+/// missing, and the original would refuse the whole file.
+#[test]
+fn moved_content_keeps_the_declarations_of_its_prefixes() {
+    let entry = with_entry(
+        "<x:New><Deep y:b=\"1\"></Deep></x:New><Tags y:c=\"1\">a</Tags>\
+         <Times><x:New></x:New></Times>",
+    );
+    let inner = format!("<Group xmlns:x=\"urn:x\" xmlns:y=\"&#117;rn:y\" ><UUID>{INNER}</UUID>");
+    let start = entry.find("<Entry>").unwrap();
+    let end = entry.find("</Entry>").unwrap() + "</Entry>".len();
+    let inner = inner + &entry[start..end].replace("<Entry>", "<Entry x:a=\"1\">") + "</Group>";
+    let document = format!("{}{inner}{}", &entry[..start], &entry[end..]);
+    let (mut database, _) = read_with(&document, &[]).unwrap();
+    let top = database.root.uuid;
+    let uuid = database.root.groups[0].entries[0].uuid();
+    assert_eq!(move_to(&mut database, uuid, top, None, at(9)), Ok(true));
+
+    let (written, _) = write_with(&database);
+    let (x, y) = ("xmlns:x=\"urn:x\"", "xmlns:y=\"urn:y\"");
+    for element in [
+        format!("<Entry x:a=\"1\" {x}>"),
+        format!("<Tags {y} y:c=\"1\">"),
+        format!("<x:New {x}><Deep {y} y:b=\"1\"></Deep></x:New>"),
+        format!("<x:New {x}></x:New>"),
+        format!("<Group {x} {y}>"),
+    ] {
+        assert!(written.contains(&element), "{element}: {written}");
+    }
+    let (again, _) = read_with(&written, &[]).unwrap();
+    assert_eq!(write_with(&again), (written, vec![]));
+}

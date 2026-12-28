@@ -29,6 +29,7 @@ mod base64;
 mod chars;
 mod losses;
 mod names;
+mod namespaces;
 mod read;
 mod references;
 mod tokens;

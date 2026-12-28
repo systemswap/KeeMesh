@@ -136,12 +136,13 @@ fn well_formed(documents: &[Vec<u8>]) -> Option<Vec<bool>> {
             .current_dir(&folder)
             .output()
             .unwrap();
-        // Names in unknown namespaces are errors of another kind.
+        // A prefix without a declaration is an error of another kind there. The
+        // original refuses such a document like any other wrong one.
         let said = String::from_utf8_lossy(&output.stderr);
-        for line in said
-            .lines()
-            .filter(|line| line.contains(": parser error : "))
-        {
+        let is_error = |line: &&str| {
+            line.contains(": parser error : ") || line.contains(": namespace error : ")
+        };
+        for line in said.lines().filter(is_error) {
             let index: usize = line.split(':').next().unwrap().parse().unwrap();
             out[chunk * 500 + index] = false;
         }

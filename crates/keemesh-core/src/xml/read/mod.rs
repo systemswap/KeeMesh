@@ -159,7 +159,8 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    /// Keeps the attributes of a value except those that `is_known` accepts.
+    /// Keeps the attributes of a value except those that `is_known` accepts,
+    /// with the declarations of their prefixes.
     fn value_attributes(
         &mut self,
         tag: &Tag<'a>,
@@ -176,6 +177,9 @@ impl<'a> Reader<'a> {
                 count(&mut self.remarks.unknown_content);
             }
             push(&mut attributes, self.attribute(attribute)?)?;
+        }
+        for declaration in tag.declarations_outside(tag.depth) {
+            push(&mut attributes, self.attribute(declaration)?)?;
         }
         if is_repeated {
             count(&mut self.remarks.repeated_elements);
@@ -227,12 +231,17 @@ impl<'a> Reader<'a> {
     }
 
     /// Keeps the attributes of an object. The format knows none at any of
-    /// the objects.
+    /// the objects. The object can be moved, so the declarations of their
+    /// prefixes come with them.
     fn keep_attributes(&mut self, tag: &Tag<'a>, unknown: &mut Unknown) -> Result<()> {
         for attribute in &tag.attributes {
             count(&mut self.remarks.unknown_content);
             let attribute = self.attribute(attribute)?;
             unknown.add_attribute(attribute)?;
+        }
+        for declaration in tag.declarations_outside(tag.depth) {
+            let declaration = self.attribute(declaration)?;
+            unknown.add_attribute(declaration)?;
         }
         Ok(())
     }
@@ -260,8 +269,11 @@ impl<'a> Reader<'a> {
     }
 
     /// Takes an element apart. White space in it is kept exactly, because
-    /// nobody here knows whether it means something.
+    /// nobody here knows whether it means something. Declarations of prefixes
+    /// that stand outside of the element are added where they are needed,
+    /// because the object can be moved away from them.
     fn parts(&mut self, tag: Tag<'a>, sink: &mut dyn FnMut(Part) -> Result<()>) -> Result<()> {
+        let top = tag.depth;
         let mut depth = 0usize;
         let mut opened = Some(tag);
         loop {
@@ -281,6 +293,9 @@ impl<'a> Reader<'a> {
                     if is_reference || attribute.name != PROTECTED {
                         push(&mut attributes, self.attribute(attribute)?)?;
                     }
+                }
+                for declaration in tag.declarations_outside(top) {
+                    push(&mut attributes, self.attribute(declaration)?)?;
                 }
                 let attributes = Attributes::new(attributes)?;
                 match secret {
