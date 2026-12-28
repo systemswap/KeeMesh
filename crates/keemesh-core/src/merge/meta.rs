@@ -21,7 +21,7 @@ use crate::{
     memory::{add, collect, push, try_collect},
     model::{
         Attributes, CustomData, CustomDataItem, MemoryProtection, Meta, NOTHING, Time, Unknown,
-        Value,
+        Uuid, Value,
     },
     secret::SharedText,
 };
@@ -33,6 +33,8 @@ struct Block {
     /// goes: they can say that it is encrypted.
     elements: &'static [&'static str],
     changed: fn(&Meta) -> &Value<Time>,
+    /// The group that is chosen, if this is about a group.
+    group: fn(&Meta) -> Option<Uuid>,
     /// Puts the values into a checksum.
     write: fn(&Meta, &mut Digester) -> Result<()>,
     /// Copies the values and the time.
@@ -44,6 +46,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::Name,
         elements: &["DatabaseName", "DatabaseNameChanged"],
         changed: |meta| &meta.name_changed,
+        group: |_| None,
         write: |meta, out| out.text(meta.name.as_ref()),
         copy: |from, to| {
             to.name.clone_from(&from.name);
@@ -55,6 +58,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::Description,
         elements: &["DatabaseDescription", "DatabaseDescriptionChanged"],
         changed: |meta| &meta.description_changed,
+        group: |_| None,
         write: |meta, out| out.text(meta.description.as_ref()),
         copy: |from, to| {
             to.description.clone_from(&from.description);
@@ -66,6 +70,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::DefaultUserName,
         elements: &["DefaultUserName", "DefaultUserNameChanged"],
         changed: |meta| &meta.default_user_name_changed,
+        group: |_| None,
         write: |meta, out| out.text(meta.default_user_name.as_ref()),
         copy: |from, to| {
             to.default_user_name.clone_from(&from.default_user_name);
@@ -78,6 +83,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::RecycleBin,
         elements: &["RecycleBinEnabled", "RecycleBinUUID", "RecycleBinChanged"],
         changed: |meta| &meta.recycle_bin_changed,
+        group: Meta::recycle_bin,
         write: |meta, out| {
             out.flag(meta.is_recycle_bin_enabled())?;
             out.uuid(meta.recycle_bin())
@@ -93,6 +99,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::EntryTemplates,
         elements: &["EntryTemplatesGroup", "EntryTemplatesGroupChanged"],
         changed: |meta| &meta.entry_templates_group_changed,
+        group: Meta::entry_templates_group,
         write: |meta, out| out.uuid(meta.entry_templates_group()),
         copy: |from, to| {
             let group = &from.entry_templates_group;
@@ -118,6 +125,7 @@ const GENERAL: Block = Block {
         "HistoryMaxSize",
     ],
     changed: |meta| &meta.settings_changed,
+    group: |_| None,
     write: write_general,
     copy: |from, to| {
         to.settings_changed.clone_from(&from.settings_changed);
@@ -162,6 +170,23 @@ impl Block {
             time: (self.changed)(meta).get(),
             checksum: digester.finish(),
         })
+    }
+
+    /// Whose values count. A group that is not in the merged database gives way to
+    /// one that is: without a valid recycle bin, the old one would turn into a
+    /// normal group.
+    fn side(
+        &self,
+        meta: &Both<&Meta>,
+        keys: &Both<Key>,
+        has_group: impl Fn(&Uuid) -> bool,
+    ) -> Side {
+        let newer = keys.greater();
+        let is_there = meta.map(|meta| (self.group)(meta).map(|group| has_group(&group)));
+        match (is_there.get(newer), is_there.get(newer.other())) {
+            (Some(false), Some(true)) => newer.other(),
+            _ => newer,
+        }
     }
 
     /// Settings with nothing but this block and the attributes of its values.
@@ -215,10 +240,12 @@ impl Settings {
         self.general.greater()
     }
 
-    /// The merged settings without the custom icons.
+    /// The merged settings without the custom icons. `has_group` says whether a
+    /// group is in the merged database.
     pub(super) fn unite(
         &self,
         meta: &Both<&Meta>,
+        has_group: impl Fn(&Uuid) -> bool,
         digester: &mut Digester,
         conflicts: &mut Vec<Conflict>,
     ) -> Result<Meta> {
@@ -236,7 +263,7 @@ impl Settings {
         };
         for block in &BLOCKS {
             let keys = meta.try_map(|meta| block.key(meta, digester))?;
-            let side = keys.greater();
+            let side = block.side(meta, &keys, &has_group);
             if keys.is_same() {
                 let alone = meta.try_map(|meta| block.alone(meta))?;
                 block.give(alone.get(alone.greater()), &mut united)?;

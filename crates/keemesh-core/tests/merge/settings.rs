@@ -1,8 +1,9 @@
 //! The settings of the database (SYNC-20).
 
 use keemesh_core::{
+    edit::{delete_permanently, set_entry_templates_group, set_recycle_bin},
     merge::{Conflict, Log, Merged, Setting, Side, Subject, merge},
-    model::{CustomData, CustomDataItem, Database, MemoryProtection, Meta, Value},
+    model::{CustomData, CustomDataItem, Database, MemoryProtection, Meta, Uuid, Value},
 };
 
 use crate::{
@@ -316,5 +317,40 @@ fn custom_data_without_a_time_follows_the_settings() {
         let merged = merged(&with(old, 10), &with(new, 20));
         let items = &merged.database.meta.custom_data.as_ref().unwrap().items;
         assert_eq!(text(&items[0].value), new);
+    }
+}
+
+/// The group that the newer settings name is gone on the other side. A recycle
+/// bin that is not there would make a normal group of the one that is.
+#[test]
+fn a_chosen_group_that_is_gone_gives_way_to_the_other_one() {
+    type Choose = fn(&mut Database, Uuid, i64) -> keemesh_core::Result<bool>;
+    type Chosen = fn(&Meta) -> Option<Uuid>;
+    let settings: [(Choose, Chosen); 2] = [
+        (
+            |own, group, now| set_recycle_bin(own, Some(group), at(now)),
+            Meta::recycle_bin,
+        ),
+        (
+            |own, group, now| set_entry_templates_group(own, Some(group), at(now)),
+            Meta::entry_templates_group,
+        ),
+    ];
+    for (choose, chosen) in settings {
+        let mut old = database();
+        choose(&mut old, uuid(4), 1).unwrap();
+        let (mut local, mut remote) = (old.clone(), old);
+        choose(&mut local, uuid(5), 20).unwrap();
+        // As long as the group is there, the newer settings count.
+        let both = merged(&local, &remote).database;
+        assert_eq!(chosen(&both.meta), Some(uuid(5)));
+
+        delete_permanently(&mut remote, uuid(5), at(30)).unwrap();
+        let both = merged(&local, &remote).database;
+        assert!(both.group(uuid(5)).is_none());
+        assert_eq!(chosen(&both.meta), Some(uuid(4)));
+        // The device that has not heard of it yet does not bring it back.
+        let again = merged(&local, &both).database;
+        assert_eq!(chosen(&again.meta), Some(uuid(4)));
     }
 }

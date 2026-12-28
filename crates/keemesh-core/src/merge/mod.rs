@@ -94,7 +94,7 @@ use crate::{
     edit::{HistoryLimits, check_elements_of},
     error::{Error, Result},
     memory::add,
-    model::Database,
+    model::{Database, Uuid},
 };
 
 /// Two versions of a database as one. [`merge`] gives it only after a proof
@@ -199,7 +199,8 @@ fn unite_databases(
 
     let priority = settings.priority();
     let deleted_objects = unite_records(sides, &objects.kept, priority, digester)?;
-    let mut meta = settings.unite(&meta, digester, &mut log.conflicts)?;
+    let has_group = |uuid: &Uuid| objects.groups.contains_key(uuid);
+    let mut meta = settings.unite(&meta, has_group, digester, &mut log.conflicts)?;
     meta.custom_icons = icons.unite(sides, priority, digester, &mut log.conflicts)?;
     let root = assemble(sides, objects)?;
     check_elements_of(&root)?;
