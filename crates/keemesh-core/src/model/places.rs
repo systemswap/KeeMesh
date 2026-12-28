@@ -28,8 +28,7 @@ impl Database {
             }
         }
         in_data(meta.custom_data.as_mut(), change)?;
-        let mut open = vec![&mut self.root];
-        while let Some(group) = open.pop() {
+        self.try_change_groups(|group| {
             change(&mut group.unknown)?;
             in_times(group.times.as_mut(), change)?;
             in_data(group.custom_data.as_mut(), change)?;
@@ -42,8 +41,8 @@ impl Database {
                     }
                 }
             }
-            open.extend(&mut group.groups);
-        }
+            Ok(())
+        })?;
         if let Some(deleted) = &mut self.deleted_objects {
             change(&mut deleted.unknown)?;
             for object in &mut deleted.objects {

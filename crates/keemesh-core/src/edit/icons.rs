@@ -13,7 +13,7 @@ use super::{
 use crate::{
     error::{EditProblem, Result},
     memory::push,
-    model::{CustomIcon, Database, EntryVersion, Group, Meta, Time, Uuid, Value},
+    model::{CustomIcon, Database, EntryVersion, Meta, Time, Uuid, Value},
     secret::{SecretBytes, SharedText},
     xml::{can_hold, forget_absent_values, forget_absent_values_of_group},
 };
@@ -262,12 +262,10 @@ impl Database {
                 forget_absent_values(version);
             }
         });
-        let mut open: Vec<&mut Group> = vec![&mut self.root];
-        while let Some(group) = open.pop() {
+        self.change_groups(|group| {
             if change(&mut group.custom_icon) {
                 forget_absent_values_of_group(group);
             }
-            open.extend(&mut group.groups);
-        }
+        });
     }
 }

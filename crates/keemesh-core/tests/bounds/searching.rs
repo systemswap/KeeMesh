@@ -1,4 +1,4 @@
-//! The search in texts of a file.
+//! The search in texts of a file, and the way through all its groups.
 
 use keemesh_core::{
     model::Database,
@@ -7,7 +7,8 @@ use keemesh_core::{
 
 use crate::{
     Work, assert_says, code,
-    doc::{read_plain, with_entry},
+    doc::{read, read_plain, with_entry, with_top},
+    leave_only,
 };
 
 /// Looks for the word `needle`.
@@ -31,4 +32,19 @@ fn a_text_that_grows_when_it_is_folded() {
     };
     let test = "searching::a_text_that_grows_when_it_is_folded";
     assert_says(test, prepare, "1 found");
+}
+
+/// Whoever goes through the groups remembers where he is, and not all groups
+/// that are still to come.
+#[test]
+fn a_walk_through_very_many_groups() {
+    let prepare = || {
+        let database = read(&with_top(&"<Group/>".repeat(100_000))).unwrap().0;
+        Box::new(move || {
+            let _taken = leave_only(64 << 10);
+            database.groups().count().to_string()
+        }) as Work
+    };
+    let test = "searching::a_walk_through_very_many_groups";
+    assert_says(test, prepare, "100001");
 }

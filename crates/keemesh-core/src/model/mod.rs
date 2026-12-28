@@ -48,6 +48,8 @@ pub(crate) use unknown::{Attribute, Attributes, Part};
 pub use uuid::Uuid;
 pub use value::Value;
 
+use core::{convert::Infallible, slice};
+
 /// A database.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Database {
@@ -101,7 +103,7 @@ impl Database {
     #[must_use]
     pub fn groups(&self) -> Groups<'_> {
         Groups {
-            open: vec![&self.root],
+            open: vec![slice::from_ref(&self.root).iter()],
         }
     }
 
@@ -119,12 +121,16 @@ impl Database {
     /// The group with this identifier, to be changed.
     #[must_use]
     pub fn group_mut(&mut self, uuid: Uuid) -> Option<&mut Group> {
-        let mut open = vec![&mut self.root];
-        while let Some(group) = open.pop() {
+        let mut open = vec![slice::from_mut(&mut self.root).iter_mut()];
+        while let Some(inner) = open.last_mut() {
+            let Some(group) = inner.next() else {
+                open.pop();
+                continue;
+            };
             if group.uuid == uuid {
                 return Some(group);
             }
-            open.extend(group.groups.iter_mut().rev());
+            open.push(group.groups.iter_mut());
         }
         None
     }
@@ -138,22 +144,55 @@ impl Database {
     /// The entry with this identifier, to be changed.
     #[must_use]
     pub fn entry_mut(&mut self, uuid: Uuid) -> Option<&mut Entry> {
-        let mut open = vec![&mut self.root];
-        while let Some(group) = open.pop() {
+        let mut open = vec![slice::from_mut(&mut self.root).iter_mut()];
+        while let Some(inner) = open.last_mut() {
+            let Some(group) = inner.next() else {
+                open.pop();
+                continue;
+            };
             for entry in &mut group.entries {
                 if entry.uuid() == uuid {
                     return Some(entry);
                 }
             }
-            open.extend(group.groups.iter_mut().rev());
+            open.push(group.groups.iter_mut());
         }
         None
     }
 
+    /// Calls `change` for every group, in the order of [`Database::groups`].
+    /// The first error ends it.
+    ///
+    /// # Errors
+    ///
+    /// Those of `change`.
+    pub(crate) fn try_change_groups<E>(
+        &mut self,
+        mut change: impl FnMut(&mut Group) -> core::result::Result<(), E>,
+    ) -> core::result::Result<(), E> {
+        let mut open = vec![slice::from_mut(&mut self.root).iter_mut()];
+        while let Some(inner) = open.last_mut() {
+            let Some(group) = inner.next() else {
+                open.pop();
+                continue;
+            };
+            change(group)?;
+            open.push(group.groups.iter_mut());
+        }
+        Ok(())
+    }
+
+    /// Calls `change` for every group, in the order of [`Database::groups`].
+    pub(crate) fn change_groups(&mut self, mut change: impl FnMut(&mut Group)) {
+        let Ok(()) = self.try_change_groups(|group| {
+            change(group);
+            Ok::<_, Infallible>(())
+        });
+    }
+
     /// Calls `change` for every version of every entry.
     pub(crate) fn change_versions(&mut self, mut change: impl FnMut(&mut EntryVersion)) {
-        let mut open = vec![&mut self.root];
-        while let Some(group) = open.pop() {
+        self.change_groups(|group| {
             for entry in &mut group.entries {
                 change(&mut entry.current);
                 let history = entry.history.iter_mut();
@@ -161,8 +200,7 @@ impl Database {
                     .flat_map(|history| &mut history.versions)
                     .for_each(&mut change);
             }
-            open.extend(&mut group.groups);
-        }
+        });
     }
 
     /// Whether a field is protected: because it is marked itself, or because
@@ -175,20 +213,27 @@ impl Database {
 
 /// All groups of a database, see [`Database::groups`].
 ///
-/// It keeps a list of the groups that are still to come, so the depth of the
-/// tree costs no stack.
+/// It keeps a place in each group on the way to the present one, so the depth
+/// of the tree costs no stack. It has no list of the groups that are still to
+/// come: a group can have millions, and there is no way to report that there is
+/// no memory for them.
 #[derive(Debug, Clone)]
 pub struct Groups<'a> {
-    open: Vec<&'a Group>,
+    open: Vec<slice::Iter<'a, Group>>,
 }
 
 impl<'a> Iterator for Groups<'a> {
     type Item = &'a Group;
 
     fn next(&mut self) -> Option<&'a Group> {
-        let group = self.open.pop()?;
-        self.open.extend(group.groups.iter().rev());
-        Some(group)
+        while let Some(inner) = self.open.last_mut() {
+            if let Some(group) = inner.next() {
+                self.open.push(group.groups.iter());
+                return Some(group);
+            }
+            self.open.pop();
+        }
+        None
     }
 }
 
@@ -227,6 +272,24 @@ mod tests {
         assert_eq!(groups, [1, 2, 3, 4].map(uuid));
         let entries: Vec<Uuid> = database.entries().map(Entry::uuid).collect();
         assert_eq!(entries, [10, 20, 30].map(uuid));
+        let (mut groups, mut database) = (Vec::new(), database);
+        database.change_groups(|group| groups.push(group.uuid));
+        assert_eq!(groups, [1, 2, 3, 4].map(uuid));
+    }
+
+    /// A list of the groups that are still to come would need memory that
+    /// depends on the file.
+    #[test]
+    fn going_through_the_groups_takes_no_list_of_them() {
+        let mut database = database();
+        database.root.groups[0].groups = vec![Group::with_uuid(uuid(5)); 1000];
+        let mut groups = database.groups();
+        let mut count = 0;
+        while groups.next().is_some() {
+            count += 1;
+            assert!(groups.open.len() <= 4);
+        }
+        assert_eq!(count, 1003);
     }
 
     #[test]

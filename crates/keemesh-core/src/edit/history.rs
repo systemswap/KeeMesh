@@ -166,16 +166,14 @@ impl HistoryLimits {
     /// versions were removed.
     pub(super) fn apply_to_all(self, database: &mut Database) -> usize {
         let mut removed = 0usize;
-        let mut open = vec![&mut database.root];
-        while let Some(group) = open.pop() {
+        database.change_groups(|group| {
             for entry in &mut group.entries {
                 let newest = last_modified(&entry.current);
                 if let Some(history) = &mut entry.history {
                     removed = removed.saturating_add(self.apply(history, newest));
                 }
             }
-            open.extend(&mut group.groups);
-        }
+        });
         removed
     }
 }
