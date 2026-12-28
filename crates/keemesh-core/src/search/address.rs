@@ -117,9 +117,9 @@ impl Host {
                 written.push('.');
             }
             written.push_str(&label);
-        }
-        if written.len() > MAX_NAME {
-            return None;
+            if written.len() > MAX_NAME {
+                return None;
+            }
         }
         // Browsers read every name that ends with a number as an IP address,
         // `127.1` for example as 127.0.0.1.
@@ -190,6 +190,12 @@ fn ascii_label(label: &str) -> Option<String> {
         let small = label.nfkc().flat_map(char::to_lowercase);
         let small: String = small.nfc().collect();
         if !small.chars().all(is_plain) {
+            return None;
+        }
+        // The encoded form has at least one letter for each of these. The work
+        // for it grows with the square of their number, and a file can have
+        // such a name in every entry.
+        if small.chars().count() > MAX_LABEL {
             return None;
         }
         if small.is_ascii() {
@@ -284,6 +290,18 @@ mod tests {
 
     #[test]
     fn what_is_not_certain_is_refused() {
+        let encoded = |count| {
+            Some(format!(
+                "xn--{}",
+                punycode::encode(&"\u{e4}".repeat(count))?
+            ))
+        };
+        let longest =
+            (1..).take_while(|count| encoded(*count).is_some_and(|text| text.len() <= 63));
+        let longest = "\u{e4}".repeat(longest.last().unwrap());
+        assert!(name(&format!("{longest}.example")).is_some());
+        assert_eq!(name(&format!("{longest}\u{e4}.example")), None);
+        assert_eq!(name(&format!("{}.example", "\u{e4}".repeat(64))), None);
         let long_label = format!("{}.example", "a".repeat(64));
         let long_name = format!("{}example", "a.".repeat(124));
         let huge = "ä".repeat(100_000);

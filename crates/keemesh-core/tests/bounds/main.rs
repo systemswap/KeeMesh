@@ -36,6 +36,7 @@ mod support;
 #[allow(dead_code)]
 mod xml;
 
+mod addresses;
 mod header_hash;
 mod icons;
 mod reading;
