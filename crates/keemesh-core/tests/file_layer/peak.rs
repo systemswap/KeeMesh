@@ -119,7 +119,7 @@ fn work(task: &str) {
     // whole document into a second database.
     let (for_saving, for_opening) = match (kind, packed) {
         ("attachment", _) => (320, 320),
-        (_, "packed") => (520, 320),
+        (_, "packed") => (520, 270),
         _ => (620, 460),
     };
     assert!(saving <= for_saving, "saving: {saving} %");

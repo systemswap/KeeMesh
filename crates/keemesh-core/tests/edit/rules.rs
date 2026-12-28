@@ -12,7 +12,7 @@ use keemesh_core::{
 };
 
 use crate::{
-    example::reopened,
+    example::{as_understood, reopened},
     objects::{Object, Objects},
     steps::{Kind, Step},
 };
@@ -110,8 +110,14 @@ fn without_missing_icon(
 
 /// Whether a version has the content that was wanted for an entry, as a file
 /// will hold it. The wanted one can be an earlier version of a damaged file
-/// that has another identifier; the entry keeps its own. The attributes of a value that is gone have no place in a
-/// file, and which of the times are there is not up to the content.
+/// that has another identifier; the entry keeps its own. The attributes of a
+/// value that is gone have no place in a file, and which of the times are
+/// there is not up to the content.
+///
+/// An earlier version of a damaged file can also have a history inside it,
+/// which does not become a part of the current one. Without another history
+/// the reader takes it for the one of the entry, and what is left of the
+/// version is what was wanted.
 fn has_content(
     before: &Database,
     entry: Uuid,
@@ -122,7 +128,9 @@ fn has_content(
         return true;
     }
     let mut other = before.clone();
-    let current = &mut other.entry_mut(entry).unwrap().current;
+    let changed = other.entry_mut(entry).unwrap();
+    changed.history = None;
+    let current = &mut changed.current;
     let mut wanted = wanted.clone();
     wanted.uuid = entry;
     wanted.previous_parent = current.previous_parent.clone();
@@ -134,7 +142,7 @@ fn has_content(
         ..current.times.clone().unwrap_or_default()
     });
     *current = wanted;
-    is_same_content(found, &reopened(&other).entry(entry).unwrap().current).unwrap()
+    is_same_content(found, &as_understood(&other).entry(entry).unwrap().current).unwrap()
 }
 
 /// Checks one change against what it was meant to do. No two objects of the

@@ -115,21 +115,39 @@ fn embedded(node: &Node) -> Option<Vec<u8>> {
     Some(if is_packed { gunzip(&data) } else { data })
 }
 
-/// Whether an element of unknown content names the content of an attachment:
-/// a `Value` without elements inside it.
-fn is_reference(node: &Node) -> bool {
-    node.name == "Value" && node.children.is_empty()
+/// Whether an element names the content of an attachment: a `Value` without
+/// elements inside it, somewhere in unknown content. In a text or an item of
+/// custom data the format has a value of its own, and an attribute with a
+/// number is nothing but an unknown attribute.
+fn is_reference(node: &Node, path: &[&str]) -> bool {
+    node.name == "Value" && node.children.is_empty() && !is_in_text_or_item(path)
+}
+
+fn is_in_text_or_item(path: &[&str]) -> bool {
+    match path {
+        [version @ .., "String"] => is_version(version),
+        ["KeePassFile", "Meta", "CustomData", "Item"] => true,
+        [object @ .., "CustomData", "Item"] => is_version(object) || is_group(object),
+        _ => false,
+    }
 }
 
 /// Whether the elements around a value are those of an attachment. In unknown
 /// content the same names can stand for something else.
 fn is_in_attachment(path: &[&str]) -> bool {
-    let rest = match path {
-        ["KeePassFile", "Root", rest @ .., "Entry", "Binary"] => rest,
-        _ => return false,
-    };
-    let groups = rest.strip_suffix(&["Entry", "History"]).unwrap_or(rest);
-    !groups.is_empty() && groups.iter().all(|name| *name == "Group")
+    matches!(path, [version @ .., "Binary"] if is_version(version))
+}
+
+/// Whether these are the elements down to a version of an entry.
+fn is_version(path: &[&str]) -> bool {
+    let current = path.strip_suffix(&["History", "Entry"]).unwrap_or(path);
+    matches!(current, [group @ .., "Entry"] if is_group(group))
+}
+
+/// Whether these are the elements down to a group.
+fn is_group(path: &[&str]) -> bool {
+    matches!(path, ["KeePassFile", "Root", groups @ ..]
+        if !groups.is_empty() && groups.iter().all(|name| *name == "Group"))
 }
 
 impl Walk {
@@ -210,7 +228,9 @@ impl Walk {
                 continue;
             }
             let value = match number(value) {
-                Some(number) if attribute == "Ref" && is_reference(node) => self.referenced(number),
+                Some(number) if attribute == "Ref" && is_reference(node, path) => {
+                    self.referenced(number)
+                }
                 _ => value.clone(),
             };
             self.add(format!("{parent}/{name}/@{attribute}: {value}"));

@@ -3,10 +3,10 @@
 use keemesh_core::{
     Error,
     error::EditProblem,
-    kdbx::{Attachment, Limits, LockedFile},
+    kdbx::{self, Attachment, Content, Limits, LockedFile},
     model::{Database, Entry, EntryVersion, Group, History, Time, Times, Uuid, Value},
     secret::SecretBytes,
-    xml::can_hold,
+    xml::{self, can_hold},
 };
 
 /// A time near the one at which the tests change something.
@@ -171,6 +171,24 @@ pub(crate) fn reopened(database: &Database) -> Database {
     let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
     let (_, key) = &*crate::doc::CHEAP;
     let opened = keemesh_core::file::open(&locked, key, &Limits::DESKTOP);
+    opened.unwrap().database
+}
+
+/// A database as the reader understands what the writer makes of it, without
+/// the proof of a save: for one that was put together by hand and that no
+/// change would leave behind.
+pub(crate) fn as_understood(database: &Database) -> Database {
+    let limits = &Limits::DESKTOP;
+    let (settings, key) = &*crate::doc::CHEAP;
+    let document = xml::write(database, limits).unwrap();
+    let content = Content {
+        xml: document.xml.expose(),
+        attachments: &document.attachments,
+        inner_key: document.inner_key,
+    };
+    let data = kdbx::save(content, settings, key, limits).unwrap();
+    let locked = LockedFile::read(&data, limits).unwrap();
+    let opened = keemesh_core::file::open(&locked, key, limits);
     opened.unwrap().database
 }
 
