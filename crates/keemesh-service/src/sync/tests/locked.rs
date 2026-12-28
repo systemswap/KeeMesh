@@ -104,6 +104,23 @@ fn a_save_that_was_not_noted_waits_for_the_key() {
     assert_eq!(titles_in(&family.target("one")).len(), 2);
 }
 
+/// The database is locked before the end of its last save has got to the
+/// configuration.
+#[test]
+fn a_save_that_is_not_noted_yet_is_sent() {
+    let family = Family::new();
+    let mut one = family.device("first", &["one"]);
+    one.enter("synced");
+    one.sync_well();
+    add(&mut one.session, "later");
+    let job = one.session.save_job().unwrap().unwrap();
+    one.session.saved(job.run().unwrap());
+    one.session.lock().unwrap();
+    assert_eq!(codes(&one.catch_up()), ["synced"]);
+    let titles = sorted_titles_in(&family.target("one"));
+    assert_eq!(titles, ["later", "synced"]);
+}
+
 #[test]
 fn unlocking_ends_the_sending() {
     let family = Family::new();
