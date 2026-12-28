@@ -19,7 +19,7 @@ use keemesh_platform::{
 };
 use slint::{
     ComponentHandle, LogicalPosition, SharedString,
-    platform::{PointerEventButton, WindowEvent},
+    platform::{Key, PointerEventButton, WindowEvent},
 };
 
 use super::{
@@ -550,13 +550,16 @@ impl Bench {
 
     /// Presses a key together with Ctrl.
     pub(super) fn control_key(&self, key: char) {
-        let control: SharedString = slint::platform::Key::Control.into();
+        self.key_with(Key::Control, key);
+    }
+
+    /// Presses a key together with another one that is held.
+    pub(super) fn key_with(&self, held: Key, key: impl Into<SharedString>) {
+        let held: SharedString = held.into();
         let window = self.window.window();
-        window.dispatch_event(WindowEvent::KeyPressed {
-            text: control.clone(),
-        });
+        window.dispatch_event(WindowEvent::KeyPressed { text: held.clone() });
         self.key(key);
-        window.dispatch_event(WindowEvent::KeyReleased { text: control });
+        window.dispatch_event(WindowEvent::KeyReleased { text: held });
         self.settle();
     }
 

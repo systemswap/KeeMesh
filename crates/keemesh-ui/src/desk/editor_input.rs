@@ -174,12 +174,15 @@ impl Desk {
         let Some(text) = day.map(|day| date::expiry_text(day, form, local)) else {
             return;
         };
+        self.with_editor(|editor, _| editor.draft.set_expires(true));
+        self.set_expiry_of_entry(&text);
+    }
+
+    /// Puts a date into the field.
+    pub(super) fn set_expiry_of_entry(&mut self, text: &str) {
         self.with_editor(|editor, window| {
-            editor.draft.set_expires(true);
-            editor.draft.set_expiry_text(&text);
-            window
-                .global::<EntryEditor>()
-                .set_expiry(text.as_str().into());
+            editor.draft.set_expiry_text(text);
+            window.global::<EntryEditor>().set_expiry(text.into());
         });
     }
 

@@ -1,0 +1,125 @@
+// Text field for a date with a calendar beside it (UI-50b). The user types or chooses; the
+// caret is in the field all the time.
+
+import { DateOwner, DatePicker, DayMove } from "../state/date_picker.slint";
+import { IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+import { TextField } from "text_field.slint";
+
+export component DateField inherits FocusScope {
+    in property <string> name;
+    in property <DateOwner> owner;
+    in property <bool> problem;
+    in-out property <string> text <=> field.text;
+    callback edited(text: string);
+    callback accepted();
+
+    property <bool> is-open: DatePicker.owner == root.owner;
+    property <length> window-x: root.absolute-position.x;
+    property <length> window-y: root.absolute-position.y;
+    property <bool> is-active: field.has-focus;
+
+    function place() {
+        DatePicker.field-x = root.window-x;
+        DatePicker.field-y = root.window-y;
+        DatePicker.field-width = root.width;
+        DatePicker.field-height = root.height;
+    }
+
+    function open() {
+        field.to-end();
+        root.place();
+        DatePicker.open(root.owner);
+    }
+
+    // The calendar stays beside the field when the window changes its size.
+    changed window-x => { if (root.is-open) { root.place(); } }
+    changed window-y => { if (root.is-open) { root.place(); } }
+    // The user works somewhere else.
+    changed is-active => {
+        if (!root.is-active && root.is-open) {
+            DatePicker.close();
+        }
+    }
+
+    height: field.height;
+    max-width: 150px;
+    vertical-stretch: 0;
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    forward-focus: field;
+
+    // Before the text gets the key, and before a page or a dialog around the field: Escape
+    // closes the calendar first.
+    capture-key-pressed(event) => {
+        if (!root.is-open) {
+            if (event.modifiers.alt && event.text == Key.DownArrow) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+        if (event.text == Key.Escape || (event.modifiers.alt && event.text == Key.UpArrow)) {
+            DatePicker.close();
+            return accept;
+        }
+        if (event.text == Key.Return) {
+            if (DatePicker.in-days) {
+                DatePicker.choose-pointed();
+            } else {
+                DatePicker.close();
+            }
+            return accept;
+        }
+        if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+            DatePicker.move(event.text == Key.UpArrow ? DayMove.up : DayMove.down);
+            return accept;
+        }
+        if (event.text == Key.PageUp) {
+            DatePicker.move(event.modifiers.shift || event.modifiers.control ? DayMove.year-back : DayMove.month-back);
+            return accept;
+        }
+        if (event.text == Key.PageDown) {
+            DatePicker.move(event.modifiers.shift || event.modifiers.control ? DayMove.year-on : DayMove.month-on);
+            return accept;
+        }
+        if (DatePicker.in-days && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+            DatePicker.move(event.text == Key.LeftArrow ? DayMove.left : DayMove.right);
+            return accept;
+        }
+        if (DatePicker.in-days && (event.text == Key.Home || event.text == Key.End)) {
+            DatePicker.move(event.text == Key.Home ? DayMove.week-start : DayMove.week-end);
+            return accept;
+        }
+        return reject;
+    }
+
+    field := TextField {
+        width: root.width;
+        name: root.name;
+        problem: root.problem;
+        trailing-space: 20px;
+        edited(text) => { root.edited(text); }
+        accepted => { root.accepted(); }
+    }
+    // The first click opens the calendar, the next ones move the caret.
+    if !root.is-open: TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { root.open(); }
+    }
+    IconButton {
+        x: parent.width - self.width - 3px;
+        visible-size: 24px;
+        name: @tr("Calendar");
+        icon: IconName.calendar;
+        checkable: true;
+        checked: root.is-open;
+        clicked => {
+            if (root.is-open) {
+                DatePicker.close();
+            } else {
+                root.open();
+            }
+        }
+    }
+}

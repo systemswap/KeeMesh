@@ -8,7 +8,7 @@ import { Metrics, Theme } from "theme.slint";
 
 export enum IconName {
     search, plus, minus, close, check, more, info, warning,
-    chevron-right, chevron-down, arrow-up, arrow-down,
+    chevron-left, chevron-right, chevron-down, arrow-up, arrow-down,
     lock, unlock, key, key-file, eye, eye-off, dice, timer,
     folder, folder-plus, folder-open, file, database, move, trash, restore,
     pencil, copy, save, open-link, paperclip, tag, list, image, history, differs, two-devices,
@@ -41,6 +41,9 @@ export global IconPaths {
         }
         if (name == IconName.warning) {
             return "M7.5 2 L13.8 12.9 H1.2 Z M7.5 6 V9.2 M7.5 10.9 V11.1";
+        }
+        if (name == IconName.chevron-left) {
+            return "M9.5 3.5 L5.5 7.5 L9.5 11.5";
         }
         if (name == IconName.chevron-right) {
             return "M5.5 3.5 L9.5 7.5 L5.5 11.5";

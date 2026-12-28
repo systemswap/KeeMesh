@@ -3,6 +3,7 @@
 import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button } from "../blocks/button.slint";
 import { Card, CardButtons } from "../blocks/card.slint";
+import { DateField } from "../blocks/date_field.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { IconGrid } from "../blocks/icon_grid.slint";
 import { Problem } from "../blocks/problem.slint";
@@ -10,6 +11,7 @@ import { ScrollArea } from "../blocks/scroll_area.slint";
 import { Switch } from "../blocks/switch.slint";
 import { TextArea } from "../blocks/text_area.slint";
 import { TextField } from "../blocks/text_field.slint";
+import { DateOwner } from "../state/date_picker.slint";
 import { GroupForm } from "../state/dialogs.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { StandardIcons } from "../theme/standard_icons.slint";
@@ -74,9 +76,9 @@ export component GroupDialog inherits Card {
                 checked: GroupForm.expires;
                 toggled(on) => { GroupForm.set-expires(on); }
             }
-            if GroupForm.expires: TextField {
+            if GroupForm.expires: DateField {
                 name: @tr("Expiry date");
-                max-width: 150px;
+                owner: DateOwner.group;
                 problem: GroupForm.expiry-problem != "";
                 text <=> GroupForm.expiry;
                 edited => { GroupForm.edited(); }

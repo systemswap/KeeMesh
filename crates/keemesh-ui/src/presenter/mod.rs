@@ -5,6 +5,7 @@
 //! Texts that the user reads are not made here: the presenters supply codes
 //! and values, the Slint files the sentences (I18N-04).
 
+pub(crate) mod calendar;
 pub(crate) mod date;
 pub(crate) mod details;
 pub(crate) mod draft;

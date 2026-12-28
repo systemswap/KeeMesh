@@ -64,6 +64,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         EntryEditor: get_group get_name get_title get_user_name get_password get_address
             get_tags get_expiry get_notes get_fields get_attachments get_large_attachment
             get_code_key get_own_icons get_expiry_problem get_code_problem get_problem;
+        DatePicker: get_days;
         ErrorTexts: get_date_example;
         History: get_title get_versions get_parts get_problem;
         Preferences: get_unwatched;

@@ -60,6 +60,18 @@ impl Tour {
         self.bench.stage.save_picture(&self.out.join(file));
     }
 
+    /// The calendar beside the expiry date in the editor (UI-50b).
+    fn calendar(&self, name: &str) {
+        let bench = &self.bench;
+        let editor = bench.window.global::<EntryEditor>();
+        editor.invoke_set_expires(true);
+        bench.settle();
+        bench.enter("Expiry date", self.name("2026-12-24", "24.12.2026"));
+        bench.click_at(&bench.all("Expiry date")[0], 1);
+        self.picture(name);
+        bench.key(Key::Escape);
+    }
+
     /// A name from the sample, which has its own words in each language.
     fn name(&self, english: &'static str, german: &'static str) -> &'static str {
         if self.is_german { german } else { english }
@@ -166,6 +178,10 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Back");
     bench.press("Edit");
     tour.picture("31-editor");
+    tour.calendar("39-calendar");
+    let editor = bench.window.global::<EntryEditor>();
+    editor.invoke_set_expires(false);
+    bench.settle();
     bench.press("Generate password");
     tour.picture("32-generator");
     bench.press("Use password");
@@ -208,6 +224,11 @@ fn narrow(out: &Path, is_german: bool, is_dark: bool) {
     bench.window.global::<EntryEditor>().invoke_expire_in(12);
     bench.settle();
     tour.picture("60-narrow-editor");
+    bench.stage.resize(bench.window.window(), (760, 700), 1.0);
+    bench.redraw();
+    tour.calendar("66-narrow-calendar");
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.redraw();
     bench.press("Cancel");
     bench.press("Discard");
     bench.select(tour.name("Example Bank", "Beispielbank"));

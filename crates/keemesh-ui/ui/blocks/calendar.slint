@@ -1,0 +1,187 @@
+// The calendar of a field for a date: a month with its days (UI-50b).
+//
+// It is no `PopupWindow`: that would take the keyboard away from the field, and the user goes
+// on typing there. `CalendarLayer` lies above the whole window instead.
+
+import { CalendarDay, DatePicker } from "../state/date_picker.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { IconButton } from "button.slint";
+import { Label } from "label.slint";
+
+// The day that is chosen is filled, today is underlined, the keyboard has a frame: three signs
+// that can be told apart without their colours (UI-43).
+component DayCell inherits TouchArea {
+    in property <CalendarDay> day;
+    callback chosen();
+
+    mouse-cursor: MouseCursor.pointer;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.day.date;
+    accessible-description: root.day.today ? @tr("Today") : "";
+    accessible-checkable: true;
+    accessible-checked: root.day.chosen;
+    accessible-action-default => { root.chosen(); }
+    clicked => { root.chosen(); }
+
+    Rectangle {
+        border-radius: Metrics.control-radius;
+        border-width: root.day.pointed ? 1.5px : 0px;
+        border-color: Theme.accent;
+    }
+    Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        border-radius: Metrics.control-radius - 2px;
+        background: root.day.chosen ? Theme.accent : root.day.pointed ? Theme.accent-surface : root.has-hover ? Theme.hover : Theme.none;
+    }
+    Label {
+        text: root.day.number;
+        color: root.day.chosen ? Theme.on-accent : root.day.outside ? Theme.text-muted : Theme.text;
+        font-weight: root.day.chosen || root.day.today ? 600 : 400;
+        overflow: clip;
+        accessible-role: AccessibleRole.none;
+    }
+    if root.day.today: Rectangle {
+        y: parent.height - 7px;
+        width: 12px;
+        height: 1.5px;
+        background: root.day.chosen ? Theme.on-accent : Theme.accent;
+    }
+}
+
+// A name between two arrows.
+component Turner inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> back;
+    in property <string> on;
+    in property <length> text-width;
+    callback turned(direction: int);
+
+    IconButton {
+        visible-size: 26px;
+        icon-size: 12px;
+        name: root.back;
+        icon: IconName.chevron-left;
+        clicked => { root.turned(-1); }
+    }
+    Label {
+        width: root.text-width;
+        text: root.text;
+        font-weight: 600;
+        horizontal-alignment: center;
+        overflow: clip;
+    }
+    IconButton {
+        visible-size: 26px;
+        icon-size: 12px;
+        name: root.on;
+        icon: IconName.chevron-right;
+        clicked => { root.turned(1); }
+    }
+}
+
+export component Calendar inherits Rectangle {
+    property <length> column: Metrics.compact ? 44px : 32px;
+    property <length> line: Metrics.compact ? 44px : 28px;
+
+    width: 7 * root.column + 20px;
+    height: 6 * root.line + 74px;
+    border-radius: Metrics.card-radius;
+    border-width: Metrics.hairline;
+    border-color: Theme.outline;
+    background: Theme.surface;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: @tr("Calendar");
+
+    // Nothing behind it reacts to the mouse.
+    TouchArea {
+        scroll-event(event) => { return accept; }
+    }
+    HorizontalLayout {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: 28px;
+        alignment: space-between;
+
+        Turner {
+            text: DatePicker.month-name(DatePicker.month);
+            text-width: 76px;
+            back: @tr("Previous month");
+            on: @tr("Next month");
+            turned(direction) => { DatePicker.turn(direction); }
+        }
+        Turner {
+            text: DatePicker.year;
+            text-width: 38px;
+            back: @tr("Previous year");
+            on: @tr("Next year");
+            turned(direction) => { DatePicker.turn(12 * direction); }
+        }
+    }
+    for column in 7: Label {
+        x: 10px + column * root.column;
+        y: 40px;
+        width: root.column;
+        height: 22px;
+        text: DatePicker.weekday-name(Math.mod(DatePicker.first-weekday + column, 7));
+        muted: true;
+        font-size: Metrics.font-small;
+        horizontal-alignment: center;
+    }
+    for day[index] in DatePicker.days: Rectangle {
+        x: 10px + Math.mod(index, 7) * root.column;
+        y: 64px + Math.floor(index / 7) * root.line;
+        width: root.column;
+        height: root.line;
+
+        // At both ends of time there are cells without a day.
+        if day.number > 0: DayCell {
+            width: parent.width;
+            height: parent.height;
+            day: day;
+            chosen => { DatePicker.choose(index); }
+        }
+    }
+}
+
+// Closes the calendar, and only that. The page behind must not scroll away from under it.
+component Outside inherits TouchArea {
+    scroll-event(event) => { return accept; }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            DatePicker.close();
+        }
+    }
+}
+
+export component CalendarLayer inherits Rectangle {
+    property <length> right: DatePicker.field-x + DatePicker.field-width;
+    property <length> bottom: DatePicker.field-y + DatePicker.field-height;
+    // To the right of the field, otherwise below it. In a low window also above it or, if
+    // there is no room at all, at its left.
+    property <bool> fits-right: root.right + 6px + calendar.width + 8px <= root.width;
+    property <bool> fits-below: root.bottom + 4px + calendar.height + 8px <= root.height;
+    property <bool> fits-above: DatePicker.field-y - 4px - calendar.height >= 8px;
+
+    pure function inside(position: length, size: length, whole: length) -> length {
+        return max(8px, min(position, whole - size - 8px));
+    }
+
+    // The field itself stays free: the user types there and moves the caret.
+    Outside { x: 0px; y: 0px; height: DatePicker.field-y; }
+    Outside { x: 0px; y: root.bottom; height: root.height - self.y; }
+    Outside { x: 0px; y: DatePicker.field-y; width: DatePicker.field-x; height: DatePicker.field-height; }
+    Outside { x: root.right; y: DatePicker.field-y; width: root.width - self.x; height: DatePicker.field-height; }
+
+    calendar := Calendar {
+        x: root.fits-right ? root.right + 6px : root.inside(root.fits-below || root.fits-above ? DatePicker.field-x : DatePicker.field-x - self.width - 6px, self.width, root.width);
+        y: root.fits-right || (!root.fits-below && !root.fits-above) ? root.inside(DatePicker.field-y, self.height, root.height) : root.fits-below ? root.bottom + 4px : DatePicker.field-y - 4px - self.height;
+    }
+}

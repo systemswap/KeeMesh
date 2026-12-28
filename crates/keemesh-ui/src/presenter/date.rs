@@ -2,6 +2,7 @@
 
 use keemesh_core::model::{CalendarTime, Time};
 
+use super::calendar::Day;
 pub(crate) use crate::system::LocalTime;
 
 /// The forms in which dates are written.
@@ -16,7 +17,15 @@ pub(crate) enum DateForm {
 
 /// The date without the time.
 pub(crate) fn day_text(time: Time, form: DateForm, local: &dyn LocalTime) -> String {
-    let date = calendar(time, local);
+    written(calendar(time, local), form)
+}
+
+/// The date of a day in the calendar.
+pub(crate) fn text_of(day: Day, form: DateForm) -> String {
+    written(day.date(), form)
+}
+
+fn written(date: CalendarTime, form: DateForm) -> String {
     match form {
         DateForm::German => format!("{:02}.{:02}.{:04}", date.day, date.month, date.year),
         DateForm::International => format!("{:04}-{:02}-{:02}", date.year, date.month, date.day),
@@ -42,23 +51,46 @@ pub(crate) fn expiry_text(time: Time, form: DateForm, local: &dyn LocalTime) -> 
 }
 
 /// Reads a date with an optional time. Both forms are understood in every
-/// language. `None` if it is not a date.
+/// language. `None` if it is not a date, or one outside the years 1 to 9999 in
+/// UTC: other programs cannot read a file with such a time.
 pub(crate) fn parse(text: &str, local: &dyn LocalTime) -> Option<Time> {
+    let time = to_utc(Time::from_calendar(parse_date(text)?)?, local)?;
+    (1..=9999).contains(&time.calendar().year).then_some(time)
+}
+
+/// The day that is meant by a text. `None` as long as the text is no date.
+pub(crate) fn day_in(text: &str) -> Option<Day> {
+    Day::of(parse_date(text)?)
+}
+
+/// The text with another day. A time of day that is there already stays.
+pub(crate) fn with_day(text: &str, day: Day, form: DateForm) -> String {
+    let date = text_of(day, form);
+    let clock = text.split_whitespace().nth(1);
+    let both = clock.map(|clock| format!("{date} {clock}"));
+    both.filter(|both| day_in(both).is_some()).unwrap_or(date)
+}
+
+/// The day that it is now.
+pub(crate) fn today(now: Time, local: &dyn LocalTime) -> Option<Day> {
+    Day::of(calendar(now, local))
+}
+
+fn parse_date(text: &str) -> Option<CalendarTime> {
     let mut words = text.split_whitespace();
     let (year, month, day) = parse_day(words.next()?)?;
     let (hour, minute) = words.next().map_or(Some((0, 0)), parse_clock)?;
     if words.next().is_some() {
         return None;
     }
-    let time = Time::from_calendar(CalendarTime {
+    Some(CalendarTime {
         year,
         month,
         day,
         hour,
         minute,
         second: 0,
-    })?;
-    to_utc(time, local)
+    })
 }
 
 /// The start of the day that is `months` months after `now`. If that month is
@@ -199,6 +231,42 @@ mod tests {
         ] {
             assert_eq!(text(entered, DateForm::International), None, "{entered}");
         }
+    }
+
+    #[test]
+    fn a_time_that_no_file_can_hold_is_refused() {
+        // An hour ahead of UTC, the first day of all begins too early.
+        assert_eq!(text("0001-01-01", DateForm::International), None);
+        assert_eq!(text("0000-06-01", DateForm::International), None);
+        assert!(text("0001-01-02", DateForm::International).is_some());
+        assert!(text("9999-12-31", DateForm::International).is_some());
+    }
+
+    #[test]
+    fn another_day_keeps_the_time_of_day() {
+        let day = day_in("2028-02-29").unwrap();
+        let with = |text, form| with_day(text, day, form);
+        assert_eq!(with("28.12.2026", DateForm::German), "29.02.2028");
+        assert_eq!(
+            with("28.12.2026 13:45", DateForm::German),
+            "29.02.2028 13:45"
+        );
+        // Also if the day is just being typed.
+        assert_eq!(
+            with("28.1 13:45", DateForm::International),
+            "2028-02-29 13:45"
+        );
+        assert_eq!(with("28.12.2026 99:99", DateForm::German), "29.02.2028");
+        assert_eq!(with("", DateForm::German), "29.02.2028");
+    }
+
+    #[test]
+    fn a_day_is_understood_when_it_is_complete() {
+        for unfinished in ["", "28", "28.12", "28.12.202", "2026-12-", "30.02.2026"] {
+            assert_eq!(day_in(unfinished), None, "{unfinished}");
+        }
+        assert_eq!(day_in("28.12.2026"), day_in("2026-12-28 13:45"));
+        assert!(day_in("28.12.2026").is_some());
     }
 
     #[test]

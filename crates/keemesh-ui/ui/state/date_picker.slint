@@ -1,0 +1,72 @@
+// The calendar beside a field for a date (UI-50b). The program knows the days; the field says
+// where it is, because the calendar lies above everything else in the window.
+
+export enum DateOwner { none, entry, group }
+
+// Steps through the calendar with the keyboard.
+export enum DayMove { left, right, up, down, month-back, month-on, year-back, year-on, week-start, week-end }
+
+export struct CalendarDay {
+    // Day of the month. 0: there is no day that could be chosen.
+    number: int,
+    // The date in the form of the language.
+    date: string,
+    // Belongs to the month before or after the one that is shown.
+    outside: bool,
+    today: bool,
+    chosen: bool,
+    // The keyboard has got here.
+    pointed: bool,
+}
+
+export global DatePicker {
+    // The field for which the calendar is open.
+    in property <DateOwner> owner;
+    in property <int> year;
+    in property <int> month: 1;
+    // Six weeks, row by row.
+    in property <[CalendarDay]> days;
+    // 0 for Monday.
+    in property <int> first-weekday;
+    // The arrow keys belong to the calendar and not to the text.
+    in property <bool> in-days;
+
+    in-out property <length> field-x;
+    in-out property <length> field-y;
+    in-out property <length> field-width;
+    in-out property <length> field-height;
+
+    callback open(owner: DateOwner);
+    callback close();
+    callback turn(months: int);
+    callback move(move: DayMove);
+    callback choose(index: int);
+    // Enters the day at which the keyboard is.
+    callback choose-pointed();
+
+    public pure function month-name(month: int) -> string {
+        if (month == 1) { return @tr("Month" => "January"); }
+        if (month == 2) { return @tr("Month" => "February"); }
+        if (month == 3) { return @tr("Month" => "March"); }
+        if (month == 4) { return @tr("Month" => "April"); }
+        if (month == 5) { return @tr("Month" => "May"); }
+        if (month == 6) { return @tr("Month" => "June"); }
+        if (month == 7) { return @tr("Month" => "July"); }
+        if (month == 8) { return @tr("Month" => "August"); }
+        if (month == 9) { return @tr("Month" => "September"); }
+        if (month == 10) { return @tr("Month" => "October"); }
+        if (month == 11) { return @tr("Month" => "November"); }
+        return @tr("Month" => "December");
+    }
+
+    // Two letters. 0 for Monday.
+    public pure function weekday-name(weekday: int) -> string {
+        if (weekday == 0) { return @tr("Weekday" => "Mo"); }
+        if (weekday == 1) { return @tr("Weekday" => "Tu"); }
+        if (weekday == 2) { return @tr("Weekday" => "We"); }
+        if (weekday == 3) { return @tr("Weekday" => "Th"); }
+        if (weekday == 4) { return @tr("Weekday" => "Fr"); }
+        if (weekday == 5) { return @tr("Weekday" => "Sa"); }
+        return @tr("Weekday" => "Su");
+    }
+}

@@ -9,6 +9,31 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: ui/blocks/calendar.slint
+msgid "Today"
+msgstr "Heute"
+
+#: ui/blocks/calendar.slint
+#: ui/blocks/date_field.slint
+msgid "Calendar"
+msgstr "Kalender"
+
+#: ui/blocks/calendar.slint
+msgid "Previous month"
+msgstr "Voriger Monat"
+
+#: ui/blocks/calendar.slint
+msgid "Next month"
+msgstr "Nächster Monat"
+
+#: ui/blocks/calendar.slint
+msgid "Previous year"
+msgstr "Voriges Jahr"
+
+#: ui/blocks/calendar.slint
+msgid "Next year"
+msgstr "Nächstes Jahr"
+
 #: ui/blocks/card.slint
 #: ui/dialogs/about_dialog.slint
 #: ui/dialogs/generator_dialog.slint
@@ -1234,6 +1259,101 @@ msgstr "Strg+{}"
 msgctxt "Key"
 msgid "Del"
 msgstr "Entf"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "January"
+msgstr "Januar"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "February"
+msgstr "Februar"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "March"
+msgstr "März"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "April"
+msgstr "April"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "May"
+msgstr "Mai"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "June"
+msgstr "Juni"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "July"
+msgstr "Juli"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "August"
+msgstr "August"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "September"
+msgstr "September"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "October"
+msgstr "Oktober"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "November"
+msgstr "November"
+
+#: ui/state/date_picker.slint
+msgctxt "Month"
+msgid "December"
+msgstr "Dezember"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Mo"
+msgstr "Mo"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Tu"
+msgstr "Di"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "We"
+msgstr "Mi"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Th"
+msgstr "Do"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Fr"
+msgstr "Fr"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Sa"
+msgstr "Sa"
+
+#: ui/state/date_picker.slint
+msgctxt "Weekday"
+msgid "Su"
+msgstr "So"
 
 #: ui/state/dialogs.slint
 msgid "Open database"

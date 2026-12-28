@@ -10,6 +10,7 @@
 //! that `keemesh-service` asks for (`saving.rs`).
 
 mod browse;
+mod calendar;
 mod commands;
 mod convert;
 mod details;
@@ -53,6 +54,7 @@ use keemesh_service::{
 use slint::ComponentHandle;
 
 use self::{
+    calendar::Calendar,
     dialogs::OpenDialog,
     events::Announced,
     files::PathRequest,
@@ -119,6 +121,8 @@ pub(crate) struct Desk {
     /// Messages that belong to no database.
     notices: Vec<Notice>,
     open_dialog: OpenDialog,
+    /// The calendar beside a field for a date, while it is open.
+    calendar: Option<Calendar>,
     path_request: Option<PathRequest>,
     /// The questions to the user, the open one first.
     questions: VecDeque<Pending>,
@@ -210,6 +214,7 @@ impl Desk {
             secrets: Secrets::new(),
             notices: Vec::new(),
             open_dialog: OpenDialog::None,
+            calendar: None,
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
@@ -242,6 +247,7 @@ impl Desk {
         editor_input::connect(window, &handle);
         history::connect(window, &handle);
         groups::connect(window, &handle);
+        calendar::connect(window, &handle);
         target::connect(window, &handle);
         generator::connect(window, &handle);
         questions::connect(window, &handle);

@@ -1,6 +1,7 @@
 // The main fields of an entry: title, username, password, address, tags, expiry, notes.
 
 import { Button, IconButton } from "../blocks/button.slint";
+import { DateField } from "../blocks/date_field.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { Label } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
@@ -8,6 +9,7 @@ import { StrengthBar } from "../blocks/strength_bar.slint";
 import { Switch } from "../blocks/switch.slint";
 import { TextArea } from "../blocks/text_area.slint";
 import { TextField } from "../blocks/text_field.slint";
+import { DateOwner } from "../state/date_picker.slint";
 import { EditorField, EntryEditor } from "../state/editor.slint";
 import { IconName } from "../theme/icons.slint";
 import { Metrics } from "../theme/theme.slint";
@@ -140,9 +142,9 @@ export component EntrySection inherits VerticalLayout {
                 checked: EntryEditor.expires;
                 toggled(on) => { EntryEditor.set-expires(on); }
             }
-            if EntryEditor.expires: TextField {
+            if EntryEditor.expires: DateField {
                 name: @tr("Expiry date");
-                max-width: 150px;
+                owner: DateOwner.entry;
                 problem: EntryEditor.expiry-problem != "";
                 text <=> EntryEditor.expiry;
                 edited(text) => { EntryEditor.edited(EditorField.expiry, text); }

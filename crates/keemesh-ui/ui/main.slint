@@ -1,5 +1,6 @@
 // The window: tabs, messages, the page that is shown, dialogs above it.
 
+import { CalendarLayer } from "blocks/calendar.slint";
 import { AboutDialog } from "dialogs/about_dialog.slint";
 import { GeneratorDialog } from "dialogs/generator_dialog.slint";
 import { GroupDialog } from "dialogs/group_dialog.slint";
@@ -15,6 +16,7 @@ import { TopBar } from "pages/top_bar.slint";
 import { UnlockPage } from "pages/unlock_page.slint";
 import { Browser, Details } from "state/browser.slint";
 import { Command, Commands } from "state/commands.slint";
+import { DateOwner, DatePicker } from "state/date_picker.slint";
 import { FileDialogTexts, Generator, GroupForm, PathDialog, Question, Questions, TargetGroup } from "state/dialogs.slint";
 import { EntryEditor } from "state/editor.slint";
 import { ErrorTexts } from "state/error_texts.slint";
@@ -29,7 +31,7 @@ import { StandardIcons } from "theme/standard_icons.slint";
 import { Metrics, Theme } from "theme/theme.slint";
 
 export {
-    Browser, Commands, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
+    Browser, Commands, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
     Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
     StandardIcons, StartPage, TargetGroup, Theme, Unlock
 }
@@ -114,6 +116,7 @@ export component MainWindow inherits Window {
     if Shell.dialog == Dialog.target-group: TargetDialog { }
     if PathDialog.open: PathDialogView { }
     if Questions.open != Question.none: QuestionDialog { }
+    if DatePicker.owner != DateOwner.none: CalendarLayer { }
 
     // When a dialog closes, the page or the dialog below takes the keyboard. After that the
     // field in which the user was typing gets it, if there was one.

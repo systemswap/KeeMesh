@@ -15,10 +15,10 @@ use super::{
 };
 use crate::{
     generated::{
-        AttachmentRow, Browser, CodeRow, ComparedPart, CostRow, DatabaseRow, DetailField, Details,
-        EditedField, EntryEditor, EntryRow, Generator, History, MainWindow, MenuEntry, Notice,
-        ObjectIcon, Page, Preferences, Question, Shell, StartPage, TabInfo, TargetGroup, Topic,
-        TreeRow, Unlock, Unwatched, VersionRow,
+        AttachmentRow, Browser, CalendarDay, CodeRow, ComparedPart, CostRow, DatabaseRow,
+        DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow, Generator, History,
+        MainWindow, MenuEntry, Notice, ObjectIcon, Page, Preferences, Question, Shell, StartPage,
+        TabInfo, TargetGroup, Topic, TreeRow, Unlock, Unwatched, VersionRow,
     },
     rows::Rows,
 };
@@ -48,6 +48,7 @@ pub(super) struct Lists {
     pub(super) versions: Rows<VersionRow>,
     pub(super) compared: Rows<ComparedPart>,
     pub(super) target_groups: Rows<TreeRow>,
+    pub(super) days: Rows<CalendarDay>,
     pub(super) character_groups: Rows<bool>,
 }
 
@@ -74,6 +75,7 @@ impl Lists {
             versions: Rows::new(),
             compared: Rows::new(),
             target_groups: Rows::new(),
+            days: Rows::new(),
             character_groups: Rows::new(),
         };
         let shell = window.global::<Shell>();
@@ -104,6 +106,7 @@ impl Lists {
         let history = window.global::<History>();
         history.set_versions(lists.versions.model());
         history.set_parts(lists.compared.model());
+        window.global::<DatePicker>().set_days(lists.days.model());
         window
             .global::<TargetGroup>()
             .set_groups(lists.target_groups.model());
@@ -209,6 +212,7 @@ impl Desk {
         self.secrets.show(&window);
         self.show_dialogs(&window);
         self.show_questions(&window);
+        self.show_calendar(&window);
     }
 
     /// Removes what a page has shown. A page that is not shown keeps nothing,

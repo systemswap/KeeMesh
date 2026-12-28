@@ -96,14 +96,24 @@ impl Desk {
         let now = keemesh_core::model::Time::now();
         let suggestion = date::day_in_months(now, 12, local);
         let suggestion = suggestion.map(|time| date::expiry_text(time, form, local));
-        let window = self.window();
+        let mut is_empty = false;
         self.with_group(|dialog| {
             dialog.form.properties.expires = expires;
-            if expires && dialog.form.expiry_text.is_empty() {
-                dialog.form.expiry_text = suggestion.unwrap_or_default();
-                let text = dialog.form.expiry_text.as_str().into();
-                window.global::<generated::GroupForm>().set_expiry(text);
-            }
+            is_empty = dialog.form.expiry_text.is_empty();
+        });
+        if expires && is_empty {
+            self.set_expiry_of_group(&suggestion.unwrap_or_default());
+        }
+    }
+
+    /// Puts a date into the field.
+    pub(super) fn set_expiry_of_group(&mut self, text: &str) {
+        let window = self.window();
+        self.with_group(|dialog| {
+            text.clone_into(&mut dialog.form.expiry_text);
+            window
+                .global::<generated::GroupForm>()
+                .set_expiry(text.into());
         });
     }
 
