@@ -129,6 +129,9 @@ pub(super) struct InnerHeader {
     pub(super) key: InnerKey,
     pub(super) attachments: Vec<Attachment>,
     pub(super) layout: InnerLayout,
+    /// Whether the closing field has a value. It means nothing, and no file of
+    /// this program has it.
+    pub(super) has_trailing_data: bool,
 }
 
 fn damaged(problem: FieldProblem) -> Error {
@@ -146,6 +149,7 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
     let mut key = None;
     let mut attachments = Vec::new();
     let mut layout = InnerLayout(Vec::new());
+    let mut has_trailing_data = false;
     for count in 1u64.. {
         check(LimitKind::HeaderItems, count, MAX_FIELDS)?;
         let mut start = [0; 5];
@@ -164,7 +168,7 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
         let wrong_size = damaged(FieldProblem::WrongSize(id));
         match id {
             id::END => {
-                value(size)?;
+                has_trailing_data = !value(size)?.is_empty();
                 break;
             }
             id::ALGORITHM => {
@@ -205,6 +209,7 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
         key: InnerKey::from_file(algorithm, key),
         attachments,
         layout,
+        has_trailing_data,
     })
 }
 

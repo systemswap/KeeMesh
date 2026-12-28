@@ -8,7 +8,7 @@ use crate::{
         CustomData, CustomDataItem, CustomIcon, CustomIcons, MemoryProtection, Meta, Unknown, Uuid,
         Value,
     },
-    xml::{tokens::Tag, weight},
+    xml::{names::PROTECTED, tokens::Tag, weight},
 };
 
 impl<'a> Reader<'a> {
@@ -23,8 +23,15 @@ impl<'a> Reader<'a> {
                 "Generator" => self.value(tag, &mut meta.generator, other)?,
                 // It belongs to the header of the file and was checked when
                 // the file was opened. The value is read all the same,
-                // because it could be a protected one.
-                "HeaderHash" => drop(self.text(tag)?),
+                // because it could be a protected one. The next file has no
+                // such element, so its attributes are gone.
+                "HeaderHash" => {
+                    let attributes = tag.attributes.iter();
+                    for _ in attributes.filter(|attribute| attribute.name != PROTECTED) {
+                        count(&mut self.remarks.content_without_place);
+                    }
+                    drop(self.text(tag)?);
+                }
                 "SettingsChanged" => self.value(tag, &mut meta.settings_changed, other)?,
                 "DatabaseName" => self.value(tag, &mut meta.name, other)?,
                 "DatabaseNameChanged" => self.value(tag, &mut meta.name_changed, other)?,

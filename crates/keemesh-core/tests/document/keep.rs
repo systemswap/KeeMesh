@@ -742,14 +742,23 @@ fn the_list_of_attachments_can_come_last() {
 /// The list is gone in KDBX 4, so the caller has to be told.
 #[test]
 fn unknown_content_in_the_list_of_attachments_has_no_place() {
-    let list = "<Binaries x=\"1\"><Binary ID=\"0\" y=\"1\">b25l</Binary>\
+    let list = "<Binaries x=\"1\">stray<Binary ID=\"0\" y=\"1\">b25l</Binary>\
                 <New Protected=\"True\">[[secret]]</New></Binaries>\
                 <DatabaseName Protected=\"True\">[[name]]</DatabaseName>";
     let (database, found) = read(&with_meta(list)).unwrap();
-    assert_eq!(found.content_without_place, 3);
+    assert_eq!(found.content_without_place, 4);
+    assert_eq!(found.unknown_content, 0, "nothing of it is kept");
     assert_eq!(found.unused_attachments, 1);
     // The secret in between was decrypted in its turn.
     assert_eq!(database.meta.name, Some("name".into()));
+}
+
+/// The hash of the header is not written again, so nothing at its element is.
+#[test]
+fn attributes_at_the_hash_of_the_header_have_no_place() {
+    let hash = "<HeaderHash x=\"1\" y=\"2\" Protected=\"True\">[[a]]</HeaderHash>";
+    let (_, found) = read(&with_meta(hash)).unwrap();
+    assert_eq!(found, remarks(|all| all.content_without_place = 2));
 }
 
 /// Texts are what a file says, also if they look like something else.

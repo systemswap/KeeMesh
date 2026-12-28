@@ -181,6 +181,16 @@ fn trailing_data_is_reported() {
     let mut data = Forge::default().file(CLASSIC, PASSWORD);
     data.push(0);
     assert!(open(&data).unwrap().remarks.trailing_data);
+
+    // In the closing field of the inner header, which is empty otherwise.
+    let forge = Forge::default();
+    let (mut inner, xml) = forge.parts(CLASSIC);
+    inner.push((0, b"more".to_vec()));
+    let start = forge.payload(&inner, &[]);
+    let (start, _) = start.split_at(start.len() - 5);
+    let payload = forge::gzip(&[start, xml.as_slice()].concat());
+    let file = open(&forge.file_from_payload(&inner, &payload, PASSWORD)).unwrap();
+    assert!(file.remarks.trailing_data);
 }
 
 /// In KDBX 3.1 nothing but the hash inside the document protects the header.

@@ -3,7 +3,9 @@
 //! The document follows the schema for version 4.1 by the author of KeePass.
 //! Where the schema leaves a question open, the behaviour of the original
 //! applies (KDBX-12), with one exception: nothing that is in the file is
-//! dropped or replaced without a word (KDBX-05).
+//! dropped or replaced without a word (KDBX-05). Comments, processing
+//! instructions, a document type and the white space between elements are no
+//! content; no program keeps them.
 //!
 //! # Reading
 //!
@@ -64,9 +66,9 @@ pub struct Remarks {
     /// Elements, attributes and texts that this program does not know. They
     /// are kept and written back (KDBX-04, KDBX-05).
     pub unknown_content: u64,
-    /// Unknown content in the list of attachments of KDBX 3.1. The files that
-    /// this program writes have no such list, so it is gone after the next
-    /// save.
+    /// Unknown content in the list of attachments of KDBX 3.1 and at the hash
+    /// of its header. The files that this program writes have neither, so it is
+    /// gone after the next save.
     pub content_without_place: u64,
     /// Known elements whose value cannot be read. They count as absent. Their
     /// text is written back until the value is set anew.

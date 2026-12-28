@@ -82,8 +82,9 @@ pub struct Remarks {
     /// change of the header by somebody else would not be noticed. Such a
     /// file should not be written over without asking (KDBX-19).
     pub header_hash_missing: bool,
-    /// There is data behind the end of the content. Nothing refers to it, and
-    /// it is gone after the next save.
+    /// There is data behind the end of the content or in the closing field of
+    /// the inner header. Nothing refers to it, and it is gone after the next
+    /// save.
     pub trailing_data: bool,
 }
 
@@ -247,7 +248,8 @@ impl<'a> LockedFile<'a> {
         let mut payload = self.payload_reader(&data).asking(control);
         let inner = inner_header::read(&mut payload)?;
         let xml = payload.rest()?;
-        let trailing = !behind_blocks.is_empty() || payload.has_trailing_data();
+        let trailing =
+            !behind_blocks.is_empty() || inner.has_trailing_data || payload.has_trailing_data();
         let mut settings = self.header.settings()?;
         let remarks = Remarks {
             unknown_parts: inner.layout.has_unknown(),

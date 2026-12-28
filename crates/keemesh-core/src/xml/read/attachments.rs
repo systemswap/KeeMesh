@@ -174,8 +174,10 @@ impl Pool {
 
 impl<'a> Reader<'a> {
     /// Reads the list of contents. It has no place in the files that this
-    /// program writes, so what else stands in it is lost with the next save.
+    /// program writes, so what else stands in it is lost with the next save and
+    /// must not be counted among the content that is kept.
     pub(super) fn binaries(&mut self, tag: &Tag<'a>) -> Result<()> {
+        let kept = self.remarks.unknown_content;
         let mut unknown = Unknown::default();
         self.keep_attributes(tag, &mut unknown)?;
         while let Some(child) = self.child(&mut unknown)? {
@@ -199,9 +201,10 @@ impl<'a> Reader<'a> {
             self.charge_content(&content)?;
             self.pool.add(id, content)?;
         }
-        if !unknown.is_empty() {
-            count(&mut self.remarks.content_without_place);
-        }
+        let lost = self.remarks.unknown_content.saturating_sub(kept);
+        self.remarks.unknown_content = kept;
+        let without_place = &mut self.remarks.content_without_place;
+        *without_place = without_place.saturating_add(lost);
         Ok(())
     }
 
