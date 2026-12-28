@@ -1,9 +1,12 @@
 //! Both programs keep the same earlier versions of an entry (KDBX-11). The
 //! original shortens every history when it opens a file.
 //!
-//! There is one difference. The original removes the last version as well if
-//! it alone is larger than the limit; this program keeps it, unless one of the
-//! limits is zero.
+//! There are two differences:
+//!
+//! * The original removes the last version as well if it alone is larger than
+//!   the limit; this program keeps it, unless one of the limits is zero.
+//! * To the original an earlier version with a later time than the entry is a
+//!   new one. To this program it comes from a clock that ran ahead.
 
 use keemesh_core::{
     edit::{estimated_size, new_database, set_history_limits},
@@ -86,6 +89,50 @@ fn both_programs_shorten_a_history_in_the_same_way() {
     assert_eq!(changed, 66);
     let kept: usize = removed.iter().map(|(_, kept)| kept).sum();
     assert_eq!(kept, 12);
+}
+
+/// A device whose clock ran ahead has written two versions, and another one has
+/// added a third. The original keeps one from the future and loses what the
+/// entry was before its last change; this program keeps that.
+#[test]
+fn only_the_original_trusts_a_clock_that_ran_ahead() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let key = default_key();
+    let mut database = new_database("Histories", "Top", at(0)).unwrap();
+    let mut maker = Maker::new(1, false);
+    let mut entry = maker.entry_with_history(3);
+    let versions = &mut entry.history.as_mut().unwrap().versions;
+    for (version, (title, seconds)) in
+        versions
+            .iter_mut()
+            .zip([("a", 9000), ("b", 9001), ("c", -60)])
+    {
+        version.set_field("Title", title.into(), false);
+        version.times.as_mut().unwrap().last_modified = at(seconds).into();
+    }
+    entry.current.times.as_mut().unwrap().last_modified = at(0).into();
+    database.root.entries.push(entry);
+    let titles = |database: &Database| -> Vec<String> {
+        let versions = database.root.entries[0].earlier_versions().iter();
+        versions.map(|version| version.title().to_owned()).collect()
+    };
+
+    database.meta.history_max_items = 1.into();
+    database.meta.history_max_size = (-1).into();
+    let export = original.export(&file(&database), &key).unwrap();
+    let theirs = exported(&export.data);
+    let mut histories = Vec::new();
+    theirs.all("History", &mut histories);
+    let versions = histories.iter().flat_map(|history| &history.children);
+    let kept: Vec<_> = versions.map(|version| version.field("Title")).collect();
+    assert_eq!(kept, ["b"]);
+
+    // Limits that are the same already change nothing.
+    database.meta.history_max_items = (-1).into();
+    assert_eq!(set_history_limits(&mut database, Some(1), None, at(1)), 2);
+    assert_eq!(titles(&database), ["c"]);
 }
 
 /// Removes the versions that only this program keeps. Returns how many.

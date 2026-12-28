@@ -252,8 +252,12 @@ impl Maker {
             times.last_modified = time.into();
             version
         });
+        let versions = versions.collect();
+        // It has replaced them all, so it is the newest one.
+        let times = entry.current.times.get_or_insert_default();
+        times.last_modified = Time::from_seconds(63_700_001_000).into();
         entry.history = Some(History {
-            versions: versions.collect(),
+            versions,
             ..History::default()
         });
         entry

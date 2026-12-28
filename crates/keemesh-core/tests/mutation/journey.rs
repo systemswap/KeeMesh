@@ -5,10 +5,13 @@ use keemesh_core::{
     Error,
     crypto::NoControl,
     edit, file, icon,
-    kdbx::{Confirmed, Limits, LockedFile, Settings, Threshold, TransformedKey, UnlockedFile},
+    kdbx::{
+        Confirmed, Limits, LockedFile, Payload, Settings, Threshold, TransformedKey, UnlockedFile,
+    },
     model::{Database, EntryVersion, Group, Time, Times, Unknown, Uuid, Value},
     refs,
     search::{self, Query},
+    secret::SecretBytes,
     totp::{self, SetupProblem},
     xml::{self as product, Remarks},
 };
@@ -73,7 +76,7 @@ pub(crate) fn go(case: &Case, dice: &mut Maker) -> &'static str {
     if case.is_forged {
         assert_same_header_fields(&case.data, &saved);
     }
-    let (mut database, _) = product::read(&again.payload, &LIMITS).unwrap();
+    let (mut database, _) = product::read(&with_high_numbers(again.payload), &LIMITS).unwrap();
     use_everything(&database, dice);
     change(&mut database, dice);
     if let Some(saved) = save(&database, &again.settings, &key) {
@@ -87,6 +90,39 @@ fn open(case: &Case) -> Result<(UnlockedFile, TransformedKey), Error> {
     let locked = LockedFile::read(&case.data, &LIMITS)?;
     locked.unlock(&case.key.composite(), &Confirmed::nothing(), &NoControl)
 }
+
+/// A document whose numbers in unknown content that lead nowhere are so high
+/// that no new attachment gets one of them.
+///
+/// Such a number says nothing, and the writer gives it up for another one if
+/// an attachment takes it. The database in memory would still have the old one
+/// then, and could not be compared with the file.
+fn with_high_numbers(mut payload: Payload) -> Payload {
+    const START: &str = " Ref=\"";
+    let count = u64::try_from(payload.attachments.len()).unwrap();
+    let text = String::from_utf8(payload.xml.expose().to_vec()).unwrap();
+    let mut parts = text.split(START);
+    let mut out = parts.next().unwrap().to_owned();
+    for part in parts {
+        out.push_str(START);
+        let number = part
+            .split('"')
+            .next()
+            .and_then(|number| number.parse().ok());
+        match number.filter(|number: &u64| (count..HIGH).contains(number)) {
+            Some(number) => {
+                out.push_str(&(number + HIGH).to_string());
+                out.push_str(&part[part.find('"').unwrap()..]);
+            }
+            None => out.push_str(part),
+        }
+    }
+    payload.xml = SecretBytes::from(out.into_bytes());
+    payload
+}
+
+/// More than any file has attachments.
+const HIGH: u64 = 1 << 40;
 
 /// Saves a database, or nothing if a limit forbids it. Everything else has to
 /// succeed: the user could not keep the changes.

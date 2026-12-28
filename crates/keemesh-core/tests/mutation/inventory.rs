@@ -115,9 +115,14 @@ fn embedded(node: &Node) -> Option<Vec<u8>> {
     Some(if is_packed { gunzip(&data) } else { data })
 }
 
+/// Whether an element of unknown content names the content of an attachment:
+/// a `Value` without elements inside it.
+fn is_reference(node: &Node) -> bool {
+    node.name == "Value" && node.children.is_empty()
+}
+
 /// Whether the elements around a value are those of an attachment. In unknown
-/// content the same names can stand for something else, and what looks like a
-/// number of a content there is kept as it is.
+/// content the same names can stand for something else.
 fn is_in_attachment(path: &[&str]) -> bool {
     let rest = match path {
         ["KeePassFile", "Root", rest @ .., "Entry", "Binary"] => rest,
@@ -201,15 +206,30 @@ impl Walk {
         for (attribute, value) in &node.attrs {
             // The marks say how a text is stored, and the text is the same.
             // The settings of the database decide about them.
-            if !matches!(attribute.as_str(), "Protected" | "ProtectInMemory") {
-                self.add(format!("{parent}/{name}/@{attribute}: {value}"));
+            if matches!(attribute.as_str(), "Protected" | "ProtectInMemory") {
+                continue;
             }
+            let value = match number(value) {
+                Some(number) if attribute == "Ref" && is_reference(node) => self.referenced(number),
+                _ => value.clone(),
+            };
+            self.add(format!("{parent}/{name}/@{attribute}: {value}"));
         }
         path.push(name);
         for child in &node.children {
             self.node(child, path);
         }
         path.pop();
+    }
+
+    /// What a number of a content stands for in unknown content (K-073). The
+    /// numbers are assigned anew at every save, the content stays the same. A
+    /// number that leads nowhere has to lead nowhere afterwards.
+    fn referenced(&self, number: u64) -> String {
+        match self.contents.get(&number) {
+            Some(hash) => format!("content {hash}"),
+            None => "nowhere".into(),
+        }
     }
 
     /// An attachment of an entry: the number leads to a content, or the

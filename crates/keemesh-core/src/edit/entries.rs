@@ -4,7 +4,7 @@ use super::{
     clock::{new_times, note_change},
     content::is_same_content,
     entered::check_version,
-    history::HistoryLimits,
+    history::{HistoryLimits, last_modified},
     icons::drop_missing_icon,
     place::{
         Place, check_entry_fits, check_versions_fit, depth_of, entry_at, entry_at_mut, find_entry,
@@ -228,7 +228,7 @@ fn replace(
     let before = core::mem::replace(&mut entry.current, version);
     let history = entry.history.get_or_insert_default();
     history.versions.push(before);
-    limits.apply(history);
+    limits.apply_to_change(history);
     Ok(true)
 }
 
@@ -267,6 +267,7 @@ pub fn remove_versions(
     let place = find_entry(database, entry)?;
     let limits = HistoryLimits::of(&database.meta);
     let entry = entry_at_mut(&mut database.root, &place)?;
+    let newest = last_modified(&entry.current);
     let Some(history) = &mut entry.history else {
         return Ok(0);
     };
@@ -276,7 +277,7 @@ pub fn remove_versions(
     if removed == 0 {
         return Ok(0);
     }
-    let removed = removed.saturating_add(limits.apply(history));
+    let removed = removed.saturating_add(limits.apply(history, newest));
     note_change(entry.current.times.get_or_insert_default(), now);
     Ok(removed)
 }

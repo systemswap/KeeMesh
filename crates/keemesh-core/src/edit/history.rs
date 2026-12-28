@@ -90,6 +90,31 @@ impl HistoryLimits {
         }
     }
 
+    /// Shortens a history to whose end a change has just added the version that
+    /// it replaces. See [`HistoryLimits::shorten`].
+    ///
+    /// That version is the last to go, whatever the times say. They cannot be
+    /// trusted for it: another device whose clock ran ahead can have written
+    /// versions with times that this change does not reach for days. The one
+    /// just added would count as the oldest then and be gone at once, and with
+    /// it a password that is nowhere else.
+    pub(super) fn apply_to_change(self, history: &mut History) -> usize {
+        self.shorten(history, |versions| {
+            let Some((added, others)) = versions.split_last() else {
+                return Vec::new();
+            };
+            let mut order = oldest_first(others, last_modified(added));
+            order.push(others.len());
+            order
+        })
+    }
+
+    /// Shortens the history of an entry whose current version was last
+    /// modified at `newest`. See [`HistoryLimits::shorten`].
+    pub(super) fn apply(self, history: &mut History, newest: Option<Time>) -> usize {
+        self.shorten(history, |versions| oldest_first(versions, newest))
+    }
+
     /// Removes versions until the rest is within the limits, the oldest one
     /// first: by number and then by size. Returns how many were removed. What
     /// else is in the history stays.
@@ -98,14 +123,11 @@ impl HistoryLimits {
     /// zero, which means that the user wants no history. Otherwise a change of
     /// an entry with a large attachment would remove the version that it has
     /// just added, and the old password would be gone at once without a word.
-    ///
-    /// The time of the last modification says how old a version is. Of two
-    /// with the same time the one that stands in front counts as older, because
-    /// new versions are added at the end. A version without a time counts as
-    /// old as the one in front of it, and as the oldest if there is none. In
-    /// this way the version that a change has just added is the last to go,
-    /// even if nobody knows how old it is.
-    pub(super) fn apply(self, history: &mut History) -> usize {
+    fn shorten(
+        self,
+        history: &mut History,
+        oldest_first: impl FnOnce(&[EntryVersion]) -> Vec<usize>,
+    ) -> usize {
         let versions = &mut history.versions;
         let mut count = u64::try_from(versions.len()).unwrap_or(u64::MAX);
         let is_beyond = |value: u64, limit: Option<u64>| limit.is_some_and(|limit| value > limit);
@@ -144,9 +166,11 @@ impl HistoryLimits {
         let mut removed = 0usize;
         let mut open = vec![&mut database.root];
         while let Some(group) = open.pop() {
-            let histories = group.entries.iter_mut();
-            for history in histories.filter_map(|entry| entry.history.as_mut()) {
-                removed = removed.saturating_add(self.apply(history));
+            for entry in &mut group.entries {
+                let newest = last_modified(&entry.current);
+                if let Some(history) = &mut entry.history {
+                    removed = removed.saturating_add(self.apply(history, newest));
+                }
             }
             open.extend(&mut group.groups);
         }
@@ -154,13 +178,26 @@ impl HistoryLimits {
     }
 }
 
+pub(super) fn last_modified(version: &EntryVersion) -> Option<Time> {
+    let times = version.times.as_ref();
+    times.and_then(|times| times.last_modified.get())
+}
+
 /// The numbers of the versions, the oldest one first.
-fn oldest_first(versions: &[EntryVersion]) -> Vec<usize> {
+///
+/// The time of the last modification says how old a version is. Of two with
+/// the same time the one that stands in front counts as older, because new
+/// versions are added at the end. A version without a time counts as old as
+/// the one in front of it, and as the oldest if there is none.
+///
+/// `newest` is the time of the version that has replaced them all. A later one
+/// comes from a clock that ran ahead, so it says nothing and counts as none.
+fn oldest_first(versions: &[EntryVersion], newest: Option<Time>) -> Vec<usize> {
+    let is_possible = |time: &Time| newest.is_none_or(|newest| *time <= newest);
     let mut before: Option<Time> = None;
     let mut ages: Vec<(Option<Time>, usize)> = Vec::with_capacity(versions.len());
     for (index, version) in versions.iter().enumerate() {
-        let times = version.times.as_ref();
-        before = times.and_then(|times| times.last_modified.get()).or(before);
+        before = last_modified(version).filter(is_possible).or(before);
         ages.push((before, index));
     }
     ages.sort_unstable();

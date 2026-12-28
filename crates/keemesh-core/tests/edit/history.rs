@@ -166,6 +166,53 @@ fn limits_that_the_file_does_not_give() {
     }
 }
 
+/// The clock of another device ran ahead when it wrote the history. What this
+/// one replaces afterwards is newer nevertheless and stays.
+#[test]
+fn versions_from_the_future_do_not_push_out_the_one_just_replaced() {
+    let year = 365 * 86_400;
+    let mut database = with_history(&[("a", Some(year)), ("b", Some(year + 1))]);
+    database.meta.history_max_items = 2.into();
+    change(&mut database, "new", 0);
+    assert_eq!(titles(&database), ["b", "Example 20"]);
+    change(&mut database, "newer", 60);
+    assert_eq!(titles(&database), ["Example 20", "new"]);
+    change(&mut database, "newest", 120);
+    assert_eq!(titles(&database), ["new", "newer"]);
+
+    // The same if the size is the limit.
+    let mut database = with_history(&[("a", Some(year)), ("b", Some(year + 1))]);
+    let size = estimated_size(current(&database, 20));
+    database.meta.history_max_size = i64::try_from(size).unwrap().into();
+    change(&mut database, "new", 0);
+    assert_eq!(titles(&database), ["Example 20"]);
+}
+
+/// The version that a change replaces is the last to go, even if others have
+/// later times that are possible, or if it has no time itself.
+#[test]
+fn the_version_just_replaced_is_the_last_to_go() {
+    for time in [Some(-900), None] {
+        let mut database = with_history(&[("a", Some(-10)), ("b", Some(-9000))]);
+        let times = database.entry_mut(uuid(20)).unwrap().current.times.as_mut();
+        times.unwrap().last_modified = time.map_or(Value::Absent, |time| at(time).into());
+        database.meta.history_max_items = 1.into();
+        change(&mut database, "new", 0);
+        assert_eq!(titles(&database), ["Example 20"]);
+    }
+}
+
+/// With new limits for all entries a version from the future counts as one
+/// without a time.
+#[test]
+fn versions_from_the_future_go_first_under_new_limits() {
+    let mut database = with_history(&[("a", Some(500)), ("b", Some(400)), ("c", Some(-9000))]);
+    assert_eq!(set_history_limits(&mut database, Some(2), None, at(0)), 1);
+    assert_eq!(titles(&database), ["b", "c"]);
+    assert_eq!(set_history_limits(&mut database, Some(1), None, at(1)), 1);
+    assert_eq!(titles(&database), ["c"]);
+}
+
 /// The time says how old a version is, not its place in the list.
 #[test]
 fn the_version_with_the_oldest_time_goes_first() {
@@ -173,15 +220,20 @@ fn the_version_with_the_oldest_time_goes_first() {
     database.meta.history_max_items = 3.into();
     change(&mut database, "new", 0);
     assert_eq!(titles(&database), ["b", "c", "Example 20"]);
+
+    // Also in a list that begins with the newest one.
+    let mut database = with_history(&[("c", Some(-910)), ("b", Some(-920)), ("a", Some(-930))]);
+    database.meta.history_max_items = 2.into();
+    change(&mut database, "new", 0);
+    assert_eq!(titles(&database), ["c", "Example 20"]);
 }
 
 #[test]
 fn of_two_versions_with_the_same_time_the_first_goes() {
-    let mut database = with_history(&[("a", Some(-10)), ("b", Some(-10)), ("c", Some(-10))]);
-    database.meta.history_max_items = 2.into();
-    // The version before the change is even older.
+    let mut database = with_history(&[("a", Some(-910)), ("b", Some(-910)), ("c", Some(-910))]);
+    database.meta.history_max_items = 3.into();
     change(&mut database, "new", 0);
-    assert_eq!(titles(&database), ["b", "c"]);
+    assert_eq!(titles(&database), ["b", "c", "Example 20"]);
 }
 
 /// A history, and the titles that are left of it.
@@ -203,7 +255,7 @@ fn versions_without_a_time_go_in_their_turn() {
             &["b", "c", "Example 20"],
         ),
         (
-            &[("a", Some(-10)), ("b", None), ("c", Some(-9000))],
+            &[("a", Some(-910)), ("b", None), ("c", Some(-9000))],
             &["a", "b", "Example 20"],
         ),
     ];

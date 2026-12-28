@@ -48,8 +48,14 @@ fn assert_new(before: Option<Time>, after: Option<Time>, now: Time) {
 
 /// What the limits of the history allow, by their description: too many or
 /// too large versions, only the oldest ones go, and the last one goes only if
-/// one of the limits is zero.
-fn assert_limits(database: &Database, all: &[EntryVersion], kept: &[EntryVersion]) {
+/// one of the limits is zero. No earlier version can be newer than the one that
+/// has replaced it, which is `newest`.
+fn assert_limits(
+    database: &Database,
+    all: &[EntryVersion],
+    kept: &[EntryVersion],
+    newest: &EntryVersion,
+) {
     let items = database.meta.history_max_items();
     let max_size = database.meta.history_max_size();
     let fits = |versions: &[&EntryVersion]| {
@@ -71,11 +77,13 @@ fn assert_limits(database: &Database, all: &[EntryVersion], kept: &[EntryVersion
     let gone: Vec<&EntryVersion> = gone.collect();
     assert_eq!(gone.len() + rest.len(), all.len(), "something was changed");
     let time = |version: &EntryVersion| known(version.times.as_ref().map(|t| &t.last_modified));
+    let latest = time(newest);
     let newest = gone.iter().max_by_key(|version| time(version));
     if let Some(newest) = newest {
         let kept = rest.iter().filter_map(|version| time(version)).min();
-        // One without a time counts like its neighbour.
-        let all_known = all.iter().all(|version| time(version).is_some());
+        // One without a possible time counts like its neighbour.
+        let is_known = |version| time(version).is_some_and(|time| latest.is_none_or(|l| time <= l));
+        let all_known = all.iter().all(is_known);
         let is_older = kept.is_none() || time(newest) <= kept;
         assert!(!all_known || is_older, "a newer one went first");
         if all_known {
@@ -101,15 +109,22 @@ fn without_missing_icon(
 }
 
 /// Whether a version has the content that was wanted for an entry, as a file
-/// will hold it. The attributes of a value that is gone have no place in a
+/// will hold it. The wanted one can be an earlier version of a damaged file
+/// that has another identifier; the entry keeps its own. The attributes of a value that is gone have no place in a
 /// file, and which of the times are there is not up to the content.
-fn has_content(before: &Database, wanted: &EntryVersion, found: &EntryVersion) -> bool {
+fn has_content(
+    before: &Database,
+    entry: Uuid,
+    wanted: &EntryVersion,
+    found: &EntryVersion,
+) -> bool {
     if is_same_content(found, wanted) {
         return true;
     }
     let mut other = before.clone();
-    let current = &mut other.entry_mut(wanted.uuid).unwrap().current;
+    let current = &mut other.entry_mut(entry).unwrap().current;
     let mut wanted = wanted.clone();
+    wanted.uuid = entry;
     wanted.previous_parent = current.previous_parent.clone();
     let times = wanted.times.take().unwrap_or_default();
     wanted.times = Some(Times {
@@ -118,9 +133,8 @@ fn has_content(before: &Database, wanted: &EntryVersion, found: &EntryVersion) -
         unknown: times.unknown,
         ..current.times.clone().unwrap_or_default()
     });
-    let uuid = wanted.uuid;
     *current = wanted;
-    is_same_content(found, &reopened(&other).entry(uuid).unwrap().current)
+    is_same_content(found, &reopened(&other).entry(entry).unwrap().current)
 }
 
 /// Checks one change against what it was meant to do. No two objects of the
@@ -135,7 +149,7 @@ pub(crate) fn check(before: &Database, after: &Database, step: &Step, now: Time)
         {
             let current = &before.entry(*entry).unwrap().current;
             let wanted = without_missing_icon(before, current, wanted);
-            assert!(has_content(before, &wanted, current));
+            assert!(has_content(before, *entry, &wanted, current));
         }
         return;
     }
@@ -148,10 +162,15 @@ pub(crate) fn check(before: &Database, after: &Database, step: &Step, now: Time)
             let (old, new) = (before.entry(*entry).unwrap(), after.entry(*entry).unwrap());
             let wanted = wanted.as_deref().unwrap();
             let wanted = without_missing_icon(before, &old.current, wanted);
-            assert!(has_content(before, &wanted, &new.current));
+            assert!(has_content(before, *entry, &wanted, &new.current));
             let mut all = old.earlier_versions().to_vec();
             all.push(old.current.clone());
-            assert_limits(after, &all, new.earlier_versions());
+            let kept = new.earlier_versions();
+            assert_limits(after, &all, kept, &old.current);
+            assert!(
+                kept.is_empty() || kept.last() == all.last(),
+                "just replaced"
+            );
         }
         Kind::History(entry) => {
             let (old, new) = (before.entry(*entry).unwrap(), after.entry(*entry).unwrap());
@@ -161,7 +180,8 @@ pub(crate) fn check(before: &Database, after: &Database, step: &Step, now: Time)
                     .iter()
                     .all(|version| old.any(|own| own == version))
             );
-            assert_limits(after, new.earlier_versions(), new.earlier_versions());
+            let kept = new.earlier_versions();
+            assert_limits(after, kept, kept, &new.current);
         }
         Kind::Properties(group) => {
             // Nothing unknown is lost but the attributes of values that are
@@ -179,7 +199,8 @@ pub(crate) fn check(before: &Database, after: &Database, step: &Step, now: Time)
         Kind::Limits => {
             for entry in after.entries() {
                 let old = before.entry(entry.uuid()).unwrap();
-                assert_limits(after, old.earlier_versions(), entry.earlier_versions());
+                let kept = entry.earlier_versions();
+                assert_limits(after, old.earlier_versions(), kept, &old.current);
             }
         }
         _ => {}
