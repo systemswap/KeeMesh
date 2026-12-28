@@ -1,4 +1,8 @@
 //! How long the window takes with a large database (UI-04).
+//!
+//! ```text
+//! SLINT_EMIT_DEBUG_INFO=1 cargo test --release -p keemesh-ui large_database -- --ignored --nocapture
+//! ```
 
 // The numbers are for whoever runs this.
 #![allow(clippy::print_stderr)]
@@ -12,7 +16,7 @@ use keemesh_platform::testing::TestFolder;
 use slint::platform::Key;
 
 use super::{
-    bench::{Bench, Setup},
+    bench::{Bench, Setup, TREE},
     sample,
 };
 use crate::generated::Command;
@@ -37,11 +41,28 @@ fn a_large_database() {
     bench.desk.borrow_mut().open_at_start(path);
     bench.settle();
     bench.type_password("Master password", sample::PASSWORD);
-    measure("unlock and show 50 groups", || bench.press("Unlock"));
-    measure("select a group with 100 entries", || {
-        bench.select("Group 001");
-    });
+    // Every group is open, so the tree has 5,051 rows.
+    measure("unlock and show the tree", || bench.press("Unlock"));
     measure("draw the same picture again", || bench.redraw());
+    measure("close a group in the tree", || bench.toggle("Group 000"));
+    measure("open it again", || bench.toggle("Group 000"));
+    measure("close the topmost group", || bench.toggle("Large"));
+    measure("open it again", || bench.toggle("Large"));
+    measure("select a group with 100 entries", || {
+        bench.click_at(&bench.row("Group 000", TREE), 1);
+    });
+    measure("thirty steps through the tree", || {
+        for _ in 0..30 {
+            bench.key(Key::DownArrow);
+        }
+    });
+    assert_eq!(bench.marked(TREE).as_deref(), Some("Entry 000-0029"));
+    measure("open the editor", || bench.run(Command::EditEntry));
+    measure("ten letters in the editor", || {
+        bench.type_text("abcdefghij")
+    });
+    measure("save the entry", || bench.press("Save"));
+    measure("jump to the last entry", || bench.key(Key::End));
     // One letter after the other, each with its own list of results.
     bench.run(Command::Search);
     measure("first letter of a search with 5,000 results", || {

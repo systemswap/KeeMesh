@@ -138,7 +138,7 @@ pub(super) fn family(path: &Path, is_german: bool) {
         let money = group(database, root, say("Money", "Geld"), 66, now)?;
         let shops = group(database, root, say("Shopping", "Einkaufen"), 49, now)?;
         let school = group(database, root, say("School", "Schule"), 54, now)?;
-        group(database, school, say("Library", "Bücherei"), 54, now)?;
+        let library = group(database, school, say("Library", "Bücherei"), 54, now)?;
 
         let wireless = usual(
             say("Wireless at home", "WLAN zuhause"),
@@ -164,27 +164,65 @@ pub(super) fn family(path: &Path, is_german: bool) {
         })?;
         let tax = usual(
             say("Tax office", "Finanzamt"),
-            "somebody",
+            say("somebody", "jemand"),
             "https://tax.example",
             37,
         );
         entry(database, money, &tax, before(3), nothing)?;
 
         let mail = "family@mail.example";
-        for (title, address, icon, days) in [
+        for (parent, title, address, icon, days) in [
             (
+                home,
+                say("Doorbell", "Türklingel"),
+                "https://bell.example",
+                3,
+                120,
+            ),
+            (
+                home,
+                say("Television", "Fernseher"),
+                "https://tv.example",
+                42,
+                15,
+            ),
+            (
+                school,
+                say("Timetable", "Stundenplan"),
+                "https://school.example/plan",
+                23,
+                30,
+            ),
+            (
+                school,
+                say("School meals", "Schulessen"),
+                "https://meals.example",
+                1,
+                18,
+            ),
+            (
+                library,
+                say("Reader's account", "Leserkonto"),
+                "https://library.example",
+                54,
+                75,
+            ),
+            (
+                shops,
                 say("Book shop", "Buchladen"),
                 "https://books.example",
                 54,
                 25,
             ),
             (
+                shops,
                 say("Train tickets", "Fahrkarten"),
                 "https://trains.example",
                 1,
                 8,
             ),
             (
+                shops,
                 say("Garden centre", "Gärtnerei"),
                 "https://garden.example/account",
                 1,
@@ -193,7 +231,7 @@ pub(super) fn family(path: &Path, is_german: bool) {
         ] {
             entry(
                 database,
-                shops,
+                parent,
                 &usual(title, mail, address, icon),
                 before(days),
                 nothing,
@@ -203,7 +241,7 @@ pub(super) fn family(path: &Path, is_german: bool) {
         entry(database, root, &letters, before(1), nothing)?;
         let old = usual(
             say("Old forum", "Altes Forum"),
-            "somebody",
+            say("somebody", "jemand"),
             "https://forum.example",
             5,
         );

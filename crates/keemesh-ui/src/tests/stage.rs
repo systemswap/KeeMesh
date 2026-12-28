@@ -98,7 +98,7 @@ impl Stage {
     pub(super) fn save_picture(&self, path: &Path) {
         // Twice, because the first drawing can still change sizes.
         self.draw();
-        self.advance(Duration::from_millis(400));
+        self.advance(Duration::from_millis(1));
         let (image, _) = self.draw();
         let file = std::fs::File::create(path).unwrap();
         let mut encoder = png::Encoder::new(file, image.width(), image.height());

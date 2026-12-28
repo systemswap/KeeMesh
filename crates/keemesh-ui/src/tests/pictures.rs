@@ -11,13 +11,16 @@ use std::{
 };
 
 use keemesh_platform::testing::TestFolder;
-use slint::{ComponentHandle, platform::Key};
+use slint::{ComponentHandle, Model, SharedString, platform::Key};
 
 use super::{
     bench::{Bench, Setup, fill},
     sample,
 };
-use crate::generated::{Browser, Command, EntryEditor, Page, Preferences, Question, ThemeChoice};
+use crate::generated::{
+    Browser, Command, EntryEditor, GroupForm, MainWindow, NewDatabase, Page, PathDialog,
+    Preferences, Question, Questions, Shell, StartPage, ThemeChoice, Unlock,
+};
 
 /// One way through the program with pictures on the way.
 struct Tour {
@@ -57,7 +60,29 @@ impl Tour {
         let language = if self.is_german { "de" } else { "en" };
         let scheme = if self.is_dark { "dark" } else { "light" };
         let file = format!("{name}-{language}-{scheme}.png");
+        // Whatever still moves comes to rest.
+        self.bench.redraw();
+        self.bench.redraw();
+        let folder = self.bench.folder.path().to_string_lossy();
+        // The program writes a path below the home folder in this way.
+        let home = std::env::var("HOME").unwrap_or_default();
+        let short = folder.replacen(&home, "~", 1);
+        let documents = self.name("Documents", "Dokumente");
+        let places = [
+            (format!("{short}/shelf"), format!("~/{documents}")),
+            (format!("{short}/data"), "~/.local/share/keemesh".to_owned()),
+            (format!("{folder}/shelf"), format!("/home/user/{documents}")),
+            (
+                format!("{folder}/data"),
+                "/home/user/.local/share/keemesh".to_owned(),
+            ),
+            (format!("{folder}/"), "/home/user/".to_owned()),
+        ];
+        let turned = |(real, shown): &(String, String)| (shown.clone(), real.clone());
+        let back = places.each_ref().map(turned);
+        replace_paths(&self.bench.window, &places);
         self.bench.stage.save_picture(&self.out.join(file));
+        replace_paths(&self.bench.window, &back);
     }
 
     /// The calendar beside the expiry date in the editor (UI-50b).
@@ -88,6 +113,38 @@ impl Tour {
     }
 }
 
+/// Replaces the beginning of every path in the window. A picture must not show
+/// where it was made.
+fn replace_paths(window: &MainWindow, places: &[(String, String)]) {
+    let replaced = |text: SharedString| {
+        let mut found = places.iter().filter(|(from, _)| text.contains(from));
+        let new = found.next().map(|(from, to)| text.replace(from, to).into());
+        new.unwrap_or(text)
+    };
+    macro_rules! replace {
+        ($($global:ident: $($get:ident $set:ident)+;)*) => {$({
+            let global = window.global::<$global>();
+            $(global.$set(replaced(global.$get()));)+
+        })*};
+    }
+    replace! {
+        NewDatabase: get_path set_path get_key_file set_key_file;
+        Unlock: get_path set_path get_key_file set_key_file get_rescued_path set_rescued_path;
+        Questions: get_path set_path get_link set_link get_rescued set_rescued;
+        PathDialog: get_path set_path;
+    }
+    let databases = window.global::<StartPage>().get_databases();
+    for (index, mut row) in databases.iter().enumerate() {
+        row.folder = replaced(row.folder);
+        databases.set_row_data(index, row);
+    }
+    let notices = window.global::<Shell>().get_notices();
+    for (index, mut notice) in notices.iter().enumerate() {
+        (notice.first, notice.second) = (replaced(notice.first), replaced(notice.second));
+        notices.set_row_data(index, notice);
+    }
+}
+
 /// From the empty start page to a database with one entry.
 fn beginning(out: &Path, is_german: bool, is_dark: bool) {
     let tour = Tour::new(out, is_german, is_dark, &[]);
@@ -105,7 +162,7 @@ fn beginning(out: &Path, is_german: bool, is_dark: bool) {
     tour.picture("04-path-of-a-file");
     bench.press_on_top("Cancel");
     bench.press("Cancel");
-    bench.create_database("Example");
+    bench.create_database(tour.name("Travel", "Reise"));
     tour.picture("05-main-empty");
 }
 
@@ -135,10 +192,17 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     tour.picture("16-main-menu");
     bench.press("New group");
     tour.picture("17-group-new");
+    bench.window.global::<GroupForm>().invoke_set_expires(true);
+    bench.settle();
+    bench.enter("Expiry date", tour.name("2027-03-31", "31.03.2027"));
+    bench.click_at(&bench.all("Expiry date")[0], 1);
+    tour.picture("26-group-calendar");
+    bench.key(Key::Escape);
     bench.press("Cancel");
+    bench.press_on_top("Discard");
     bench.enter("Search", "example");
     tour.picture("18-search");
-    bench.enter("Search", "nothing like it");
+    bench.enter("Search", tour.name("nothing like it", "gibt es nicht"));
     tour.picture("19-search-nothing");
     bench.enter("Search", "");
     bench.press("Expired");
@@ -287,11 +351,19 @@ fn trouble(out: &Path, is_german: bool, is_dark: bool) {
     bench.run(Command::DeleteGroup);
     bench.run(Command::StartPage);
     tour.picture("46-start-with-list");
-    bench.create_database("Example");
+    bench.create_database(tour.name("Travel", "Reise"));
     tour.picture("47-two-databases");
     assert!(!bench.window.invoke_close_asked());
     assert_eq!(bench.question(), Question::UnsavedQuit);
     tour.picture("48-unsaved-quit");
+    bench.key(Key::Escape);
+    bench.select_in_tree(tour.name("Money", "Geld"));
+    bench.run(Command::NewGroup);
+    bench.type_text(tour.name("Savings", "Sparen"));
+    bench.press("Create");
+    bench.run(Command::Lock);
+    assert_eq!(bench.question(), Question::UnsavedLock);
+    tour.picture("49-unsaved-lock");
 }
 
 #[test]
