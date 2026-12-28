@@ -17,6 +17,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+use aes::{Aes256Dec, Aes256Enc};
 use keemesh_core::{
     crypto::{Cipher, NoControl},
     edit, file, generator,
@@ -28,6 +29,7 @@ use keemesh_core::{
     totp,
 };
 use sha2::{Digest, Sha256, Sha512};
+use twofish::{Twofish, cipher::KeyInit};
 
 use crate::forge::{self, Forge, Item};
 
@@ -55,7 +57,9 @@ fn composite(password: &SecretText) -> CompositeKey {
 }
 
 /// A small database: it fits into the window of the compressor as a whole.
-fn database() -> Database {
+/// With an attachment of `filling` bytes more it does not, and is large enough
+/// for several threads.
+fn database(filling: usize) -> Database {
     let mut database = edit::new_database("example", "Top", at(0)).unwrap();
     let mut version = edit::new_entry(&database).unwrap();
     version.set_field("Title", TITLE.into(), false);
@@ -65,12 +69,28 @@ fn database() -> Database {
     version.set_field("otp", address.as_str().into(), true);
     let attachment = SecretBytes::from(ATTACHMENT.to_vec());
     version.set_attachment("a.txt", Attachment::new(attachment, true));
+    if filling > 0 {
+        let filling = SecretBytes::from(noise(filling));
+        version.set_attachment("b.bin", Attachment::new(filling, true));
+    }
     let root = database.root.uuid;
     edit::add_entry(&mut database, root, version, at(1)).unwrap();
     database
 }
 
-fn locked(cipher: Cipher, kdf: &[Item]) -> Vec<u8> {
+/// Bytes that cannot be packed.
+fn noise(len: usize) -> Vec<u8> {
+    let mut state = 1_u64;
+    let next = |_| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state.to_le_bytes()
+    };
+    (0..len.div_ceil(8)).flat_map(next).collect()
+}
+
+fn locked(cipher: Cipher, kdf: &[Item], filling: usize) -> Vec<u8> {
     // The settings come from a file that has them.
     let forge = Forge {
         kdf: kdf.to_vec(),
@@ -85,7 +105,7 @@ fn locked(cipher: Cipher, kdf: &[Item]) -> Vec<u8> {
     let (opened, key) = opened.unwrap();
     let mut settings: Settings = opened.settings;
     settings.cipher = cipher;
-    file::save(&database(), &settings, &key, limits).unwrap()
+    file::save(&database(filling), &settings, &key, limits).unwrap()
 }
 
 // The second process.
@@ -191,6 +211,18 @@ fn remains_of_one_task() {
 
 // The search.
 
+/// The bytes of a value as they are in memory.
+fn bytes_of<T>(value: &T) -> Vec<u8> {
+    let mut bytes = vec![0; size_of::<T>()];
+    let place = (&raw const *value).addr();
+    let mut memory = File::open("/proc/self/mem").unwrap();
+    memory
+        .seek(SeekFrom::Start(place.try_into().unwrap()))
+        .unwrap();
+    memory.read_exact(&mut bytes).unwrap();
+    bytes
+}
+
 /// Pieces of eight bytes of everything that must not be found.
 #[derive(Default)]
 struct Wanted(HashMap<[u8; 8], &'static str>);
@@ -218,15 +250,20 @@ impl Wanted {
         let inner_key = file.inner_field(2);
         self.add("composite key", &composite);
         self.add("derived key", &derived);
-        self.add(
-            "key of the cipher",
-            &Sha256::digest([seed, &derived].concat()),
-        );
+        let key = Sha256::digest([seed, &derived].concat());
+        self.add("key of the cipher", &key);
+        // They are enough to decrypt the file.
+        self.add("round keys of Twofish", &bytes_of(&Twofish::new(&key)));
+        self.add("round keys of AES", &bytes_of(&Aes256Enc::new(&key)));
+        self.add("round keys of AES", &bytes_of(&Aes256Dec::new(&key)));
         let hmac_key = Sha512::digest([seed, &derived, &[1]].concat());
         self.add("key of the HMACs", &hmac_key);
         self.add("key of the protected values", inner_key);
         self.add("its hash", &Sha512::digest(inner_key));
-        self.add("packed payload", &file.packed);
+        // The unpacker keeps the last eight bytes for a while. They are only a
+        // checksum and the length.
+        let content = file.packed.len().saturating_sub(8);
+        self.add("packed payload", &file.packed[..content]);
     }
 
     /// Searches everything that a process can write to.
@@ -321,20 +358,28 @@ fn remains_in_memory() {
     let argon2 =
         |passes, lanes| forge::kdf_argon2(forge::KDF_ARGON2ID, 1 << 20, passes, lanes, 0x13);
     let cases = [
-        ("AES and Argon2", Cipher::Aes256, argon2(2, 2)),
-        ("one pass and one lane", Cipher::ChaCha20, argon2(1, 1)),
+        ("AES and Argon2", Cipher::Aes256, argon2(2, 2), 0),
+        ("one pass and one lane", Cipher::ChaCha20, argon2(1, 1), 0),
         (
             "AES-KDF",
             Cipher::Twofish,
             forge::kdf_aes(forge::KDF_AES, 1000),
+            0,
+        ),
+        // Every 64 KiB of this one are decrypted by another thread.
+        (
+            "several threads",
+            Cipher::Twofish,
+            forge::kdf_aes(forge::KDF_AES, 1000),
+            400_000,
         ),
     ];
     let mut all = Vec::new();
     let mut note = |case: &str, found: Vec<String>| {
         all.extend(found.iter().map(|found| format!("{case}: {found}")));
     };
-    for (name, cipher, kdf) in cases {
-        let before = locked(cipher, &kdf);
+    for (name, cipher, kdf, filling) in cases {
+        let before = locked(cipher, &kdf, filling);
         let run = |data: &[u8], password: &str| {
             fs::write(&path, data).unwrap();
             remains("use", &path, password, || {
@@ -358,9 +403,9 @@ fn remains_in_memory() {
             ..Forge::default()
         };
         let damaged = damaged.file_from_parts(&content.inner, document, PASSWORD);
-        note("a damaged file", run(&damaged, PASSWORD));
+        note(&format!("{name}, a damaged file"), run(&damaged, PASSWORD));
         let wrong = &PASSWORD[..PASSWORD.len() - 1];
-        note("a wrong password", run(&before, wrong));
+        note(&format!("{name}, a wrong password"), run(&before, wrong));
     }
 
     let found = remains("create", &path, PASSWORD, || {

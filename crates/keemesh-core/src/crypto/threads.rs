@@ -21,6 +21,9 @@ use crate::{
 ///
 /// [`Error::OutOfMemory`] if the threads cannot be started.
 pub(super) fn share<T: Send>(tasks: usize, work: impl FnOnce() -> T + Send) -> Result<T> {
+    // The pool is put together on the stack and moved to the heap, with gaps
+    // that keep what was in this place before. It must not be a key.
+    stack::overwrite();
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let pool = ThreadPoolBuilder::new()
         .num_threads(threads_for(tasks, cores))
