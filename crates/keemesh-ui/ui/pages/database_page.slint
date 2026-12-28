@@ -11,11 +11,25 @@ import { ErrorTexts } from "../state/error_texts.slint";
 import { Shell } from "../state/shell.slint";
 import { Icon } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
-import { CardColumn, Note, Setting, SettingsCard } from "preferences/parts.slint";
+import { CardColumn, Note, SettingsCard } from "preferences/parts.slint";
 
 // The place of a file. It has no spaces to break at.
 component PathText inherits Paragraph {
     wrap: char-wrap;
+}
+
+// What a button is for, beside it. On a phone it needs a second line.
+component Choice inherits HorizontalLayout {
+    in property <string> text;
+
+    spacing: 12px;
+    cross-axis-alignment: center;
+
+    Paragraph {
+        text: root.text;
+        horizontal-stretch: 1;
+    }
+    @children
 }
 
 // How the database stands with its central file, with the way to go on.
@@ -92,7 +106,7 @@ export component DatabasePage inherits Rectangle {
                         spacing: 8px;
                         cross-axis-alignment: center;
 
-                        Heading { text: @tr("Database settings"); font-size: Metrics.font-title; horizontal-stretch: 1; }
+                        Heading { text: @tr("Database settings"); font-size: Metrics.font-title; wrap: word-wrap; horizontal-stretch: 1; }
                         Button {
                             text: @tr("Done");
                             kind: primary;
@@ -126,7 +140,7 @@ export component DatabasePage inherits Rectangle {
                         height: Metrics.hairline;
                         background: Theme.line;
                     }
-                    Setting {
+                    Choice {
                         text: root.has-central ? @tr("Use another file") : @tr("Use a file that is there");
 
                         Button {
@@ -135,7 +149,7 @@ export component DatabasePage inherits Rectangle {
                             clicked => { DatabaseSettings.choose-central(); }
                         }
                     }
-                    Setting {
+                    Choice {
                         text: @tr("Create a new file");
 
                         Button {
@@ -144,7 +158,7 @@ export component DatabasePage inherits Rectangle {
                             clicked => { DatabaseSettings.create-central(); }
                         }
                     }
-                    if root.has-central: Setting {
+                    if root.has-central: Choice {
                         text: @tr("No longer sync");
 
                         Button {

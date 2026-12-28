@@ -23,6 +23,7 @@ mod meanwhile;
 mod names;
 mod pictograms;
 mod pictures;
+mod pictures_central;
 mod pictures_compact;
 mod reading;
 mod removal;

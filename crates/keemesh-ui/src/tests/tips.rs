@@ -3,7 +3,10 @@
 use i_slint_backend_testing::ElementHandle;
 use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer, platform::WindowEvent};
 
-use super::bench::{Bench, fill};
+use super::{
+    bench::{Bench, fill},
+    central::NO_CENTRAL,
+};
 use crate::generated::Command;
 
 /// The points of the caret in a field, which comes and goes all the time.
@@ -51,7 +54,7 @@ fn a_button_with_an_icon_says_what_it_is_for() {
     let bench = Bench::new();
     bench.create_database("Example");
     bench.add_entry("Mail");
-    for name in ["Lock", "Menu"] {
+    for name in ["Lock", "Menu", NO_CENTRAL] {
         assert!(has_tip(&bench, name), "{name}");
     }
     bench.run(Command::EditEntry);

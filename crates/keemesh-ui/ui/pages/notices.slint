@@ -96,7 +96,7 @@ export component Notices inherits VerticalLayout {
             alignment: center;
 
             Button {
-                text: Commands.text(Command.database-settings);
+                text: @tr("Show…");
                 clicked => { Commands.run(Command.database-settings); }
             }
         }

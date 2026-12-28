@@ -2781,3 +2781,7 @@ msgstr "Das ist die lokale Datei selbst. Die zentrale KDBX muss eine zweite Date
 #: ui/state/error_texts.slint
 msgid "The database has the old format KDBX 3.1 and has to be converted first."
 msgstr "Die Datenbank hat das alte Format KDBX 3.1 und muss zuerst umgewandelt werden."
+
+#: ui/pages/notices.slint
+msgid "Show…"
+msgstr "Anzeigen…"

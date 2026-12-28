@@ -20,7 +20,8 @@ pub(super) const AFTER_A_SAVE: u64 = 6;
 /// How long it takes until an attempt that has failed is repeated.
 const RETRY: u64 = 31;
 
-const NO_CENTRAL: &str = "No central file: changes stay on this device only";
+/// What the sign in the bar says without a central file.
+pub(super) const NO_CENTRAL: &str = "No central file: changes stay on this device only";
 
 fn info(bench: &Bench) -> SyncInfo {
     bench.window.global::<DatabaseSettings>().get_sync()
@@ -160,7 +161,7 @@ fn a_central_file_that_is_gone_is_only_created_again_after_a_yes() {
     assert_eq!(state(&bench), "target-missing");
     bench.add_entry("Doctor");
     bench.wait(RETRY);
-    bench.press("Database settings");
+    bench.press("Show…");
     bench.press("Sync now");
     assert!(!central.exists());
 
@@ -210,7 +211,7 @@ fn a_damaged_central_file_is_kept_and_only_replaced_after_a_yes() {
     bench.wait(AFTER_A_SAVE);
     assert_eq!(state(&bench), "target-unreadable");
     assert_eq!(fs::read(&central).unwrap(), half);
-    bench.press("Database settings");
+    bench.press("Show…");
     // The page says it itself.
     assert!(!bench.has_text("The database is not in sync"));
     bench.press("Replace it…");
