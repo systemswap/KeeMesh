@@ -59,6 +59,7 @@ mod xml;
 mod changes;
 mod codes;
 mod corpus;
+mod header_hash;
 mod history;
 mod judge;
 mod random;

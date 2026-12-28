@@ -13,6 +13,10 @@ use crate::{
 /// The element with the hash.
 const PATH: &[&str] = &["KeePassFile", "Meta", "HeaderHash"];
 
+/// Letters that the element can have besides white space. The hash needs 44 in
+/// Base64. A longer text is none, and it could need hundreds of MiB.
+const LONGEST: usize = 64;
+
 /// Compares the hash in the document with the one of `header`. Returns
 /// whether there is one.
 ///
@@ -40,7 +44,9 @@ pub(super) fn matches(document: &[u8], header: &[u8]) -> Result<bool> {
     let mut reader = Reader::from_reader(document);
     let mut path = XmlPath::new(PATH);
     let mut stored = String::new();
-    let mut is_there = false;
+    // The header can have hundreds of MiB and the document a million of these
+    // elements, so the hash is computed only once.
+    let mut expected = None;
     let mut depth: u64 = 0;
     loop {
         let position = usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX);
@@ -56,35 +62,41 @@ pub(super) fn matches(document: &[u8], header: &[u8]) -> Result<bool> {
             }
             Event::End(_) => {
                 if path.is_here() && !stored.is_empty() {
-                    compare(&stored, header)?;
-                    is_there = true;
+                    let expected = expected.get_or_insert_with(|| sha256(&[header]));
+                    compare(&stored, expected)?;
                     stored.clear();
                 }
                 depth = depth.saturating_sub(1);
                 path.leave();
             }
-            Event::Text(text) if path.is_here() => push(&mut stored, text.as_ref()),
-            Event::CData(text) if path.is_here() => push(&mut stored, text.as_ref()),
+            Event::Text(text) if path.is_here() => push(&mut stored, text.as_ref())?,
+            Event::CData(text) if path.is_here() => push(&mut stored, text.as_ref())?,
             Event::GeneralRef(name) if path.is_here() => {
                 // Base64 has none of the characters with a name.
                 let character = name.resolve_char_ref().ok().flatten();
                 let character = character.ok_or(Error::Damaged(Damage::HeaderHash))?;
-                push(&mut stored, character.encode_utf8(&mut [0; 4]));
+                push(&mut stored, character.encode_utf8(&mut [0; 4]))?;
             }
-            Event::Eof => return Ok(is_there),
+            Event::Eof => return Ok(expected.is_some()),
             _ => {}
         }
     }
 }
 
 /// Appends a piece of the hash without the white space in it.
-fn push(stored: &mut String, piece: &str) {
-    stored.extend(piece.split_ascii_whitespace());
+fn push(stored: &mut String, piece: &str) -> Result<()> {
+    for part in piece.split_ascii_whitespace() {
+        if stored.len().saturating_add(part.len()) > LONGEST {
+            return Err(Error::Damaged(Damage::HeaderHash));
+        }
+        stored.push_str(part);
+    }
+    Ok(())
 }
 
-fn compare(stored: &str, header: &[u8]) -> Result<()> {
+fn compare(stored: &str, expected: &[u8; 32]) -> Result<()> {
     match STANDARD.decode(stored) {
-        Ok(hash) if hash == sha256(&[header]) => Ok(()),
+        Ok(hash) if hash == expected => Ok(()),
         _ => Err(Error::Damaged(Damage::HeaderHash)),
     }
 }
@@ -115,8 +127,10 @@ mod tests {
         assert_eq!(hash_in(&document(&spaced)), Ok(true));
 
         let other = STANDARD.encode(sha256(&[b"another header"]));
+        let twice = hash.repeat(2);
         for wrong in [
             &other[..],
+            &twice,
             "AAAA",
             "not base64!",
             &hash[1..],
@@ -146,9 +160,15 @@ mod tests {
             format!("&#x{number:x};{others}&#10;"),
             format!("<![CDATA[{start}]]>{end}"),
             format!("{start}<!-- a -->{end}"),
+            format!("{}{start} {end}", " \n".repeat(10_000)),
         ] {
             let element = format!("<HeaderHash>{written}</HeaderHash>");
             assert_eq!(hash_in(&document(&element)), Ok(true), "{written}");
+        }
+        for middle in ["\u{a0}", "\u{85}", "\u{2003}", "&#160;", "&lt;", "&other;"] {
+            let element = format!("<HeaderHash>{start}{middle}{end}</HeaderHash>");
+            let expected = Err(Error::Damaged(Damage::HeaderHash));
+            assert_eq!(hash_in(&document(&element)), expected, "{middle}");
         }
     }
 
@@ -169,7 +189,13 @@ mod tests {
 
     #[test]
     fn missing_hash() {
-        for meta in ["", "<HeaderHash/>", "<HeaderHash></HeaderHash>", "<A>b</A>"] {
+        for meta in [
+            "",
+            "<HeaderHash/>",
+            "<HeaderHash></HeaderHash>",
+            "<HeaderHash> \r\n&#32;</HeaderHash>",
+            "<A>b</A>",
+        ] {
             assert_eq!(hash_in(&document(meta)), Ok(false), "{meta}");
         }
     }
