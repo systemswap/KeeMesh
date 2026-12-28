@@ -53,7 +53,11 @@ const MAX_WORK: usize = 64 << 20;
 /// about a second of work for ordinary texts.
 const MAX_WORK_FOR_ALL: usize = 8 * MAX_WORK;
 
-/// How much of this work it is to take a byte of the searched text apart. Every
+/// Bytes that [`References`] insert at most into all texts together. A list
+/// whose rows all refer to the same long text would need gigabytes otherwise.
+const MAX_INSERTED: usize = 256 << 20;
+
+/// How much of the work it is to take a byte of the searched text apart. Every
 /// word needs memory of its own, a hundred times as much as its text, so this
 /// also limits the memory for the words of all references together.
 const WORK_OF_A_BYTE: usize = 256;
@@ -146,6 +150,8 @@ pub struct References<'a> {
     was_identifier_wanted: bool,
     /// Bytes that were compared for all texts so far.
     work: usize,
+    /// Bytes that were inserted into all texts so far.
+    inserted: usize,
 }
 
 impl<'a> References<'a> {
@@ -158,6 +164,7 @@ impl<'a> References<'a> {
             identifiers: None,
             was_identifier_wanted: false,
             work: 0,
+            inserted: 0,
         }
     }
 
@@ -496,10 +503,14 @@ impl<'r, 'a> Resolver<'r, 'a> {
             return Ok(None);
         }
 
+        if self.known.inserted > MAX_INSERTED {
+            return Ok(Some(Reason::TooMany));
+        }
         let value = entry.current.text(wanted.name());
         if !self.has_room(written, value) {
             return Ok(Some(Reason::TooLong));
         }
+        self.known.inserted = self.known.inserted.saturating_add(value.len());
         self.is_protected |= is_protected(self.known.database, entry, wanted.name());
         push(&mut self.open, (entry, wanted))?;
         self.level = self.level.saturating_add(1);

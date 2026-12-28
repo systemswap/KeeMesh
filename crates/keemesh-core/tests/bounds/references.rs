@@ -88,3 +88,24 @@ fn a_list_of_references_that_search_in_large_notes() {
     let test = "references::a_list_of_references_that_search_in_large_notes";
     assert_says(test, prepare, "1 resolved");
 }
+
+/// Every title becomes as long as a text can become, and none of the wrong
+/// references in it can be resolved.
+#[test]
+fn a_list_of_references_to_one_long_text() {
+    let prepare = || {
+        let entry = |number: u128, name, value| {
+            let uuid = STANDARD.encode(number.to_be_bytes());
+            format!(
+                "<Entry><UUID>{uuid}</UUID><String><Key>{name}</Key><Value>{value}</Value>\
+                 </String></Entry>"
+            )
+        };
+        let mut entries = entry(1, "Notes", "{REF:}".repeat(refs::MAX_LENGTH / 6 - 10));
+        let title = |number| entry(number, "Title", format!("{{REF:N@I:{:032X}}}", 1));
+        entries.extend((2..20_000).map(title));
+        titles(&entries)
+    };
+    let test = "references::a_list_of_references_to_one_long_text";
+    assert_says(test, prepare, "1 resolved");
+}
