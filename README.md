@@ -30,6 +30,16 @@ cargo build --release
 The dependencies are checked with `cargo deny check` (licences, sources) and
 `cargo audit` (known vulnerabilities).
 
+## Publishing
+
+`./publish.sh linux` builds the release program and puts it into
+`published/linux-x64/`, together with its icon, the licence texts and two
+scripts. `einrichten.sh` adds KeeMesh to the application menu of the user
+and offers it under "Open with ..." for `.kdbx` files, without root rights
+and not as the default program. `entfernen.sh` removes both again.
+
+## Structure
+
 The crates and what they may use:
 
 ```

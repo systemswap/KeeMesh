@@ -23,3 +23,8 @@
 
 # The CI
 !/.github/
+
+# Packaging: the publish script, what it puts next to the program, the icon
+!/publish.sh
+!/platform/
+!/assets/
