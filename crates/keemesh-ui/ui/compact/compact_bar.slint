@@ -6,6 +6,7 @@ import { FocusRing } from "../blocks/focus_ring.slint";
 import { Heading, Label } from "../blocks/label.slint";
 import { SearchField } from "../blocks/search_field.slint";
 import { TabInfo, TabTexts, UnsavedDot } from "../blocks/tab_face.slint";
+import { SyncSign } from "../main/sync_sign.slint";
 import { Browser, Details } from "../state/browser.slint";
 import { Command, Commands } from "../state/commands.slint";
 import { Compact, CompactMenu } from "../state/compact.slint";
@@ -92,6 +93,7 @@ component DatabaseTitle inherits FocusScope {
 
 component ListBar inherits BarLayout {
     DatabaseTitle { }
+    SyncSign { }
     IconButton {
         name: Commands.text(Command.search);
         shortcut: Commands.shortcut(Command.search);

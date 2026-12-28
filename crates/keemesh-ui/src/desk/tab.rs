@@ -7,7 +7,7 @@ use keemesh_core::{
 use keemesh_service::{Occasion, Session, SessionState};
 
 use super::{
-    Desk, editor::Editor, history::HistoryView, pictures::Pictures, saving::Saving,
+    Desk, editor::Editor, history::HistoryView, pictures::Pictures, saving::Saving, sync::Syncing,
     unlock::UnlockForm, view::View,
 };
 use crate::generated::{Notice, Page};
@@ -30,6 +30,7 @@ pub(super) struct Tab {
     /// The history as a page of its own. In the editor it is a section.
     pub(super) history: Option<HistoryView>,
     pub(super) saving: Saving,
+    pub(super) sync: Syncing,
     /// Why the database is being closed or locked, until that has happened or
     /// the user has gone back.
     pub(super) leaving: Option<Occasion>,
@@ -77,6 +78,7 @@ impl Tab {
             editor: None,
             history: None,
             saving: Saving::default(),
+            sync: Syncing::default(),
             leaving: None,
             hidden_for: None,
             unsaved_since: None,
@@ -121,6 +123,8 @@ impl Tab {
     pub(super) fn page(&self) -> Page {
         if !self.has_content() {
             Page::Unlock
+        } else if self.view.is_settings_open {
+            Page::DatabaseSettings
         } else if self.editor.is_some() {
             Page::EntryEditor
         } else if self.history.is_some() {
@@ -152,6 +156,7 @@ impl Tab {
         self.leaving = None;
         self.at_the_end = None;
         self.saving.forget();
+        self.sync = Syncing::default();
     }
 
     /// Takes the attachment out for which a file was chosen.

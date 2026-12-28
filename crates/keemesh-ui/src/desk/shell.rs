@@ -147,11 +147,14 @@ impl Desk {
             Page::EntryEditor => self.show_editor(&window),
             Page::History => self.show_history(&window),
             Page::Preferences => self.show_preferences(&window),
+            // Together with the sign for it, below.
+            Page::DatabaseSettings => {}
         }
         if is_new && page == Page::Main {
             self.restore_place(&window);
         }
         self.show_compact(&window);
+        self.show_central(&window);
         self.show_frame(&window, page);
         self.secrets.show(&window);
         self.show_dialogs(&window);
@@ -242,7 +245,17 @@ impl Desk {
                 });
             }
         }
-        notices.extend(tab.notices.iter().cloned());
+        if tab.sync.farewell.is_some() && tab.session.is_syncing() {
+            notices.push(Notice {
+                topic: Topic::LastSync,
+                ..Notice::default()
+            });
+        }
+        let own = tab.notices.iter();
+        notices.extend(
+            own.filter(|notice| !self.is_told_by_page(notice.topic))
+                .cloned(),
+        );
         notices
     }
 
@@ -388,7 +401,8 @@ impl Desk {
             .view
             .looked_at
             .is_none_or(|at| now.since(at) >= LOOK_AGAIN_AFTER);
-        if !is_new || tab.saving.is_running() {
+        // A sync looks itself, and it writes the file.
+        if !is_new || tab.saving.is_running() || tab.session.is_syncing() {
             return;
         }
         tab.view.looked_at = Some(now);
@@ -400,9 +414,10 @@ impl Desk {
             move |desk, result| {
                 let is_changed = matches!(result, Some(Ok(FileState::Changed)));
                 // A save that has ended in the meantime has looked itself.
-                let is_open = desk
-                    .tab(id)
-                    .is_some_and(|tab| tab.has_content() && !tab.saving.is_running());
+                let is_open = desk.tab(id).is_some_and(|tab| {
+                    let is_writing = tab.saving.is_running() || tab.session.is_syncing();
+                    tab.has_content() && !is_writing
+                });
                 if is_changed && is_open {
                     let notice = Notice {
                         topic: Topic::ChangedOutside,
@@ -433,6 +448,8 @@ impl Desk {
             }
         }
         self.retry_saves(now);
+        self.start_due_syncs();
+        self.stop_waiting_for_syncs(now);
         self.expire(Time::now());
     }
 }

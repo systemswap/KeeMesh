@@ -12,6 +12,7 @@
 mod back;
 mod browse;
 mod calendar;
+mod central;
 mod commands;
 mod compact;
 mod convert;
@@ -44,6 +45,7 @@ mod shell;
 mod similar_names;
 mod start;
 mod switching;
+mod sync;
 mod tab;
 mod target;
 mod tree;
@@ -156,6 +158,8 @@ pub(crate) struct Desk {
     icon_list: IconList,
     /// Whether the program ends as soon as every database is settled.
     is_quitting: bool,
+    /// When the user has asked for that the last time.
+    quits_since: Option<Moment>,
     /// Whether everything is settled and only the configuration is written.
     has_quit: bool,
 
@@ -251,6 +255,7 @@ impl Desk {
             preferences_section: PreferencesSection::General,
             icon_list: IconList::default(),
             is_quitting: false,
+            quits_since: None,
             has_quit: false,
             lists: Lists::new(window),
             shown: Shown::default(),
@@ -286,6 +291,7 @@ impl Desk {
         generator::connect(window, &handle);
         questions::connect(window, &handle);
         files::connect(window, &handle);
+        central::connect(window, &handle);
         preferences::connect(window, &handle);
         icon_picker::connect(window, &handle);
         icon_removal::connect(window, &handle);

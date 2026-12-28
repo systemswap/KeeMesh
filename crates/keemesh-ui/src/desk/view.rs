@@ -65,6 +65,8 @@ pub(super) struct View {
     /// The bar is the field for the search, perhaps without a text yet. Only
     /// in the compact layout.
     pub(super) is_search_open: bool,
+    /// The settings of the database cover everything else of it.
+    pub(super) is_settings_open: bool,
     /// Where the tree and the matches of the compact layout stand while they
     /// are not shown.
     pub(super) tree_y: f32,
@@ -103,6 +105,7 @@ impl Default for View {
             entry: None,
             is_entry_open: false,
             is_search_open: false,
+            is_settings_open: false,
             tree_y: 0.0,
             matches_y: 0.0,
             are_matches_new: false,

@@ -444,6 +444,7 @@ msgid "Path"
 msgstr "Pfad"
 
 #: ui/dialogs/path_dialog.slint
+#: ui/dialogs/question_dialog.slint
 #: ui/pages/start_page.slint
 msgid "Open"
 msgstr "Öffnen"
@@ -1265,6 +1266,7 @@ msgstr "{} unbenutzte entfernen…"
 msgid "Settings"
 msgstr "Einstellungen"
 
+#: ui/pages/database_page.slint
 #: ui/pages/preferences/preferences_page.slint
 msgid "Done"
 msgstr "Fertig"
@@ -2354,3 +2356,428 @@ msgstr "Neu in „{}“"
 #: ui/compact/menu_layer.slint
 msgid "Open databases"
 msgstr "Offene Datenbanken"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Create the central file again?"
+msgstr "Zentrale KDBX neu anlegen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Replace the damaged central file?"
+msgstr "Beschädigte zentrale KDBX ersetzen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Open the central file anyway?"
+msgstr "Zentrale KDBX trotzdem öffnen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Convert the central file to KDBX 4?"
+msgstr "Zentrale KDBX in KDBX 4 umwandeln?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Convert the database to KDBX 4?"
+msgstr "Datenbank in KDBX 4 umwandeln?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Sync although the clocks differ?"
+msgstr "Trotz verschiedener Uhrzeiten abgleichen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Stop using this central file?"
+msgstr "Diese zentrale KDBX nicht mehr benutzen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "If the file was only moved, choose it in its new place instead. Otherwise some devices use the old file and others the new one, and their changes do not come together.\nThe new file gets everything that is in this database:\n{}"
+msgstr "Wurde die Datei nur verschoben, wählen Sie sie besser an ihrem neuen Ort aus. Sonst benutzen manche Geräte die alte und andere die neue Datei, und ihre Änderungen kommen nicht zusammen.\nDie neue Datei bekommt alles, was in dieser Datenbank steht:\n{}"
+
+#: ui/dialogs/question_dialog.slint
+msgid "The damaged file stays beside it under another name. What only this file had is not in the new one. Do this when it stays damaged, not while another program is still copying it:\n{}"
+msgstr "Die beschädigte Datei bleibt unter einem anderen Namen daneben liegen. Was nur in ihr stand, fehlt in der neuen. Tun Sie das nur, wenn sie beschädigt bleibt, nicht während ein anderes Programm sie noch kopiert:\n{}"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Opening it can take long and need much memory. If you do not know why the file has such settings, do not open it."
+msgstr "Das Öffnen kann lange dauern und viel Speicher brauchen. Wenn Sie nicht wissen, warum die Datei solche Einstellungen hat, öffnen Sie sie nicht."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Very old programs cannot open the file then. Everything that is in it stays."
+msgstr "Sehr alte Programme können die Datei dann nicht mehr öffnen. Alles, was in ihr steht, bleibt erhalten."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Very old programs cannot open the local file then. Everything that is in it stays."
+msgstr "Sehr alte Programme können die lokale Datei dann nicht mehr öffnen. Alles, was in ihr steht, bleibt erhalten."
+
+#: ui/dialogs/question_dialog.slint
+msgid "If an entry was changed on both sides, the wrong version could win. The other one is then in the history of the entry. Choose “Always for this file” only if the clock there cannot be set."
+msgstr "Wurde ein Eintrag auf beiden Seiten geändert, kann die falsche Fassung gewinnen. Die andere steht dann in der Historie des Eintrags. Wählen Sie „Immer für diese Datei“ nur, wenn sich die Uhr dort nicht stellen lässt."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The file stays where it is, and other devices can go on using it. Changes from this device do not get there any more:\n{}"
+msgstr "Die Datei bleibt, wo sie ist, und andere Geräte können sie weiter benutzen. Änderungen von diesem Gerät kommen dort nicht mehr an:\n{}"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Create it again"
+msgstr "Neu anlegen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Replace"
+msgstr "Ersetzen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Convert"
+msgstr "Umwandeln"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Only this time"
+msgstr "Nur dieses Mal"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Stop using it"
+msgstr "Nicht mehr benutzen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Always for this file"
+msgstr "Immer für diese Datei"
+
+#: ui/pages/database_page.slint
+msgid "Sync now"
+msgstr "Jetzt abgleichen"
+
+#: ui/pages/database_page.slint
+msgid "In sync the last time: {}"
+msgstr "Zuletzt abgeglichen: {}"
+
+#: ui/pages/database_page.slint
+#: ui/state/commands.slint
+msgid "Database settings"
+msgstr "Einstellungen der Datenbank"
+
+#: ui/pages/database_page.slint
+msgid "Local file"
+msgstr "Lokale Datei"
+
+#: ui/pages/database_page.slint
+msgid "KeeMesh works with this file, also when nothing else can be reached."
+msgstr "Mit dieser Datei arbeitet KeeMesh, auch wenn sonst nichts erreichbar ist."
+
+#: ui/pages/database_page.slint
+msgid "Central file"
+msgstr "Zentrale KDBX"
+
+#: ui/pages/database_page.slint
+msgid "There is none: changes stay on this device only."
+msgstr "Es gibt keine: Änderungen bleiben nur auf diesem Gerät."
+
+#: ui/pages/database_page.slint
+msgid "There is already a file with this name, and KeeMesh does not replace it. If it is your central file, use “Choose file…”. If not, choose another name."
+msgstr "Es gibt schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Ist sie Ihre zentrale KDBX, benutzen Sie „Datei wählen…“. Wenn nicht, wählen Sie einen anderen Namen."
+
+#: ui/pages/database_page.slint
+msgid "Use another file"
+msgstr "Eine andere Datei benutzen"
+
+#: ui/pages/database_page.slint
+msgid "Use a file that is there"
+msgstr "Eine vorhandene Datei benutzen"
+
+#: ui/pages/database_page.slint
+msgid "Choose file…"
+msgstr "Datei wählen…"
+
+#: ui/pages/database_page.slint
+msgid "Create a new file"
+msgstr "Eine neue Datei anlegen"
+
+#: ui/pages/database_page.slint
+msgid "Choose place…"
+msgstr "Ort wählen…"
+
+#: ui/pages/database_page.slint
+msgid "No longer sync"
+msgstr "Nicht mehr abgleichen"
+
+#: ui/pages/database_page.slint
+msgid "Stop using it…"
+msgstr "Nicht mehr benutzen…"
+
+#: ui/pages/database_page.slint
+msgid "Several devices can use the same central file, for example in a folder that a sync program shares or on a network drive. KeeMesh merges the changes of all of them and never simply replaces the file."
+msgstr "Mehrere Geräte können dieselbe zentrale KDBX benutzen, zum Beispiel in einem Ordner, den ein Abgleichprogramm verteilt, oder auf einem Netzlaufwerk. KeeMesh führt die Änderungen aller Geräte zusammen und überschreibt die Datei nie einfach."
+
+#: ui/pages/database_page.slint
+msgid "The key file is not part of the sync. Bring it to the other devices yourself, and do not put it beside the central file."
+msgstr "Die Schlüsseldatei gehört nicht zum Abgleich. Bringen Sie sie selbst auf die anderen Geräte und legen Sie sie nicht neben die zentrale KDBX."
+
+#: ui/pages/notices.slint
+msgid "The database is not in sync. {}."
+msgstr "Die Datenbank ist nicht abgeglichen. {}."
+
+#: ui/pages/notices.slint
+msgid "One moment: the last changes are still on their way to the central file."
+msgstr "Einen Moment: Die letzten Änderungen gehen noch zur zentralen KDBX."
+
+#: ui/state/database_settings.slint
+msgid "Not synced yet"
+msgstr "Noch nicht abgeglichen"
+
+#: ui/state/database_settings.slint
+msgid "Synced"
+msgstr "Abgeglichen"
+
+#: ui/state/database_settings.slint
+msgid "Changes are not in the central file yet"
+msgstr "Änderungen sind noch nicht in der zentralen KDBX"
+
+#: ui/state/database_settings.slint
+msgid "Unlock the database to sync it"
+msgstr "Zum Abgleichen die Datenbank entsperren"
+
+#: ui/state/database_settings.slint
+msgid "The sync was cancelled"
+msgstr "Der Abgleich wurde abgebrochen"
+
+#: ui/state/database_settings.slint
+msgid "The sync has broken off"
+msgstr "Der Abgleich ist abgebrochen"
+
+#: ui/state/database_settings.slint
+msgid "The database has the old format KDBX 3.1"
+msgstr "Die Datenbank hat das alte Format KDBX 3.1"
+
+#: ui/state/database_settings.slint
+msgid "The local file cannot be read or saved"
+msgstr "Die lokale Datei lässt sich nicht lesen oder speichern"
+
+#: ui/state/database_settings.slint
+msgid "The clocks differ"
+msgstr "Die Uhren gehen verschieden"
+
+#: ui/state/database_settings.slint
+msgid "The central file has changes from the future"
+msgstr "Die zentrale KDBX hat Änderungen aus der Zukunft"
+
+#: ui/state/database_settings.slint
+msgid "The central file needs a lot of computing power"
+msgstr "Die zentrale KDBX braucht sehr viel Rechenleistung"
+
+#: ui/state/database_settings.slint
+msgid "The central file has another master password"
+msgstr "Die zentrale KDBX hat ein anderes Master-Passwort"
+
+#: ui/state/database_settings.slint
+msgid "The central file has the old format KDBX 3.1"
+msgstr "Die zentrale KDBX hat das alte Format KDBX 3.1"
+
+#: ui/state/database_settings.slint
+msgid "The central file cannot be reached"
+msgstr "Die zentrale KDBX ist nicht erreichbar"
+
+#: ui/state/database_settings.slint
+msgid "The folder of the central file is not there"
+msgstr "Der Ordner der zentralen KDBX ist nicht da"
+
+#: ui/state/database_settings.slint
+msgid "The central file is gone"
+msgstr "Die zentrale KDBX ist verschwunden"
+
+#: ui/state/database_settings.slint
+msgid "The central file can only be read"
+msgstr "Die zentrale KDBX lässt sich nur lesen"
+
+#: ui/state/database_settings.slint
+msgid "There is no permission for the central file"
+msgstr "Für die zentrale KDBX fehlt die Berechtigung"
+
+#: ui/state/database_settings.slint
+msgid "There is no space left for the central file"
+msgstr "Für die zentrale KDBX ist kein Platz mehr"
+
+#: ui/state/database_settings.slint
+msgid "Another device was faster"
+msgstr "Ein anderes Gerät war schneller"
+
+#: ui/state/database_settings.slint
+msgid "Other devices keep changing the central file"
+msgstr "Andere Geräte ändern die zentrale KDBX ständig"
+
+#: ui/state/database_settings.slint
+msgid "The central file is too large"
+msgstr "Die zentrale KDBX ist zu groß"
+
+#: ui/state/database_settings.slint
+msgid "It is not certain whether the changes have arrived"
+msgstr "Es ist nicht sicher, ob die Änderungen angekommen sind"
+
+#: ui/state/database_settings.slint
+msgid "The central file cannot be used"
+msgstr "Die zentrale KDBX lässt sich nicht benutzen"
+
+#: ui/state/database_settings.slint
+msgid "The central file could not be checked after writing"
+msgstr "Die zentrale KDBX ließ sich nach dem Schreiben nicht prüfen"
+
+#: ui/state/database_settings.slint
+msgid "The central file is damaged"
+msgstr "Die zentrale KDBX ist beschädigt"
+
+#: ui/state/database_settings.slint
+msgid "The central file is another database"
+msgstr "Die zentrale KDBX ist eine andere Datenbank"
+
+#: ui/state/database_settings.slint
+msgid "The central file is the local file itself"
+msgstr "Die zentrale KDBX ist die lokale Datei selbst"
+
+#: ui/state/database_settings.slint
+msgid "The server refuses the sign-in"
+msgstr "Der Server lehnt die Anmeldung ab"
+
+#: ui/state/database_settings.slint
+msgid "The server cannot prove who it is"
+msgstr "Der Server kann sich nicht ausweisen"
+
+#: ui/state/database_settings.slint
+msgid "This network is not trusted"
+msgstr "Dieses Netzwerk ist nicht vertrauenswürdig"
+
+#: ui/state/database_settings.slint
+msgid "The central file cannot be opened"
+msgstr "Die zentrale KDBX lässt sich nicht öffnen"
+
+#: ui/state/database_settings.slint
+msgid "The first sync starts as soon as everything is saved."
+msgstr "Der erste Abgleich beginnt, sobald alles gespeichert ist."
+
+#: ui/state/database_settings.slint
+msgid "KeeMesh sends them by itself in a moment."
+msgstr "KeeMesh überträgt sie gleich von selbst."
+
+#: ui/state/database_settings.slint
+msgid "Another device has changed the central file. After unlocking, both are brought together."
+msgstr "Ein anderes Gerät hat die zentrale KDBX geändert. Nach dem Entsperren wird beides zusammengeführt."
+
+#: ui/state/database_settings.slint
+msgid "Nothing is lost. The next sync goes on from here."
+msgstr "Es geht nichts verloren. Der nächste Abgleich macht hier weiter."
+
+#: ui/state/database_settings.slint
+msgid "Nothing is lost. Start the sync once more."
+msgstr "Es geht nichts verloren. Starten Sie den Abgleich noch einmal."
+
+#: ui/state/database_settings.slint
+msgid "For the sync it has to be converted to KDBX 4. Very old programs cannot open it then."
+msgstr "Für den Abgleich muss sie in KDBX 4 umgewandelt werden. Sehr alte Programme können sie dann nicht mehr öffnen."
+
+#: ui/state/database_settings.slint
+msgid "Here it is {0}, at the central file {1}. With a wrong clock, an older change could win over a newer one. It is best to set the clock first."
+msgstr "Hier ist es {0}, bei der zentralen KDBX {1}. Geht eine Uhr falsch, kann eine ältere Änderung eine neuere verdrängen. Stellen Sie am besten zuerst die Uhr."
+
+#: ui/state/database_settings.slint
+msgid "Here it is {0}, but the central file has a change of {1}. The clock of a device is wrong, and an older change could win over a newer one."
+msgstr "Hier ist es {0}, aber die zentrale KDBX hat eine Änderung vom {1}. Die Uhr eines Geräts geht falsch, und eine ältere Änderung kann eine neuere verdrängen."
+
+#: ui/state/database_settings.slint
+msgid "Its settings demand far more memory or time than usual, so KeeMesh has not opened it."
+msgstr "Ihre Einstellungen verlangen viel mehr Speicher oder Zeit als üblich. Deshalb hat KeeMesh sie nicht geöffnet."
+
+#: ui/state/database_settings.slint
+msgid "Nothing was changed there. KeeMesh cannot open it with the password of this database. Give both files the same master password, or choose another file."
+msgstr "Dort wurde nichts geändert. KeeMesh kann sie mit dem Passwort dieser Datenbank nicht öffnen. Geben Sie beiden Dateien dasselbe Master-Passwort oder wählen Sie eine andere Datei."
+
+#: ui/state/database_settings.slint
+msgid "Its changes arrive here, but yours only get there when it is converted to KDBX 4. Very old programs cannot open it then."
+msgstr "Ihre Änderungen kommen hier an, aber die von diesem Gerät erst dann dort, wenn sie in KDBX 4 umgewandelt ist. Sehr alte Programme können sie dann nicht mehr öffnen."
+
+#: ui/state/database_settings.slint
+msgid "Is the drive connected? Your changes are safe in the local file, and KeeMesh tries it again."
+msgstr "Ist das Laufwerk verbunden? Ihre Änderungen sind sicher in der lokalen Datei, und KeeMesh versucht es wieder."
+
+#: ui/state/database_settings.slint
+msgid "It was there before, so KeeMesh does not create it again by itself: perhaps it was only moved, and other devices still use it. You can go on working, your changes are in the local file."
+msgstr "Sie war schon einmal da. Deshalb legt KeeMesh sie nicht von selbst neu an: Vielleicht wurde sie nur verschoben, und andere Geräte benutzen sie noch. Sie können weiterarbeiten, Ihre Änderungen sind in der lokalen Datei."
+
+#: ui/state/database_settings.slint
+msgid "Your changes do not get there. Check the permissions of the file and of its folder."
+msgstr "Ihre Änderungen kommen dort nicht an. Prüfen Sie die Rechte der Datei und ihres Ordners."
+
+#: ui/state/database_settings.slint
+msgid "Make some space there. Your changes are safe in the local file."
+msgstr "Schaffen Sie dort Platz. Ihre Änderungen sind sicher in der lokalen Datei."
+
+#: ui/state/database_settings.slint
+msgid "KeeMesh has not touched it. Perhaps another program is still copying it: wait a little and sync again. If it stays damaged, KeeMesh can put it aside and write a new one."
+msgstr "KeeMesh hat sie nicht angerührt. Vielleicht kopiert ein anderes Programm sie noch: Warten Sie etwas und gleichen Sie noch einmal ab. Bleibt sie beschädigt, kann KeeMesh sie zur Seite legen und eine neue schreiben."
+
+#: ui/state/database_settings.slint
+msgid "It does not belong to this database, whatever its name is. Nothing was changed there. Choose another file."
+msgstr "Sie gehört nicht zu dieser Datenbank, auch wenn sie so heißt. Dort wurde nichts geändert. Wählen Sie eine andere Datei."
+
+#: ui/state/database_settings.slint
+msgid "The central file has to be a second file, in a folder that your other devices reach as well."
+msgstr "Die zentrale KDBX muss eine zweite Datei sein, in einem Ordner, den auch Ihre anderen Geräte erreichen."
+
+#: ui/state/database_settings.slint
+msgid "KeeMesh does not open files of this size."
+msgstr "Dateien dieser Größe öffnet KeeMesh nicht."
+
+#: ui/state/database_settings.slint
+msgid "Check the user name and the password."
+msgstr "Prüfen Sie Benutzername und Passwort."
+
+#: ui/state/database_settings.slint
+msgid "Nothing was sent to it."
+msgstr "Es wurde nichts an ihn gesendet."
+
+#: ui/state/database_settings.slint
+msgid "Nothing was sent. The sync goes on when you are in a trusted network again."
+msgstr "Es wurde nichts gesendet. Der Abgleich geht weiter, wenn Sie wieder in einem vertrauenswürdigen Netzwerk sind."
+
+#: ui/state/database_settings.slint
+msgid "Your changes are safe in the local file, and KeeMesh tries it again."
+msgstr "Ihre Änderungen sind sicher in der lokalen Datei, und KeeMesh versucht es wieder."
+
+#: ui/state/database_settings.slint
+msgid "Create it again…"
+msgstr "Neu anlegen…"
+
+#: ui/state/database_settings.slint
+msgid "Replace it…"
+msgstr "Ersetzen…"
+
+#: ui/state/database_settings.slint
+msgid "Sync anyway…"
+msgstr "Trotzdem abgleichen…"
+
+#: ui/state/database_settings.slint
+msgid "Open it anyway…"
+msgstr "Trotzdem öffnen…"
+
+#: ui/state/database_settings.slint
+msgid "Convert…"
+msgstr "Umwandeln…"
+
+#: ui/state/database_settings.slint
+msgid "No central file: changes stay on this device only"
+msgstr "Keine zentrale KDBX: Änderungen bleiben nur auf diesem Gerät"
+
+#: ui/state/database_settings.slint
+msgid "Syncing…"
+msgstr "Abgleich läuft…"
+
+#: ui/state/database_settings.slint
+msgid "Synced: {}"
+msgstr "Abgeglichen: {}"
+
+#: ui/state/dialogs.slint
+msgid "Choose the central file"
+msgstr "Zentrale KDBX auswählen"
+
+#: ui/state/dialogs.slint
+msgid "Where should the central file be?"
+msgstr "Wo soll die zentrale KDBX liegen?"
+
+#: ui/state/error_texts.slint
+msgid "This is the local file itself. The central file has to be a second one."
+msgstr "Das ist die lokale Datei selbst. Die zentrale KDBX muss eine zweite Datei sein."
+
+#: ui/state/error_texts.slint
+msgid "The database has the old format KDBX 3.1 and has to be converted first."
+msgstr "Die Datenbank hat das alte Format KDBX 3.1 und muss zuerst umgewandelt werden."

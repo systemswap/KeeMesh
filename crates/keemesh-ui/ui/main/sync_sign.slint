@@ -1,0 +1,32 @@
+// The small sign in the bar of a database that tells how it stands with its central file, and
+// leads to the page about it (SYNC-30). Every state has a shape of its own and not only a
+// colour (UI-43).
+
+import { IconButton } from "../blocks/button.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { DatabaseSettings, SyncLevel, SyncTexts } from "../state/database_settings.slint";
+import { IconName } from "../theme/icons.slint";
+import { Theme } from "../theme/theme.slint";
+
+export global SyncLook {
+    public pure function icon(level: SyncLevel) -> IconName {
+        if (level == SyncLevel.off) { return IconName.sync-off; }
+        if (level == SyncLevel.good) { return IconName.sync-done; }
+        if (level == SyncLevel.working) { return IconName.sync; }
+        if (level == SyncLevel.waiting) { return IconName.sync-waiting; }
+        return IconName.sync-problem;
+    }
+
+    public pure function tint(level: SyncLevel) -> color {
+        return level == SyncLevel.good || level == SyncLevel.working ? Theme.accent : Theme.warning;
+    }
+}
+
+export component SyncSign inherits IconButton {
+    property <SyncLevel> level: SyncTexts.level(DatabaseSettings.sync);
+
+    name: SyncTexts.line(DatabaseSettings.sync);
+    icon: SyncLook.icon(root.level);
+    tint: SyncLook.tint(root.level);
+    clicked => { Commands.run(Command.database-settings); }
+}

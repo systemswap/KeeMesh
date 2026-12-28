@@ -53,7 +53,8 @@ impl Saving {
         self.succeeded();
     }
 
-    fn succeeded(&mut self) {
+    /// The file has every change, whoever has written them.
+    pub(super) fn succeeded(&mut self) {
         self.failed = None;
         self.failed_at = None;
     }
@@ -132,6 +133,7 @@ impl Desk {
                 let report = tab.session.saved(saved);
                 tab.saving.succeeded();
                 self.report_save(id, report);
+                self.note_save(id);
                 None
             }
             Some(Err(Error::Discarded)) => None,
@@ -177,7 +179,7 @@ impl Desk {
     }
 
     /// Tells what the user should know about a save that has succeeded.
-    fn report_save(&mut self, id: TabId, report: SaveReport) {
+    pub(super) fn report_save(&mut self, id: TabId, report: SaveReport) {
         let Some(tab) = self.tab_mut(id) else { return };
         if report != SaveReport::Done {
             // It has just been dealt with, and its advice would be wrong now.

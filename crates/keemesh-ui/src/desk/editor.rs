@@ -211,16 +211,26 @@ impl Desk {
             return Ok(());
         };
         let (target, new_icons) = (draft.target, draft.icon.new.clone());
+        let shown_group = self.tab(id).map(|tab| tab.view.group);
         let entry = self.change_with_icons(id, &new_icons, |database, icons, now| {
             let icon = version.custom_icon();
             set_custom_icon(&mut version, icon.map(|icon| icons.in_database(icon)));
-            match target {
-                Target::New { group } => edit::add_entry(database, group, version, now),
-                Target::Existing { entry } => {
+            // A sync can have taken the entry or the group away meanwhile. What was
+            // entered gets a place of its own then, also when a lock saves it.
+            let group = match target {
+                Target::Existing { entry } if database.entry(entry).is_some() => {
                     edit::change_entry(database, entry, version, now)?;
-                    Ok(entry)
+                    return Ok(entry);
                 }
-            }
+                Target::Existing { .. } => {
+                    version.uuid = Uuid::ZERO;
+                    shown_group
+                }
+                Target::New { group } => Some(group),
+            };
+            let group = group.filter(|group| database.group(*group).is_some());
+            let group = group.unwrap_or(database.root.uuid);
+            edit::add_entry(database, group, version, now)
         })?;
         if let Some(tab) = self.tab_mut(id) {
             tab.editor = None;

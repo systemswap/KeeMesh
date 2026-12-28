@@ -16,6 +16,7 @@ import { TargetDialog } from "dialogs/target_dialog.slint";
 import { EditorPage } from "editor/editor_page.slint";
 import { HistoryPage } from "history/history_page.slint";
 import { MainView } from "main/main_view.slint";
+import { DatabasePage } from "pages/database_page.slint";
 import { NewDatabasePage } from "pages/new_database_page.slint";
 import { Notices } from "pages/notices.slint";
 import { PreferencesPage } from "pages/preferences/preferences_page.slint";
@@ -25,6 +26,7 @@ import { UnlockPage } from "pages/unlock_page.slint";
 import { Browser, Details } from "state/browser.slint";
 import { Command, Commands } from "state/commands.slint";
 import { Compact, CompactMenu } from "state/compact.slint";
+import { DatabaseSettings, SyncTexts } from "state/database_settings.slint";
 import { DateOwner, DatePicker } from "state/date_picker.slint";
 import { FileDialogTexts, Generator, GroupForm, IconRenaming, PathDialog, Question, Questions, TargetGroup } from "state/dialogs.slint";
 import { EntryEditor } from "state/editor.slint";
@@ -41,9 +43,9 @@ import { StandardIcons } from "theme/standard_icons.slint";
 import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
 
 export {
-    Browser, Commands, Compact, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
+    Browser, Commands, Compact, DatabaseSettings, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
     IconList, IconPicker, IconRemoval, IconRenaming, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
-    StandardIcons, StartPage, TargetGroup, Theme, Unlock
+    StandardIcons, StartPage, SyncTexts, TargetGroup, Theme, Unlock
 }
 
 export component MainWindow inherits Window {
@@ -146,6 +148,7 @@ export component MainWindow inherits Window {
                     if Shell.page == Page.start: StartPageView { }
                     if Shell.page == Page.new-database: NewDatabasePage { }
                     if Shell.page == Page.unlock: UnlockPage { }
+                    if Shell.page == Page.database-settings: DatabasePage { }
                     if Shell.page == Page.preferences: PreferencesPage { }
                     // The wide layout has the tree at the left, also beside an editor and a
                     // history (UI-12). In the compact one each of them is a page (UI-22, UI-28).

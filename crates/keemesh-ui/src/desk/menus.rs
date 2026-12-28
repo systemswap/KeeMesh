@@ -136,6 +136,9 @@ impl Desk {
         }
         menu.push(row(Command::Generator));
         let mut of_databases = Vec::new();
+        if open.is_some() {
+            of_databases.push(row(Command::DatabaseSettings));
+        }
         if self.tabs.iter().any(Tab::has_content) {
             of_databases.push(row(Command::LockAll));
         }

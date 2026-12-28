@@ -158,6 +158,16 @@ impl Desk {
                 Answer::Other => self.close_dialogs_without_asking(),
                 Answer::Back => {}
             },
+            (
+                question @ (Question::CreateCentralAgain
+                | Question::ReplaceCentral
+                | Question::OpenCostlyCentral
+                | Question::ConvertCentral
+                | Question::ConvertDatabase
+                | Question::SyncWithOtherClock
+                | Question::ForgetCentral),
+                Subject::Tab(id),
+            ) => self.answered_about_central(id, question, answer),
             (_, _) if answer != Answer::Yes => {}
             (Question::RemoveIcons, _) => self.remove_icons(),
             (Question::RemoveUnusedIcons, Subject::Tab(id)) => self.remove_unused_icons(id),

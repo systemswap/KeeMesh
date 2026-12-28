@@ -37,6 +37,7 @@ impl Desk {
             Command::PreviousTab => self.step_tab(false),
             Command::StartPage => self.go_to_start(),
             Command::Generator => self.open_generator(None),
+            Command::DatabaseSettings => self.open_database_settings(),
             Command::Preferences => self.open_preferences(),
             Command::About => self.open_dialog = OpenDialog::About,
             Command::Save => self.save_by_command(),
@@ -55,6 +56,8 @@ impl Desk {
         let Some(id) = self.usable_tab() else { return };
         let Some(tab) = self.tab(id) else { return };
         match command {
+            // They cover the search, and an editor that may be open.
+            _ if tab.page() == Page::DatabaseSettings => {}
             // Beside an editor the field is there already.
             Command::Search if !self.is_compact => self.open_search(id),
             Command::Search => self.turn_to(id, Wish::Run(command)),
@@ -128,7 +131,7 @@ impl Desk {
         let Some(id) = self.usable_tab().or(icons) else {
             return;
         };
-        if self.tab(id).is_some_and(|tab| tab.editor.is_some()) {
+        if self.page() == Page::EntryEditor {
             self.save_editor(id);
         } else {
             self.save(id);

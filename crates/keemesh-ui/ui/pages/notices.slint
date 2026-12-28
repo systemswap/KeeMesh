@@ -4,6 +4,8 @@
 
 import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button, IconButton } from "../blocks/button.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { SyncTexts } from "../state/database_settings.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { Notice, Shell, Topic } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
@@ -27,13 +29,15 @@ global NoticeTexts {
         if (notice.topic == Topic.config-lost) { return @tr("The settings could not be read. KeeMesh starts with the default settings; your databases are not affected."); }
         if (notice.topic == Topic.config-newer) { return @tr("The settings were written by a newer version of KeeMesh. Changes to them are not kept."); }
         if (notice.topic == Topic.config-unreadable) { return @tr("The settings cannot be read at the moment. Changes to them are not kept."); }
+        if (notice.topic == Topic.central-file-asks) { return @tr("The database is not in sync. {}.", SyncTexts.title(notice.error)); }
+        if (notice.topic == Topic.last-sync) { return @tr("One moment: the last changes are still on their way to the central file."); }
         // config-not-saved
         return @tr("The settings could not be saved. {}", ErrorTexts.text(notice.error));
     }
 
     public pure function kind(topic: Topic) -> BannerKind {
         if (topic == Topic.save-failed || topic == Topic.copy-failed || topic == Topic.file-not-deleted || topic == Topic.action-failed) { return BannerKind.error; }
-        if (topic == Topic.copy-saved) { return BannerKind.info; }
+        if (topic == Topic.copy-saved || topic == Topic.last-sync) { return BannerKind.info; }
         return BannerKind.warning;
     }
 }
@@ -88,7 +92,15 @@ export component Notices inherits VerticalLayout {
                 clicked => { Shell.open-notice-file(index); }
             }
         }
-        if notice.topic != Topic.save-failed && notice.topic != Topic.read-only: VerticalLayout {
+        if notice.topic == Topic.central-file-asks: VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: Commands.text(Command.database-settings);
+                clicked => { Commands.run(Command.database-settings); }
+            }
+        }
+        if notice.topic != Topic.save-failed && notice.topic != Topic.read-only && notice.topic != Topic.last-sync: VerticalLayout {
             alignment: center;
 
             IconButton {

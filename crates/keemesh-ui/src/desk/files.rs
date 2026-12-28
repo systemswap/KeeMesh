@@ -8,7 +8,7 @@ use std::{
 
 use keemesh_core::{kdbx::Attachment, model::Time, secret::SecretBytes};
 use keemesh_platform::{DialogRequest, FileFilter};
-use keemesh_service::{Error, ExportJob};
+use keemesh_service::{Error, ExportJob, sync::Expected};
 use slint::ComponentHandle;
 
 use super::{Desk, Handle, connect, convert::file_name, icon_files::Goal, tab::TabId};
@@ -37,6 +37,10 @@ pub(super) enum Purpose {
     KeyFileForNew,
     /// A copy of the database that is shown.
     Copy,
+    /// The database that several devices keep in sync.
+    CentralFile,
+    /// A place where the first sync creates it.
+    NewCentralFile,
     /// For the entry in the editor.
     AddAttachment,
     /// An attachment, see `Tab::outgoing`.
@@ -70,6 +74,8 @@ impl Purpose {
             Self::NewDatabase => FilePurpose::NewDatabase,
             Self::KeyFile | Self::KeyFileForNew => FilePurpose::KeyFile,
             Self::Copy => FilePurpose::DatabaseCopy,
+            Self::CentralFile => FilePurpose::CentralFile,
+            Self::NewCentralFile => FilePurpose::NewCentralFile,
             Self::AddAttachment => FilePurpose::Attachment,
             Self::SaveAttachment { .. } => FilePurpose::SaveAttachment,
             Self::Icons(goal) if goal.takes_several() => FilePurpose::Icons,
@@ -85,12 +91,19 @@ impl Purpose {
     fn is_saving(&self) -> bool {
         matches!(
             self,
-            Self::NewDatabase | Self::Copy | Self::SaveAttachment { .. }
+            Self::NewDatabase | Self::Copy | Self::NewCentralFile | Self::SaveAttachment { .. }
         )
     }
 
     fn is_database(&self) -> bool {
-        matches!(self, Self::OpenDatabase | Self::NewDatabase | Self::Copy)
+        matches!(
+            self,
+            Self::OpenDatabase
+                | Self::NewDatabase
+                | Self::Copy
+                | Self::CentralFile
+                | Self::NewCentralFile
+        )
     }
 }
 
@@ -223,6 +236,8 @@ impl Desk {
                 let time = time.replace(':', "-");
                 (folder, Some(format!("{stem} {time}.kdbx")))
             }
+            // Not the folder: this file belongs to another one.
+            Purpose::NewCentralFile => (None, tab.map(|tab| file_name(tab.session.path()))),
             Purpose::SaveAttachment { name, .. } => {
                 // The name comes from the file: it must not lead anywhere.
                 (None, Some(file_name(Path::new(name))))
@@ -287,6 +302,10 @@ impl Desk {
                 self.tab_mut(tab?)?.unlock.set_key_file(path);
             }
             Purpose::Copy => self.write_copy(tab?, paths.next()?),
+            Purpose::CentralFile => self.choose_central(tab?, paths.next()?, Expected::Database),
+            Purpose::NewCentralFile => {
+                self.choose_central(tab?, paths.next()?, Expected::Nothing);
+            }
             Purpose::AddAttachment => self.add_attachment(tab?, paths.next()?),
             Purpose::SaveAttachment { number, .. } => {
                 let content = self

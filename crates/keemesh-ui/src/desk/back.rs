@@ -34,6 +34,7 @@ enum Step {
     Unlocking(TabId),
     NewDatabase,
     Preferences,
+    DatabaseSettings(TabId),
     /// To the start page.
     Start,
     /// To the database that was shown before the start page.
@@ -69,6 +70,7 @@ impl Desk {
             }
             Step::NewDatabase => self.cancel_new_database(),
             Step::Preferences => self.close_preferences(),
+            Step::DatabaseSettings(id) => self.close_database_settings(id),
             Step::Start => {
                 // One more step leaves the program and does not lead in a
                 // circle.
@@ -119,6 +121,7 @@ impl Desk {
             Page::EntryEditor => self.usable_tab().map(Step::Editor),
             Page::History => self.usable_tab().map(Step::History),
             Page::Preferences => Some(Step::Preferences),
+            Page::DatabaseSettings => self.usable_tab().map(Step::DatabaseSettings),
             // In the wide layout everything else is in view at the same time:
             // the search, the tabs, the buttons.
             page if self.is_compact => self.step_in_compact(page),

@@ -111,6 +111,16 @@ export enum Question {
     remove-unused-icons,
     // The new name of an icon is not saved.
     leave-icon-name,
+    // The sync cannot go on without an answer. What the user agrees to holds for one sync.
+    create-central-again,
+    replace-central,
+    open-costly-central,
+    convert-central,
+    convert-database,
+    // The clocks differ: this time, always for this file, back.
+    sync-with-other-clock,
+    // The database is no longer kept in sync. The central file stays.
+    forget-central,
 }
 
 export enum Answer {
@@ -158,7 +168,7 @@ export global PathDialog {
 }
 
 // Texts for the file dialogs of the system.
-export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture }
+export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture, central-file, new-central-file }
 
 export global FileDialogTexts {
     public pure function title(purpose: FilePurpose) -> string {
@@ -169,6 +179,8 @@ export global FileDialogTexts {
         if (purpose == FilePurpose.attachment) { return @tr("Add attachment"); }
         if (purpose == FilePurpose.save-attachment) { return @tr("Save attachment"); }
         if (purpose == FilePurpose.icons) { return @tr("Add pictures as icons"); }
+        if (purpose == FilePurpose.central-file) { return @tr("Choose the central file"); }
+        if (purpose == FilePurpose.new-central-file) { return @tr("Where should the central file be?"); }
         // icon-picture
         return @tr("Replace the picture");
     }

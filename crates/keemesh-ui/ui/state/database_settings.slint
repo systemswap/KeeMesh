@@ -1,0 +1,148 @@
+// The settings of a database on this device, and how it stands with its central file: the one
+// that several devices keep in sync (SYNC-30).
+//
+// The sync gives codes; the sentences for them are here.
+
+import { ErrorTexts } from "error_texts.slint";
+
+export enum SyncLevel {
+    // There is no central file.
+    off,
+    good,
+    working,
+    // Something is on its way, or is tried again by itself.
+    waiting,
+    // The user has to do something.
+    attention,
+}
+
+export struct SyncInfo {
+    has-central: bool,
+    // Where the central file is.
+    path: string,
+    // The code of the state after the last sync. Empty before the first one.
+    state: string,
+    // The code of the error behind the state, if there is one.
+    reason: string,
+    syncing: bool,
+    // When both were in sync last. Empty if they never were.
+    last: string,
+    // The time of this device and the one that does not fit to it.
+    device-time: string,
+    other-time: string,
+}
+
+export global DatabaseSettings {
+    // The local file.
+    in property <string> path;
+    in property <bool> uses-key-file;
+    in property <SyncInfo> sync;
+    // A place that was chosen is being looked at.
+    in property <bool> checking;
+    // The code of the error why the chosen place cannot be used.
+    in property <string> problem;
+
+    callback choose-central();
+    callback create-central();
+    callback sync-now();
+    // Asks the question that the state of the sync needs an answer to.
+    callback solve();
+    callback forget-central();
+}
+
+export global SyncTexts {
+    // The state in a few words.
+    public pure function title(code: string) -> string {
+        if (code == "") { return @tr("Not synced yet"); }
+        if (code == "synced") { return @tr("Synced"); }
+        if (code == "pending") { return @tr("Changes are not in the central file yet"); }
+        if (code == "locked") { return @tr("Unlock the database to sync it"); }
+        if (code == "cancelled") { return @tr("The sync was cancelled"); }
+        if (code == "job-lost") { return @tr("The sync has broken off"); }
+        if (code == "old-format") { return @tr("The database has the old format KDBX 3.1"); }
+        if (code == "working-copy") { return @tr("The local file cannot be read or saved"); }
+        if (code == "confirm-clocks") { return @tr("The clocks differ"); }
+        if (code == "confirm-future") { return @tr("The central file has changes from the future"); }
+        if (code == "confirm-cost") { return @tr("The central file needs a lot of computing power"); }
+        if (code == "confirm-master-key") { return @tr("The central file has another master password"); }
+        if (code == "confirm-conversion") { return @tr("The central file has the old format KDBX 3.1"); }
+        if (code == "target-not-reachable") { return @tr("The central file cannot be reached"); }
+        if (code == "target-no-folder") { return @tr("The folder of the central file is not there"); }
+        if (code == "target-missing") { return @tr("The central file is gone"); }
+        if (code == "target-read-only") { return @tr("The central file can only be read"); }
+        if (code == "target-not-allowed") { return @tr("There is no permission for the central file"); }
+        if (code == "target-full") { return @tr("There is no space left for the central file"); }
+        if (code == "target-changed") { return @tr("Another device was faster"); }
+        if (code == "target-too-many-changes") { return @tr("Other devices keep changing the central file"); }
+        if (code == "target-too-large") { return @tr("The central file is too large"); }
+        if (code == "target-unknown-result") { return @tr("It is not certain whether the changes have arrived"); }
+        if (code == "target-refused") { return @tr("The central file cannot be used"); }
+        if (code == "target-not-verified") { return @tr("The central file could not be checked after writing"); }
+        if (code == "target-unreadable") { return @tr("The central file is damaged"); }
+        if (code == "target-other-database") { return @tr("The central file is another database"); }
+        if (code == "target-is-working-copy") { return @tr("The central file is the local file itself"); }
+        if (code == "target-sign-in-refused") { return @tr("The server refuses the sign-in"); }
+        if (code == "target-certificate") { return @tr("The server cannot prove who it is"); }
+        if (code == "target-no-trusted-network") { return @tr("This network is not trusted"); }
+        // An error of the file itself.
+        return @tr("The central file cannot be opened");
+    }
+
+    // What this means, and what the user can do.
+    public pure function detail(info: SyncInfo) -> string {
+        let code = info.state;
+        if (code == "") { return @tr("The first sync starts as soon as everything is saved."); }
+        if (code == "synced") { return ""; }
+        if (code == "pending") { return @tr("KeeMesh sends them by itself in a moment."); }
+        if (code == "locked") { return @tr("Another device has changed the central file. After unlocking, both are brought together."); }
+        if (code == "cancelled") { return @tr("Nothing is lost. The next sync goes on from here."); }
+        if (code == "job-lost") { return @tr("Nothing is lost. Start the sync once more."); }
+        if (code == "old-format") { return @tr("For the sync it has to be converted to KDBX 4. Very old programs cannot open it then."); }
+        if (code == "working-copy") { return ErrorTexts.text(info.reason); }
+        if (code == "confirm-clocks") { return @tr("Here it is {0}, at the central file {1}. With a wrong clock, an older change could win over a newer one. It is best to set the clock first.", info.device-time, info.other-time); }
+        if (code == "confirm-future") { return @tr("Here it is {0}, but the central file has a change of {1}. The clock of a device is wrong, and an older change could win over a newer one.", info.device-time, info.other-time); }
+        if (code == "confirm-cost") { return @tr("Its settings demand far more memory or time than usual, so KeeMesh has not opened it."); }
+        if (code == "confirm-master-key") { return @tr("Nothing was changed there. KeeMesh cannot open it with the password of this database. Give both files the same master password, or choose another file."); }
+        if (code == "confirm-conversion") { return @tr("Its changes arrive here, but yours only get there when it is converted to KDBX 4. Very old programs cannot open it then."); }
+        if (code == "target-not-reachable" || code == "target-no-folder") { return @tr("Is the drive connected? Your changes are safe in the local file, and KeeMesh tries it again."); }
+        if (code == "target-missing") { return @tr("It was there before, so KeeMesh does not create it again by itself: perhaps it was only moved, and other devices still use it. You can go on working, your changes are in the local file."); }
+        if (code == "target-read-only" || code == "target-not-allowed") { return @tr("Your changes do not get there. Check the permissions of the file and of its folder."); }
+        if (code == "target-full") { return @tr("Make some space there. Your changes are safe in the local file."); }
+        if (code == "target-unreadable") { return @tr("KeeMesh has not touched it. Perhaps another program is still copying it: wait a little and sync again. If it stays damaged, KeeMesh can put it aside and write a new one."); }
+        if (code == "target-other-database") { return @tr("It does not belong to this database, whatever its name is. Nothing was changed there. Choose another file."); }
+        if (code == "target-is-working-copy") { return @tr("The central file has to be a second file, in a folder that your other devices reach as well."); }
+        if (code == "target-too-large") { return @tr("KeeMesh does not open files of this size."); }
+        if (code == "target-sign-in-refused") { return @tr("Check the user name and the password."); }
+        if (code == "target-certificate") { return @tr("Nothing was sent to it."); }
+        if (code == "target-no-trusted-network") { return @tr("Nothing was sent. The sync goes on when you are in a trusted network again."); }
+        if (code == "target-changed" || code == "target-too-many-changes" || code == "target-unknown-result" || code == "target-refused" || code == "target-not-verified") { return @tr("Your changes are safe in the local file, and KeeMesh tries it again."); }
+        return ErrorTexts.text(code);
+    }
+
+    // The button for a question that only the user can answer. Empty if there is none.
+    public pure function solution(code: string) -> string {
+        if (code == "target-missing") { return @tr("Create it again…"); }
+        if (code == "target-unreadable") { return @tr("Replace it…"); }
+        if (code == "confirm-clocks" || code == "confirm-future") { return @tr("Sync anyway…"); }
+        if (code == "confirm-cost") { return @tr("Open it anyway…"); }
+        if (code == "confirm-conversion" || code == "old-format") { return @tr("Convert…"); }
+        return "";
+    }
+
+    public pure function level(info: SyncInfo) -> SyncLevel {
+        if (!info.has-central) { return SyncLevel.off; }
+        if (info.syncing) { return SyncLevel.working; }
+        let code = info.state;
+        if (code == "synced") { return SyncLevel.good; }
+        if (code == "" || code == "pending" || code == "locked" || code == "cancelled" || code == "target-changed" || code == "target-too-many-changes" || code == "target-unknown-result" || code == "target-not-verified" || code == "target-no-trusted-network" || code == "target-not-reachable" || code == "target-no-folder") { return SyncLevel.waiting; }
+        return SyncLevel.attention;
+    }
+
+    // Everything in one line, for the sign in the bar and for a screen reader.
+    public pure function line(info: SyncInfo) -> string {
+        if (!info.has-central) { return @tr("No central file: changes stay on this device only"); }
+        if (info.syncing) { return @tr("Syncing…"); }
+        if (info.state == "synced" && info.last != "") { return @tr("Synced: {}", info.last); }
+        return root.title(info.state);
+    }
+}

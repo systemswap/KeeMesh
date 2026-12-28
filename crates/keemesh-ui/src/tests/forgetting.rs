@@ -33,6 +33,12 @@ impl Held for SharedString {
     }
 }
 
+impl Held for SyncInfo {
+    fn held(&self) -> String {
+        format!("{self:?}")
+    }
+}
+
 impl Held for ObjectIcon {
     fn held(&self) -> String {
         format!("{self:?}")
@@ -62,6 +68,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
         Compact: get_menu_title get_menu_entries;
+        DatabaseSettings: get_path get_problem get_sync;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;
         IconPicker: get_search get_own get_built_in get_notes;
@@ -105,7 +112,7 @@ fn declared() -> Vec<String> {
             let rest = line.strip_prefix("in property <");
             let rest = rest.or_else(|| line.strip_prefix("in-out property <"));
             if let Some((kind, name)) = rest.and_then(|rest| rest.split_once("> "))
-                && (["string", "ObjectIcon"].contains(&kind) || kind.starts_with('['))
+                && (["string", "ObjectIcon", "SyncInfo"].contains(&kind) || kind.starts_with('['))
             {
                 let end = name.find([';', ':']).unwrap();
                 names.push(format!("{global}.{}", name[..end].replace('-', "_")));

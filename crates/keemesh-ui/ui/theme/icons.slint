@@ -14,6 +14,7 @@ export enum IconName {
     pencil, copy, save, open-link, paperclip, tag, list, image, image-broken, history, differs, two-devices,
     clock, calendar, user, globe, note,
     settings, sun, moon, monitor,
+    sync, sync-done, sync-waiting, sync-problem, sync-off,
 }
 
 export global IconPaths {
@@ -168,6 +169,22 @@ export global IconPaths {
         }
         if (name == IconName.moon) {
             return "M12.9 9.1 A5.7 5.7 0 1 1 5.9 2.1 A4.6 4.6 0 0 0 12.9 9.1 Z";
+        }
+        // Two arrows in a circle. What stands in the middle tells the state.
+        if (name == IconName.sync) {
+            return "M13.3 6 A6 6 0 0 0 2.6 4.2 M2.5 1.5 V4.5 H5.5 M1.7 9 A6 6 0 0 0 12.4 10.8 M12.5 13.5 V10.5 H9.5";
+        }
+        if (name == IconName.sync-done) {
+            return "M13.3 6 A6 6 0 0 0 2.6 4.2 M2.5 1.5 V4.5 H5.5 M1.7 9 A6 6 0 0 0 12.4 10.8 M12.5 13.5 V10.5 H9.5 M5.4 7.7 L7 9.2 L9.7 6.1";
+        }
+        if (name == IconName.sync-waiting) {
+            return "M13.3 6 A6 6 0 0 0 2.6 4.2 M2.5 1.5 V4.5 H5.5 M1.7 9 A6 6 0 0 0 12.4 10.8 M12.5 13.5 V10.5 H9.5 M5.5 7.5 H5.6 M7.5 7.5 H7.6 M9.5 7.5 H9.6";
+        }
+        if (name == IconName.sync-problem) {
+            return "M13.3 6 A6 6 0 0 0 2.6 4.2 M2.5 1.5 V4.5 H5.5 M1.7 9 A6 6 0 0 0 12.4 10.8 M12.5 13.5 V10.5 H9.5 M7.5 5 V7.8 M7.5 9.8 V9.9";
+        }
+        if (name == IconName.sync-off) {
+            return "M13.3 6 A6 6 0 0 0 5.5 1.9 M1.7 9 A6 6 0 0 0 9.5 13.1 M12.5 13.5 V10.5 M2.5 1.5 V4.5 M2.5 12.5 L12.5 2.5";
         }
         // monitor
         return "M2.5 2.5 H12.5 A1 1 0 0 1 13.5 3.5 V9.5 A1 1 0 0 1 12.5 10.5 H2.5 A1 1 0 0 1 1.5 9.5 V3.5 A1 1 0 0 1 2.5 2.5 Z M7.5 10.5 V13.5 M4.5 13.5 H10.5";

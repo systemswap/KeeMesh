@@ -11,6 +11,8 @@ export enum Page {
     entry,
     entry-editor,
     history,
+    // Where its file is, and its central file.
+    database-settings,
     preferences,
 }
 
@@ -41,6 +43,10 @@ export enum Topic {
     config-newer,
     config-unreadable,
     config-not-saved,
+    // The sync goes on only after an answer of the user (SYNC-29).
+    central-file-asks,
+    // Closing waits a moment for the last sync (SYNC-02).
+    last-sync,
 }
 
 export struct Notice {

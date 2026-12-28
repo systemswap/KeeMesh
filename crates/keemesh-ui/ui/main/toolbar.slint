@@ -8,6 +8,7 @@ import { Command, Commands } from "../state/commands.slint";
 import { Page, Shell } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
+import { SyncSign } from "sync_sign.slint";
 
 export component Toolbar inherits Rectangle {
     out property <bool> has-focus: search.has-focus;
@@ -49,6 +50,7 @@ export component Toolbar inherits Rectangle {
             icon: IconName.plus;
             clicked => { Commands.run(Command.new-entry); }
         }
+        SyncSign { }
         IconButton {
             name: Commands.text(Command.lock);
             shortcut: Commands.shortcut(Command.lock);

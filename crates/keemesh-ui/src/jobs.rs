@@ -16,8 +16,24 @@ type Continuation<D> = Box<dyn FnOnce(&mut D) + Send>;
 enum Message<D> {
     /// A job has ended.
     Ended(Continuation<D>),
-    /// Something was heard, see [`Jobs::listen`].
+    /// Something was heard, see [`Jobs::listen`] and [`Mailbox::post`].
     Heard(Continuation<D>),
+}
+
+/// The way from a job that is still running to the thread of the window.
+pub(crate) struct Mailbox<D> {
+    sender: Sender<Message<D>>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl<D> Mailbox<D> {
+    /// Lets something happen in the thread of the window, and does not wait for
+    /// it. What is posted while the window goes away is dropped.
+    pub(crate) fn post(&self, act: impl FnOnce(&mut D) + Send + 'static) {
+        if self.sender.send(Message::Heard(Box::new(act))).is_ok() {
+            (self.wake)();
+        }
+    }
 }
 
 /// Does work that must not take the program with it, such as decoding a
@@ -116,6 +132,15 @@ impl<D: 'static> Jobs<D> {
         Ok(())
     }
 
+    /// For a job that needs the thread of the window before it ends. What it
+    /// posts comes before its result.
+    pub(crate) fn mailbox(&self) -> Mailbox<D> {
+        Mailbox {
+            sender: self.sender.clone(),
+            wake: Arc::clone(&self.wake),
+        }
+    }
+
     /// The next result that is ready, or what was heard.
     pub(crate) fn next(&mut self) -> Option<Continuation<D>> {
         match self.results.try_recv().ok()? {
@@ -177,6 +202,15 @@ mod tests {
             take_over(&mut results);
         }
         assert_eq!(results, ["one", "two"]);
+    }
+
+    #[test]
+    fn what_a_job_posts_comes_before_its_result() {
+        let mut jobs = Jobs::new(|| {});
+        let mailbox = jobs.mailbox();
+        let work = move || mailbox.post(|results: &mut Vec<String>| results.push("post".into()));
+        jobs.run(work, |results, _| results.push("end".into()));
+        assert_eq!(all(&mut jobs), ["post", "end"]);
     }
 
     #[test]

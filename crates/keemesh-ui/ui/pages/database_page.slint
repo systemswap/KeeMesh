@@ -1,0 +1,161 @@
+// The settings of a database on this device: where its file is, and the central file with
+// which several devices keep it in sync (SYNC-30 to SYNC-32a). It is the same page in both
+// layouts.
+
+import { Button } from "../blocks/button.slint";
+import { Heading, Label, Paragraph } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { SyncLook } from "../main/sync_sign.slint";
+import { DatabaseSettings, SyncLevel, SyncTexts } from "../state/database_settings.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Shell } from "../state/shell.slint";
+import { Icon } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { CardColumn, Note, Setting, SettingsCard } from "preferences/parts.slint";
+
+// The place of a file. It has no spaces to break at.
+component PathText inherits Paragraph {
+    wrap: char-wrap;
+}
+
+// How the database stands with its central file, with the way to go on.
+component SyncState inherits VerticalLayout {
+    property <SyncLevel> level: SyncTexts.level(DatabaseSettings.sync);
+    property <string> detail: DatabaseSettings.sync.syncing ? "" : SyncTexts.detail(DatabaseSettings.sync);
+    property <string> solution: SyncTexts.solution(DatabaseSettings.sync.state);
+
+    spacing: 8px;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        Icon {
+            size: 20px;
+            name: SyncLook.icon(root.level);
+            tint: SyncLook.tint(root.level);
+        }
+        Paragraph {
+            text: SyncTexts.line(DatabaseSettings.sync);
+            font-weight: 600;
+            horizontal-stretch: 1;
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+        Button {
+            text: @tr("Sync now");
+            enabled: !DatabaseSettings.sync.syncing;
+            clicked => { DatabaseSettings.sync-now(); }
+        }
+    }
+    if root.detail != "": Paragraph { text: root.detail; }
+    if DatabaseSettings.sync.state != "synced" && DatabaseSettings.sync.last != "": Note {
+        text: @tr("In sync the last time: {}", DatabaseSettings.sync.last);
+    }
+    if root.solution != "" && !DatabaseSettings.sync.syncing: HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: root.solution;
+            clicked => { DatabaseSettings.solve(); }
+        }
+    }
+}
+
+export component DatabasePage inherits Rectangle {
+    property <length> column: min(640px, root.width - 48px);
+    property <bool> has-central: DatabaseSettings.sync.has-central;
+    property <int> focus-requests: Shell.focus-requests;
+
+    background: Theme.background;
+    forward-focus: keys;
+
+    init => { keys.focus(); }
+    changed focus-requests => { keys.focus(); }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        VerticalLayout {
+            padding-top: 20px;
+
+            HorizontalLayout {
+                alignment: center;
+                vertical-stretch: 0;
+
+                VerticalLayout {
+                    width: root.column;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        cross-axis-alignment: center;
+
+                        Heading { text: @tr("Database settings"); font-size: Metrics.font-title; horizontal-stretch: 1; }
+                        Button {
+                            text: @tr("Done");
+                            kind: primary;
+                            clicked => { Shell.back(); }
+                        }
+                    }
+                    Label { text: Shell.tabs[Shell.current-tab].title; muted: true; }
+                }
+            }
+            CardColumn {
+                column-width: root.column;
+                vertical-stretch: 1;
+
+                SettingsCard {
+                    title: @tr("Local file");
+
+                    PathText { text: DatabaseSettings.path; }
+                    Note { text: @tr("KeeMesh works with this file, also when nothing else can be reached."); }
+                }
+                SettingsCard {
+                    title: @tr("Central file");
+
+                    if root.has-central: PathText { text: DatabaseSettings.sync.path; }
+                    if root.has-central: SyncState { }
+                    if !root.has-central: Paragraph { text: @tr("There is none: changes stay on this device only."); }
+                    if DatabaseSettings.problem != "": Problem {
+                        text: DatabaseSettings.problem == "write-exists" ? @tr("There is already a file with this name, and KeeMesh does not replace it. If it is your central file, use “Choose file…”. If not, choose another name.") : ErrorTexts.text(DatabaseSettings.problem);
+                        font-size: Metrics.font-body;
+                    }
+                    Rectangle {
+                        height: Metrics.hairline;
+                        background: Theme.line;
+                    }
+                    Setting {
+                        text: root.has-central ? @tr("Use another file") : @tr("Use a file that is there");
+
+                        Button {
+                            text: @tr("Choose file…");
+                            enabled: !DatabaseSettings.checking;
+                            clicked => { DatabaseSettings.choose-central(); }
+                        }
+                    }
+                    Setting {
+                        text: @tr("Create a new file");
+
+                        Button {
+                            text: @tr("Choose place…");
+                            enabled: !DatabaseSettings.checking;
+                            clicked => { DatabaseSettings.create-central(); }
+                        }
+                    }
+                    if root.has-central: Setting {
+                        text: @tr("No longer sync");
+
+                        Button {
+                            text: @tr("Stop using it…");
+                            clicked => { DatabaseSettings.forget-central(); }
+                        }
+                    }
+                    Note { text: @tr("Several devices can use the same central file, for example in a folder that a sync program shares or on a network drive. KeeMesh merges the changes of all of them and never simply replaces the file."); }
+                    if DatabaseSettings.uses-key-file: Note { text: @tr("The key file is not part of the sync. Bring it to the other devices yourself, and do not put it beside the central file."); }
+                }
+            }
+        }
+    }
+}

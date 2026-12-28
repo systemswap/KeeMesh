@@ -76,6 +76,10 @@ impl UnlockForm {
         self.rescued = Some((path.to_owned(), because));
     }
 
+    pub(super) fn has_key_file(&self) -> bool {
+        self.key_file.is_some()
+    }
+
     pub(super) fn set_key_file(&mut self, path: Option<PathBuf>) {
         self.key_file = path;
         self.problem = "";
@@ -243,6 +247,7 @@ impl Desk {
         self.auto_lock.restart(now);
         self.tell_of_rescued_copies(id);
         self.start_browsing(id);
+        self.sync_after_opening(id);
     }
 
     /// Copies with changes that could not be saved, until the user has dealt
@@ -322,6 +327,7 @@ impl Desk {
         }
         self.tell_of_rescued_copies(id);
         self.start_browsing(id);
+        self.sync_after_opening(id);
     }
 
     pub(super) fn show_unlock(&self, window: &MainWindow) {

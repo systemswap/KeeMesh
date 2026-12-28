@@ -10,7 +10,7 @@ export enum Command {
     move-entry, delete-entry,
     new-group, edit-group, move-group, delete-group, empty-recycle-bin,
     search, save, lock, lock-all, close-tab, next-tab, previous-tab, start-page,
-    generator, preferences, about,
+    generator, database-settings, preferences, about,
 }
 
 // One row of a menu.
@@ -49,6 +49,7 @@ export global Commands {
         if (command == Command.previous-tab) { return @tr("Previous tab"); }
         if (command == Command.start-page) { return @tr("Open another database"); }
         if (command == Command.generator) { return @tr("Password generator"); }
+        if (command == Command.database-settings) { return @tr("Database settings"); }
         if (command == Command.preferences) { return @tr("Settings"); }
         // about
         return @tr("About KeeMesh");
@@ -72,6 +73,7 @@ export global Commands {
         if (command == Command.close-tab) { return IconName.close; }
         if (command == Command.next-tab || command == Command.previous-tab) { return IconName.chevron-right; }
         if (command == Command.generator) { return IconName.dice; }
+        if (command == Command.database-settings) { return IconName.database; }
         if (command == Command.preferences) { return IconName.settings; }
         // about
         return IconName.info;

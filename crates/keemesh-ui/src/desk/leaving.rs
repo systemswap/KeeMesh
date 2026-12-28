@@ -97,11 +97,16 @@ impl Desk {
             }
         }
         let Some(tab) = self.tab(id) else { return };
+        let is_waiting = tab.is_waiting();
         match next_step(occasion, &self.config.settings, &tab.session) {
-            NextStep::Nothing => self.left(id, occasion),
+            NextStep::Nothing => {
+                if !self.waits_for_last_sync(id, occasion) {
+                    self.left(id, occasion);
+                }
+            }
             // Whoever has locked a database that is hidden now has decided
             // already that its changes are saved.
-            NextStep::Ask if !tab.is_waiting() => {
+            NextStep::Ask if !is_waiting => {
                 self.show_tab(id);
                 let question = match occasion {
                     Occasion::Close => Question::UnsavedClose,
@@ -143,6 +148,7 @@ impl Desk {
     pub(super) fn stay(&mut self, id: TabId) {
         if let Some(tab) = self.tab_mut(id) {
             tab.leaving = tab.hidden_for;
+            tab.sync.farewell = None;
         }
         self.drop_wish(id);
         // One "back" stops the end of the program.
@@ -159,6 +165,7 @@ impl Desk {
         self.questions.clear();
         for tab in &mut self.tabs {
             tab.at_the_end = None;
+            tab.sync.farewell = None;
             if tab.leaving == Some(Occasion::Quit) {
                 tab.leaving = tab.hidden_for;
             }
@@ -233,6 +240,7 @@ impl Desk {
         }
         if let Some(tab) = self.tab_mut(id) {
             tab.forget_view();
+            tab.sync = super::sync::Syncing::default();
             tab.unlock.start_afresh();
             tab.notices
                 .retain(|notice| super::shell::outlives_lock(notice.topic));
@@ -252,6 +260,8 @@ impl Desk {
         }
         if occasion == Occasion::Close {
             self.remove_tab(id);
+        } else {
+            self.catch_up(id);
         }
     }
 
@@ -371,6 +381,7 @@ impl Desk {
             return false;
         }
         self.is_quitting = true;
+        self.quits_since = Some(self.now());
         for tab in &mut self.tabs {
             tab.at_the_end = None;
         }
@@ -392,6 +403,14 @@ impl Desk {
         if self.is_quitting && !self.has_quit {
             // A copy that the user has asked for is finished first.
             if self.exports > 0 {
+                return;
+            }
+            // A locked database may still be sending what has not arrived yet.
+            let has_time = self.quits_since.is_some_and(|since| {
+                self.now().since(since) < keemesh_service::sync::LOCK_WAITS_AT_MOST
+            });
+            let is_sending = |tab: &super::Tab| tab.is_locked() && tab.session.is_syncing();
+            if has_time && self.tabs.iter().any(is_sending) {
                 return;
             }
             let is_settled = |tab: &super::Tab| tab.is_locked() || tab.at_the_end.is_some();
