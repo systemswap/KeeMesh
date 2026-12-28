@@ -9,7 +9,8 @@ use keemesh_core::{
     },
     error::EditProblem,
     model::{
-        CustomIcon, CustomIcons, Database, DeletedObject, DeletedObjects, Unknown, Uuid, Value,
+        CustomIcon, CustomIcons, Database, DeletedObject, DeletedObjects, Time, Unknown, Uuid,
+        Value,
     },
     secret::SecretBytes,
 };
@@ -274,6 +275,36 @@ fn a_deleted_icon_can_be_replaced_by_another_one() {
     let time = Some(at(-99));
     let expected = [(uuid(201), time), (uuid(203), time)];
     assert_eq!(records(&database), expected);
+}
+
+/// Another device was ahead with its clock when it gave the icon to an entry.
+/// This device knows that and deletes the icon all the same. An older record
+/// would look as if somebody had chosen the icon after the deletion, and the
+/// next merge with an old state would bring it back (SYNC-19a).
+#[test]
+fn a_deleted_icon_has_a_record_after_its_last_use() {
+    type Use = fn(&mut Database) -> &mut Value<Time>;
+    let uses: [(u8, Use); 3] = [
+        (202, |own| {
+            let entry = own.entry_mut(uuid(10)).unwrap();
+            &mut entry.current.times.as_mut().unwrap().last_modified
+        }),
+        (203, |own| {
+            let entry = own.entry_mut(uuid(40)).unwrap();
+            let version = &mut entry.history.as_mut().unwrap().versions[0];
+            &mut version.times.as_mut().unwrap().last_modified
+        }),
+        (201, |own| {
+            let group = own.group_mut(uuid(2)).unwrap();
+            &mut group.times.as_mut().unwrap().last_modified
+        }),
+    ];
+    for (icon, last_modified) in uses {
+        let mut database = with_icons();
+        *last_modified(&mut database) = at(50).into();
+        delete_icons(&mut database, &[uuid(icon)], None, at(0)).unwrap();
+        assert_eq!(records(&database), [(uuid(icon), Some(at(51)))]);
+    }
 }
 
 #[test]

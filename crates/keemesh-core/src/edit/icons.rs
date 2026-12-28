@@ -10,7 +10,7 @@ use super::{
 use crate::{
     error::{EditProblem, Result},
     memory::{collect, out_of_memory, push},
-    model::{CustomIcon, Database, EntryVersion, Meta, Time, Uuid, Value},
+    model::{CustomIcon, Database, Entry, EntryVersion, Meta, Time, Times, Uuid, Value},
     secret::{SecretBytes, SharedText},
     xml::{can_hold, forget_absent_values, forget_absent_values_of_group},
 };
@@ -64,6 +64,32 @@ pub fn icon_uses(database: &Database) -> Result<HashMap<Uuid, IconUses>> {
             for version in entry.earlier_versions() {
                 count(version.custom_icon(), |uses| &mut uses.earlier_versions);
             }
+        }
+    }
+    Ok(uses)
+}
+
+/// When the newest version was changed that uses an icon, for every icon in
+/// use. Groups, entries and the earlier versions of entries count.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+fn newest_icon_uses(database: &Database) -> Result<HashMap<Uuid, Time>> {
+    let mut uses: HashMap<Uuid, Time> = HashMap::new();
+    let mut note = |icon: Option<Uuid>, times: Option<&Times>| {
+        let changed = times.and_then(|times| times.last_modified.get());
+        if let (Some(icon), Some(time)) = (icon, changed) {
+            uses.try_reserve(1).map_err(out_of_memory)?;
+            let newest = uses.entry(icon).or_insert(time);
+            *newest = time.max(*newest);
+        }
+        Ok(())
+    };
+    for group in database.groups() {
+        note(group.custom_icon(), group.times.as_ref())?;
+        for version in group.entries.iter().flat_map(Entry::versions) {
+            note(version.custom_icon(), version.times.as_ref())?;
         }
     }
     Ok(uses)
@@ -173,7 +199,9 @@ fn icon_mut(database: &mut Database, uuid: Uuid) -> Result<&mut CustomIcon> {
 ///
 /// Each icon leaves a record in the list of deleted objects, so that the next
 /// merge does not bring it back (ICON-24). Its time is `now`, or a second
-/// after the last change of the icon if the clock is behind that.
+/// after the last change of the icon and of everything that uses it if the
+/// clock is behind that. A merge keeps an icon that an entry got after the
+/// deletion (SYNC-19a); this device knew all these uses.
 ///
 /// Groups and entries do not count as changed: they keep their times, and
 /// entries get no earlier version. With a new time an entry would win the next
@@ -208,10 +236,13 @@ pub fn delete_icons(
     }
 
     let mut records = Records::new();
+    let uses = newest_icon_uses(database)?;
     let all = database.meta.custom_icons.iter().flat_map(|all| &all.icons);
     for icon in all {
         if let Some(uuid) = icon.uuid.filter(|uuid| is_unwanted(*uuid)) {
-            records.add(uuid, after(now, &icon.last_modified))?;
+            let used = uses.get(&uuid).copied().map_or(Value::Absent, Value::Known);
+            let time = after(now, &icon.last_modified).max(after(now, &used));
+            records.add(uuid, time)?;
         }
     }
     records.write(database)?;
