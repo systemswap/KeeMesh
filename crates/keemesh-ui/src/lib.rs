@@ -6,8 +6,11 @@
 
 #![deny(unsafe_code)]
 
-#[allow(dead_code, reason = "the window that uses it is not there yet")]
+mod desk;
+mod jobs;
 mod presenter;
+mod rows;
+mod secret_input;
 mod system;
 
 /// What the Slint compiler makes of the files in `ui/`.
@@ -16,4 +19,7 @@ mod generated {
     slint::include_modules!();
 }
 
+mod app;
+
+pub use app::App;
 pub use system::{LocalTime, System};

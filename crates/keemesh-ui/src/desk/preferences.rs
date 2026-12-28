@@ -1,0 +1,231 @@
+//! The settings of the program (UI-41, I18N-05, SEC-01, SEC-10, DB-08a).
+
+use keemesh_core::model::Time;
+use keemesh_platform::SystemEvent;
+use keemesh_service::{
+    Occasion,
+    config::{Language, Settings, Theme},
+};
+use slint::ComponentHandle;
+
+use super::{
+    Desk, Handle, Place, connect,
+    questions::{Pending, Subject},
+};
+use crate::{
+    generated::{
+        self, Browser, ErrorTexts, LanguageChoice, MainWindow, Preferences, Question, ThemeChoice,
+        Unwatched,
+    },
+    presenter::date,
+};
+
+/// The minutes that are suggested when the lock is switched on again.
+const USUAL_MINUTES: u32 = 5;
+
+pub(super) fn connect(window: &MainWindow, handle: &Handle) {
+    connect! { handle, window.global::<Preferences>();
+        on_set_language => |desk, language| desk.change_settings(|settings| {
+            settings.language = match language {
+                LanguageChoice::Automatic => Language::Automatic,
+                LanguageChoice::German => Language::German,
+                LanguageChoice::English => Language::English,
+            };
+        });
+        on_set_theme => |desk, theme| desk.change_settings(|settings| {
+            settings.theme = match theme {
+                ThemeChoice::System => Theme::System,
+                ThemeChoice::Light => Theme::Light,
+                ThemeChoice::Dark => Theme::Dark,
+            };
+        });
+        on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
+        on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
+        on_set_lock_after_minutes => |desk, minutes| desk.set_lock_minutes(minutes);
+        on_set_lock_with_screen => |desk, is_on| desk.change_settings(|settings| {
+            settings.lock_with_screen = is_on;
+        });
+        on_set_clear_clipboard_after => |desk, seconds| desk.change_settings(|settings| {
+            let range = Settings::CLEAR_CLIPBOARD_AFTER_SECONDS;
+            settings.clear_clipboard_after_seconds = in_range(seconds, &range);
+        });
+        on_close => |desk| desk.place = desk.place_before;
+    }
+}
+
+fn in_range(value: i32, range: &std::ops::RangeInclusive<u32>) -> u32 {
+    u32::try_from(value)
+        .unwrap_or(0)
+        .clamp(*range.start(), *range.end())
+}
+
+fn shown_event(event: &SystemEvent) -> Unwatched {
+    match event {
+        SystemEvent::ScreenLocked => Unwatched::ScreenLock,
+        SystemEvent::GoingToSleep => Unwatched::Standby,
+        SystemEvent::SessionEnding => Unwatched::SessionEnd,
+        SystemEvent::UserSwitched => Unwatched::UserSwitch,
+    }
+}
+
+/// Whether the texts are German (I18N-05).
+pub(super) fn is_german(language: Language, system: Option<&str>) -> bool {
+    match language {
+        Language::German => true,
+        Language::English => false,
+        Language::Automatic => {
+            system.is_some_and(|system| system.split(['-', '_']).next() == Some("de"))
+        }
+    }
+}
+
+impl Desk {
+    pub(super) fn open_preferences(&mut self) {
+        if self.place != Place::Preferences {
+            self.place_before = self.place;
+            self.place = Place::Preferences;
+        }
+    }
+
+    fn change_settings(&mut self, change: impl FnOnce(&mut Settings)) {
+        change(&mut self.config.settings);
+        self.apply_preferences();
+        self.save_config();
+    }
+
+    /// Makes the settings take effect, without a restart (I18N-06).
+    pub(super) fn apply_preferences(&mut self) {
+        let window = self.window();
+        window
+            .global::<generated::Theme>()
+            .set_choice(match self.config.settings.theme {
+                Theme::System => ThemeChoice::System,
+                Theme::Light => ThemeChoice::Light,
+                Theme::Dark => ThemeChoice::Dark,
+            });
+        // English is the language of the source.
+        let language = if self.is_german() { "de" } else { "" };
+        // It is unknown only if the translation is not part of the program.
+        let _ = slint::select_bundled_translation(language);
+        let example = date::day_in_months(Time::now(), 12, self.local_time.as_ref());
+        let example =
+            example.map(|time| date::day_text(time, self.date_form(), self.local_time.as_ref()));
+        window
+            .global::<ErrorTexts>()
+            .set_date_example(example.unwrap_or_default().into());
+        self.auto_lock
+            .set_minutes(self.config.settings.lock_after_minutes);
+        // The rows contain dates in the form of the language.
+        self.shown.view = 0;
+    }
+
+    fn set_save_automatically(&mut self, is_on: bool) {
+        self.change_settings(|settings| settings.save_automatically = is_on);
+        if is_on {
+            for id in self.tabs.iter().map(|tab| tab.id).collect::<Vec<_>>() {
+                self.save_if_due(id, Occasion::SwitchedOn);
+            }
+        }
+    }
+
+    fn set_locks_automatically(&mut self, is_on: bool) {
+        if is_on {
+            self.set_lock_after(Some(USUAL_MINUTES));
+        } else {
+            // Only after a warning (SEC-01).
+            self.ask(Pending::about(Question::NeverLock, Subject::Program));
+        }
+    }
+
+    fn set_lock_minutes(&mut self, minutes: i32) {
+        self.set_lock_after(Some(in_range(minutes, &Settings::LOCK_AFTER_MINUTES)));
+    }
+
+    pub(super) fn set_lock_after(&mut self, minutes: Option<u32>) {
+        self.change_settings(|settings| settings.lock_after_minutes = minutes);
+    }
+
+    /// Remembers the size of the window and of the areas in it (UI-11).
+    pub(super) fn remember_window(&mut self) {
+        let window = self.window();
+        let size = window
+            .window()
+            .size()
+            .to_logical(window.window().scale_factor());
+        let browser = window.global::<Browser>();
+        let whole =
+            |length: f32| (length.is_finite() && length >= 1.0).then_some(length.round() as u32);
+        let remembered = keemesh_service::config::Window {
+            width: whole(size.width).or(self.config.window.width),
+            height: whole(size.height).or(self.config.window.height),
+            tree_width: whole(browser.get_tree_width()),
+            list_height: whole(browser.get_list_height()),
+        };
+        if remembered != self.config.window {
+            self.config.window = remembered;
+            self.save_config();
+        }
+    }
+
+    /// Gives the window the size that it had.
+    pub(super) fn restore_window(&self) {
+        let window = self.window();
+        let browser = window.global::<Browser>();
+        let remembered = &self.config.window;
+        if let Some((width, height)) = remembered.width.zip(remembered.height) {
+            let size = slint::LogicalSize::new(width as f32, height as f32);
+            window.window().set_size(size);
+        }
+        if let Some(width) = remembered.tree_width {
+            browser.set_tree_width(width as f32);
+        }
+        if let Some(height) = remembered.list_height {
+            browser.set_list_height(height as f32);
+        }
+    }
+
+    pub(super) fn show_preferences(&self, window: &MainWindow) {
+        let page = window.global::<Preferences>();
+        let settings = &self.config.settings;
+        page.set_language(match settings.language {
+            Language::Automatic => LanguageChoice::Automatic,
+            Language::German => LanguageChoice::German,
+            Language::English => LanguageChoice::English,
+        });
+        page.set_theme(match settings.theme {
+            Theme::System => ThemeChoice::System,
+            Theme::Light => ThemeChoice::Light,
+            Theme::Dark => ThemeChoice::Dark,
+        });
+        page.set_save_automatically(settings.save_automatically);
+        page.set_locks_automatically(settings.lock_after_minutes.is_some());
+        let minutes = settings.lock_after_minutes.unwrap_or(USUAL_MINUTES);
+        page.set_lock_after_minutes(i32::try_from(minutes).unwrap_or(i32::MAX));
+        page.set_lock_with_screen(settings.lock_with_screen);
+        // What is switched off is not missed. The end of the session always
+        // locks.
+        let matters = |event: &&SystemEvent| {
+            settings.lock_with_screen || **event == SystemEvent::SessionEnding
+        };
+        let unwatched = self.announced.unwatched.iter().filter(matters);
+        self.lists
+            .unwatched
+            .set(unwatched.map(shown_event).collect());
+        let seconds = settings.clear_clipboard_after_seconds;
+        page.set_clear_clipboard_after(i32::try_from(seconds).unwrap_or(i32::MAX));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn german_systems_get_german_texts_and_all_others_english_ones() {
+        let automatic = |system| is_german(Language::Automatic, system);
+        assert!(automatic(Some("de_DE")) && automatic(Some("de")) && automatic(Some("de-AT")));
+        assert!(!automatic(Some("en_GB")) && !automatic(Some("den")) && !automatic(None));
+        assert!(is_german(Language::German, Some("en_GB")));
+        assert!(!is_german(Language::English, Some("de_DE")));
+    }
+}

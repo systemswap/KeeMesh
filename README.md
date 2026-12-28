@@ -13,7 +13,8 @@ Android, written in Rust with Slint. iPhone and iPad may follow later.
 
 ## Status
 
-In development. The workspace exists; the program cannot be used yet.
+In development. There is a first version of the program for Linux, without
+the exchange with other devices. It is not ready for daily use yet.
 
 ## Building
 

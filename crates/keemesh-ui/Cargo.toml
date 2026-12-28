@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 keemesh-core = { path = "../keemesh-core" }
 keemesh-platform = { path = "../keemesh-platform" }
+keemesh-service = { path = "../keemesh-service" }
 
 # The time zone of the user. Slint brings this crate along for its own clock.
 chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
