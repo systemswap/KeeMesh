@@ -97,7 +97,7 @@ export component MainView inherits Rectangle {
                     height: Metrics.hairline;
                     background: Theme.line;
                 }
-                // Further filters can be added below this one (UI-16).
+                // Further filters can be added below these (UI-16).
                 VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
@@ -110,6 +110,13 @@ export component MainView inherits Rectangle {
                         count: Browser.expired-count;
                         selected: Browser.content == ListContent.expired;
                         activated => { Browser.show-expired(); }
+                    }
+                    SideRow {
+                        text: @tr("Attachments");
+                        icon: IconName.paperclip;
+                        count: Browser.attached-count;
+                        selected: Browser.content == ListContent.attached;
+                        activated => { Browser.show-attached(); }
                     }
                 }
             }

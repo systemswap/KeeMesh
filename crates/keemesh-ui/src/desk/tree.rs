@@ -245,9 +245,11 @@ impl Desk {
         browser.set_content(match view.content {
             Content::Group => ListContent::Group,
             Content::Expired => ListContent::Expired,
+            Content::Attached => ListContent::Attached,
             Content::Search(_) => ListContent::Search,
         });
         browser.set_expired_count(int(view.expired.len()));
+        browser.set_attached_count(int(view.attached_count));
         browser.set_read_only(tab.session.is_read_only());
         self.show_menus(id);
         if self.shown.tree == 0 {
@@ -271,6 +273,7 @@ impl Desk {
         browser.set_search_text("".into());
         browser.set_dragged_name("".into());
         browser.set_expired_count(0);
+        browser.set_attached_count(0);
         self.shown.tree = 0;
     }
 }

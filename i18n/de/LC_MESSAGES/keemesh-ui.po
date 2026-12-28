@@ -87,6 +87,10 @@ msgstr "(ohne Titel)"
 msgid "Expired"
 msgstr "Abgelaufen"
 
+#: ui/blocks/tree_row.slint
+msgid "With attachments"
+msgstr "Mit Anhang"
+
 #: ui/blocks/icon_grid.slint
 #: ui/blocks/icon_row.slint
 msgid "Without a name"
@@ -836,6 +840,7 @@ msgstr "Feld hinzufügen"
 
 #: ui/editor/further_section.slint
 #: ui/main/detail_rows.slint
+#: ui/main/main_view.slint
 msgid "Attachments"
 msgstr "Anhänge"
 
@@ -964,6 +969,10 @@ msgstr "Nichts gefunden."
 #: ui/main/list_side.slint
 msgid "No entry has expired."
 msgstr "Kein Eintrag ist abgelaufen."
+
+#: ui/main/list_side.slint
+msgid "No entry has an attachment."
+msgstr "Kein Eintrag hat einen Anhang."
 
 #: ui/main/list_side.slint
 msgid "There are no entries in this group."

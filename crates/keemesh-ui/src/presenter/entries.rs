@@ -82,6 +82,25 @@ pub(crate) fn of_expired(database: &Database, now: Time, order: Order) -> Result
     of_found(database, &found, &entries_in(&found), order)
 }
 
+/// All entries with attachments.
+pub(crate) fn of_attached(
+    database: &Database,
+    expired: &BTreeSet<Uuid>,
+    order: Order,
+) -> Result<Vec<EntryRow>> {
+    of_found(
+        database,
+        &search::with_attachments(database)?,
+        expired,
+        order,
+    )
+}
+
+/// How many entries have attachments.
+pub(crate) fn attached_count(database: &Database) -> Result<usize> {
+    Ok(search::with_attachments(database)?.matches().len())
+}
+
 /// The entries that have expired.
 pub(crate) fn expired(database: &Database, now: Time) -> Result<BTreeSet<Uuid>> {
     Ok(entries_in(&search::expired(database, now)?))

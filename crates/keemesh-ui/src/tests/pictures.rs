@@ -207,6 +207,8 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     bench.enter("Search", "");
     bench.press("Expired");
     tour.picture("20-expired");
+    bench.press("Attachments");
+    tour.picture("28-with-attachments");
     bench.select(tour.name("Shopping", "Einkaufen"));
     bench.select(tour.name("Book shop", "Buchladen"));
     bench.run(Command::MoveEntry);

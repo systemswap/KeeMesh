@@ -9,7 +9,7 @@ import { ObjectIcon } from "../theme/standard_icons.slint";
 import { MenuEntry } from "commands.slint";
 import { PartKind } from "parts.slint";
 
-export enum ListContent { group, expired, search }
+export enum ListContent { group, expired, attached, search }
 
 export global Browser {
     in property <[TreeRow]> tree;
@@ -19,6 +19,8 @@ export global Browser {
     in property <int> current-entry: -1;
     in property <ListContent> content;
     in property <int> expired-count;
+    // Entries with attachments.
+    in property <int> attached-count;
     in property <EntryColumn> sorted-by;
     in property <bool> descending;
     in-out property <string> search-text;
@@ -45,6 +47,7 @@ export global Browser {
     callback navigate-tree(move: TreeMove, page: int) -> int;
     callback select-entry(index: int);
     callback show-expired();
+    callback show-attached();
     callback search(text: string);
     callback sort(column: EntryColumn);
     callback sizes-changed();

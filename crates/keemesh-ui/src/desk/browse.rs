@@ -27,6 +27,9 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_show_expired => |desk| if let Some(id) = desk.usable_tab() {
             desk.turn_to(id, Wish::List(Content::Expired));
         };
+        on_show_attached => |desk| if let Some(id) = desk.usable_tab() {
+            desk.turn_to(id, Wish::List(Content::Attached));
+        };
         on_search => |desk, text| desk.search(&text);
         on_sort => |desk, column| desk.sort(column);
         on_sizes_changed => |desk| desk.remember_window();

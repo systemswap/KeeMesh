@@ -56,6 +56,7 @@ fn text_contrast() {
         for surface in plain {
             pairs.push(("text", theme.get_text(), surface));
             pairs.push(("text-muted", theme.get_text_muted(), surface));
+            pairs.push(("group", theme.get_group(), surface));
         }
         let accent = ("accent-surface", theme.get_accent_surface());
         for surface in [plain[0], plain[1], plain[2], accent] {
@@ -75,6 +76,7 @@ fn text_contrast() {
             pairs.push(("text", theme.get_text(), surface));
         }
         pairs.push(("text-muted", theme.get_text_muted(), accent));
+        pairs.push(("group", theme.get_group(), accent));
         for surface in [
             ("accent", theme.get_accent()),
             ("accent-hover", theme.get_accent_hover()),

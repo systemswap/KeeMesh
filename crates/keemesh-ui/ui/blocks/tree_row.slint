@@ -16,9 +16,19 @@ export struct TreeRow {
     count: int,
     icon: ObjectIcon,
     entry: bool,
+    // The entry has attachments.
+    attached: bool,
     expandable: bool,
     expanded: bool,
     expired: bool,
+}
+
+// Before the name of an entry with attachments (UI-15).
+component AttachedMark inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+
+    Icon { name: IconName.paperclip; size: 14px; }
 }
 
 export component TreeRowView inherits Rectangle {
@@ -40,11 +50,15 @@ export component TreeRowView inherits Rectangle {
     property <string> title: root.item.entry && root.item.title == "" ? @tr("(no title)") : root.item.title;
     // UI-21: 16 dp per level, no further indentation from level 5.
     property <length> indent: min(root.item.level, 5) * 16px;
+    property <string> state: root.item.expired ? @tr("Expired") : root.item.subtitle;
+    // Groups differ from entries in colour and weight.
+    property <color> title-color: root.item.expired || root.item.title == "" ? Theme.text-muted : root.item.entry ? Theme.text : Theme.group;
+    property <int> title-weight: root.item.entry ? 400 : 600;
 
     height: root.two-lines ? 56px : 28px;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
-    accessible-description: root.item.expired ? @tr("Expired") : root.item.subtitle;
+    accessible-description: !root.item.attached ? root.state : root.state == "" ? @tr("With attachments") : root.state + ", " + @tr("With attachments");
     accessible-item-index: root.index;
     accessible-item-count: root.count;
     accessible-item-selectable: true;
@@ -103,14 +117,15 @@ export component TreeRowView inherits Rectangle {
         x: root.indent + (root.two-lines ? 34px : 30px);
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         icon: root.item.icon;
-        tint: root.selected ? Theme.accent : Theme.text-muted;
+        tint: !root.item.entry ? Theme.group : root.selected ? Theme.accent : Theme.text-muted;
     }
 
     if !root.two-lines: HorizontalLayout {
-        padding-left: root.indent + 54px;
+        padding-left: root.indent + (root.item.attached ? 52px : 54px);
         padding-right: 18px;
         spacing: 8px;
 
+        if root.item.attached: AttachedMark { }
         Rectangle {
             horizontal-stretch: 1;
 
@@ -119,7 +134,8 @@ export component TreeRowView inherits Rectangle {
                 width: min(self.preferred-width, parent.width);
                 height: 100%;
                 text: root.title;
-                muted: root.item.expired || root.item.title == "";
+                color: root.title-color;
+                font-weight: root.title-weight;
                 accessible-role: AccessibleRole.none;
             }
             // Struck through, together with the clock (UI-15).
@@ -151,9 +167,17 @@ export component TreeRowView inherits Rectangle {
         alignment: center;
         spacing: 2px;
 
-        Label {
-            text: root.title;
-            accessible-role: AccessibleRole.none;
+        HorizontalLayout {
+            spacing: 6px;
+
+            if root.item.attached: AttachedMark { }
+            Label {
+                text: root.title;
+                color: root.title-color;
+                font-weight: root.title-weight;
+                horizontal-stretch: 1;
+                accessible-role: AccessibleRole.none;
+            }
         }
         Label {
             text: root.item.entry ? root.item.subtitle : @tr("{n} entry" | "{n} entries" % root.item.count);

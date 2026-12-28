@@ -33,6 +33,7 @@ pub(crate) enum Kind {
     },
     Entry {
         user_name: String,
+        has_attachments: bool,
     },
 }
 
@@ -149,6 +150,7 @@ fn entry_row<'a>(
         is_expired: expired.contains(&entry.uuid()),
         kind: Kind::Entry {
             user_name: text(field_name::USER_NAME),
+            has_attachments: !entry.current.attachments.is_empty(),
         },
     }
 }

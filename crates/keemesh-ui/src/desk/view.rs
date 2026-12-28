@@ -21,6 +21,8 @@ pub(super) enum Content {
     #[default]
     Group,
     Expired,
+    /// The entries with attachments.
+    Attached,
     /// The entries that match this text.
     Search(String),
 }
@@ -40,7 +42,7 @@ impl Content {
     pub(super) fn search_text(&self) -> &str {
         match self {
             Self::Search(text) => text,
-            Self::Group | Self::Expired => "",
+            Self::Group | Self::Expired | Self::Attached => "",
         }
     }
 }
@@ -62,6 +64,8 @@ pub(super) struct View {
     pub(super) revealed: details::Revealed,
     /// The entries that have expired.
     pub(super) expired: BTreeSet<Uuid>,
+    /// How many entries have attachments.
+    pub(super) attached_count: usize,
     /// The group or the entry that is dragged with the mouse.
     pub(super) dragged: Option<Uuid>,
     /// What the user has chosen while the editor has changes. It waits for the
@@ -89,6 +93,7 @@ impl Default for View {
             details: None,
             revealed: details::Revealed::new(),
             expired: BTreeSet::new(),
+            attached_count: 0,
             dragged: None,
             wish: None,
             looked_at: None,
@@ -106,6 +111,7 @@ impl View {
         }
         // An error is a lack of memory. The next change tries it again.
         self.expired = entries::expired(database, now).unwrap_or_default();
+        self.attached_count = entries::attached_count(database).unwrap_or_default();
         self.minute = now.seconds().div_euclid(60);
         self.read_tree(database, now);
         self.read_list(database, icon_names, now);
@@ -135,6 +141,7 @@ impl View {
                 entries::of_group(database, group, expired, order)
             }
             Content::Expired => entries::of_expired(database, now, order),
+            Content::Attached => entries::of_attached(database, expired, order),
             Content::Search(text) => entries::of_search(database, text, icon_names, expired, order)
                 .map(Option::unwrap_or_default),
         };
@@ -207,7 +214,7 @@ impl Tab {
         match self.view.content {
             Content::Group => self.view.entry.or(Some(self.view.group)),
             // The mark says where the entry was found.
-            Content::Expired | Content::Search(_) => self.view.entry,
+            Content::Expired | Content::Attached | Content::Search(_) => self.view.entry,
         }
     }
 

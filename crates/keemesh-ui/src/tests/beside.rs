@@ -8,10 +8,11 @@ use super::{
     bench::{Bench, LIST, TREE, open_filled_on_shelf, start_again},
     sample,
 };
-use crate::generated::{Browser, Command, EntryEditor, Page, Question};
+use crate::generated::{Browser, Command, EntryEditor, ListContent, Page, Question};
 
 /// Shops ( Books, Garden ), Bank ( Cards ( Credit, which has expired ) ), and
-/// Mail at the top. Books has an earlier version.
+/// Mail at the top. Books has an earlier version, Garden and Credit have an
+/// attachment.
 fn with_groups() -> (Bench, std::path::PathBuf) {
     let opened = open_filled_on_shelf(Vec::new(), |database, now| {
         let root = database.root.uuid;
@@ -31,6 +32,11 @@ fn with_groups() -> (Bench, std::path::PathBuf) {
                     times.expires = keemesh_core::model::Value::Known(true);
                     let earlier = Time::from_seconds(now.seconds() - 1_000);
                     times.expiry = keemesh_core::model::Value::Known(earlier);
+                }
+                if title == "Credit" || title == "Garden" {
+                    let text = keemesh_core::secret::SecretBytes::copy_of(b"plan")?;
+                    let file = keemesh_core::kdbx::Attachment::new(text, false);
+                    version.set_attachment("plan.txt", file);
                 }
                 Ok(())
             })?;
@@ -79,14 +85,45 @@ fn the_tree_shows_the_entries_below_their_group() {
     let state = |name| bench.row(name, TREE).accessible_description().unwrap();
     assert_eq!(
         (state("Credit").as_str(), state("Mail").as_str()),
-        ("Expired", "Mail")
+        ("Expired, With attachments", "Mail")
     );
+    assert_eq!(state("Garden"), "Garden, With attachments");
     // Also a group that has only entries stays open the next time.
     start_again(&bench.folder, move |bench| {
         bench.press("Example");
         bench.unlock();
         assert_eq!(bench.rows(TREE), all);
     });
+}
+
+#[test]
+fn a_filter_shows_the_entries_with_attachments() {
+    let (bench, _) = with_groups();
+    let browser = bench.window.global::<Browser>();
+    assert_eq!(browser.get_attached_count(), 2);
+    bench.press("Attachments");
+    assert_eq!(bench.rows(LIST), ["Credit", "Garden"]);
+    // The list and the number follow every change.
+    bench.select("Garden");
+    bench.run(Command::DeleteEntry);
+    assert_eq!(bench.rows(LIST), ["Credit"]);
+    assert_eq!(browser.get_attached_count(), 1);
+    bench.select("Credit");
+    bench.run(Command::EditEntry);
+    bench.select_tab("Fields and files");
+    bench.press("Remove plan.txt");
+    bench.press("Save");
+    // The entry stays selected, now in the list of its group.
+    assert_eq!(browser.get_content(), ListContent::Group);
+    assert_eq!(bench.marked(LIST).as_deref(), Some("Credit"));
+    assert_eq!(browser.get_attached_count(), 0);
+    bench.press("Attachments");
+    assert!(bench.rows(LIST).is_empty() && bench.has("No entry has an attachment."));
+    bench.press("Expired");
+    assert_eq!(bench.rows(LIST), ["Credit"]);
+    bench.select_in_tree("Shops");
+    assert_eq!(bench.rows(LIST), ["Books"]);
+    assert_eq!(browser.get_content(), ListContent::Group);
 }
 
 #[test]

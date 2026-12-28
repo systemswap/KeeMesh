@@ -1,10 +1,11 @@
 //! Searching a database (UI-25).
 //!
-//! [`search`] looks for a text, [`expired`] for entries whose time is over
-//! (UI-16), and [`by_address`] for the entries of a website (AF-02).
+//! [`search`] looks for a text, [`expired`] for entries whose time is over and
+//! [`with_attachments`] for those with attachments (UI-16), and [`by_address`]
+//! for the entries of a website (AF-02).
 
 mod address;
-mod expired;
+mod filters;
 mod fold;
 mod found;
 mod punycode;
@@ -14,7 +15,7 @@ mod scan;
 use std::collections::BTreeMap;
 
 pub use address::{Host, by_address};
-pub use expired::expired;
+pub use filters::{expired, with_attachments};
 pub use fold::fold;
 pub use found::{Found, Match, Object};
 pub use query::Query;

@@ -1,9 +1,10 @@
-//! The filter for entries whose time is over (UI-16).
+//! The filters for entries whose time is over and for entries with attachments
+//! (UI-16).
 
 use super::found::{Found, Object, Walk};
 use crate::{
     error::Result,
-    model::{Database, Time},
+    model::{Database, Entry, Time},
 };
 
 /// All entries that have expired at the time `now`, see
@@ -17,11 +18,29 @@ use crate::{
 ///
 /// [`crate::Error::OutOfMemory`].
 pub fn expired(database: &Database, now: Time) -> Result<Found<'_>> {
+    entries_where(database, |entry| {
+        let times = entry.current.times.as_ref();
+        times.is_some_and(|times| times.has_expired(now))
+    })
+}
+
+/// All entries that have at least one attachment, from the same groups as
+/// those of [`expired`]. An attachment that only an earlier version has does
+/// not count.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn with_attachments(database: &Database) -> Result<Found<'_>> {
+    entries_where(database, |entry| !entry.current.attachments.is_empty())
+}
+
+/// The entries outside the recycle bin that meet a condition.
+fn entries_where(database: &Database, is_meant: impl Fn(&Entry) -> bool) -> Result<Found<'_>> {
     let mut walk = Walk::new(database, database.meta.recycle_bin());
     while let Some(visited) = walk.next()? {
         for entry in &visited.group.entries {
-            let times = entry.current.times.as_ref();
-            if times.is_some_and(|times| times.has_expired(now)) {
+            if is_meant(entry) {
                 walk.add(Object::Entry(entry), Some(visited.index))?;
             }
         }
@@ -32,7 +51,11 @@ pub fn expired(database: &Database, now: Time) -> Result<Found<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Entry, Group, Inheritable, Times, Uuid, Value};
+    use crate::{
+        kdbx::Attachment,
+        model::{Group, Inheritable, Times, Uuid, Value},
+        secret::SecretBytes,
+    };
 
     const NOW: Time = Time::from_seconds(1_000_000);
 
@@ -64,7 +87,10 @@ mod tests {
     }
 
     fn titles(database: &Database) -> Vec<String> {
-        let found = expired(database, NOW).unwrap();
+        titles_of(&expired(database, NOW).unwrap())
+    }
+
+    fn titles_of(found: &Found<'_>) -> Vec<String> {
         let titles = found.matches().iter().map(|found| match found.object {
             Object::Entry(entry) => entry.current.title().to_owned(),
             Object::Group(group) => panic!("{group:?}"),
@@ -147,6 +173,43 @@ mod tests {
         // A file that calls the whole database a recycle bin.
         database.meta.recycle_bin = uuid(1).into();
         assert_eq!(titles(&database).len(), 6);
+    }
+
+    #[test]
+    fn an_attachment_counts_if_the_entry_has_it_now() {
+        let file = || Attachment::new(SecretBytes::from(vec![1]), true);
+        let named = |title: &str, names: &[&str]| {
+            let mut entry = entry(title, Value::Absent, Value::Absent);
+            for name in names {
+                entry.current.set_attachment(name, file());
+            }
+            entry
+        };
+        let mut removed = named("removed", &[]);
+        removed.history = Some(crate::model::History {
+            versions: vec![named("earlier", &["a"]).current],
+            ..Default::default()
+        });
+        let mut empty = named("empty file", &[]);
+        let nothing = Attachment::new(SecretBytes::from(Vec::new()), false);
+        empty.current.set_attachment("empty", nothing);
+        let mut off = group(3, vec![named("searching off", &["a"])], Vec::new());
+        off.searching_enabled = Inheritable::No.into();
+        let bin = group(9, vec![named("in the bin", &["a"])], Vec::new());
+        let entries = vec![
+            named("none", &[]),
+            named("one", &["a"]),
+            named("two", &["a", "b"]),
+            removed,
+            empty,
+        ];
+        let mut database = Database::new(group(1, entries, vec![off, bin]));
+        database.meta.recycle_bin = uuid(9).into();
+        let found = with_attachments(&database).unwrap();
+        assert_eq!(
+            titles_of(&found),
+            ["one", "two", "empty file", "searching off"]
+        );
     }
 
     #[test]

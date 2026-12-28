@@ -48,7 +48,7 @@ export component ListSide inherits Rectangle {
         show-path: Browser.content != ListContent.group;
         sorted-by: Browser.sorted-by;
         descending: Browser.descending;
-        empty-text: Browser.content == ListContent.search ? @tr("Nothing found.") : Browser.content == ListContent.expired ? @tr("No entry has expired.") : @tr("There are no entries in this group.");
+        empty-text: Browser.content == ListContent.search ? @tr("Nothing found.") : Browser.content == ListContent.expired ? @tr("No entry has expired.") : Browser.content == ListContent.attached ? @tr("No entry has an attachment.") : @tr("There are no entries in this group.");
         activated(index) => { Browser.select-entry(index); }
         opened(index) => { Commands.run(Command.edit-entry); }
         sort(column) => { Browser.sort(column); }

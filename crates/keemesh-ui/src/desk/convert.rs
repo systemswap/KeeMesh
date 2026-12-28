@@ -100,9 +100,13 @@ pub(super) fn tree_row(row: &TreeRow, pictures: &Pictures) -> generated::TreeRow
             expanded: *is_expanded,
             ..common
         },
-        Kind::Entry { user_name } => generated::TreeRow {
+        Kind::Entry {
+            user_name,
+            has_attachments,
+        } => generated::TreeRow {
             entry: true,
             subtitle: user_name.as_str().into(),
+            attached: *has_attachments,
             ..common
         },
     }

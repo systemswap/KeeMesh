@@ -23,6 +23,9 @@ export global Theme {
     out property <color> warning-surface: dark ? #33260F : #FFF4E5;
     out property <color> error: dark ? #FF8A80 : #B3261E;
     out property <color> error-surface: dark ? #3A1D1B : #FDECEA;
+    // Names and icons of groups in a tree, to tell them from the entries between them. It
+    // asks for nothing, so it is no second accent colour.
+    out property <color> group: dark ? #9DBEDD : #2F5D88;
 
     // Text and icons on a surface filled with the accent or the error colour.
     out property <color> on-accent: dark ? #0D2414 : #FFFFFF;

@@ -272,6 +272,7 @@ fn use_everything(database: &Database, dice: &mut Maker) {
         search::search(database, &Query::parse(query).unwrap(), &[]).unwrap();
     }
     search::expired(database, at(0)).unwrap();
+    search::with_attachments(database).unwrap();
     let icons = database.meta.custom_icons.iter().flat_map(|all| &all.icons);
     for image in icons.filter_map(|icon| icon.data.known()).take(20) {
         drop(icon::Picture::decode(image.expose()));
