@@ -300,3 +300,21 @@ fn custom_data_with_the_same_time() {
     assert_eq!(items(&merged.database), 1);
     assert_eq!(merged.log.conflicts.len(), 1);
 }
+
+/// Many items have no time. Then the one from the side whose settings are newer
+/// counts, in both directions. Otherwise a change on one device would be undone
+/// by the old value of the other one.
+#[test]
+fn custom_data_without_a_time_follows_the_settings() {
+    for (old, new) in [("1", "2"), ("2", "1")] {
+        let with = |value, time: i64| {
+            meta(|meta| {
+                meta.custom_data = data(&[("name", value, None)]);
+                meta.settings_changed = at(time).into();
+            })
+        };
+        let merged = merged(&with(old, 10), &with(new, 20));
+        let items = &merged.database.meta.custom_data.as_ref().unwrap().items;
+        assert_eq!(text(&items[0].value), new);
+    }
+}

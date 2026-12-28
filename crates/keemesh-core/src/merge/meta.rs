@@ -342,7 +342,12 @@ fn unite_data(
         if keys.is_same() {
             return Ok(both.local.max(both.remote));
         }
-        let side = keys.greater();
+        // Without a time, an item does not say which one is newer. The newer
+        // settings are the best hint then.
+        let side = match priority {
+            Priority::Side(side) if keys.local.time.max(keys.remote.time).is_none() => side,
+            _ => keys.greater(),
+        };
         if keys.local.time == keys.remote.time {
             let conflict = Conflict {
                 subject: Subject::CustomData(both.local.key.clone().unwrap_or_default()),
