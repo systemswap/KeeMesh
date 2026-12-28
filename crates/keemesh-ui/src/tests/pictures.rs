@@ -15,7 +15,7 @@ use slint::{ComponentHandle, Model, SharedString, platform::Key};
 
 use super::{
     bench::{Bench, Setup, fill},
-    sample,
+    pictograms, sample,
 };
 use crate::generated::{
     Browser, Command, EntryEditor, GroupForm, MainWindow, NewDatabase, Page, PathDialog,
@@ -226,6 +226,8 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press_on_top("Close");
     bench.run(Command::Preferences);
     tour.picture("25-settings");
+    bench.select_tab("Security");
+    tour.picture("27-settings-security");
     bench.press("Done");
 }
 
@@ -269,6 +271,98 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Edit");
     tour.picture("38-editor-small");
     bench.key(Key::Escape);
+}
+
+/// The icons of the database: in the editor, in the dialog of a group and in the
+/// settings.
+fn icons(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    // Without a database there is only a hint.
+    bench.run(Command::Preferences);
+    bench.select_tab("Icons");
+    tour.picture("70-icons-nothing-open");
+    bench.press("Done");
+    tour.open_family();
+    bench.unlock();
+    bench.select(tour.name("Money", "Geld"));
+    bench.select(tour.name("Tax office", "Finanzamt"));
+    bench.press("Edit");
+    bench.select_tab("Icon");
+    tour.picture("71-icon-choice");
+    let new = tour.name("Tax portal.png", "Steuerportal.png");
+    bench.choose_next(&[
+        (new, &pictograms::HEART.file()),
+        (
+            tour.name("rails.png", "Schienen.png"),
+            &pictograms::RAILS.file(),
+        ),
+        (tour.name("notes.txt", "Notizen.txt"), b"no picture"),
+        (new, &pictograms::HEART.file()),
+    ]);
+    bench.press("Add picture…");
+    tour.picture("72-icon-added");
+    bench.enter("Search icons", tour.name("ga", "gä"));
+    tour.picture("73-icon-search");
+    bench.enter(
+        "Search icons",
+        tour.name("nothing like it", "gibt es nicht"),
+    );
+    tour.picture("74-icon-search-nothing");
+    bench.press("Cancel");
+    bench.press_on_top("Discard");
+    bench.select(tour.name("Example Bank", "Beispielbank"));
+    bench.press("Edit");
+    bench.select_tab("Icon");
+    bench.press("Remove icon");
+    tour.picture("75-icon-remove");
+    bench.press("Back");
+    bench.press("Cancel");
+    bench.run(Command::EditGroup);
+    tour.picture("76-group-edit");
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    tour.picture("85-group-small");
+    bench.choose_next(&[
+        (new, &pictograms::HEART.file()),
+        (
+            tour.name("rails.png", "Schienen.png"),
+            &pictograms::RAILS.file(),
+        ),
+        (tour.name("notes.txt", "Notizen.txt"), b"no picture"),
+        ("bank.png", &pictograms::COLUMNS.file()),
+        ("book.png", &pictograms::BOOK.file()),
+        ("leaf.png", &pictograms::LEAF.file()),
+    ]);
+    bench.press("Add picture…");
+    tour.picture("84-group-small");
+    bench.stage.resize(bench.window.window(), (1100, 720), 1.0);
+    bench.press_on_top("Cancel");
+    bench.press_on_top("Discard");
+
+    bench.run(Command::Preferences);
+    bench.select_tab("Icons");
+    tour.picture("77-icons");
+    bench.select(tour.name("Railway", "Eisenbahn"));
+    bench.press("Rename…");
+    tour.picture("78-icon-name");
+    bench.press_on_top("Cancel");
+    bench.control_key('a');
+    tour.picture("79-icons-selected");
+    bench.key(Key::Delete);
+    tour.picture("80-icons-remove");
+    bench.press("Back");
+    bench.press(&fill(&bench.say("Remove {} unused…"), &["6"]));
+    tour.picture("81-icons-remove-unused");
+    bench.press("Back");
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    tour.picture("82-icons-small");
+    bench.stage.resize(bench.window.window(), (1100, 720), 1.0);
+    bench.press("Done");
+    bench.run(Command::StartPage);
+    bench.create_database(tour.name("Travel", "Reise"));
+    bench.run(Command::Preferences);
+    bench.select_tab("Icons");
+    tour.picture("83-icons-none-yet");
 }
 
 /// The smallest window with the widest tree: nothing of the editor and of the
@@ -371,7 +465,7 @@ fn trouble(out: &Path, is_german: bool, is_dark: bool) {
 fn pictures() {
     let out = PathBuf::from(std::env::var_os("KEEMESH_PICTURES").expect("a folder"));
     std::fs::create_dir_all(&out).unwrap();
-    let tours: [fn(&Path, bool, bool); 5] = [beginning, browsing, editing, narrow, trouble];
+    let tours: [fn(&Path, bool, bool); 6] = [beginning, browsing, editing, icons, narrow, trouble];
     std::thread::scope(|threads| {
         for tour in tours {
             for (is_german, is_dark) in [(false, false), (false, true), (true, false), (true, true)]

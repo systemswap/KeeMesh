@@ -16,6 +16,7 @@ mod icons;
 mod leaving;
 mod meanwhile;
 mod names;
+mod pictograms;
 mod pictures;
 mod reading;
 mod removal;

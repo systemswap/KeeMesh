@@ -13,6 +13,8 @@ use keemesh_core::{
 };
 use keemesh_service::{CreateJob, Credentials, Session};
 
+use super::pictograms::{self, Pictogram};
+
 /// The master password of every database here.
 pub(super) const PASSWORD: &str = "an invented password";
 
@@ -134,6 +136,7 @@ pub(super) fn family(path: &Path, is_german: bool) {
         let before = |days: i64| Time::from_seconds(now.seconds() - days * DAY);
         let nothing = |_: &mut EntryVersion| Ok(());
         let root = database.root.uuid;
+        let icons = icons(database, say, before(300))?;
         let home = group(database, root, say("Home", "Zuhause"), 60, now)?;
         let money = group(database, root, say("Money", "Geld"), 66, now)?;
         let shops = group(database, root, say("Shopping", "Einkaufen"), 49, now)?;
@@ -154,7 +157,7 @@ pub(super) fn family(path: &Path, is_german: bool) {
             61,
         );
         entry(database, home, &heating, before(200), nothing)?;
-        bank(database, money, say, now)?;
+        bank(database, money, icons.bank, say, now)?;
         let card = usual(say("Credit card", "Kreditkarte"), "", "", 66);
         entry(database, money, &card, before(12), |version| {
             let times = version.times.get_or_insert_default();
@@ -229,13 +232,16 @@ pub(super) fn family(path: &Path, is_german: bool) {
                 60,
             ),
         ] {
-            entry(
-                database,
-                parent,
-                &usual(title, mail, address, icon),
-                before(days),
-                nothing,
-            )?;
+            let usual = usual(title, mail, address, icon);
+            entry(database, parent, &usual, before(days), |version| {
+                if parent == library {
+                    version.custom_icon = Value::Known(icons.library);
+                }
+                if address.contains("garden") {
+                    version.custom_icon = Value::Known(icons.garden);
+                }
+                Ok(())
+            })?;
         }
         let letters = usual(say("Mail", "E-Mail"), mail, "https://mail.example", 19);
         entry(database, root, &letters, before(1), nothing)?;
@@ -251,10 +257,47 @@ pub(super) fn family(path: &Path, is_german: bool) {
     });
 }
 
+/// The icons of the family that something uses.
+struct Icons {
+    bank: Uuid,
+    library: Uuid,
+    garden: Uuid,
+}
+
+fn icons(
+    database: &mut Database,
+    say: impl Fn(&'static str, &'static str) -> &'static str,
+    now: Time,
+) -> Result<Icons> {
+    let mut add = |name: &str, picture: &Pictogram| {
+        edit::add_icon(database, picture.file().into(), name, now)
+    };
+    let icons = Icons {
+        bank: add(say("Bank", "Bank"), &pictograms::COLUMNS)?,
+        library: add(say("City library", "Stadtbücherei"), &pictograms::BOOK)?,
+        garden: add(say("Garden centre", "Gärtnerei"), &pictograms::LEAF)?,
+    };
+    add(say("Railway", "Eisenbahn"), &pictograms::RAILS)?;
+    add(say("Electricity", "Strom"), &pictograms::FLASH)?;
+    add(say("Television", "Fernsehen"), &pictograms::SCREEN)?;
+    add(say("Doctor", "Arztpraxis"), &pictograms::PLUS)?;
+    add(say("Sports club", "Sportverein"), &pictograms::RING)?;
+    // Another program can have stored something that is no picture.
+    let broken = b"no picture".to_vec();
+    edit::add_icon(
+        database,
+        broken.into(),
+        say("Old picture", "Altes Bild"),
+        now,
+    )?;
+    Ok(icons)
+}
+
 /// An entry with everything that an entry can have.
 fn bank(
     database: &mut Database,
     group: Uuid,
+    icon: Uuid,
     say: impl Fn(&'static str, &'static str) -> &'static str,
     now: Time,
 ) -> Result<()> {
@@ -274,6 +317,7 @@ fn bank(
         );
         version.set_field(field_name::NOTES, text(note), false);
         version.tags = Some(text(say("bank;important", "Bank;wichtig")));
+        version.custom_icon = Value::Known(icon);
         totp::store(version, &Setup::from_key("JBSWY3DPEHPK3PXP")?)?;
         let content = Attachment::new(SecretBytes::from(vec![b'x'; 48_300]), false);
         version.set_attachment(say("contract.pdf", "Vertrag.pdf"), content);
