@@ -29,6 +29,8 @@ mod mutants;
 mod optional;
 mod others;
 mod payload;
+#[cfg(target_os = "linux")]
+mod remains;
 mod samples;
 mod saving;
 mod secrets;

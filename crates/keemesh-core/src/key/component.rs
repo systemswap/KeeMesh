@@ -4,6 +4,7 @@ use crate::{
     crypto::sha256_key,
     error::Result,
     secret::{SecretBytes, SecretKey, SecretText},
+    stack::leave_no_trace,
 };
 
 /// The kinds of components, in the order in which the format combines them.
@@ -82,7 +83,9 @@ impl PasswordKey {
     /// (SEC-45).
     #[must_use]
     pub fn new(password: &SecretText) -> Self {
-        Self(sha256_key(&[password.expose().as_bytes()]))
+        Self(leave_no_trace(|| {
+            sha256_key(&[password.expose().as_bytes()])
+        }))
     }
 }
 

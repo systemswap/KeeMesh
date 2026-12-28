@@ -18,6 +18,7 @@ use crate::{
     error::{Damage, Error, FieldProblem, Result},
     key::CompositeKey,
     secret::SecretBytes,
+    stack::leave_no_trace,
 };
 
 /// A file of which only the outer header has been read.
@@ -192,6 +193,10 @@ impl<'a> LockedFile<'a> {
     ///   read,
     /// * [`Error::OutOfMemory`].
     pub fn open(&self, key: &TransformedKey) -> Result<UnlockedFile> {
+        leave_no_trace(|| self.unlock_payload(key))
+    }
+
+    fn unlock_payload(&self, key: &TransformedKey) -> Result<UnlockedFile> {
         if !key.fits(self.header.kdf()) {
             return Err(Error::KeyDoesNotFit);
         }

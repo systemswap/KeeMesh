@@ -7,6 +7,7 @@ use crate::{
     error::Result,
     key::{CompositeKey, FileContext},
     secret::SecretKey,
+    stack::leave_no_trace,
 };
 
 /// The number that stands for the outer header where otherwise the number of
@@ -37,10 +38,13 @@ impl TransformedKey {
     /// [`crate::crypto::derive_key`].
     pub fn derive(kdf: &KdfParams, key: &CompositeKey, control: &dyn Control) -> Result<Self> {
         kdf.validate()?;
-        let composite = key.combine(&FileContext::new(kdf.salt()))?;
+        let key = leave_no_trace(|| {
+            let composite = key.combine(&FileContext::new(kdf.salt()))?;
+            derive_key(kdf, &composite, control)
+        })?;
         Ok(Self {
             kdf: kdf.clone(),
-            key: derive_key(kdf, &composite, control)?,
+            key,
         })
     }
 

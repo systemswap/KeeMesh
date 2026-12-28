@@ -18,6 +18,7 @@ use crate::{
     error::{Error, Result},
     model::Time,
     secret::{SecretBytes, SecretText, SharedText},
+    stack::leave_no_trace,
 };
 
 /// Digits of a code if nothing else is said.
@@ -285,10 +286,12 @@ impl Setup {
         let seconds = time.to_unix().unwrap_or(i64::MIN);
         let counter = seconds.div_euclid(period);
         let left = period - seconds.rem_euclid(period);
-        Ok(Codes {
-            current: self.code(counter.cast_unsigned())?,
-            next: self.code(counter.wrapping_add(1).cast_unsigned())?,
-            seconds_left: u32::try_from(left).unwrap_or(self.period),
+        leave_no_trace(|| {
+            Ok(Codes {
+                current: self.code(counter.cast_unsigned())?,
+                next: self.code(counter.wrapping_add(1).cast_unsigned())?,
+                seconds_left: u32::try_from(left).unwrap_or(self.period),
+            })
         })
     }
 

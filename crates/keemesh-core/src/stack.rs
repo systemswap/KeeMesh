@@ -13,6 +13,23 @@ use core::hint::black_box;
 /// less.
 const SIZE: usize = 128 << 10;
 
+/// Does some work and overwrites the part of the stack it has used.
+///
+/// The result has to keep its secrets on the heap: it is moved to the caller.
+/// What a panic leaves behind is not covered.
+pub(crate) fn leave_no_trace<T>(work: impl FnOnce() -> T) -> T {
+    let result = in_own_frame(work);
+    overwrite();
+    result
+}
+
+/// Everything that `work` puts on the stack lies below the frame of the
+/// caller, where [`overwrite`] reaches it.
+#[inline(never)]
+fn in_own_frame<T>(work: impl FnOnce() -> T) -> T {
+    work()
+}
+
 /// Overwrites the stack below the frame of the caller.
 #[inline(never)]
 pub(crate) fn overwrite() {
@@ -21,4 +38,17 @@ pub(crate) fn overwrite() {
     // nothing.
     let mut area = [0_u8; SIZE];
     black_box(&mut area);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_result_comes_through() {
+        let text = String::from("work");
+        assert_eq!(leave_no_trace(|| text.len()), 4);
+        let failed: Result<(), u8> = leave_no_trace(|| Err(7));
+        assert_eq!(failed, Err(7));
+    }
 }

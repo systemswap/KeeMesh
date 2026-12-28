@@ -14,6 +14,7 @@ use super::{
 use crate::{
     crypto::{Cipher, NewInnerKey, hmac_sha256, random_bytes, sha256},
     error::{Error, Result},
+    stack::leave_no_trace,
 };
 
 /// What is written into a file.
@@ -60,6 +61,15 @@ impl fmt::Debug for Content<'_> {
 ///   data in the settings could not be read again,
 /// * [`Error::OutOfMemory`] and [`Error::NoRandomNumbers`].
 pub fn save(
+    content: Content<'_>,
+    settings: &Settings,
+    key: &TransformedKey,
+    limits: &Limits,
+) -> Result<Vec<u8>> {
+    leave_no_trace(|| write(content, settings, key, limits))
+}
+
+fn write(
     content: Content<'_>,
     settings: &Settings,
     key: &TransformedKey,

@@ -26,6 +26,7 @@ use crate::{
     error::{Error, KeyFileProblem, Result},
     secret::{SecretBytes, SecretKey},
     signature,
+    stack::leave_no_trace,
     xml_path::XmlPath,
 };
 
@@ -59,6 +60,10 @@ impl KeyFile {
         if content.len() > MAX_KEY_FILE_SIZE {
             return Err(Error::KeyFile(KeyFileProblem::TooLarge));
         }
+        leave_no_trace(|| Self::read(content))
+    }
+
+    fn read(content: &[u8]) -> Result<Self> {
         if let Some(key) = parse_xml_file(content)? {
             return Ok(Self(key));
         }
@@ -99,9 +104,11 @@ impl KeyFile {
     ///
     /// [`Error::NoRandomNumbers`] or [`Error::OutOfMemory`].
     pub fn create() -> Result<(SecretBytes, Self)> {
-        let key = random_key::<32>()?;
-        let content = write_version_2(&key)?;
-        Ok((content, Self(SecretBytes::copy_of(key.expose())?)))
+        leave_no_trace(|| {
+            let key = random_key::<32>()?;
+            let content = write_version_2(&key)?;
+            Ok((content, Self(SecretBytes::copy_of(key.expose())?)))
+        })
     }
 }
 

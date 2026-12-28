@@ -50,6 +50,12 @@ jobs:
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
       - name: Tests
         run: cargo test --workspace --locked
+      # Only an optimised build says something about the program that is shipped.
+      - name: No secret stays in memory
+        if: runner.os == 'Linux'
+        run: >-
+          cargo test --release -p keemesh-core --locked --test file_layer --
+          --ignored --exact remains::remains_in_memory
 
   dependencies:
     name: Licences and known vulnerabilities

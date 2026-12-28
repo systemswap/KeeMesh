@@ -135,6 +135,8 @@ pub(crate) struct Container {
     pub(crate) header_len: usize,
     /// Sizes of the HMAC blocks without the closing one.
     pub(crate) blocks: Vec<usize>,
+    /// The payload behind the cipher, as it was packed.
+    pub(crate) packed: Vec<u8>,
     pub(crate) inner: Vec<Field>,
     /// Content of the closing field of the inner header.
     pub(crate) inner_end: Vec<u8>,
@@ -233,6 +235,7 @@ pub(crate) fn read(data: &[u8], password: &str) -> Container {
     let key = sha256(&[&seed, &transformed]);
     let cipher: [u8; 16] = file.outer_field(2).try_into().unwrap();
     payload = crypt(&cipher, &key, file.outer_field(7), &payload, false);
+    file.packed.clone_from(&payload);
     if file.outer_field(3) == [1, 0, 0, 0] {
         payload = gunzip(&payload);
     }
@@ -533,11 +536,11 @@ impl Stream {
     }
 }
 
-fn composite(password: &str) -> [u8; 32] {
+pub(crate) fn composite(password: &str) -> [u8; 32] {
     Sha256::digest(Sha256::digest(password.as_bytes())).into()
 }
 
-fn derive(composite: &[u8; 32], kdf: &[Item]) -> [u8; 32] {
+pub(crate) fn derive(composite: &[u8; 32], kdf: &[Item]) -> [u8; 32] {
     let find = |name: &str| kdf.iter().find(|(_, other, _)| other == name);
     let get = |name: &str| find(name).map_or(&[][..], |(_, _, value)| value);
     let number = |name: &str| {

@@ -48,6 +48,7 @@ use crate::{
     kdbx::{Attachment, Limits, Payload},
     model::{Database, Field},
     secret::SecretBytes,
+    stack::leave_no_trace,
 };
 
 /// Most groups inside each other (KDBX-07). Every operation on the tree stays
@@ -112,7 +113,7 @@ pub struct Remarks {
 ///   much memory,
 /// * [`crate::Error::OutOfMemory`].
 pub fn read(payload: &Payload, limits: &Limits) -> Result<(Database, Remarks)> {
-    let (database, remarks, _) = read::read(payload, limits)?;
+    let (database, remarks, _) = leave_no_trace(|| read::read(payload, limits))?;
     Ok((database, remarks))
 }
 
@@ -147,7 +148,8 @@ pub struct Document {
 /// * [`crate::Error::OutOfMemory`] and [`crate::Error::NoRandomNumbers`].
 pub fn write(database: &Database, limits: &Limits) -> Result<Document> {
     let inner_key = NewInnerKey::generate()?;
-    let (xml, attachments, _) = write::write(database, inner_key.inner(), limits)?;
+    let written = leave_no_trace(|| write::write(database, inner_key.inner(), limits));
+    let (xml, attachments, _) = written?;
     Ok(Document {
         xml,
         attachments,
@@ -169,7 +171,7 @@ pub(crate) fn is_content_of(
     payload: &Payload,
     limits: &Limits,
 ) -> Result<bool> {
-    write::gives(database, payload, limits)
+    leave_no_trace(|| write::gives(database, payload, limits))
 }
 
 /// Whether every character of a text can be written as it is.
