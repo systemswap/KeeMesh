@@ -1,0 +1,103 @@
+// Text field with several lines, such as for notes.
+
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { FieldFrame } from "field_frame.slint";
+import { ScrollBar } from "scroll_bar.slint";
+
+export component TextArea inherits Rectangle {
+    in property <string> name;
+    in-out property <string> text <=> input.text;
+    in property <bool> monospace;
+    in property <bool> problem;
+    // The field grows with its text between these heights.
+    in property <length> smallest: 96px;
+    in property <length> tallest: self.smallest;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+
+    // After a dialog the caret comes back, see `FocusMemory`.
+    property <int> turn;
+    property <int> calls: FocusMemory.calls;
+    changed calls => {
+        if (FocusMemory.is-next(root.turn)) {
+            input.focus();
+        }
+    }
+    property <bool> is-active: input.has-focus;
+    changed is-active => {
+        if (root.is-active) {
+            root.turn = FocusMemory.gained();
+        } else {
+            FocusMemory.lost(root.turn);
+        }
+    }
+
+    min-height: root.smallest;
+    preferred-height: Math.clamp(input.preferred-height + 14px, root.smallest, root.tallest);
+    max-height: self.preferred-height;
+    vertical-stretch: 0;
+    min-width: 120px;
+    forward-focus: input;
+    accessible-role: AccessibleRole.text-input;
+    accessible-label: root.name;
+    accessible-value <=> root.text;
+    accessible-action-set-value(value) => {
+        root.text = value;
+        root.edited(value);
+    }
+
+    FieldFrame {
+        focused: input.has-focus;
+        hovered: touch.has-hover;
+        problem: root.problem;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+
+    view := Flickable {
+        x: 11px;
+        y: 7px;
+        width: parent.width - 22px;
+        height: parent.height - 14px;
+        content-width: self.width;
+        content-height: max(self.height, input.preferred-height);
+        // The mouse selects text here instead of moving the content.
+        interactive: false;
+
+        input := TextInput {
+            width: parent.width;
+            height: 100%;
+            single-line: false;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            color: Theme.text;
+            font-size: Metrics.font-body;
+            font-family: root.monospace ? Metrics.font-secret : "";
+            selection-background-color: Theme.text-selection;
+            selection-foreground-color: Theme.text;
+            text-cursor-width: 1px;
+            accessible-role: AccessibleRole.none;
+            edited => { root.edited(self.text); }
+            cursor-position-changed(position) => {
+                if (position.y + view.content-y < 0px) {
+                    view.content-y = -position.y;
+                } else if (position.y + view.content-y > view.height - 20px) {
+                    view.content-y = max(view.height - view.content-height, view.height - 20px - position.y);
+                }
+            }
+        }
+    }
+
+    ScrollBar {
+        x: parent.width - self.width;
+        y: 4px;
+        height: parent.height - 8px;
+        content-height: view.content-height;
+        visible-height: view.height;
+        content-y <=> view.content-y;
+    }
+}

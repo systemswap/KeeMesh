@@ -1,0 +1,43 @@
+// Shows how much of a period is left: for one-time codes and the clipboard.
+
+import { Theme } from "../theme/theme.slint";
+
+export component RemainingRing inherits Rectangle {
+    in property <int> left;
+    in property <int> total: 30;
+    in property <color> tint: root.left <= 5 ? Theme.warning : Theme.accent;
+
+    property <float> part: Math.clamp(root.left / max(1, root.total), 0, 0.9999);
+    property <angle> end: 360deg * root.part;
+
+    width: 16px;
+    height: 16px;
+    accessible-role: AccessibleRole.none;
+
+    Rectangle {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        border-width: 2px;
+        border-color: Theme.line;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.tint;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+
+        MoveTo { x: 8; y: 2; }
+        ArcTo {
+            x: 8 + 6 * Math.sin(root.end);
+            y: 8 - 6 * Math.cos(root.end);
+            radius-x: 6;
+            radius-y: 6;
+            large-arc: root.part > 0.5;
+            sweep: true;
+        }
+    }
+}

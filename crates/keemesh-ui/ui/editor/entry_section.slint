@@ -1,0 +1,162 @@
+// The main fields of an entry: title, username, password, address, tags, expiry, notes.
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { Label } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { StrengthBar } from "../blocks/strength_bar.slint";
+import { Switch } from "../blocks/switch.slint";
+import { TextArea } from "../blocks/text_area.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { EditorField, EntryEditor } from "../state/editor.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
+
+component PasswordRow inherits TextField {
+    name: @tr("Password");
+    secret: !EntryEditor.password-revealed;
+    monospace: true;
+    trailing-space: tools.width;
+
+    // How many characters there are, also while they are hidden (UI-50a).
+    tools := HorizontalLayout {
+        x: parent.width - self.width - 3px;
+        width: self.preferred-width;
+        spacing: 2px;
+        cross-axis-alignment: center;
+
+        Label {
+            text: root.text == "" ? "" : root.text.character-count + "  ";
+            muted: true;
+            font-size: Metrics.font-small;
+            overflow: clip;
+            accessible-role: AccessibleRole.none;
+        }
+        IconButton {
+            visible-size: 24px;
+            name: EntryEditor.password-revealed ? @tr("Hide password") : @tr("Show password");
+            icon: EntryEditor.password-revealed ? IconName.eye : IconName.eye-off;
+            clicked => { EntryEditor.reveal-password(!EntryEditor.password-revealed); }
+        }
+        IconButton {
+            visible-size: 24px;
+            name: @tr("Generate password");
+            icon: IconName.dice;
+            clicked => { EntryEditor.generate-password(); }
+        }
+    }
+}
+
+export component EntrySection inherits VerticalLayout {
+    public function take-focus() {
+        title.focus();
+    }
+
+    spacing: 14px;
+
+    FormField {
+        caption: @tr("Title");
+
+        title := TextField {
+            name: @tr("Title");
+            text <=> EntryEditor.title;
+            edited(text) => { EntryEditor.edited(EditorField.title, text); }
+            accepted => { EntryEditor.save(); }
+        }
+    }
+    FormField {
+        caption: @tr("Username");
+
+        TextField {
+            name: @tr("Username");
+            text <=> EntryEditor.user-name;
+            edited(text) => { EntryEditor.edited(EditorField.user-name, text); }
+            accepted => { EntryEditor.save(); }
+        }
+    }
+    FormField {
+        caption: @tr("Password");
+
+        PasswordRow {
+            text <=> EntryEditor.password;
+            edited(text) => { EntryEditor.edited(EditorField.password, text); }
+            accepted => { EntryEditor.save(); }
+        }
+        StrengthBar { strength: EntryEditor.strength; }
+    }
+    FormField {
+        caption: @tr("Address");
+
+        TextField {
+            name: @tr("Address");
+            placeholder: "https://";
+            text <=> EntryEditor.address;
+            edited(text) => { EntryEditor.edited(EditorField.address, text); }
+            accepted => { EntryEditor.save(); }
+        }
+    }
+    FormField {
+        caption: @tr("Tags");
+
+        TextField {
+            name: @tr("Tags");
+            placeholder: @tr("Separated by commas");
+            text <=> EntryEditor.tags;
+            edited(text) => { EntryEditor.edited(EditorField.tags, text); }
+            accepted => { EntryEditor.save(); }
+        }
+    }
+    VerticalLayout {
+        spacing: 5px;
+        vertical-stretch: 0;
+
+        HorizontalLayout {
+            spacing: 8px;
+            cross-axis-alignment: center;
+            height: Metrics.field-height;
+
+            Switch {
+                text: @tr("Expires");
+                checked: EntryEditor.expires;
+                toggled(on) => { EntryEditor.set-expires(on); }
+            }
+            if EntryEditor.expires: TextField {
+                name: @tr("Expiry date");
+                max-width: 150px;
+                problem: EntryEditor.expiry-problem != "";
+                text <=> EntryEditor.expiry;
+                edited(text) => { EntryEditor.edited(EditorField.expiry, text); }
+                accepted => { EntryEditor.save(); }
+            }
+            if EntryEditor.expires: HorizontalLayout {
+                spacing: 2px;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                Button {
+                    kind: quiet;
+                    text: @tr("In 3 months");
+                    clicked => { EntryEditor.expire-in(3); }
+                }
+                Button {
+                    kind: quiet;
+                    text: @tr("In a year");
+                    clicked => { EntryEditor.expire-in(12); }
+                }
+            }
+            Rectangle { }
+        }
+        if EntryEditor.expiry-problem != "": Problem { code: EntryEditor.expiry-problem; }
+    }
+    FormField {
+        caption: @tr("Notes");
+
+        TextArea {
+            name: @tr("Notes");
+            smallest: 110px;
+            tallest: 320px;
+            text <=> EntryEditor.notes;
+            edited(text) => { EntryEditor.edited(EditorField.notes, text); }
+        }
+    }
+}

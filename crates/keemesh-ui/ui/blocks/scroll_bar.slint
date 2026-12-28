@@ -1,0 +1,43 @@
+// Slim vertical scroll bar that lies over the content. It has no track and no buttons.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component ScrollBar inherits Rectangle {
+    in property <length> content-height;
+    in property <length> visible-height;
+    // Offset of the content as used by `ListView`: 0 at the top, negative further down.
+    in-out property <length> content-y;
+
+    property <length> range: max(0px, root.content-height - root.visible-height);
+    property <length> thumb-height: max(28px, root.height * min(1, root.visible-height / max(1px, root.content-height)));
+    property <length> travel: max(1px, root.height - root.thumb-height);
+    property <bool> active: touch.has-hover || touch.pressed;
+
+    width: 12px;
+    visible: root.range > 0px;
+
+    Rectangle {
+        x: parent.width - self.width - 3px;
+        y: root.range > 0px ? root.travel * (-root.content-y / root.range) : 0px;
+        width: root.active ? 6px : 3px;
+        height: root.thumb-height;
+        border-radius: self.width / 2;
+        background: root.active ? Theme.outline-hover : Theme.scroll-thumb;
+        animate width, background { duration: Metrics.fast; }
+    }
+
+    touch := TouchArea {
+        property <length> start-content-y;
+
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.start-content-y = root.content-y;
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.content-y = min(0px, max(-root.range, self.start-content-y - (self.mouse-y - self.pressed-y) * (root.range / root.travel)));
+            }
+        }
+    }
+}

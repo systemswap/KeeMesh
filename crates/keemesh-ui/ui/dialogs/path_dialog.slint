@@ -1,0 +1,44 @@
+// Asks for the path of a file where the system has no dialog for it.
+
+import { Button } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { Paragraph } from "../blocks/label.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { PathDialog } from "../state/dialogs.slint";
+
+export component PathDialogView inherits Card {
+    title: PathDialog.title;
+    card-width: 520px;
+    closed => { PathDialog.cancel(); }
+
+    // The suggested path is changed at its end.
+    init => { path.to-end(); }
+
+    Paragraph {
+        text: @tr("This system offers no dialog for choosing files. Enter the path instead.");
+        muted: true;
+    }
+    FormField {
+        caption: @tr("Path");
+        problem: PathDialog.problem;
+
+        path := TextField {
+            name: @tr("Path");
+            problem: PathDialog.problem != "";
+            text <=> PathDialog.path;
+            accepted => { PathDialog.accept(); }
+        }
+    }
+    CardButtons {
+        Button {
+            text: @tr("Cancel");
+            clicked => { PathDialog.cancel(); }
+        }
+        Button {
+            text: PathDialog.saving ? @tr("Save") : @tr("Open");
+            kind: primary;
+            clicked => { PathDialog.accept(); }
+        }
+    }
+}

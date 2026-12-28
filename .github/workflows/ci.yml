@@ -27,6 +27,12 @@ jobs:
       # rustup installs the version and the components that rust-toolchain.toml names.
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      # The user interface finds the fonts of the system with it.
+      - name: Install what the program is built with
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libfontconfig-dev
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy

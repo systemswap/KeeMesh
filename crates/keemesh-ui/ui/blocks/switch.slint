@@ -1,0 +1,74 @@
+// Slim on/off switch with its label. The whole row reacts to the mouse.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+
+export component Switch inherits FocusScope {
+    in property <string> text;
+    // The owner changes it, or not, when the user has asked for it.
+    in property <bool> checked;
+    callback toggled(checked: bool);
+
+    function toggle() {
+        root.toggled(!root.checked);
+    }
+
+    height: max(24px, Metrics.tap-target);
+    focus-on-click: false;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.switch;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggle(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.toggle();
+            return accept;
+        }
+        return reject;
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 32px;
+            height: 18px;
+
+            if root.has-focus: Rectangle {
+                width: parent.width + 6px;
+                height: parent.height + 6px;
+                border-radius: self.height / 2;
+                border-width: 1.5px;
+                border-color: Theme.accent;
+            }
+
+            Rectangle {
+                border-radius: self.height / 2;
+                border-width: Metrics.hairline;
+                border-color: root.checked ? Theme.accent : touch.has-hover ? Theme.text-muted : Theme.outline-hover;
+                background: root.checked ? Theme.accent : Theme.surface;
+                animate background, border-color { duration: Metrics.fast; }
+            }
+
+            Rectangle {
+                x: root.checked ? parent.width - self.width - 4px : 4px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.checked ? Theme.on-accent : Theme.text-muted;
+                animate x { duration: Metrics.fast; easing: ease-out; }
+            }
+        }
+        Label { text: root.text; }
+    }
+
+    touch := TouchArea {
+        clicked => { root.toggle(); }
+    }
+}

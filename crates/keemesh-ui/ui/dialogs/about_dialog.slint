@@ -1,0 +1,51 @@
+// About the program, with the note on Slint that its licence asks for (LIC-03).
+
+import { AboutSlint } from "std-widgets.slint";
+import { Button } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { Heading, Label, Paragraph } from "../blocks/label.slint";
+import { Logo } from "../pages/logo.slint";
+import { Shell } from "../state/shell.slint";
+import { Metrics } from "../theme/theme.slint";
+
+export component AboutDialog inherits Card {
+    title: @tr("About KeeMesh");
+    card-width: 420px;
+    closed => { Shell.close-dialog(); }
+
+    init => { close.focus(); }
+
+    HorizontalLayout {
+        spacing: 16px;
+        cross-axis-alignment: center;
+
+        Logo { width: 48px; height: 48px; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            Heading { text: "KeeMesh"; }
+            Label { text: @tr("Version {}", Shell.version); muted: true; font-size: Metrics.font-small; }
+        }
+    }
+    Paragraph {
+        text: @tr("Password manager for KeePass databases. It sends no data about you and what you do to anybody.");
+    }
+    Paragraph {
+        text: @tr("KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program.");
+        muted: true;
+        font-size: Metrics.font-small;
+    }
+    HorizontalLayout {
+        alignment: center;
+
+        AboutSlint { }
+    }
+    CardButtons {
+        close := Button {
+            text: @tr("Close");
+            clicked => { Shell.close-dialog(); }
+        }
+    }
+}

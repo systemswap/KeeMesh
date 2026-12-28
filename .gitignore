@@ -23,6 +23,9 @@
 !/deny.toml
 !/crates/
 
+# Translations of the user interface
+!/i18n/
+
 # Test databases with invented content
 !/tests/
 

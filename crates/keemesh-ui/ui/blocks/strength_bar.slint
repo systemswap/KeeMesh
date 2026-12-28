@@ -1,0 +1,60 @@
+// Strength of a password as a bar, in colour and in words (UI-50a).
+//
+// The core estimates the bits and says which level they mean. Weak is a warning, not an
+// error: red stays reserved for errors and deleting (UI-40).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+
+export enum StrengthLevel { very-weak, weak, fair, good, very-good }
+
+export struct Strength {
+    // 0: there is no password.
+    bits: int,
+    level: StrengthLevel,
+}
+
+export component StrengthBar inherits Rectangle {
+    in property <Strength> strength;
+
+    property <color> tint: root.strength.level == StrengthLevel.very-weak || root.strength.level == StrengthLevel.weak ? Theme.warning : root.strength.level == StrengthLevel.fair ? Theme.text-muted : Theme.accent;
+    property <string> word: root.strength.bits <= 0 ? "" : root.strength.level == StrengthLevel.very-weak ? @tr("Strength" => "Very weak") : root.strength.level == StrengthLevel.weak ? @tr("Strength" => "Weak") : root.strength.level == StrengthLevel.fair ? @tr("Strength" => "Fair") : root.strength.level == StrengthLevel.good ? @tr("Strength" => "Good") : @tr("Strength" => "Very good");
+
+    height: 18px;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: @tr("Password strength");
+    accessible-value: root.word;
+
+    HorizontalLayout {
+        spacing: 10px;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.line;
+
+                Rectangle {
+                    x: 0px;
+                    // Full from 128 bits on.
+                    width: parent.width * Math.clamp(root.strength.bits / 128, 0, 1);
+                    border-radius: 2px;
+                    background: root.tint;
+                    animate width, background { duration: Metrics.fast; }
+                }
+            }
+        }
+        Label {
+            width: 140px;
+            text: root.word == "" ? "" : @tr("{0} · {1} bits", root.word, root.strength.bits);
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-alignment: right;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}

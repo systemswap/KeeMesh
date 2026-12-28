@@ -1,0 +1,73 @@
+// The upper edge of the window: the tabs, how long the clipboard still has the last copied
+// text, the settings.
+
+import { IconButton } from "../blocks/button.slint";
+import { Label } from "../blocks/label.slint";
+import { RemainingRing } from "../blocks/remaining_ring.slint";
+import { TabBar } from "../blocks/tab_bar.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Page, Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+component ClipboardNote inherits HorizontalLayout {
+    spacing: 7px;
+    cross-axis-alignment: center;
+    horizontal-stretch: 0;
+
+    RemainingRing { left: Shell.clipboard-seconds; total: Shell.clipboard-total; }
+    Label {
+        text: @tr("Clipboard: {} s", Shell.clipboard-seconds);
+        muted: true;
+        font-size: Metrics.font-small;
+        overflow: clip;
+    }
+    IconButton {
+        visible-size: 24px;
+        icon-size: 12px;
+        name: @tr("Clear the clipboard now");
+        icon: IconName.close;
+        clicked => { Shell.clear-clipboard(); }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    height: 40px;
+    vertical-stretch: 0;
+    background: Theme.background;
+
+    HorizontalLayout {
+        TabBar {
+            horizontal-stretch: 1;
+            tabs: Shell.tabs;
+            current: Shell.current-tab;
+            start-shown: Shell.page == Page.start || Shell.page == Page.new-database;
+            selected(index) => { Shell.select-tab(index); }
+            closed(index) => { Shell.close-tab(index); }
+            add => { Shell.show-start(); }
+        }
+        Rectangle {
+            horizontal-stretch: 0;
+
+            Rectangle {
+                y: parent.height - self.height;
+                height: Metrics.hairline;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                cross-axis-alignment: center;
+
+                if Shell.clipboard-seconds > 0: ClipboardNote { }
+                IconButton {
+                    name: Commands.text(Command.preferences);
+                    icon: IconName.settings;
+                    checked: Shell.page == Page.preferences;
+                    clicked => { Commands.run(Command.preferences); }
+                }
+            }
+        }
+    }
+}

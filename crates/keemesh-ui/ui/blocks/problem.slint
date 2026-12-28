@@ -1,0 +1,15 @@
+// What cannot be used and why, below the field it is about.
+
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Paragraph } from "label.slint";
+
+export component Problem inherits Paragraph {
+    // Code for `ErrorTexts`, or empty.
+    in property <string> code;
+
+    text: ErrorTexts.text(root.code);
+    color: Theme.error;
+    font-size: Metrics.font-small;
+    accessible-live-region: AccessibleLiveness.polite;
+}

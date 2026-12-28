@@ -1,0 +1,148 @@
+// The window: tabs, messages, the page that is shown, dialogs above it.
+
+import { AboutDialog } from "dialogs/about_dialog.slint";
+import { GeneratorDialog } from "dialogs/generator_dialog.slint";
+import { GroupDialog } from "dialogs/group_dialog.slint";
+import { PathDialogView } from "dialogs/path_dialog.slint";
+import { QuestionDialog } from "dialogs/question_dialog.slint";
+import { TargetDialog } from "dialogs/target_dialog.slint";
+import { EditorPage } from "editor/editor_page.slint";
+import { HistoryPage } from "history/history_page.slint";
+import { MainView } from "main/main_view.slint";
+import { NewDatabasePage } from "pages/new_database_page.slint";
+import { Notices } from "pages/notices.slint";
+import { PreferencesPage } from "pages/preferences_page.slint";
+import { StartPageView } from "pages/start_page.slint";
+import { TopBar } from "pages/top_bar.slint";
+import { UnlockPage } from "pages/unlock_page.slint";
+import { Browser, Details } from "state/browser.slint";
+import { Command, Commands } from "state/commands.slint";
+import { FileDialogTexts, Generator, GroupForm, PathDialog, Question, Questions, TargetGroup } from "state/dialogs.slint";
+import { EntryEditor } from "state/editor.slint";
+import { ErrorTexts } from "state/error_texts.slint";
+import { FocusMemory } from "state/focus_memory.slint";
+import { History } from "state/history.slint";
+import { PartNames, PartValues } from "state/parts.slint";
+import { Preferences } from "state/preferences.slint";
+import { SecretFields } from "state/secret_fields.slint";
+import { Dialog, Page, Shell } from "state/shell.slint";
+import { NewDatabase, StartPage, Unlock } from "state/start.slint";
+import { StandardIcons } from "theme/standard_icons.slint";
+import { Metrics, Theme } from "theme/theme.slint";
+
+export {
+    Browser, Commands, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
+    Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
+    StandardIcons, StartPage, TargetGroup, Theme, Unlock
+}
+
+export component MainWindow inherits Window {
+    title: Shell.window-title;
+    icon: @image-url("../../../assets/icon/keemesh.svg");
+    background: Theme.background;
+    default-font-size: Metrics.font-body;
+    min-width: 760px;
+    min-height: 480px;
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    forward-focus: scope;
+
+    // The user wants to close the window. Returns whether that is possible at once.
+    callback close-asked() -> bool;
+    // Work in another thread has ended; its result waits.
+    callback job-ended();
+
+    scope := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        // Every key counts as activity, before the control that has the focus gets it.
+        capture-key-pressed(event) => {
+            Shell.activity();
+            return reject;
+        }
+
+        // Shortcuts (UI-13): what no control has used. The same keys are shown in the menus,
+        // see `Commands.shortcut`.
+        key-pressed(event) => {
+            if (event.modifiers.control && !event.modifiers.alt) {
+                if (event.text == Key.Tab && !event.modifiers.shift) { Commands.run(Command.next-tab); return accept; }
+                if (event.text == Key.Backtab || event.text == Key.Tab) { Commands.run(Command.previous-tab); return accept; }
+                if (event.text == "f") { Commands.run(Command.search); return accept; }
+                if (event.text == "b") { Commands.run(Command.copy-user-name); return accept; }
+                if (event.text == "c") { Commands.run(Command.copy-password); return accept; }
+                if (event.text == "u") { Commands.run(Command.open-address); return accept; }
+                if (event.text == "i") { Commands.run(Command.new-entry); return accept; }
+                if (event.text == "s") { Commands.run(Command.save); return accept; }
+                if (event.text == "l") { Commands.run(Command.lock); return accept; }
+                if (event.text == "w") { Commands.run(Command.close-tab); return accept; }
+                if (event.text == "o") { Commands.run(Command.start-page); return accept; }
+                if (event.text == "g") { Commands.run(Command.generator); return accept; }
+                return reject;
+            }
+            if (event.text == Key.F2) { Commands.run(Command.edit-entry); return accept; }
+            if (event.text == Key.Delete) { Commands.run(Command.delete-entry); return accept; }
+            return reject;
+        }
+
+        // Moving the mouse counts as activity as well.
+        TouchArea {
+            changed mouse-x => { Shell.activity(); }
+            changed mouse-y => { Shell.activity(); }
+
+            VerticalLayout {
+                TopBar { }
+                Notices { }
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    // Only the page that is shown exists. A hidden one would keep the focus and
+                    // the content of its fields.
+                    if Shell.page == Page.start: StartPageView { }
+                    if Shell.page == Page.new-database: NewDatabasePage { }
+                    if Shell.page == Page.unlock: UnlockPage { }
+                    if Shell.page == Page.main: MainView { }
+                    if Shell.page == Page.entry-editor: EditorPage { }
+                    if Shell.page == Page.history: HistoryPage { }
+                    if Shell.page == Page.preferences: PreferencesPage { }
+                }
+            }
+        }
+    }
+
+    // Above the page: a dialog, on top of it the path for a file, on top of all a question.
+    if Shell.dialog == Dialog.about: AboutDialog { }
+    if Shell.dialog == Dialog.generator: GeneratorDialog { }
+    if Shell.dialog == Dialog.group: GroupDialog { }
+    if Shell.dialog == Dialog.target-group: TargetDialog { }
+    if PathDialog.open: PathDialogView { }
+    if Questions.open != Question.none: QuestionDialog { }
+
+    // When a dialog closes, the page or the dialog below takes the keyboard. After that the
+    // field in which the user was typing gets it, if there was one.
+    property <int> layers: FocusMemory.layers;
+    property <int> layers-before;
+    changed layers => {
+        if (root.layers < root.layers-before) {
+            if (root.layers == 0) {
+                Shell.focus-requests += 1;
+            }
+            call-back.running = true;
+        }
+        root.layers-before = root.layers;
+    }
+    call-back := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            FocusMemory.calls += 1;
+        }
+    }
+
+    Timer {
+        interval: 1s;
+        running: Shell.needs-tick;
+        triggered => { Shell.tick(); }
+    }
+}

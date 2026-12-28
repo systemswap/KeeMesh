@@ -1,0 +1,85 @@
+// Start page, new database and unlocking.
+
+import { Strength } from "../blocks/strength_bar.slint";
+
+export struct DatabaseRow {
+    name: string,
+    folder: string,
+    file-name: string,
+    // The file is not where it was.
+    missing: bool,
+    open: bool,
+    // The file does not have the last changes yet.
+    unsaved: bool,
+}
+
+export global StartPage {
+    in property <[DatabaseRow]> databases;
+
+    callback open(index: int);
+    callback open-file();
+    callback new-database();
+    callback remove(index: int);
+}
+
+export global NewDatabase {
+    in-out property <string> name;
+    in-out property <string> path;
+    in property <string> key-file;
+    in property <Strength> strength;
+    in property <bool> busy;
+    // Codes for `ErrorTexts`.
+    in property <string> name-problem;
+    in property <string> path-problem;
+    in property <string> password-problem;
+    in property <string> problem;
+
+    callback name-edited(text: string);
+    callback path-edited(text: string);
+    callback choose-path();
+    callback choose-key-file();
+    callback remove-key-file();
+    callback create();
+    callback cancel();
+}
+
+export enum CostKind { memory, iterations, work, lanes, rounds, other }
+
+// A setting of the file that makes unlocking slow or expensive (KDBX-07).
+export struct CostRow {
+    kind: CostKind,
+    // Mebibytes for the memory, mebibytes times iterations for the work, otherwise a number.
+    value: string,
+}
+
+export global Unlock {
+    in property <string> name;
+    in property <string> path;
+    in property <string> key-file;
+    in property <bool> busy;
+    // 0 to 1, or negative if it is not known.
+    in property <float> progress: -1;
+    in property <string> problem;
+    in property <[CostRow]> costs;
+    // Changes that the automatic lock could not save are in this file. Stays until the user
+    // has confirmed it.
+    in property <string> rescued-path;
+    in property <string> rescued-because;
+
+    // The last changes could not be saved, so they are still in memory. The password brings
+    // the content back with all of them.
+    in property <bool> waiting;
+    // Code of the error that keeps them from being saved.
+    in property <string> waiting-because;
+    // They are still on their way to the file.
+    in property <bool> saving;
+
+    callback unlock();
+    callback cancel();
+    callback confirm-costs();
+    callback refuse-costs();
+    callback choose-key-file();
+    callback remove-key-file();
+    callback rescue-read();
+    callback poll();
+}

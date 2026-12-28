@@ -1,0 +1,147 @@
+// Single-line text field with an optional leading icon.
+//
+// `TextInput` keeps every intermediate text in ordinary memory. The master password never
+// goes through this field, it has `PasswordField`. The password of an entry may: it is part
+// of the content that is shown anyway, and `secret` only hides it from the eyes of others.
+
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { FieldFrame } from "field_frame.slint";
+import { Label } from "label.slint";
+
+export component TextField inherits Rectangle {
+    in property <string> name: root.placeholder;
+    in property <string> placeholder;
+    in property <bool> has-icon: false;
+    in property <IconName> icon;
+    // The content is not usable as it is.
+    in property <bool> problem;
+    // Dots instead of characters.
+    in property <bool> secret;
+    // Characters that are easy to tell apart (SEC-32).
+    in property <bool> monospace;
+    in property <InputType> input-type: InputType.text;
+    // Space at the right end for controls that lie on the field.
+    in property <length> trailing-space;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback edited(text: string);
+    callback accepted();
+    // Down arrow: from the search to the list of matches.
+    callback leave-down();
+
+    public function select-all() {
+        input.focus();
+        input.select-all();
+    }
+
+    // Places the caret behind the text.
+    public function to-end() {
+        input.focus();
+        // A place behind the end is moved to it.
+        input.set-selection-offsets(1000000, 1000000);
+    }
+
+    // After a dialog the caret comes back, see `FocusMemory`.
+    property <int> turn;
+    property <int> calls: FocusMemory.calls;
+    changed calls => {
+        if (FocusMemory.is-next(root.turn)) {
+            input.focus();
+        }
+    }
+    property <bool> is-active: input.has-focus;
+    changed is-active => {
+        if (root.is-active) {
+            root.turn = FocusMemory.gained();
+        } else {
+            FocusMemory.lost(root.turn);
+        }
+    }
+
+    height: Metrics.field-height;
+    min-width: 60px;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    forward-focus: input;
+    accessible-role: AccessibleRole.text-input;
+    accessible-label: root.name;
+    accessible-placeholder-text: root.placeholder;
+    // A screen reader hears the length of a hidden text, never the text.
+    accessible-value: root.secret ? "" : root.text;
+    accessible-description: root.secret ? @tr("{n} character" | "{n} characters" % root.text.character-count) : "";
+    accessible-action-set-value(value) => {
+        root.text = value;
+        root.edited(value);
+    }
+
+    FieldFrame {
+        focused: input.has-focus;
+        hovered: touch.has-hover;
+        problem: root.problem;
+    }
+
+    touch := TouchArea {
+        height: max(root.height, Metrics.tap-target);
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+
+    HorizontalLayout {
+        padding-left: root.has-icon ? 9px : 11px;
+        padding-right: 11px + root.trailing-space;
+        spacing: 8px;
+
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+
+            Icon { name: root.icon; size: 16px; }
+        }
+        Rectangle {
+            clip: true;
+
+            if input.text == "" && input.preedit-text == "": Label {
+                x: 0;
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                muted: true;
+                accessible-role: AccessibleRole.none;
+            }
+            input := TextInput {
+                property <length> scroll;
+
+                x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll));
+                width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                vertical-alignment: center;
+                color: Theme.text;
+                font-size: Metrics.font-body;
+                font-family: root.monospace && !root.secret ? Metrics.font-secret : "";
+                selection-background-color: Theme.text-selection;
+                selection-foreground-color: Theme.text;
+                text-cursor-width: 1px;
+                input-type: root.secret ? InputType.password : root.input-type;
+                accessible-role: AccessibleRole.none;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+                key-pressed(event) => {
+                    if (event.text == Key.DownArrow) {
+                        root.leave-down();
+                        return accept;
+                    }
+                    return reject;
+                }
+                // Keeps the caret inside the visible part of a long text.
+                cursor-position-changed(position) => {
+                    if (position.x + self.scroll < 0) {
+                        self.scroll = -position.x;
+                    } else if (position.x + self.scroll > parent.width - self.text-cursor-width) {
+                        self.scroll = parent.width - self.text-cursor-width - position.x;
+                    }
+                }
+            }
+        }
+    }
+}

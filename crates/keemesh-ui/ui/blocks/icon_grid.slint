@@ -1,0 +1,51 @@
+// Icons to choose from, as many in a row as fit.
+
+import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { ButtonBase } from "button.slint";
+
+export component IconCell inherits ButtonBase {
+    in property <ObjectIcon> icon;
+
+    checkable: true;
+
+    Rectangle {
+        border-radius: Metrics.control-radius;
+        border-width: root.checked || root.has-focus ? 1.5px : 0px;
+        border-color: Theme.accent;
+        background: root.checked ? Theme.accent-surface : root.hovered ? Theme.hover : Theme.none;
+    }
+    ObjectIconView {
+        icon: root.icon;
+        size: 18px;
+        tint: root.checked ? Theme.accent : Theme.text-muted;
+    }
+}
+
+export component IconGrid inherits Rectangle {
+    in property <int> count;
+    // Place of the chosen icon, or -1.
+    in property <int> current: -1;
+    pure callback icon-at(index: int) -> ObjectIcon;
+    pure callback name-at(index: int) -> string;
+    callback chosen(index: int);
+
+    property <length> cell: Metrics.compact ? 48px : 36px;
+    property <int> columns: max(1, Math.floor(root.width / root.cell));
+
+    preferred-height: Math.ceil(root.count / root.columns) * root.cell;
+    min-height: self.preferred-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+
+    for index in root.count: IconCell {
+        x: Math.mod(index, root.columns) * root.cell;
+        y: Math.floor(index / root.columns) * root.cell;
+        width: root.cell - 2px;
+        height: root.cell - 2px;
+        icon: root.icon-at(index);
+        name: root.name-at(index);
+        checked: index == root.current;
+        clicked => { root.chosen(index); }
+    }
+}

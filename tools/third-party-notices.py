@@ -10,8 +10,9 @@ place where the workspace uses it. The licence texts are copied from the package
 so that they ship with the program. Crates that only the tests use are listed separately.
 
 A few packages are published without their licence text. For these the text is kept by hand
-under tools/licence-extra/<package name>/, taken from the repository of the package, and the
-script copies it like the others. A package without any text is reported and fails the run.
+under tools/licence-extra/<name of the package or of its repository>/, taken from that
+repository, and the script copies it like the others. A package without any text is reported
+and fails the run.
 
 Needs only Python 3 and cargo. The packages must have been fetched before (cargo fetch).
 """
@@ -26,6 +27,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTICES = ROOT / "THIRD-PARTY-NOTICES.md"
 LICENSES = ROOT / "licenses"
 EXTRA = ROOT / "tools" / "licence-extra"
+# Where a package leaves the choice between licences that do not all fit, the one that KeeMesh
+# uses: Slint is part of a desktop and mobile application and is named in its "About" dialog.
+CHOSEN = {
+    "GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0":
+        "LicenseRef-Slint-Royalty-free-2.0",
+}
 # File names of a package that carry a licence text or a notice that has to be passed on.
 TEXT_PREFIXES = ("license", "licence", "copying", "notice", "unlicense", "copyright")
 
@@ -88,14 +95,25 @@ def reachable(start, edges):
 def licence_files(package):
     """The licence and notice files of a package, sorted by name.
 
-    They come from the top folder of the package; if it has none, from the folder kept by hand.
+    They come from the top folder of the package; if it has none, from its folder LICENSES, where
+    each file has the name of its licence; if it has none either, from the folder kept by hand.
     """
-    for folder in (pathlib.Path(package["manifest_path"]).parent, EXTRA / package["name"]):
+    package_folder = pathlib.Path(package["manifest_path"]).parent
+    repository = (package.get("repository") or "").rstrip("/").removesuffix(".git")
+    expression = package.get("license") or ""
+    used = CHOSEN.get(expression, expression).replace("(", " ").replace(")", " ").split()
+    places = [
+        (package_folder, lambda f: f.name.lower().startswith(TEXT_PREFIXES)),
+        (package_folder / "LICENSES", lambda f: f.stem in used),
+        (EXTRA / package["name"], lambda f: True),
+    ]
+    if repository:
+        places.append((EXTRA / repository.rsplit("/", 1)[-1], lambda f: True))
+    for folder, is_text in places:
         if not folder.is_dir():
             continue
         found = sorted(
-            (f for f in folder.iterdir()
-             if f.is_file() and f.name.lower().startswith(TEXT_PREFIXES)),
+            (f for f in folder.iterdir() if f.is_file() and is_text(f)),
             key=lambda f: f.name.lower(),
         )
         if found:
@@ -145,6 +163,8 @@ def collect():
         licence = package.get("license") or "see the licence text"
         if not package.get("license"):
             problems.append(f"{name} {version}: no licence expression in the package")
+        if licence in CHOSEN:
+            licence = f"{CHOSEN[licence]} (chosen from: {licence})"
         source = package.get("repository") or f"https://crates.io/crates/{name}/{version}"
         texts = []
         for file in licence_files(package):

@@ -1,0 +1,21 @@
+// Small label with a round outline, such as a tag.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label } from "label.slint";
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+
+    height: 22px;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    border-radius: 11px;
+    background: Theme.accent-surface;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+
+        Label { text: root.text; font-size: Metrics.font-small; overflow: clip; }
+    }
+}

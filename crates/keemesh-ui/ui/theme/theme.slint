@@ -1,0 +1,81 @@
+// The only place with colour values and control dimensions (UI-42).
+//
+// Text colours keep a contrast of at least 4.5:1 on every surface they are used on (UI-43);
+// the test `text_contrast` checks this. Green is the only accent colour, red stands for
+// deleting and errors, orange for warnings (UI-40).
+
+import { Palette } from "std-widgets.slint";
+
+export enum ThemeChoice { system, light, dark }
+
+export global Theme {
+    in property <ThemeChoice> choice;
+    out property <bool> dark: root.choice == ThemeChoice.dark || (root.choice == ThemeChoice.system && Palette.color-scheme == ColorScheme.dark);
+
+    out property <color> accent: dark ? #6FDD8B : #197838;
+    out property <color> accent-hover: dark ? #88E5A0 : #146530;
+    out property <color> accent-surface: dark ? #1E3326 : #E6F4EA;
+    out property <color> background: dark ? #121512 : #FAFBFA;
+    out property <color> surface: dark ? #1B1F1B : #FFFFFF;
+    out property <color> text: dark ? #E3E6E3 : #1A1C1A;
+    out property <color> text-muted: dark ? #A3ABA4 : #5A615B;
+    out property <color> warning: dark ? #FFB95C : #A35600;
+    out property <color> warning-surface: dark ? #33260F : #FFF4E5;
+    out property <color> error: dark ? #FF8A80 : #B3261E;
+    out property <color> error-surface: dark ? #3A1D1B : #FDECEA;
+
+    // Text and icons on a surface filled with the accent or the error colour.
+    out property <color> on-accent: dark ? #0D2414 : #FFFFFF;
+    out property <color> on-error: dark ? #3A0B07 : #FFFFFF;
+    out property <color> error-hover: dark ? #FFA59D : #99201A;
+
+    // Hairlines: `line` separates areas, `outline` frames controls.
+    out property <color> line: dark ? #2A302B : #E4E8E4;
+    out property <color> outline: dark ? #3D463E : #CDD4CE;
+    out property <color> outline-hover: dark ? #566158 : #A9B3AB;
+
+    // Neutral states of rows and icon buttons.
+    out property <color> hover: dark ? #242924 : #F0F3F0;
+    out property <color> pressed: dark ? #2C322D : #E6EAE6;
+    out property <color> text-selection: dark ? #2F5A3D : #BFE3C9;
+    out property <color> scroll-thumb: dark ? #465048 : #C6CEC8;
+    out property <color> scrim: dark ? #00000099 : #1A1C1A40;
+    out property <color> shadow: dark ? #00000066 : #1A1C1A24;
+    out property <color> none: transparent;
+
+    // Flags (I18N-09). They do not change with the theme.
+    out property <color> flag-black: #1A1A1A;
+    out property <color> flag-red: #D22730;
+    out property <color> flag-gold: #FFCD00;
+    out property <color> flag-white: #FFFFFF;
+    out property <color> flag-navy: #1F3A7D;
+    out property <color> flag-blue: #1F4FA3;
+    out property <color> flag-frame: dark ? #FFFFFF2E : #00000029;
+}
+
+export global Metrics {
+    // Compact layout (UI-02): larger rows and tap areas, the drawn elements stay slim.
+    in-out property <bool> compact;
+
+    out property <length> font-body: compact ? 14px : 13px;
+    out property <length> font-small: 12px;
+    out property <length> font-heading: 17px;
+    out property <length> font-title: 20px;
+    // Passwords and codes: characters that are easy to tell apart (SEC-32).
+    out property <string> font-secret: "monospace";
+
+    out property <length> hairline: 1px;
+    out property <length> icon: compact ? 20px : 16px;
+    // One stroke width for all icons and all icon sizes (UI-07).
+    out property <length> icon-stroke: 1.25px;
+
+    out property <length> control-height: compact ? 36px : 30px;
+    out property <length> field-height: compact ? 40px : 30px;
+    out property <length> control-radius: 6px;
+    out property <length> card-radius: 10px;
+    // Smallest height of a tap area (UI-06). In the compact layout the tap area reaches
+    // beyond the drawn control where the control is lower.
+    out property <length> tap-target: compact ? 48px : 0px;
+    out property <length> menu-row: max(30px, tap-target);
+    out property <duration> fast: 120ms;
+}

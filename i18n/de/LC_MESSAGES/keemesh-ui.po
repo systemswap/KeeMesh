@@ -1,0 +1,1921 @@
+# German texts of KeeMesh. The source texts are those of the files under
+# crates/keemesh-ui/ui; a test finds missing and left-over translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: KeeMesh\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ui/blocks/card.slint
+#: ui/dialogs/about_dialog.slint
+#: ui/dialogs/generator_dialog.slint
+msgid "Close"
+msgstr "Schließen"
+
+#: ui/blocks/entry_list.slint
+msgid "Sort by {}"
+msgstr "Nach {} sortieren"
+
+#: ui/blocks/entry_list.slint
+#: ui/editor/entry_section.slint
+#: ui/state/parts.slint
+msgid "Title"
+msgstr "Titel"
+
+#: ui/blocks/entry_list.slint
+#: ui/main/main_view.slint
+msgid "Group"
+msgstr "Gruppe"
+
+#: ui/blocks/entry_list.slint
+#: ui/editor/entry_section.slint
+#: ui/state/parts.slint
+msgid "Address"
+msgstr "Adresse"
+
+#: ui/blocks/entry_list.slint
+#: ui/main/detail_pane.slint
+msgid "Modified"
+msgstr "Geändert"
+
+#: ui/blocks/entry_list.slint
+msgid "Entries"
+msgstr "Einträge"
+
+#: ui/blocks/entry_row.slint
+#: ui/main/detail_pane.slint
+msgid "(no title)"
+msgstr "(ohne Titel)"
+
+#: ui/blocks/entry_row.slint
+#: ui/blocks/tree_row.slint
+#: ui/main/detail_pane.slint
+#: ui/main/main_view.slint
+msgid "Expired"
+msgstr "Abgelaufen"
+
+#: ui/blocks/password_field.slint
+#: ui/blocks/text_field.slint
+msgid "{n} character"
+msgid_plural "{n} characters"
+msgstr[0] "{n} Zeichen"
+msgstr[1] "{n} Zeichen"
+
+#: ui/blocks/password_field.slint
+#: ui/editor/entry_section.slint
+msgid "Hide password"
+msgstr "Passwort verdecken"
+
+#: ui/blocks/password_field.slint
+#: ui/editor/entry_section.slint
+msgid "Show password"
+msgstr "Passwort anzeigen"
+
+#: ui/blocks/stepper.slint
+msgctxt "Number"
+msgid "Less"
+msgstr "Weniger"
+
+#: ui/blocks/stepper.slint
+msgctxt "Number"
+msgid "More"
+msgstr "Mehr"
+
+#: ui/blocks/strength_bar.slint
+msgctxt "Strength"
+msgid "Very weak"
+msgstr "Sehr schwach"
+
+#: ui/blocks/strength_bar.slint
+msgctxt "Strength"
+msgid "Weak"
+msgstr "Schwach"
+
+#: ui/blocks/strength_bar.slint
+msgctxt "Strength"
+msgid "Fair"
+msgstr "Mittel"
+
+#: ui/blocks/strength_bar.slint
+msgctxt "Strength"
+msgid "Good"
+msgstr "Gut"
+
+#: ui/blocks/strength_bar.slint
+msgctxt "Strength"
+msgid "Very good"
+msgstr "Sehr gut"
+
+#: ui/blocks/strength_bar.slint
+msgid "Password strength"
+msgstr "Passwortstärke"
+
+#: ui/blocks/strength_bar.slint
+msgid "{0} · {1} bits"
+msgstr "{0} · {1} Bit"
+
+#: ui/blocks/tab_bar.slint
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+#: ui/blocks/tab_bar.slint
+msgid "Unsaved changes"
+msgstr "Ungespeicherte Änderungen"
+
+#: ui/blocks/tab_bar.slint
+msgid "Locked"
+msgstr "Gesperrt"
+
+#: ui/blocks/tab_bar.slint
+msgid "Close {}"
+msgstr "{} schließen"
+
+#: ui/blocks/tab_bar.slint
+#: ui/state/commands.slint
+msgid "Open another database"
+msgstr "Weitere Datenbank öffnen"
+
+#: ui/blocks/tree_row.slint
+msgid "{n} entry"
+msgid_plural "{n} entries"
+msgstr[0] "{n} Eintrag"
+msgstr[1] "{n} Einträge"
+
+#: ui/dialogs/about_dialog.slint
+#: ui/state/commands.slint
+msgid "About KeeMesh"
+msgstr "Über KeeMesh"
+
+#: ui/dialogs/about_dialog.slint
+msgid "Version {}"
+msgstr "Version {}"
+
+#: ui/dialogs/about_dialog.slint
+msgid "Password manager for KeePass databases. It sends no data about you and what you do to anybody."
+msgstr "Passwortmanager für KeePass-Datenbanken. Er sendet niemandem Daten über Sie und das, was Sie tun."
+
+#: ui/dialogs/about_dialog.slint
+msgid "KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program."
+msgstr "KeeMesh enthält freie Software anderer Urheber. Ihre Namen und Lizenzen stehen in der Datei THIRD-PARTY-NOTICES.md, die dem Programm beiliegt."
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Upper-case letters"
+msgstr "Großbuchstaben"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Lower-case letters"
+msgstr "Kleinbuchstaben"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Digits"
+msgstr "Ziffern"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Minus"
+msgstr "Minus"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Underline"
+msgstr "Unterstrich"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Space"
+msgstr "Leerzeichen"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Special characters"
+msgstr "Sonderzeichen"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Brackets"
+msgstr "Klammern"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Letters and signs such as"
+msgstr "Buchstaben und Zeichen wie"
+
+#: ui/dialogs/generator_dialog.slint
+#: ui/state/commands.slint
+msgid "Password generator"
+msgstr "Passwortgenerator"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Generated password"
+msgstr "Erzeugtes Passwort"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Another password"
+msgstr "Anderes Passwort"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Length"
+msgstr "Länge"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Also include"
+msgstr "Zusätzlich verwenden"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Never include"
+msgstr "Nie verwenden"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Without characters that look alike (O 0, I l 1 |)"
+msgstr "Ohne Zeichen, die sich ähnlich sehen (O 0, I l 1 |)"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "At least one character of every group"
+msgstr "Mindestens ein Zeichen aus jeder Gruppe"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Every character only once"
+msgstr "Jedes Zeichen nur einmal"
+
+#: ui/dialogs/generator_dialog.slint
+#: ui/dialogs/group_dialog.slint
+#: ui/dialogs/path_dialog.slint
+#: ui/dialogs/target_dialog.slint
+#: ui/editor/editor_page.slint
+#: ui/pages/new_database_page.slint
+#: ui/pages/unlock_page.slint
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Copy"
+msgstr "Kopieren"
+
+#: ui/dialogs/generator_dialog.slint
+msgid "Use password"
+msgstr "Passwort übernehmen"
+
+#: ui/dialogs/group_dialog.slint
+msgid "New group in “{}”"
+msgstr "Neue Gruppe in „{}“"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/state/commands.slint
+msgid "Edit group"
+msgstr "Gruppe bearbeiten"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/editor/further_section.slint
+#: ui/pages/new_database_page.slint
+msgid "Name"
+msgstr "Name"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/editor/editor_page.slint
+#: ui/state/parts.slint
+msgid "Icon"
+msgstr "Symbol"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/editor/entry_section.slint
+#: ui/main/detail_pane.slint
+msgid "Expires"
+msgstr "Läuft ab"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/editor/entry_section.slint
+msgid "Expiry date"
+msgstr "Ablaufdatum"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/editor/entry_section.slint
+#: ui/main/detail_pane.slint
+#: ui/state/parts.slint
+msgid "Notes"
+msgstr "Notizen"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/pages/new_database_page.slint
+msgid "Create"
+msgstr "Anlegen"
+
+#: ui/dialogs/group_dialog.slint
+#: ui/dialogs/path_dialog.slint
+#: ui/dialogs/question_dialog.slint
+#: ui/editor/editor_page.slint
+#: ui/state/commands.slint
+msgid "Save"
+msgstr "Speichern"
+
+#: ui/dialogs/path_dialog.slint
+msgid "This system offers no dialog for choosing files. Enter the path instead."
+msgstr "Dieses System bietet kein Fenster zum Auswählen von Dateien. Geben Sie stattdessen den Pfad ein."
+
+#: ui/dialogs/path_dialog.slint
+msgid "Path"
+msgstr "Pfad"
+
+#: ui/dialogs/path_dialog.slint
+#: ui/pages/start_page.slint
+msgid "Open"
+msgstr "Öffnen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Save the entry?"
+msgstr "Eintrag speichern?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Save the group?"
+msgstr "Gruppe speichern?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Save the changes in “{}”?"
+msgstr "Änderungen in „{}“ speichern?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Discard the changes for good?"
+msgstr "Änderungen endgültig verwerfen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Delete “{}” for good?"
+msgstr "„{}“ endgültig löschen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Delete the group “{}” for good?"
+msgstr "Gruppe „{}“ endgültig löschen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Empty the recycle bin?"
+msgstr "Papierkorb leeren?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove “{}” from the list?"
+msgstr "„{}“ aus der Liste entfernen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Move the file of “{}” to the trash?"
+msgstr "Datei von „{}“ in den Papierkorb legen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Delete the file of “{}” for good?"
+msgstr "Datei von „{}“ endgültig löschen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Never lock automatically?"
+msgstr "Nie automatisch sperren?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "What you have entered is not in the database yet."
+msgstr "Ihre Eingaben sind noch nicht in der Datenbank."
+
+#: ui/dialogs/question_dialog.slint
+msgid "What you have entered for the group is not in the database yet."
+msgstr "Ihre Eingaben zur Gruppe sind noch nicht in der Datenbank."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The file does not have the last changes yet. After locking they would be gone."
+msgstr "Die letzten Änderungen sind noch nicht in der Datei. Nach dem Sperren wären sie weg."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The file does not have the last changes yet. After closing they would be gone."
+msgstr "Die letzten Änderungen sind noch nicht in der Datei. Nach dem Schließen wären sie weg."
+
+#: ui/dialogs/question_dialog.slint
+msgid "What you have changed in “{0}” since {1} is not in the file. If you discard it, it cannot be brought back. You can also go back and save a copy in another place."
+msgstr "Was Sie seit {1} in „{0}“ geändert haben, steht nicht in der Datei. Wenn Sie es verwerfen, lässt es sich nicht zurückholen. Sie können auch zurückgehen und eine Kopie an einem anderen Ort speichern."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The entry and its history cannot be brought back."
+msgstr "Der Eintrag und seine Historie lassen sich nicht wiederherstellen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The group and everything in it cannot be brought back."
+msgstr "Die Gruppe und alles darin lässt sich nicht wiederherstellen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "{n} entry cannot be brought back then."
+msgid_plural "{n} entries cannot be brought back then."
+msgstr[0] "{n} Eintrag lässt sich danach nicht wiederherstellen."
+msgstr[1] "{n} Einträge lassen sich danach nicht wiederherstellen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The file stays where it is. You can open it again at any time."
+msgstr "Die Datei bleibt, wo sie ist. Sie können sie jederzeit wieder öffnen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The file is not there at the moment. If it comes back, you can open it again."
+msgstr "Die Datei ist zurzeit nicht da. Taucht sie wieder auf, können Sie sie erneut öffnen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "{0}\nLast changed: {1}"
+msgstr "{0}\nZuletzt geändert: {1}"
+
+#: ui/dialogs/question_dialog.slint
+msgid "“{0}” is only a link. It leads to this file, which others may use as well:\n{1}\nThe file goes to the trash, the link stays."
+msgstr "„{0}“ ist nur eine Verknüpfung. Sie führt zu dieser Datei, die vielleicht auch andere benutzen:\n{1}\nDie Datei kommt in den Papierkorb, die Verknüpfung bleibt."
+
+#: ui/dialogs/question_dialog.slint
+msgid "There is no trash for this file:\n{}\nIf you delete it now, nothing can bring it back."
+msgstr "Für diese Datei gibt es keinen Papierkorb:\n{}\nWenn Sie sie jetzt löschen, lässt sie sich nicht zurückholen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Whoever comes to this computer while you are away can see all passwords."
+msgstr "Wer an diesen Computer kommt, während Sie weg sind, kann alle Passwörter sehen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Discard changes"
+msgstr "Änderungen verwerfen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+#: ui/dialogs/question_dialog.slint
+#: ui/state/commands.slint
+msgid "Empty recycle bin"
+msgstr "Papierkorb leeren"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Move to trash"
+msgstr "In den Papierkorb"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove from the list"
+msgstr "Aus der Liste entfernen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Never lock"
+msgstr "Nie sperren"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Delete the file as well…"
+msgstr "Auch die Datei löschen…"
+
+#: ui/dialogs/question_dialog.slint
+msgid "If the folder is kept in sync with other devices, the file disappears there as well."
+msgstr "Wird der Ordner mit anderen Geräten abgeglichen, verschwindet die Datei auch dort."
+
+#: ui/dialogs/question_dialog.slint
+msgid "There is also a copy with changes that could not be saved in the database. It stays, but KeeMesh will not remind you of it any more:\n{}"
+msgstr "Es gibt außerdem eine Kopie mit Änderungen, die nicht in der Datenbank gespeichert werden konnten. Sie bleibt, aber KeeMesh erinnert Sie nicht mehr daran:\n{}"
+
+#: ui/dialogs/question_dialog.slint
+#: ui/history/history_page.slint
+msgid "Back"
+msgstr "Zurück"
+
+#: ui/dialogs/target_dialog.slint
+msgid "Move “{}” to"
+msgstr "„{}“ verschieben nach"
+
+#: ui/dialogs/target_dialog.slint
+#: ui/main/main_view.slint
+msgid "Groups"
+msgstr "Gruppen"
+
+#: ui/dialogs/target_dialog.slint
+msgid "Move"
+msgstr "Verschieben"
+
+#: ui/editor/code_section.slint
+msgid "Many websites ask for a code when you sign in. Enter the key that the website shows, or its address that starts with “otpauth://”."
+msgstr "Viele Websites verlangen beim Anmelden einen Code. Geben Sie den Schlüssel ein, den die Website anzeigt, oder ihre Adresse, die mit „otpauth://“ beginnt."
+
+#: ui/editor/code_section.slint
+msgid "Key or address"
+msgstr "Schlüssel oder Adresse"
+
+#: ui/editor/code_section.slint
+msgid "Hide key"
+msgstr "Schlüssel verdecken"
+
+#: ui/editor/code_section.slint
+msgid "Show key"
+msgstr "Schlüssel anzeigen"
+
+#: ui/editor/code_section.slint
+#: ui/editor/editor_page.slint
+#: ui/main/detail_rows.slint
+#: ui/state/parts.slint
+msgid "One-time code"
+msgstr "Einmalcode"
+
+#: ui/editor/code_section.slint
+#: ui/main/detail_rows.slint
+msgid "{} s"
+msgstr "{} s"
+
+#: ui/editor/code_section.slint
+#: ui/main/detail_rows.slint
+msgid "Copy one-time code"
+msgstr "Einmalcode kopieren"
+
+#: ui/editor/code_section.slint
+msgid "Compare the code with the one your other device shows before you save. The settings below are right for nearly every website."
+msgstr "Vergleichen Sie den Code vor dem Speichern mit dem Ihres anderen Geräts. Die Einstellungen darunter passen für fast jede Website."
+
+#: ui/editor/code_section.slint
+msgctxt "Code"
+msgid "Digits"
+msgstr "Stellen"
+
+#: ui/editor/code_section.slint
+msgid "New code after"
+msgstr "Neuer Code nach"
+
+#: ui/editor/code_section.slint
+#: ui/pages/preferences_page.slint
+msgid "seconds"
+msgstr "Sekunden"
+
+#: ui/editor/code_section.slint
+msgid "Calculation"
+msgstr "Berechnung"
+
+#: ui/editor/code_section.slint
+msgid "Codes for Steam (five letters and digits)"
+msgstr "Codes für Steam (fünf Buchstaben und Ziffern)"
+
+#: ui/editor/code_section.slint
+msgid "Remove one-time code"
+msgstr "Einmalcode entfernen"
+
+#: ui/editor/editor_page.slint
+msgid "New entry in “{}”"
+msgstr "Neuer Eintrag in „{}“"
+
+#: ui/editor/editor_page.slint
+#: ui/state/commands.slint
+msgid "Edit entry"
+msgstr "Eintrag bearbeiten"
+
+#: ui/editor/editor_page.slint
+msgid "Edit “{}”"
+msgstr "„{}“ bearbeiten"
+
+#: ui/editor/editor_page.slint
+msgid "Not saved yet"
+msgstr "Noch nicht gespeichert"
+
+#: ui/editor/editor_page.slint
+msgid "Sections"
+msgstr "Abschnitte"
+
+#: ui/editor/editor_page.slint
+#: ui/main/main_view.slint
+msgid "Entry"
+msgstr "Eintrag"
+
+#: ui/editor/editor_page.slint
+msgid "Fields and files"
+msgstr "Felder und Dateien"
+
+#: ui/editor/editor_page.slint
+#: ui/history/history_page.slint
+#: ui/state/commands.slint
+msgid "History"
+msgstr "Historie"
+
+#: ui/editor/entry_section.slint
+#: ui/state/parts.slint
+msgid "Password"
+msgstr "Passwort"
+
+#: ui/editor/entry_section.slint
+msgid "Generate password"
+msgstr "Passwort erzeugen"
+
+#: ui/editor/entry_section.slint
+#: ui/state/parts.slint
+msgid "Username"
+msgstr "Benutzername"
+
+#: ui/editor/entry_section.slint
+#: ui/main/detail_pane.slint
+#: ui/state/parts.slint
+msgid "Tags"
+msgstr "Schlagwörter"
+
+#: ui/editor/entry_section.slint
+msgid "Separated by commas"
+msgstr "Durch Kommas getrennt"
+
+#: ui/editor/entry_section.slint
+msgid "In 3 months"
+msgstr "In 3 Monaten"
+
+#: ui/editor/entry_section.slint
+msgid "In a year"
+msgstr "In einem Jahr"
+
+#: ui/editor/further_section.slint
+msgid "New field"
+msgstr "Neues Feld"
+
+#: ui/editor/further_section.slint
+msgid "Name of the field"
+msgstr "Name des Felds"
+
+#: ui/editor/further_section.slint
+#: ui/main/detail_rows.slint
+msgid "Hidden"
+msgstr "Verdeckt"
+
+#: ui/editor/further_section.slint
+msgid "Value of {}"
+msgstr "Wert von {}"
+
+#: ui/editor/further_section.slint
+#: ui/history/history_view.slint
+#: ui/main/detail_rows.slint
+msgid "Hide {}"
+msgstr "{} verdecken"
+
+#: ui/editor/further_section.slint
+#: ui/history/history_view.slint
+#: ui/main/detail_rows.slint
+msgid "Show {}"
+msgstr "{} anzeigen"
+
+#: ui/editor/further_section.slint
+msgid "Protect {}"
+msgstr "{} schützen"
+
+#: ui/editor/further_section.slint
+msgid "Remove {}"
+msgstr "{} entfernen"
+
+#: ui/editor/further_section.slint
+#: ui/main/detail_rows.slint
+msgid "Save {} as…"
+msgstr "{} speichern unter…"
+
+#: ui/editor/further_section.slint
+msgid "Further fields"
+msgstr "Weitere Felder"
+
+#: ui/editor/further_section.slint
+msgid "For everything that has no field of its own, such as a customer number. Protected fields are shown as dots, like the password."
+msgstr "Für alles, was kein eigenes Feld hat, etwa eine Kundennummer. Geschützte Felder erscheinen wie das Passwort als Punkte."
+
+#: ui/editor/further_section.slint
+msgid "Add field"
+msgstr "Feld hinzufügen"
+
+#: ui/editor/further_section.slint
+#: ui/main/detail_rows.slint
+msgid "Attachments"
+msgstr "Anhänge"
+
+#: ui/editor/further_section.slint
+msgid "“{}” is large. Every sync takes longer because of it."
+msgstr "„{}“ ist groß. Dadurch dauert jeder Abgleich länger."
+
+#: ui/editor/further_section.slint
+msgid "Add attachment…"
+msgstr "Anhang hinzufügen…"
+
+#: ui/editor/icon_section.slint
+msgid "Icons in this database"
+msgstr "Symbole in dieser Datenbank"
+
+#: ui/editor/icon_section.slint
+msgid "Icon {}"
+msgstr "Symbol {}"
+
+#: ui/editor/icon_section.slint
+msgid "Built-in icons"
+msgstr "Eingebaute Symbole"
+
+#: ui/history/history_page.slint
+msgid "History of “{}”"
+msgstr "Historie von „{}“"
+
+#: ui/history/history_view.slint
+msgid "Oldest version"
+msgstr "Älteste Fassung"
+
+#: ui/history/history_view.slint
+msgid "Without a visible change"
+msgstr "Ohne sichtbare Änderung"
+
+#: ui/history/history_view.slint
+msgid "Current version, {}"
+msgstr "Aktuelle Fassung, {}"
+
+#: ui/history/history_view.slint
+msgid "Version of {}"
+msgstr "Fassung vom {}"
+
+#: ui/history/history_view.slint
+msgid "Current version"
+msgstr "Aktuelle Fassung"
+
+#: ui/history/history_view.slint
+msgid "Changed on two devices"
+msgstr "Auf zwei Geräten geändert"
+
+#: ui/history/history_view.slint
+msgid "Hidden · {n} character"
+msgid_plural "Hidden · {n} characters"
+msgstr[0] "Verdeckt · {n} Zeichen"
+msgstr[1] "Verdeckt · {n} Zeichen"
+
+#: ui/history/history_view.slint
+msgid "{}, different"
+msgstr "{}, verschieden"
+
+#: ui/history/history_view.slint
+msgid "Take over"
+msgstr "Übernehmen"
+
+#: ui/history/history_view.slint
+msgid "Restoring keeps the present version in the history."
+msgstr "Die jetzige Fassung bleibt beim Wiederherstellen in der Historie."
+
+#: ui/history/history_view.slint
+msgid "Restore whole version"
+msgstr "Ganze Fassung wiederherstellen"
+
+#: ui/history/history_view.slint
+msgid "Save or cancel your changes first. Then you can take something back from the history."
+msgstr "Speichern oder verwerfen Sie zuerst Ihre Änderungen. Danach können Sie etwas aus der Historie zurückholen."
+
+#: ui/history/history_view.slint
+msgid "This part cannot be taken over by itself. Restore the whole version instead."
+msgstr "Dieser Teil lässt sich nicht einzeln übernehmen. Stellen Sie stattdessen die ganze Fassung wieder her."
+
+#: ui/history/history_view.slint
+msgid "This version"
+msgstr "Diese Fassung"
+
+#: ui/history/history_view.slint
+msgid "Versions"
+msgstr "Fassungen"
+
+#: ui/history/history_view.slint
+msgid "The history has reached the limit of this database. Older versions are no longer there."
+msgstr "Die Historie hat die Grenze dieser Datenbank erreicht. Ältere Fassungen sind nicht mehr da."
+
+#: ui/history/history_view.slint
+msgid "There is no earlier version yet. Every change adds one."
+msgstr "Es gibt noch keine frühere Fassung. Mit jeder Änderung kommt eine dazu."
+
+#: ui/history/history_view.slint
+msgid "Select an earlier version to compare it with the current one."
+msgstr "Wählen Sie eine frühere Fassung, um sie mit der aktuellen zu vergleichen."
+
+#: ui/main/detail_pane.slint
+msgid "Details"
+msgstr "Details"
+
+#: ui/main/detail_pane.slint
+msgid "Select an entry to see its details."
+msgstr "Wählen Sie einen Eintrag, um seine Details zu sehen."
+
+#: ui/main/detail_pane.slint
+msgid "History ({})"
+msgstr "Historie ({})"
+
+#: ui/main/detail_pane.slint
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: ui/main/detail_pane.slint
+msgid "{0}, created {1}"
+msgstr "{0}, angelegt {1}"
+
+#: ui/main/detail_rows.slint
+msgid "Reference to an entry that is not there"
+msgstr "Verweis auf einen Eintrag, den es nicht gibt"
+
+#: ui/main/detail_rows.slint
+msgid "Open {}"
+msgstr "{} öffnen"
+
+#: ui/main/detail_rows.slint
+msgid "Copy {}"
+msgstr "{} kopieren"
+
+#: ui/main/main_view.slint
+#: ui/state/commands.slint
+msgid "Search"
+msgstr "Suchen"
+
+#: ui/main/main_view.slint
+msgid "Clear search"
+msgstr "Suche leeren"
+
+#: ui/main/main_view.slint
+msgid "Menu"
+msgstr "Menü"
+
+#: ui/main/main_view.slint
+msgid "Nothing found."
+msgstr "Nichts gefunden."
+
+#: ui/main/main_view.slint
+msgid "No entry has expired."
+msgstr "Kein Eintrag ist abgelaufen."
+
+#: ui/main/main_view.slint
+msgid "There are no entries in this group."
+msgstr "In dieser Gruppe sind keine Einträge."
+
+#: ui/main/main_view.slint
+msgid "Height of the entry list"
+msgstr "Höhe der Eintragsliste"
+
+#: ui/main/main_view.slint
+msgid "Width of the group tree"
+msgstr "Breite des Gruppenbaums"
+
+#: ui/pages/new_database_page.slint
+#: ui/pages/start_page.slint
+msgid "New database"
+msgstr "Neue Datenbank"
+
+#: ui/pages/new_database_page.slint
+msgid "For example “Family”"
+msgstr "Zum Beispiel „Familie“"
+
+#: ui/pages/new_database_page.slint
+msgid "File"
+msgstr "Datei"
+
+#: ui/pages/new_database_page.slint
+msgid "Choose…"
+msgstr "Auswählen…"
+
+#: ui/pages/new_database_page.slint
+#: ui/pages/unlock_page.slint
+msgid "Master password"
+msgstr "Master-Passwort"
+
+#: ui/pages/new_database_page.slint
+msgid "Repeat master password"
+msgstr "Master-Passwort wiederholen"
+
+#: ui/pages/new_database_page.slint
+msgid "Without the master password there is no recovery. Write it down and keep it in a safe place."
+msgstr "Ohne das Master-Passwort gibt es keine Wiederherstellung. Schreiben Sie es auf und bewahren Sie es an einem sicheren Ort auf."
+
+#: ui/pages/new_database_page.slint
+msgid "Key file (optional)"
+msgstr "Schlüsseldatei (freiwillig)"
+
+#: ui/pages/new_database_page.slint
+#: ui/pages/unlock_page.slint
+msgid "Choose key file…"
+msgstr "Schlüsseldatei auswählen…"
+
+#: ui/pages/new_database_page.slint
+#: ui/pages/unlock_page.slint
+msgid "Without key file"
+msgstr "Ohne Schlüsseldatei"
+
+#: ui/pages/new_database_page.slint
+msgid "Creating…"
+msgstr "Wird angelegt…"
+
+#: ui/pages/notices.slint
+msgid "Your last changes are not saved yet. {}"
+msgstr "Ihre letzten Änderungen sind noch nicht gespeichert. {}"
+
+#: ui/pages/notices.slint
+msgid "This database is open for reading only, because the start of the file is not protected against changes. Save a copy to work with it."
+msgstr "Diese Datenbank ist nur zum Lesen geöffnet, weil der Anfang der Datei nicht gegen Veränderung geschützt ist. Speichern Sie eine Kopie, um damit zu arbeiten."
+
+#: ui/pages/notices.slint
+msgid "Another program has changed “{0}” in the meantime. It was not overwritten: your state is in “{1}”, and KeeMesh works with that file from now on."
+msgstr "Ein anderes Programm hat „{0}“ inzwischen geändert. Die Datei wurde nicht überschrieben: Ihr Stand liegt in „{1}“, und KeeMesh arbeitet ab jetzt mit dieser Datei."
+
+#: ui/pages/notices.slint
+msgid "The file “{}” was gone and has been written again."
+msgstr "Die Datei „{}“ war verschwunden und wurde neu geschrieben."
+
+#: ui/pages/notices.slint
+msgid "Beside the database is the file “{}” from a save that was interrupted. The database itself is whole."
+msgstr "Neben der Datenbank liegt die Datei „{}“ von einem unterbrochenen Speichern. Die Datenbank selbst ist vollständig."
+
+#: ui/pages/notices.slint
+msgid "Your last changes could not be saved when the database was locked. They are in “{}”."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Sie liegen in „{}“."
+
+#: ui/pages/notices.slint
+msgid "Another program has changed this file. Lock the database and unlock it again to see the new state. If you change something before that, your state is saved in a file of its own and nothing is overwritten."
+msgstr "Ein anderes Programm hat diese Datei geändert. Sperren Sie die Datenbank und entsperren Sie sie wieder, um den neuen Stand zu sehen. Wenn Sie vorher etwas ändern, wird Ihr Stand in einer eigenen Datei gespeichert und nichts überschrieben."
+
+#: ui/pages/notices.slint
+msgid "The copy was saved as “{}”."
+msgstr "Die Kopie wurde als „{}“ gespeichert."
+
+#: ui/pages/notices.slint
+msgid "The file “{0}” was not deleted, and the database is still in the list. {1}"
+msgstr "Die Datei „{0}“ wurde nicht gelöscht, und die Datenbank steht weiter in der Liste. {1}"
+
+#: ui/pages/notices.slint
+msgid "The file “{}” was not there any more. The database was only removed from the list."
+msgstr "Die Datei „{}“ war nicht mehr da. Die Datenbank wurde nur aus der Liste entfernt."
+
+#: ui/pages/notices.slint
+msgid "The copy was not saved. {}"
+msgstr "Die Kopie wurde nicht gespeichert. {}"
+
+#: ui/pages/notices.slint
+msgid "The settings were damaged. The last good state is used."
+msgstr "Die Einstellungen waren beschädigt. Der letzte gute Stand wird benutzt."
+
+#: ui/pages/notices.slint
+msgid "The settings could not be read. KeeMesh starts with the default settings; your databases are not affected."
+msgstr "Die Einstellungen konnten nicht gelesen werden. KeeMesh startet mit den Standardeinstellungen; Ihre Datenbanken sind nicht betroffen."
+
+#: ui/pages/notices.slint
+msgid "The settings were written by a newer version of KeeMesh. Changes to them are not kept."
+msgstr "Die Einstellungen stammen von einer neueren Version von KeeMesh. Änderungen daran werden nicht behalten."
+
+#: ui/pages/notices.slint
+msgid "The settings cannot be read at the moment. Changes to them are not kept."
+msgstr "Die Einstellungen lassen sich gerade nicht lesen. Änderungen daran werden nicht behalten."
+
+#: ui/pages/notices.slint
+msgid "The settings could not be saved. {}"
+msgstr "Die Einstellungen konnten nicht gespeichert werden. {}"
+
+#: ui/pages/notices.slint
+#: ui/pages/unlock_page.slint
+msgid "Save copy as…"
+msgstr "Kopie speichern unter…"
+
+#: ui/pages/notices.slint
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: ui/pages/notices.slint
+msgid "Choose another name…"
+msgstr "Anderen Namen wählen…"
+
+#: ui/pages/notices.slint
+msgid "Open this file"
+msgstr "Diese Datei öffnen"
+
+#: ui/pages/notices.slint
+msgid "Close message"
+msgstr "Meldung schließen"
+
+#: ui/pages/preferences_page.slint
+msgid "On this system, KeeMesh does not notice when the screen is locked."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Bildschirm gesperrt wird."
+
+#: ui/pages/preferences_page.slint
+msgid "On this system, KeeMesh does not notice when the computer goes to standby."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Rechner in den Ruhezustand geht."
+
+#: ui/pages/preferences_page.slint
+msgid "On this system, KeeMesh does not notice when you sign out or shut down the computer."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn Sie sich abmelden oder den Rechner herunterfahren."
+
+#: ui/pages/preferences_page.slint
+msgid "On this system, KeeMesh does not notice when someone else switches to their account."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn jemand anderes zu seinem Konto wechselt."
+
+#: ui/pages/preferences_page.slint
+#: ui/state/commands.slint
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ui/pages/preferences_page.slint
+msgid "Done"
+msgstr "Fertig"
+
+#: ui/pages/preferences_page.slint
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: ui/pages/preferences_page.slint
+msgid "Language"
+msgstr "Sprache"
+
+#: ui/pages/preferences_page.slint
+msgid "Like the system"
+msgstr "Wie das System"
+
+#: ui/pages/preferences_page.slint
+msgid "Colours"
+msgstr "Farben"
+
+#: ui/pages/preferences_page.slint
+msgid "Light"
+msgstr "Hell"
+
+#: ui/pages/preferences_page.slint
+msgid "Dark"
+msgstr "Dunkel"
+
+#: ui/pages/preferences_page.slint
+msgid "Saving"
+msgstr "Speichern"
+
+#: ui/pages/preferences_page.slint
+msgid "Save automatically after every change"
+msgstr "Nach jeder Änderung automatisch speichern"
+
+#: ui/pages/preferences_page.slint
+msgid "There is nothing else to do: what you change is in the file at once."
+msgstr "Mehr ist nicht zu tun: Was Sie ändern, steht sofort in der Datei."
+
+#: ui/pages/preferences_page.slint
+msgid "Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them."
+msgstr "Änderungen bleiben im Arbeitsspeicher, bis Sie „Speichern“ drücken. Bevor eine Datenbank gesperrt oder geschlossen wird, fragt KeeMesh, was damit geschehen soll."
+
+#: ui/pages/preferences_page.slint
+msgid "Security"
+msgstr "Sicherheit"
+
+#: ui/pages/preferences_page.slint
+msgid "Lock when nobody uses the program"
+msgstr "Sperren, wenn niemand das Programm benutzt"
+
+#: ui/pages/preferences_page.slint
+msgid "Lock after"
+msgstr "Sperren nach"
+
+#: ui/pages/preferences_page.slint
+msgid "minutes"
+msgstr "Minuten"
+
+#: ui/pages/preferences_page.slint
+msgid "Lock with the screen, before standby and when the user changes"
+msgstr "Mit dem Bildschirm sperren, auch vor dem Ruhezustand und beim Benutzerwechsel"
+
+#: ui/pages/preferences_page.slint
+msgid "Clear the clipboard after copying"
+msgstr "Zwischenablage nach dem Kopieren leeren"
+
+#: ui/pages/start_page.slint
+msgid "Changes not saved"
+msgstr "Änderungen nicht gespeichert"
+
+#: ui/pages/start_page.slint
+msgid "File not found"
+msgstr "Datei nicht gefunden"
+
+#: ui/pages/start_page.slint
+msgid "Remove {} from the list"
+msgstr "{} aus der Liste entfernen"
+
+#: ui/pages/start_page.slint
+msgid "Create your first database or open one you already have."
+msgstr "Legen Sie Ihre erste Datenbank an oder öffnen Sie eine vorhandene."
+
+#: ui/pages/start_page.slint
+msgid "Choose a database."
+msgstr "Wählen Sie eine Datenbank."
+
+#: ui/pages/start_page.slint
+msgid "Open file"
+msgstr "Datei öffnen"
+
+#: ui/pages/top_bar.slint
+msgid "Clipboard: {} s"
+msgstr "Zwischenablage: {} s"
+
+#: ui/pages/top_bar.slint
+msgid "Clear the clipboard now"
+msgstr "Zwischenablage jetzt leeren"
+
+#: ui/pages/unlock_page.slint
+msgid "Progress"
+msgstr "Fortschritt"
+
+#: ui/pages/unlock_page.slint
+msgid "Your last changes are being saved…"
+msgstr "Ihre letzten Änderungen werden gespeichert…"
+
+#: ui/pages/unlock_page.slint
+msgid "Memory: {} MiB"
+msgstr "Arbeitsspeicher: {} MiB"
+
+#: ui/pages/unlock_page.slint
+msgid "Iterations: {}"
+msgstr "Durchläufe: {}"
+
+#: ui/pages/unlock_page.slint
+msgid "Memory times iterations: {} MiB"
+msgstr "Arbeitsspeicher mal Durchläufe: {} MiB"
+
+#: ui/pages/unlock_page.slint
+msgid "Parallel lanes: {}"
+msgstr "Parallele Bahnen: {}"
+
+#: ui/pages/unlock_page.slint
+msgid "Rounds: {}"
+msgstr "Runden: {}"
+
+#: ui/pages/unlock_page.slint
+msgid "Another setting: {}"
+msgstr "Weitere Einstellung: {}"
+
+#: ui/pages/unlock_page.slint
+msgid "Your last changes could not be saved. {} They stay in memory until they are saved. With the master password you can go on, or save a copy in another place now."
+msgstr "Ihre letzten Änderungen konnten nicht gespeichert werden. {} Sie bleiben im Arbeitsspeicher, bis sie gespeichert sind. Mit dem Master-Passwort arbeiten Sie weiter, oder Sie speichern jetzt eine Kopie an einem anderen Ort."
+
+#: ui/pages/unlock_page.slint
+msgid "Discard changes…"
+msgstr "Änderungen verwerfen…"
+
+#: ui/pages/unlock_page.slint
+msgid "Save again"
+msgstr "Erneut speichern"
+
+#: ui/pages/unlock_page.slint
+msgid "Your last changes could not be saved when the database was locked. They are safe in a copy: “{}”."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Sie sind sicher in einer Kopie: „{}“."
+
+#: ui/pages/unlock_page.slint
+msgid "Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. {0} Sie sind sicher in einer Kopie: „{1}“."
+
+#: ui/pages/unlock_page.slint
+msgid "Understood"
+msgstr "Verstanden"
+
+#: ui/pages/unlock_page.slint
+msgid "The settings of this file make unlocking slow or need a lot of memory. A file from someone else can use this to block your computer."
+msgstr "Die Einstellungen dieser Datei machen das Entsperren langsam oder brauchen viel Arbeitsspeicher. Eine Datei von jemand anderem kann damit Ihren Computer blockieren."
+
+#: ui/pages/unlock_page.slint
+msgid "Do not unlock"
+msgstr "Nicht entsperren"
+
+#: ui/pages/unlock_page.slint
+msgid "Unlock anyway"
+msgstr "Trotzdem entsperren"
+
+#: ui/pages/unlock_page.slint
+msgid "Unlocking…"
+msgstr "Wird entsperrt…"
+
+#: ui/pages/unlock_page.slint
+msgid "Unlock"
+msgstr "Entsperren"
+
+#: ui/state/commands.slint
+msgid "New entry"
+msgstr "Neuer Eintrag"
+
+#: ui/state/commands.slint
+msgid "Copy username"
+msgstr "Benutzername kopieren"
+
+#: ui/state/commands.slint
+msgid "Copy password"
+msgstr "Passwort kopieren"
+
+#: ui/state/commands.slint
+msgid "Copy address"
+msgstr "Adresse kopieren"
+
+#: ui/state/commands.slint
+msgid "Open address"
+msgstr "Adresse öffnen"
+
+#: ui/state/commands.slint
+msgid "Move entry to…"
+msgstr "Eintrag verschieben nach…"
+
+#: ui/state/commands.slint
+msgid "Delete entry"
+msgstr "Eintrag löschen"
+
+#: ui/state/commands.slint
+msgid "New group"
+msgstr "Neue Gruppe"
+
+#: ui/state/commands.slint
+msgid "Move group to…"
+msgstr "Gruppe verschieben nach…"
+
+#: ui/state/commands.slint
+msgid "Delete group"
+msgstr "Gruppe löschen"
+
+#: ui/state/commands.slint
+msgid "Lock"
+msgstr "Sperren"
+
+#: ui/state/commands.slint
+msgid "Lock all"
+msgstr "Alle sperren"
+
+#: ui/state/commands.slint
+msgid "Close database"
+msgstr "Datenbank schließen"
+
+#: ui/state/commands.slint
+msgid "Next tab"
+msgstr "Nächster Tab"
+
+#: ui/state/commands.slint
+msgid "Previous tab"
+msgstr "Vorheriger Tab"
+
+#: ui/state/commands.slint
+msgid "Ctrl+{}"
+msgstr "Strg+{}"
+
+#: ui/state/commands.slint
+msgctxt "Key"
+msgid "Del"
+msgstr "Entf"
+
+#: ui/state/dialogs.slint
+msgid "Open database"
+msgstr "Datenbank öffnen"
+
+#: ui/state/dialogs.slint
+msgid "Where should the new database be?"
+msgstr "Wo soll die neue Datenbank liegen?"
+
+#: ui/state/dialogs.slint
+msgid "Save a copy of the database"
+msgstr "Kopie der Datenbank speichern"
+
+#: ui/state/dialogs.slint
+msgid "Choose key file"
+msgstr "Schlüsseldatei auswählen"
+
+#: ui/state/dialogs.slint
+msgid "Add attachment"
+msgstr "Anhang hinzufügen"
+
+#: ui/state/dialogs.slint
+msgid "Save attachment"
+msgstr "Anhang speichern"
+
+#: ui/state/dialogs.slint
+msgid "KeePass databases"
+msgstr "KeePass-Datenbanken"
+
+#: ui/state/dialogs.slint
+msgid "All files"
+msgstr "Alle Dateien"
+
+#: ui/state/dialogs.slint
+msgid "Passwords"
+msgstr "Passwörter"
+
+#: ui/state/dialogs.slint
+msgid "Recycle bin"
+msgstr "Papierkorb"
+
+#: ui/state/error_texts.slint
+msgid "The master password or the key file does not match this database."
+msgstr "Das Master-Passwort oder die Schlüsseldatei passt nicht zu dieser Datenbank."
+
+#: ui/state/error_texts.slint
+msgid "This file is not a KeePass database."
+msgstr "Diese Datei ist keine KeePass-Datenbank."
+
+#: ui/state/error_texts.slint
+msgid "This database has the old format of KeePass 1. Convert it with KeePass 2 first."
+msgstr "Diese Datenbank hat das alte Format von KeePass 1. Wandeln Sie sie zuerst mit KeePass 2 um."
+
+#: ui/state/error_texts.slint
+msgid "This database has a format that is newer than this version of KeeMesh."
+msgstr "Diese Datenbank hat ein Format, das neuer ist als diese Version von KeeMesh."
+
+#: ui/state/error_texts.slint
+msgid "The file contains more than KeeMesh accepts."
+msgstr "Die Datei enthält mehr, als KeeMesh annimmt."
+
+#: ui/state/error_texts.slint
+msgid "There is not enough memory."
+msgstr "Der Arbeitsspeicher reicht nicht aus."
+
+#: ui/state/error_texts.slint
+msgid "Cancelled."
+msgstr "Abgebrochen."
+
+#: ui/state/error_texts.slint
+msgid "Enter the master password or choose a key file."
+msgstr "Geben Sie das Master-Passwort ein oder wählen Sie eine Schlüsseldatei."
+
+#: ui/state/error_texts.slint
+msgid "The start of the file is not protected against changes. KeeMesh opens it for reading only."
+msgstr "Der Anfang der Datei ist nicht gegen Veränderung geschützt. KeeMesh öffnet sie nur zum Lesen."
+
+#: ui/state/error_texts.slint
+msgid "The file is damaged. Try a backup of it. ({})"
+msgstr "Die Datei ist beschädigt. Versuchen Sie es mit einer Sicherung. ({})"
+
+#: ui/state/error_texts.slint
+msgid "The database uses an encryption that KeeMesh does not know. ({})"
+msgstr "Die Datenbank benutzt eine Verschlüsselung, die KeeMesh nicht kennt. ({})"
+
+#: ui/state/error_texts.slint
+msgid "This is a database, not a key file."
+msgstr "Das ist eine Datenbank, keine Schlüsseldatei."
+
+#: ui/state/error_texts.slint
+msgid "The key file is damaged."
+msgstr "Die Schlüsseldatei ist beschädigt."
+
+#: ui/state/error_texts.slint
+msgid "The key file is too large."
+msgstr "Die Schlüsseldatei ist zu groß."
+
+#: ui/state/error_texts.slint
+msgid "The key file cannot be read."
+msgstr "Die Schlüsseldatei lässt sich nicht lesen."
+
+#: ui/state/error_texts.slint
+msgid "The key file cannot be used. ({})"
+msgstr "Die Schlüsseldatei lässt sich nicht verwenden. ({})"
+
+#: ui/state/error_texts.slint
+msgid "The key cannot be used. ({})"
+msgstr "Der Schlüssel lässt sich nicht verwenden. ({})"
+
+#: ui/state/error_texts.slint
+msgid "The file is not there."
+msgstr "Die Datei ist nicht da."
+
+#: ui/state/error_texts.slint
+msgid "You have no permission to read the file."
+msgstr "Sie dürfen diese Datei nicht lesen."
+
+#: ui/state/error_texts.slint
+msgid "This is a folder, not a file."
+msgstr "Das ist ein Ordner, keine Datei."
+
+#: ui/state/error_texts.slint
+msgid "The file cannot be read."
+msgstr "Die Datei lässt sich nicht lesen."
+
+#: ui/state/error_texts.slint
+msgid "The folder is not there. Is the drive connected?"
+msgstr "Der Ordner ist nicht da. Ist das Laufwerk verbunden?"
+
+#: ui/state/error_texts.slint
+msgid "You have no permission to write to this folder."
+msgstr "Sie dürfen in diesen Ordner nicht schreiben."
+
+#: ui/state/error_texts.slint
+msgid "The drive is full."
+msgstr "Das Laufwerk ist voll."
+
+#: ui/state/error_texts.slint
+msgid "The file cannot be written."
+msgstr "Die Datei lässt sich nicht schreiben."
+
+#: ui/state/error_texts.slint
+msgid "There is already a file with this name. Choose another name."
+msgstr "Es gibt schon eine Datei mit diesem Namen. Wählen Sie einen anderen Namen."
+
+#: ui/state/error_texts.slint
+msgid "There is already a file with this name, and a copy never replaces one. Choose another name."
+msgstr "Es gibt schon eine Datei mit diesem Namen, und eine Kopie ersetzt nie eine vorhandene Datei. Wählen Sie einen anderen Namen."
+
+#: ui/state/error_texts.slint
+msgid "The saved file did not match what should be saved. The old file is untouched."
+msgstr "Die gespeicherte Datei stimmte nicht mit dem überein, was gespeichert werden sollte. Die alte Datei ist unverändert."
+
+#: ui/state/error_texts.slint
+msgid "Another program has changed the file in the meantime."
+msgstr "Ein anderes Programm hat die Datei inzwischen geändert."
+
+#: ui/state/error_texts.slint
+msgid "You have no permission to delete it, or it is protected against changes."
+msgstr "Sie dürfen sie nicht löschen, oder sie ist schreibgeschützt."
+
+#: ui/state/error_texts.slint
+msgid "The system refuses it."
+msgstr "Das System lässt es nicht zu."
+
+#: ui/state/error_texts.slint
+msgid "The database is open. Close it first."
+msgstr "Die Datenbank ist geöffnet. Schließen Sie sie zuerst."
+
+#: ui/state/error_texts.slint
+msgid "The settings were written by a newer version of KeeMesh and are not changed."
+msgstr "Die Einstellungen stammen von einer neueren Version von KeeMesh und werden nicht geändert."
+
+#: ui/state/error_texts.slint
+msgid "This database is open for reading only."
+msgstr "Diese Datenbank ist nur zum Lesen geöffnet."
+
+#: ui/state/error_texts.slint
+msgid "There are changes that are not saved yet."
+msgstr "Es gibt Änderungen, die noch nicht gespeichert sind."
+
+#: ui/state/error_texts.slint
+msgid "The database is locked."
+msgstr "Die Datenbank ist gesperrt."
+
+#: ui/state/error_texts.slint
+msgid "The text contains a character that a database cannot store."
+msgstr "Der Text enthält ein Zeichen, das eine Datenbank nicht speichern kann."
+
+#: ui/state/error_texts.slint
+msgid "There is already a field or an attachment with this name."
+msgstr "Es gibt schon ein Feld oder einen Anhang mit diesem Namen."
+
+#: ui/state/error_texts.slint
+msgid "A group cannot be moved into itself."
+msgstr "Eine Gruppe lässt sich nicht in sich selbst verschieben."
+
+#: ui/state/error_texts.slint
+msgid "The topmost group stays where it is."
+msgstr "Die oberste Gruppe bleibt, wo sie ist."
+
+#: ui/state/error_texts.slint
+msgid "This is no longer there."
+msgstr "Das gibt es nicht mehr."
+
+#: ui/state/error_texts.slint
+msgid "This is not an address of a one-time code (otpauth://…)."
+msgstr "Das ist keine Adresse eines Einmalcodes (otpauth://…)."
+
+#: ui/state/error_texts.slint
+msgid "These codes depend on a counter and not on the time. KeeMesh cannot make them, but keeps the data."
+msgstr "Diese Codes hängen von einem Zähler ab und nicht von der Uhrzeit. KeeMesh kann sie nicht erzeugen, behält aber die Daten."
+
+#: ui/state/error_texts.slint
+msgid "The key of the one-time code is missing."
+msgstr "Der Schlüssel des Einmalcodes fehlt."
+
+#: ui/state/error_texts.slint
+msgid "The key has characters that a one-time code cannot have. It consists of letters and the digits 2 to 7."
+msgstr "Der Schlüssel enthält Zeichen, die ein Einmalcode nicht haben kann. Er besteht aus Buchstaben und den Ziffern 2 bis 7."
+
+#: ui/state/error_texts.slint
+msgid "KeeMesh cannot use the settings of this one-time code. ({})"
+msgstr "KeeMesh kann die Einstellungen dieses Einmalcodes nicht verwenden. ({})"
+
+#: ui/state/error_texts.slint
+msgid "Enter the date like this: {}"
+msgstr "Geben Sie das Datum so ein: {}"
+
+#: ui/state/error_texts.slint
+msgid "Enter a name."
+msgstr "Geben Sie einen Namen ein."
+
+#: ui/state/error_texts.slint
+msgid "Choose where the file is to be saved."
+msgstr "Wählen Sie, wo die Datei gespeichert werden soll."
+
+#: ui/state/error_texts.slint
+msgid "Enter the whole path, starting with the topmost folder."
+msgstr "Geben Sie den ganzen Pfad ab dem obersten Ordner ein."
+
+#: ui/state/error_texts.slint
+msgid "The two passwords are not the same."
+msgstr "Die beiden Passwörter sind nicht gleich."
+
+#: ui/state/error_texts.slint
+msgid "The file is too large for an attachment."
+msgstr "Die Datei ist zu groß für einen Anhang."
+
+#: ui/state/error_texts.slint
+msgid "Choose a length from 1 to 1,000."
+msgstr "Wählen Sie eine Länge von 1 bis 1.000."
+
+#: ui/state/error_texts.slint
+msgid "One of the characters to include cannot be used in a password."
+msgstr "Eines der zusätzlichen Zeichen kann in einem Passwort nicht verwendet werden."
+
+#: ui/state/error_texts.slint
+msgid "No characters are left. Choose at least one group of characters."
+msgstr "Es bleiben keine Zeichen übrig. Wählen Sie mindestens eine Zeichengruppe."
+
+#: ui/state/error_texts.slint
+msgid "Every character of a chosen group is excluded."
+msgstr "Aus einer gewählten Gruppe sind alle Zeichen ausgeschlossen."
+
+#: ui/state/error_texts.slint
+msgid "The password is too short to have a character of every group."
+msgstr "Das Passwort ist zu kurz für ein Zeichen aus jeder Gruppe."
+
+#: ui/state/error_texts.slint
+msgid "There are too few different characters for this length."
+msgstr "Für diese Länge gibt es zu wenige verschiedene Zeichen."
+
+#: ui/state/error_texts.slint
+msgid "The clipboard is not available."
+msgstr "Die Zwischenablage ist nicht verfügbar."
+
+#: ui/state/error_texts.slint
+msgid "The address cannot be opened."
+msgstr "Die Adresse lässt sich nicht öffnen."
+
+#: ui/state/error_texts.slint
+msgid "Something went wrong. ({})"
+msgstr "Etwas ist schiefgegangen. ({})"
+
+#: ui/state/parts.slint
+msgid "Attachment {}"
+msgstr "Anhang {}"
+
+#: ui/state/parts.slint
+msgid "Text colour"
+msgstr "Textfarbe"
+
+#: ui/state/parts.slint
+msgid "Background colour"
+msgstr "Hintergrundfarbe"
+
+#: ui/state/parts.slint
+msgid "Address to open instead"
+msgstr "Abweichende Adresse zum Öffnen"
+
+#: ui/state/parts.slint
+msgid "Password check"
+msgstr "Passwortprüfung"
+
+#: ui/state/parts.slint
+msgid "Expiry"
+msgstr "Ablauf"
+
+#: ui/state/parts.slint
+msgid "Auto-type"
+msgstr "Automatisches Eintippen"
+
+#: ui/state/parts.slint
+msgid "Data of plugins"
+msgstr "Daten von Erweiterungen"
+
+#: ui/state/parts.slint
+msgid "Further data of another program"
+msgstr "Weitere Angaben eines anderen Programms"
+
+#: ui/state/parts.slint
+msgctxt "Icon"
+msgid "An icon of its own"
+msgstr "Eigenes Symbol"
+
+#: ui/state/parts.slint
+msgctxt "Expiry"
+msgid "Never"
+msgstr "Nie"
+
+#: ui/state/parts.slint
+msgctxt "Switch"
+msgid "On"
+msgstr "Ein"
+
+#: ui/state/parts.slint
+msgctxt "Switch"
+msgid "Off"
+msgstr "Aus"
+
+#: ui/state/parts.slint
+msgctxt "Content"
+msgid "Available"
+msgstr "Vorhanden"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Key"
+msgstr "Schlüssel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Globe"
+msgstr "Weltkugel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Warning"
+msgstr "Warnung"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Server"
+msgstr "Server"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Marked folder"
+msgstr "Ordner mit Lesezeichen"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Conversation"
+msgstr "Gespräch"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Building blocks"
+msgstr "Bausteine"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Notepad"
+msgstr "Notizblock"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Network connection"
+msgstr "Netzwerkverbindung"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Identity card"
+msgstr "Ausweis"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Finished document"
+msgstr "Fertiges Dokument"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Camera"
+msgstr "Kamera"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Wireless"
+msgstr "Funknetz"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Two keys"
+msgstr "Zwei Schlüssel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Lightning"
+msgstr "Blitz"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Scanner"
+msgstr "Scanner"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Globe with star"
+msgstr "Weltkugel mit Stern"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Disc"
+msgstr "Scheibe"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Monitor"
+msgstr "Bildschirm"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Letter"
+msgstr "Brief"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Gear"
+msgstr "Zahnrad"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Checked list"
+msgstr "Abgehakte Liste"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "New document"
+msgstr "Neues Dokument"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Laptop"
+msgstr "Laptop"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "High voltage"
+msgstr "Hochspannung"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Inbox"
+msgstr "Posteingang"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Diskette"
+msgstr "Diskette"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Drive"
+msgstr "Laufwerk"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Unknown document"
+msgstr "Unbekanntes Dokument"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Secured terminal"
+msgstr "Gesichertes Terminal"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Terminal"
+msgstr "Terminal"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Printer"
+msgstr "Drucker"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Programs"
+msgstr "Programme"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Start"
+msgstr "Start"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Controls"
+msgstr "Regler"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Computer on the internet"
+msgstr "Computer im Internet"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Archive box"
+msgstr "Archivkarton"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Bank"
+msgstr "Bank"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Drive with system"
+msgstr "Systemlaufwerk"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Clock"
+msgstr "Uhr"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Letter search"
+msgstr "Briefsuche"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Flag"
+msgstr "Flagge"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Chip"
+msgstr "Chip"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Waste bin"
+msgstr "Papierkorb"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Sticky note"
+msgstr "Haftnotiz"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Expired mark"
+msgstr "Abgelaufen-Zeichen"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Information"
+msgstr "Information"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Parcel"
+msgstr "Paket"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Folder"
+msgstr "Ordner"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Open folder"
+msgstr "Offener Ordner"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Folder with parcel"
+msgstr "Ordner mit Paket"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Open padlock"
+msgstr "Offenes Schloss"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Locked document"
+msgstr "Gesperrtes Dokument"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Check mark"
+msgstr "Häkchen"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Pencil"
+msgstr "Stift"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Picture"
+msgstr "Bild"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Book"
+msgstr "Buch"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "List"
+msgstr "Liste"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Person with key"
+msgstr "Person mit Schlüssel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Wrench"
+msgstr "Schraubenschlüssel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "House"
+msgstr "Haus"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Star"
+msgstr "Stern"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Penguin"
+msgstr "Pinguin"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Feather"
+msgstr "Feder"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Apple"
+msgstr "Apfel"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Letter W"
+msgstr "Buchstabe W"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Banknote"
+msgstr "Geldschein"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Certificate"
+msgstr "Zertifikat"
+
+#: ui/theme/standard_icons.slint
+msgctxt "Icon"
+msgid "Smartphone"
+msgstr "Smartphone"

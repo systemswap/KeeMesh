@@ -1,0 +1,48 @@
+// The parts of an entry and their names.
+
+export enum PartKind {
+    title, user-name, password, address, notes,
+    // Has a name of its own.
+    field, attachment,
+    tags, icon, foreground, background, override-address, quality-check, expiry, auto-type,
+    plugin-data, one-time-code, unknown,
+}
+
+export global PartNames {
+    // `name` is only used for the parts that have one.
+    public pure function text(kind: PartKind, name: string) -> string {
+        if (kind == PartKind.title) { return @tr("Title"); }
+        if (kind == PartKind.user-name) { return @tr("Username"); }
+        if (kind == PartKind.password) { return @tr("Password"); }
+        if (kind == PartKind.address) { return @tr("Address"); }
+        if (kind == PartKind.notes) { return @tr("Notes"); }
+        if (kind == PartKind.field) { return name; }
+        if (kind == PartKind.attachment) { return @tr("Attachment {}", name); }
+        if (kind == PartKind.tags) { return @tr("Tags"); }
+        if (kind == PartKind.icon) { return @tr("Icon"); }
+        if (kind == PartKind.foreground) { return @tr("Text colour"); }
+        if (kind == PartKind.background) { return @tr("Background colour"); }
+        if (kind == PartKind.override-address) { return @tr("Address to open instead"); }
+        if (kind == PartKind.quality-check) { return @tr("Password check"); }
+        if (kind == PartKind.expiry) { return @tr("Expiry"); }
+        if (kind == PartKind.auto-type) { return @tr("Auto-type"); }
+        if (kind == PartKind.plugin-data) { return @tr("Data of plugins"); }
+        if (kind == PartKind.one-time-code) { return @tr("One-time code"); }
+        // unknown
+        return @tr("Further data of another program");
+    }
+}
+
+// What a version has in a part that is no text.
+export enum PartValue { own-icon, never, on, off, something }
+
+export global PartValues {
+    public pure function text(value: PartValue) -> string {
+        if (value == PartValue.own-icon) { return @tr("Icon" => "An icon of its own"); }
+        if (value == PartValue.never) { return @tr("Expiry" => "Never"); }
+        if (value == PartValue.on) { return @tr("Switch" => "On"); }
+        if (value == PartValue.off) { return @tr("Switch" => "Off"); }
+        // something: there is content that cannot be shown
+        return @tr("Content" => "Available");
+    }
+}

@@ -1,0 +1,79 @@
+// Turns the codes of errors into sentences (ARC-06, I18N-04).
+
+export global ErrorTexts {
+    public pure function text(code: string) -> string {
+        if (code == "") { return ""; }
+        // Opening
+        if (code == "wrong-key") { return @tr("The master password or the key file does not match this database."); }
+        if (code == "not-kdbx") { return @tr("This file is not a KeePass database."); }
+        if (code == "keepass1-file") { return @tr("This database has the old format of KeePass 1. Convert it with KeePass 2 first."); }
+        if (code == "unsupported-version") { return @tr("This database has a format that is newer than this version of KeeMesh."); }
+        if (code == "limit-exceeded") { return @tr("The file contains more than KeeMesh accepts."); }
+        if (code == "out-of-memory") { return @tr("There is not enough memory."); }
+        if (code == "cancelled") { return @tr("Cancelled."); }
+        if (code == "no-key") { return @tr("Enter the master password or choose a key file."); }
+        if (code == "header-not-proven") { return @tr("The start of the file is not protected against changes. KeeMesh opens it for reading only."); }
+        if (code.starts-with("damaged-") || code.starts-with("document-")) { return @tr("The file is damaged. Try a backup of it. ({})", code); }
+        if (code.starts-with("unknown-") || code.starts-with("kdf-")) { return @tr("The database uses an encryption that KeeMesh does not know. ({})", code); }
+        // Key file
+        if (code == "key-file-is-database") { return @tr("This is a database, not a key file."); }
+        if (code == "key-file-hash-mismatch") { return @tr("The key file is damaged."); }
+        if (code == "key-file-too-large") { return @tr("The key file is too large."); }
+        if (code == "key-file-unreadable") { return @tr("The key file cannot be read."); }
+        if (code.starts-with("key-file-")) { return @tr("The key file cannot be used. ({})", code); }
+        if (code.starts-with("key-")) { return @tr("The key cannot be used. ({})", code); }
+        // Files
+        if (code == "read-not-found") { return @tr("The file is not there."); }
+        if (code == "read-not-allowed") { return @tr("You have no permission to read the file."); }
+        if (code == "read-no-file") { return @tr("This is a folder, not a file."); }
+        if (code == "read-failed") { return @tr("The file cannot be read."); }
+        if (code == "write-not-found") { return @tr("The folder is not there. Is the drive connected?"); }
+        if (code == "write-not-allowed") { return @tr("You have no permission to write to this folder."); }
+        if (code == "write-full") { return @tr("The drive is full."); }
+        if (code == "write-failed") { return @tr("The file cannot be written."); }
+        if (code == "write-exists") { return @tr("There is already a file with this name. Choose another name."); }
+        if (code == "copy-exists") { return @tr("There is already a file with this name, and a copy never replaces one. Choose another name."); }
+        if (code == "save-not-proven" || code == "write-not-proven") { return @tr("The saved file did not match what should be saved. The old file is untouched."); }
+        if (code == "file-changed") { return @tr("Another program has changed the file in the meantime."); }
+        if (code == "delete-not-allowed") { return @tr("You have no permission to delete it, or it is protected against changes."); }
+        if (code == "delete-failed") { return @tr("The system refuses it."); }
+        if (code == "still-open") { return @tr("The database is open. Close it first."); }
+        if (code == "newer-config") { return @tr("The settings were written by a newer version of KeeMesh and are not changed."); }
+        if (code == "read-only") { return @tr("This database is open for reading only."); }
+        if (code == "not-saved") { return @tr("There are changes that are not saved yet."); }
+        if (code == "locked") { return @tr("The database is locked."); }
+        // Editing
+        if (code == "edit-characters") { return @tr("The text contains a character that a database cannot store."); }
+        if (code == "edit-repeated-name") { return @tr("There is already a field or an attachment with this name."); }
+        if (code == "edit-into-itself") { return @tr("A group cannot be moved into itself."); }
+        if (code == "edit-topmost-group") { return @tr("The topmost group stays where it is."); }
+        if (code == "edit-unknown-object" || code == "edit-unknown-version") { return @tr("This is no longer there."); }
+        // One-time codes
+        if (code == "one-time-code-not-an-address") { return @tr("This is not an address of a one-time code (otpauth://…)."); }
+        if (code == "one-time-code-counter-based") { return @tr("These codes depend on a counter and not on the time. KeeMesh cannot make them, but keeps the data."); }
+        if (code == "one-time-code-no-secret") { return @tr("The key of the one-time code is missing."); }
+        if (code == "one-time-code-secret") { return @tr("The key has characters that a one-time code cannot have. It consists of letters and the digits 2 to 7."); }
+        if (code.starts-with("one-time-code-")) { return @tr("KeeMesh cannot use the settings of this one-time code. ({})", code); }
+        // Input
+        if (code == "date") { return @tr("Enter the date like this: {}", root.date-example); }
+        if (code == "name-missing") { return @tr("Enter a name."); }
+        if (code == "path-missing") { return @tr("Choose where the file is to be saved."); }
+        if (code == "path-relative") { return @tr("Enter the whole path, starting with the topmost folder."); }
+        if (code == "not-equal") { return @tr("The two passwords are not the same."); }
+        if (code == "attachment-too-large") { return @tr("The file is too large for an attachment."); }
+        // Generator
+        if (code == "generator-length") { return @tr("Choose a length from 1 to 1,000."); }
+        if (code == "generator-unusable-character") { return @tr("One of the characters to include cannot be used in a password."); }
+        if (code == "generator-no-characters") { return @tr("No characters are left. Choose at least one group of characters."); }
+        if (code == "generator-empty-group") { return @tr("Every character of a chosen group is excluded."); }
+        if (code == "generator-too-short") { return @tr("The password is too short to have a character of every group."); }
+        if (code == "generator-too-few-characters") { return @tr("There are too few different characters for this length."); }
+        // System
+        if (code == "clipboard") { return @tr("The clipboard is not available."); }
+        if (code == "browser") { return @tr("The address cannot be opened."); }
+        return @tr("Something went wrong. ({})", code);
+    }
+
+    // A date in the form of the selected language (I18N-14).
+    in property <string> date-example;
+}

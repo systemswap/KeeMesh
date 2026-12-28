@@ -1,0 +1,30 @@
+// Frame shared by all input fields: hairline outline, green outline with a soft ring while
+// the field has the focus, red outline if the content cannot be used.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component FieldFrame inherits Rectangle {
+    in property <bool> focused;
+    in property <bool> hovered;
+    in property <bool> problem;
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: root.width + 4px;
+        height: root.height + 4px;
+        border-radius: Metrics.control-radius + 2px;
+        background: !root.focused ? Theme.none : root.problem ? Theme.error-surface : Theme.accent-surface;
+        animate background { duration: Metrics.fast; }
+    }
+
+    Rectangle {
+        border-radius: Metrics.control-radius;
+        border-width: Metrics.hairline;
+        border-color: root.problem ? Theme.error : root.focused ? Theme.accent : root.hovered ? Theme.outline-hover : Theme.outline;
+        background: Theme.surface;
+        animate border-color { duration: Metrics.fast; }
+    }
+
+    @children
+}

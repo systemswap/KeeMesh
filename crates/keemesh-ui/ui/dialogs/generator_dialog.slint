@@ -1,0 +1,222 @@
+// The password generator (UI-51).
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { Label } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { Stepper } from "../blocks/stepper.slint";
+import { StrengthBar } from "../blocks/strength_bar.slint";
+import { Switch } from "../blocks/switch.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { Generator } from "../state/dialogs.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+// In the order of the core.
+global GeneratorTexts {
+    pure public function group(index: int) -> string {
+        if (index == 0) { return @tr("Upper-case letters"); }
+        if (index == 1) { return @tr("Lower-case letters"); }
+        if (index == 2) { return @tr("Digits"); }
+        if (index == 3) { return @tr("Minus"); }
+        if (index == 4) { return @tr("Underline"); }
+        if (index == 5) { return @tr("Space"); }
+        if (index == 6) { return @tr("Special characters"); }
+        if (index == 7) { return @tr("Brackets"); }
+        // Letters and signs of Latin-1
+        return @tr("Letters and signs such as");
+    }
+    pure public function example(index: int) -> string {
+        if (index == 0) { return "A B C"; }
+        if (index == 1) { return "a b c"; }
+        if (index == 2) { return "1 2 3"; }
+        if (index == 3) { return "-"; }
+        if (index == 4) { return "_"; }
+        if (index == 6) { return "! % & $"; }
+        if (index == 7) { return "( ) [ ]"; }
+        if (index == 8) { return "ä é §"; }
+        return "";
+    }
+}
+
+component GroupSwitch inherits HorizontalLayout {
+    in property <int> index;
+    in property <bool> selected;
+
+    spacing: 8px;
+    alignment: start;
+    cross-axis-alignment: center;
+
+    Switch {
+        text: GeneratorTexts.group(root.index);
+        checked: root.selected;
+        toggled(on) => { Generator.set-group(root.index, on); }
+    }
+    Label {
+        text: GeneratorTexts.example(root.index);
+        muted: true;
+        font-size: Metrics.font-small;
+        font-family: Metrics.font-secret;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+export component GeneratorDialog inherits Card {
+    title: @tr("Password generator");
+    card-width: 560px;
+    closed => { Generator.close(); }
+
+    init => { action.focus(); }
+
+    HorizontalLayout {
+        spacing: 6px;
+        vertical-stretch: 0;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            min-height: 52px;
+            border-radius: Metrics.control-radius;
+            background: Theme.background;
+            border-width: Metrics.hairline;
+            border-color: Theme.line;
+
+            VerticalLayout {
+                padding: 10px;
+                padding-left: 14px;
+                alignment: center;
+
+                // Four rows at most: a long password is not read anyway.
+                Label {
+                    text: Generator.password;
+                    max-height: 76px;
+                    font-size: 15px;
+                    font-family: Metrics.font-secret;
+                    wrap: char-wrap;
+                    overflow: elide;
+                    accessible-label: @tr("Generated password");
+                    accessible-value: self.text;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+
+            IconButton {
+                name: @tr("Another password");
+                icon: IconName.dice;
+                clicked => { Generator.again(); }
+            }
+        }
+    }
+    StrengthBar { strength: Generator.strength; }
+    if Generator.problem != "": Problem { code: Generator.problem; font-size: Metrics.font-body; }
+
+    HorizontalLayout {
+        spacing: 12px;
+        cross-axis-alignment: center;
+        vertical-stretch: 0;
+
+        Label { text: @tr("Length"); accessible-role: AccessibleRole.none; }
+        Stepper {
+            name: @tr("Length");
+            minimum: 1;
+            maximum: Generator.maximum-length;
+            value: Generator.length;
+            changed-to(value) => { Generator.set-length(value); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+
+        for column in 2: VerticalLayout {
+            width: 50%;
+            alignment: start;
+
+            // The distance belongs to the rows: every column also has an empty place for
+            // each row of the other one.
+            for selected[index] in Generator.groups: VerticalLayout {
+                padding-bottom: Math.mod(index, 2) == column ? 4px : 0px;
+
+                if Math.mod(index, 2) == column: GroupSwitch {
+                    index: index;
+                    selected: selected;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 0;
+
+        FormField {
+            caption: @tr("Also include");
+            horizontal-stretch: 1;
+
+            TextField {
+                name: @tr("Also include");
+                monospace: true;
+                text <=> Generator.also-include;
+                edited(text) => { Generator.set-also-include(text); }
+            }
+        }
+        FormField {
+            caption: @tr("Never include");
+            horizontal-stretch: 1;
+
+            TextField {
+                name: @tr("Never include");
+                monospace: true;
+                text <=> Generator.exclude;
+                edited(text) => { Generator.set-exclude(text); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        vertical-stretch: 0;
+
+        Switch {
+            text: @tr("Without characters that look alike (O 0, I l 1 |)");
+            checked: Generator.exclude-look-alikes;
+            toggled(on) => { Generator.set-exclude-look-alikes(on); }
+        }
+        Switch {
+            text: @tr("At least one character of every group");
+            checked: Generator.every-group;
+            toggled(on) => { Generator.set-every-group(on); }
+        }
+        Switch {
+            text: @tr("Every character only once");
+            checked: Generator.no-repetition;
+            toggled(on) => { Generator.set-no-repetition(on); }
+        }
+    }
+    CardButtons {
+        Button {
+            text: Generator.for-field ? @tr("Cancel") : @tr("Close");
+            clicked => { Generator.close(); }
+        }
+        if Generator.for-field: Button {
+            text: @tr("Copy");
+            has-icon: true;
+            icon: IconName.copy;
+            enabled: Generator.password != "";
+            clicked => { Generator.copy(); }
+        }
+        action := Button {
+            text: Generator.for-field ? @tr("Use password") : @tr("Copy");
+            kind: primary;
+            enabled: Generator.password != "";
+            clicked => {
+                if (Generator.for-field) {
+                    Generator.use();
+                } else {
+                    Generator.copy();
+                }
+            }
+        }
+    }
+}

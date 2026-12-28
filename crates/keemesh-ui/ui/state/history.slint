@@ -1,0 +1,49 @@
+// History of an entry: versions, comparison, taking back (UI-54).
+
+import { PartKind } from "parts.slint";
+
+export struct VersionRow {
+    time: string,
+    // Names of what changed in comparison with the version before, such as "Password, Notes".
+    changes: string,
+    current: bool,
+    // The oldest version that is there: nothing is known about what was before.
+    oldest: bool,
+    // The version came in because the entry was changed on two devices (SYNC-21a).
+    merged: bool,
+}
+
+export struct ComparedPart {
+    kind: PartKind,
+    name: string,
+    // The values as they are shown. Empty if hidden or if there is none.
+    earlier: string,
+    current: string,
+    protected: bool,
+    revealed: bool,
+    earlier-length: int,
+    current-length: int,
+    // The two versions are not the same in this part.
+    differs: bool,
+    // "Take over" is possible for this part alone.
+    single: bool,
+}
+
+export global History {
+    in property <string> title;
+    in property <[VersionRow]> versions;
+    in property <int> selected: -1;
+    in property <[ComparedPart]> parts;
+    // Older versions were removed because the limit of the database was reached.
+    in property <bool> shortened;
+    in property <bool> read-only;
+    // The editor has changes. Taking something back would mix with them.
+    in property <bool> blocked;
+    in property <string> problem;
+
+    callback select(index: int);
+    callback restore();
+    callback take-over(part: int);
+    callback reveal(part: int);
+    callback close();
+}

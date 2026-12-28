@@ -1,0 +1,70 @@
+// The history of an entry as a page of its own, one click away from the details (UI-54).
+
+import { Button } from "../blocks/button.slint";
+import { Heading } from "../blocks/label.slint";
+import { History } from "../state/history.slint";
+import { Shell } from "../state/shell.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { HistoryView } from "history_view.slint";
+
+export component HistoryPage inherits Rectangle {
+    property <int> focus-requests: Shell.focus-requests;
+
+    background: Theme.background;
+    forward-focus: keys;
+
+    init => { keys.focus(); }
+    changed focus-requests => { keys.focus(); }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                History.close();
+                return accept;
+            }
+            if (event.text == Key.DownArrow && History.selected + 1 < History.versions.length) {
+                History.select(History.selected + 1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow && History.selected > 0) {
+                History.select(History.selected - 1);
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            Rectangle {
+                height: 56px;
+                vertical-stretch: 0;
+
+                Rectangle {
+                    y: parent.height - self.height;
+                    height: Metrics.hairline;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 14px;
+                    spacing: 10px;
+                    cross-axis-alignment: center;
+
+                    Icon { name: IconName.history; size: 18px; tint: Theme.accent; }
+                    Heading {
+                        horizontal-stretch: 1;
+                        text: History.title == "" ? @tr("History") : @tr("History of “{}”", History.title);
+                    }
+                    Button {
+                        text: @tr("Back");
+                        clicked => { History.close(); }
+                    }
+                }
+            }
+            HistoryView { vertical-stretch: 1; }
+        }
+    }
+}

@@ -1,0 +1,74 @@
+// Movable divider between two areas (UI-11).
+//
+// The drawn line stays a hairline; the area that reacts to the mouse is wider. The owner of
+// the divider places it at `position` and gives it to the areas as their size. The divider
+// must be declared after the areas so that its grab area lies on top of them.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component Divider inherits FocusScope {
+    // True: a vertical line that is moved left and right.
+    in property <bool> vertical: true;
+    in property <string> name;
+    in-out property <length> position;
+    in property <length> minimum;
+    in property <length> maximum;
+    // Length of the line: the height of a vertical and the width of a horizontal divider.
+    in property <length> extent;
+    // The user has let go: time to remember the position.
+    callback settled();
+    out property <bool> active: touch.has-hover || touch.pressed || root.has-focus;
+
+    property <length> grab: 9px;
+    property <length> key-step: 16px;
+
+    function move-to(target: length) {
+        root.position = max(root.minimum, min(root.maximum, target));
+    }
+
+    x: root.vertical ? root.position - (root.grab - Metrics.hairline) / 2 : 0px;
+    y: root.vertical ? 0px : root.position - (root.grab - Metrics.hairline) / 2;
+    width: root.vertical ? root.grab : root.extent;
+    height: root.vertical ? root.extent : root.grab;
+    focus-on-click: false;
+
+    accessible-role: AccessibleRole.slider;
+    accessible-label: root.name;
+    accessible-value: root.position / 1px;
+    accessible-value-minimum: root.minimum / 1px;
+    accessible-value-maximum: root.maximum / 1px;
+    accessible-value-step: root.key-step / 1px;
+    accessible-action-increment => { root.move-to(root.position + root.key-step); }
+    accessible-action-decrement => { root.move-to(root.position - root.key-step); }
+
+    key-pressed(event) => {
+        if (event.text == (root.vertical ? Key.LeftArrow : Key.UpArrow)) {
+            root.move-to(root.position - root.key-step);
+            root.settled();
+            return accept;
+        }
+        if (event.text == (root.vertical ? Key.RightArrow : Key.DownArrow)) {
+            root.move-to(root.position + root.key-step);
+            root.settled();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        width: root.vertical ? Metrics.hairline : parent.width;
+        height: root.vertical ? parent.height : Metrics.hairline;
+        background: root.active ? Theme.accent : Theme.line;
+        animate background { duration: Metrics.fast; }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.vertical ? MouseCursor.ew-resize : MouseCursor.ns-resize;
+        clicked => { root.settled(); }
+        moved => {
+            if (self.pressed) {
+                root.move-to(root.position + (root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y));
+            }
+        }
+    }
+}

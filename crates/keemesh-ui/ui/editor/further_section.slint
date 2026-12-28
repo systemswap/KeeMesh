@@ -1,0 +1,204 @@
+// Fields that the user has added, and attachments.
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button, IconButton } from "../blocks/button.slint";
+import { Heading, Label, Paragraph } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { TextArea } from "../blocks/text_area.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { AttachmentRow } from "../state/browser.slint";
+import { EditedField, EntryEditor } from "../state/editor.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+component OwnFieldRow inherits VerticalLayout {
+    in property <EditedField> field;
+    callback renamed(name: string);
+    callback changed-to(value: string);
+    callback protect(on: bool);
+    callback reveal(on: bool);
+    callback remove();
+
+    property <string> label: root.field.name == "" ? @tr("New field") : root.field.name;
+    property <bool> hidden: root.field.protected && !root.field.revealed;
+
+    spacing: 5px;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: start;
+            width: 180px;
+
+            name := TextField {
+                // The row belongs to the user while it is edited, see `value`.
+                property <string> given: root.field.name;
+
+                name: @tr("Name of the field");
+                placeholder: @tr("Name");
+                problem: root.field.name-problem != "";
+                init => { self.text = self.given; }
+                changed given => {
+                    if (self.text != self.given) {
+                        self.text = self.given;
+                    }
+                }
+                edited(text) => { root.renamed(text); }
+            }
+        }
+        if root.hidden: Rectangle {
+            horizontal-stretch: 1;
+            height: Metrics.field-height;
+            border-radius: Metrics.control-radius;
+            background: Theme.hover;
+
+            Label {
+                x: 11px;
+                text: @tr("Hidden");
+                muted: true;
+                accessible-label: root.label;
+                accessible-value: self.text;
+            }
+        }
+        if !root.hidden: TextArea {
+            // Follows the program only when the value there is another one: the field would
+            // lose its cursor with every key otherwise.
+            property <string> given: root.field.value;
+
+            name: @tr("Value of {}", root.label);
+            smallest: Metrics.field-height;
+            tallest: 160px;
+            monospace: root.field.protected;
+            horizontal-stretch: 1;
+            init => { self.text = self.given; }
+            changed given => {
+                if (self.text != self.given) {
+                    self.text = self.given;
+                }
+            }
+            edited(text) => { root.changed-to(text); }
+        }
+        VerticalLayout {
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: 2px;
+
+                if root.field.protected: IconButton {
+                    name: root.field.revealed ? @tr("Hide {}", root.label) : @tr("Show {}", root.label);
+                    icon: root.field.revealed ? IconName.eye : IconName.eye-off;
+                    clicked => { root.reveal(!root.field.revealed); }
+                }
+                IconButton {
+                    name: @tr("Protect {}", root.label);
+                    icon: root.field.protected ? IconName.lock : IconName.unlock;
+                    checkable: true;
+                    checked: root.field.protected;
+                    clicked => { root.protect(!root.field.protected); }
+                }
+                IconButton {
+                    name: @tr("Remove {}", root.label);
+                    icon: IconName.trash;
+                    clicked => { root.remove(); }
+                }
+            }
+        }
+    }
+    if root.field.name-problem != "": Problem { code: root.field.name-problem; }
+}
+
+component EditedAttachment inherits Rectangle {
+    in property <AttachmentRow> attachment;
+    callback save();
+    callback remove();
+
+    height: 34px;
+    vertical-stretch: 0;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        Icon { name: IconName.paperclip; size: 16px; }
+        Label { text: root.attachment.name; horizontal-stretch: 0; }
+        Label {
+            text: root.attachment.size;
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-stretch: 1;
+        }
+        IconButton {
+            visible-size: 26px;
+            name: @tr("Save {} as…", root.attachment.name);
+            icon: IconName.save;
+            clicked => { root.save(); }
+        }
+        IconButton {
+            visible-size: 26px;
+            name: @tr("Remove {}", root.attachment.name);
+            icon: IconName.trash;
+            clicked => { root.remove(); }
+        }
+    }
+}
+
+export component FurtherSection inherits VerticalLayout {
+    spacing: 10px;
+
+    Heading { text: @tr("Further fields"); font-size: Metrics.font-body; }
+    if EntryEditor.fields.length == 0: Paragraph {
+        text: @tr("For everything that has no field of its own, such as a customer number. Protected fields are shown as dots, like the password.");
+        muted: true;
+    }
+    for field[index] in EntryEditor.fields: OwnFieldRow {
+        field: field;
+        renamed(name) => { EntryEditor.rename-field(index, name); }
+        changed-to(value) => { EntryEditor.change-field(index, value); }
+        protect(on) => { EntryEditor.protect-field(index, on); }
+        reveal(on) => { EntryEditor.reveal-field(index, on); }
+        remove => { EntryEditor.remove-field(index); }
+    }
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: @tr("Add field");
+            has-icon: true;
+            icon: IconName.plus;
+            clicked => { EntryEditor.add-field(); }
+        }
+    }
+
+    Rectangle { height: 8px; vertical-stretch: 0; }
+
+    Heading { text: @tr("Attachments"); font-size: Metrics.font-body; }
+    if EntryEditor.large-attachment != "": Banner {
+        kind: BannerKind.info;
+        radius: Metrics.control-radius;
+        text: @tr("“{}” is large. Every sync takes longer because of it.", EntryEditor.large-attachment);
+    }
+    if EntryEditor.attachments.length > 0: VerticalLayout {
+        for attachment[index] in EntryEditor.attachments: EditedAttachment {
+            attachment: attachment;
+            save => { EntryEditor.save-attachment(index); }
+            remove => { EntryEditor.remove-attachment(index); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: @tr("Add attachment…");
+            has-icon: true;
+            icon: IconName.paperclip;
+            clicked => { EntryEditor.add-attachment(); }
+        }
+    }
+}

@@ -1,0 +1,132 @@
+// A question that has to be answered before the program goes on.
+//
+// The keyboard starts at the button with which nothing gets lost, so Enter never discards or
+// deletes anything. Esc is "Back".
+
+import { Button, ButtonKind } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { Paragraph } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { Answer, Question, Questions } from "../state/dialogs.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Metrics } from "../theme/theme.slint";
+
+global QuestionTexts {
+    pure public function title(question: Question) -> string {
+        if (question == Question.leave-editor) { return @tr("Save the entry?"); }
+        if (question == Question.leave-group-form) { return @tr("Save the group?"); }
+        if (question == Question.unsaved-lock || question == Question.unsaved-close || question == Question.unsaved-quit) {
+            return @tr("Save the changes in “{}”?", Questions.name);
+        }
+        if (question == Question.discard-changes) { return @tr("Discard the changes for good?"); }
+        if (question == Question.delete-entry-for-good) { return @tr("Delete “{}” for good?", Questions.name); }
+        if (question == Question.delete-group-for-good) { return @tr("Delete the group “{}” for good?", Questions.name); }
+        if (question == Question.empty-recycle-bin) { return @tr("Empty the recycle bin?"); }
+        if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove “{}” from the list?", Questions.name); }
+        if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move the file of “{}” to the trash?", Questions.name); }
+        if (question == Question.delete-file-for-good) { return @tr("Delete the file of “{}” for good?", Questions.name); }
+        if (question == Question.never-lock) { return @tr("Never lock automatically?"); }
+        return "";
+    }
+
+    pure public function text(question: Question) -> string {
+        if (question == Question.leave-editor) { return @tr("What you have entered is not in the database yet."); }
+        if (question == Question.leave-group-form) { return @tr("What you have entered for the group is not in the database yet."); }
+        if (question == Question.unsaved-lock) { return @tr("The file does not have the last changes yet. After locking they would be gone."); }
+        if (question == Question.unsaved-close || question == Question.unsaved-quit) { return @tr("The file does not have the last changes yet. After closing they would be gone."); }
+        if (question == Question.discard-changes) { return @tr("What you have changed in “{0}” since {1} is not in the file. If you discard it, it cannot be brought back. You can also go back and save a copy in another place.", Questions.name, Questions.time); }
+        if (question == Question.delete-entry-for-good) { return @tr("The entry and its history cannot be brought back."); }
+        if (question == Question.delete-group-for-good) { return @tr("The group and everything in it cannot be brought back."); }
+        if (question == Question.empty-recycle-bin) { return @tr("{n} entry cannot be brought back then." | "{n} entries cannot be brought back then." % Questions.count); }
+        if (question == Question.remove-database) { return @tr("The file stays where it is. You can open it again at any time."); }
+        if (question == Question.remove-missing-database) { return @tr("The file is not there at the moment. If it comes back, you can open it again."); }
+        if (question == Question.trash-file) { return Questions.time == "" ? Questions.path : @tr("{0}\nLast changed: {1}", Questions.path, Questions.time); }
+        if (question == Question.trash-linked-file) { return @tr("“{0}” is only a link. It leads to this file, which others may use as well:\n{1}\nThe file goes to the trash, the link stays.", Questions.link, Questions.path); }
+        if (question == Question.delete-file-for-good) { return @tr("There is no trash for this file:\n{}\nIf you delete it now, nothing can bring it back.", Questions.path); }
+        if (question == Question.never-lock) { return @tr("Whoever comes to this computer while you are away can see all passwords."); }
+        return "";
+    }
+
+    pure public function yes(question: Question) -> string {
+        if (question == Question.discard-changes) { return @tr("Discard changes"); }
+        if (question == Question.delete-entry-for-good || question == Question.delete-group-for-good || question == Question.delete-file-for-good) { return @tr("Delete for good"); }
+        if (question == Question.empty-recycle-bin) { return @tr("Empty recycle bin"); }
+        if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move to trash"); }
+        if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove from the list"); }
+        if (question == Question.never-lock) { return @tr("Never lock"); }
+        return @tr("Save");
+    }
+
+    // The question is whether to save. Then "yes" is the answer with which nothing gets lost.
+    pure public function is-about-saving(question: Question) -> bool {
+        return question == Question.leave-editor || question == Question.leave-group-form || question == Question.unsaved-lock || question == Question.unsaved-close || question == Question.unsaved-quit;
+    }
+
+    // The second way, if the question has one.
+    pure public function other(question: Question) -> string {
+        if (root.is-about-saving(question)) { return @tr("Discard"); }
+        if (question == Question.remove-database) { return @tr("Delete the file as well…"); }
+        return "";
+    }
+
+    // The file goes away, not only its place in the list.
+    pure public function is-about-a-file(question: Question) -> bool {
+        return question == Question.trash-file || question == Question.trash-linked-file || question == Question.delete-file-for-good;
+    }
+
+    pure public function yes-kind(question: Question) -> ButtonKind {
+        if (root.is-about-saving(question)) { return ButtonKind.primary; }
+        if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock) { return ButtonKind.normal; }
+        return ButtonKind.danger;
+    }
+}
+
+export component QuestionDialog inherits Card {
+    property <Question> open: Questions.open;
+
+    function take-focus() {
+        if (QuestionTexts.is-about-saving(root.open)) {
+            yes.focus();
+        } else {
+            back.focus();
+        }
+    }
+
+    title: QuestionTexts.title(root.open);
+    card-width: 430px;
+    closable: false;
+    closed => { Questions.answered(Answer.back); }
+
+    init => { root.take-focus(); }
+    // The next question takes the place of this one. The keyboard must not stay at the button
+    // that has answered this one: it can be "Discard".
+    property <int> number: Questions.number;
+    changed number => { root.take-focus(); }
+
+    if Questions.error != "": Problem {
+        text: ErrorTexts.text(Questions.error);
+        font-size: Metrics.font-body;
+    }
+    Paragraph { text: QuestionTexts.text(root.open); }
+    if QuestionTexts.is-about-a-file(root.open): Paragraph {
+        text: @tr("If the folder is kept in sync with other devices, the file disappears there as well.");
+    }
+    if Questions.rescued != "": Paragraph {
+        text: @tr("There is also a copy with changes that could not be saved in the database. It stays, but KeeMesh will not remind you of it any more:\n{}", Questions.rescued);
+    }
+    CardButtons {
+        back := Button {
+            text: @tr("Back");
+            clicked => { Questions.answered(Answer.back); }
+        }
+        if QuestionTexts.other(root.open) != "": Button {
+            text: QuestionTexts.other(root.open);
+            clicked => { Questions.answered(Answer.other); }
+        }
+        yes := Button {
+            text: QuestionTexts.yes(root.open);
+            kind: QuestionTexts.yes-kind(root.open);
+            clicked => { Questions.answered(Answer.yes); }
+        }
+    }
+}

@@ -1,0 +1,160 @@
+// Start page: the databases of this device and the ways to further ones (DB-01).
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { FocusRing } from "../blocks/focus_ring.slint";
+import { Heading, Label } from "../blocks/label.slint";
+import { Shell } from "../state/shell.slint";
+import { DatabaseRow, StartPage } from "../state/start.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Logo } from "logo.slint";
+import { PageFrame } from "page_frame.slint";
+
+component DatabaseCard inherits FocusScope {
+    in property <DatabaseRow> database;
+    callback opened();
+    callback removed();
+
+    property <string> state: root.database.unsaved ? @tr("Changes not saved") : root.database.missing ? @tr("File not found") : root.database.open ? @tr("Open") : "";
+
+    height: 58px;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.database.name;
+    accessible-description: root.state == "" ? root.database.folder : root.state;
+    accessible-action-default => { root.opened(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.opened();
+            return accept;
+        }
+        if (event.text == Key.Delete) {
+            root.removed();
+            return accept;
+        }
+        return reject;
+    }
+
+    FocusRing { active: root.has-focus; }
+
+    touch := TouchArea {
+        clicked => { root.opened(); }
+
+        Rectangle {
+            border-radius: Metrics.control-radius + 2px;
+            border-width: Metrics.hairline;
+            border-color: touch.has-hover ? Theme.outline-hover : Theme.line;
+            background: touch.has-hover ? Theme.hover : Theme.surface;
+            animate background, border-color { duration: Metrics.fast; }
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 10px;
+                spacing: 14px;
+                cross-axis-alignment: center;
+
+                Icon {
+                    name: IconName.database;
+                    size: 20px;
+                    tint: Theme.accent;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+
+                    Label { text: root.database.name; font-weight: 500; accessible-role: AccessibleRole.none; }
+                    Label {
+                        text: root.database.folder + "/" + root.database.file-name;
+                        muted: true;
+                        font-size: Metrics.font-small;
+                        accessible-role: AccessibleRole.none;
+                    }
+                }
+                if root.database.missing || root.database.unsaved: Icon { name: IconName.warning; size: 16px; tint: Theme.warning; }
+                if root.state != "": Label {
+                    text: root.state;
+                    muted: true;
+                    font-size: Metrics.font-small;
+                    horizontal-stretch: 0;
+                    overflow: clip;
+                    accessible-role: AccessibleRole.none;
+                }
+                IconButton {
+                    name: @tr("Remove {} from the list", root.database.name);
+                    icon: IconName.close;
+                    icon-size: 12px;
+                    opacity: touch.has-hover || self.has-focus || self.hovered ? 1 : 0;
+                    clicked => { root.removed(); }
+                }
+            }
+        }
+    }
+}
+
+export component StartPageView inherits PageFrame {
+    column-width: 520px;
+    upper-space: 0.3;
+    forward-focus: open-file;
+
+    property <int> focus-requests: Shell.focus-requests;
+
+    function take-focus() {
+        if (StartPage.databases.length == 0) {
+            new-database.focus();
+        } else {
+            open-file.focus();
+        }
+    }
+
+    init => { root.take-focus(); }
+    changed focus-requests => { root.take-focus(); }
+
+    HorizontalLayout {
+        spacing: 16px;
+        padding-bottom: 8px;
+        cross-axis-alignment: center;
+
+        Logo { }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+
+            Heading { text: "KeeMesh"; font-size: Metrics.font-title; }
+            Label {
+                text: StartPage.databases.length == 0 ? @tr("Create your first database or open one you already have.") : @tr("Choose a database.");
+                muted: true;
+            }
+        }
+    }
+
+    if StartPage.databases.length > 0: VerticalLayout {
+        spacing: 8px;
+
+        for database[index] in StartPage.databases: DatabaseCard {
+            database: database;
+            opened => { StartPage.open(index); }
+            removed => { StartPage.remove(index); }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+
+        new-database := Button {
+            text: @tr("New database");
+            has-icon: true;
+            icon: IconName.plus;
+            kind: StartPage.databases.length == 0 ? primary : normal;
+            clicked => { StartPage.new-database(); }
+        }
+        open-file := Button {
+            text: @tr("Open file");
+            has-icon: true;
+            icon: IconName.folder-open;
+            clicked => { StartPage.open-file(); }
+        }
+    }
+}

@@ -1,0 +1,199 @@
+// The rows of the details: fields, one-time codes, attachments.
+
+import { IconButton } from "../blocks/button.slint";
+import { Label } from "../blocks/label.slint";
+import { RemainingRing } from "../blocks/remaining_ring.slint";
+import { AttachmentRow, CodeRow, DetailField } from "../state/browser.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { PartKind, PartNames } from "../state/parts.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export global DetailMetrics {
+    out property <length> label-width: 128px;
+    out property <length> row-height: 28px;
+}
+
+// The name on the left, the content on the right.
+component DetailRow inherits Rectangle {
+    in property <string> name;
+    out property <bool> hovered: touch.has-hover;
+
+    min-height: DetailMetrics.row-height;
+    vertical-stretch: 0;
+
+    touch := TouchArea {
+        HorizontalLayout {
+            spacing: 12px;
+
+            Label {
+                width: DetailMetrics.label-width;
+                height: DetailMetrics.row-height;
+                text: root.name;
+                muted: true;
+                horizontal-alignment: right;
+                accessible-role: AccessibleRole.none;
+            }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                cross-axis-alignment: center;
+
+                @children
+            }
+        }
+    }
+}
+
+export component FieldRow inherits DetailRow {
+    in property <DetailField> field;
+    callback reveal();
+    callback copy();
+    callback open();
+
+    property <bool> hidden: root.field.protected && !root.field.revealed;
+    // At most twelve dots: the exact length stands behind them.
+    property <int> dots: min(12, root.field.length);
+
+    name: PartNames.text(root.field.kind, root.field.name);
+
+    if root.hidden && root.field.length > 0: HorizontalLayout {
+        horizontal-stretch: 1;
+        spacing: 4px;
+        cross-axis-alignment: center;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.name;
+        accessible-description: @tr("Hidden");
+
+        for dot in root.dots: Rectangle {
+            width: 5px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: Theme.text;
+        }
+        Label {
+            text: "  " + root.field.length;
+            muted: true;
+            font-size: Metrics.font-small;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+    if !root.hidden || root.field.length == 0: Label {
+        horizontal-stretch: 1;
+        text: root.field.length == 0 ? "–" : root.field.value;
+        muted: root.field.length == 0;
+        font-family: root.field.protected && root.field.length > 0 ? Metrics.font-secret : "";
+        wrap: root.field.protected ? char-wrap : word-wrap;
+        overflow: clip;
+        accessible-label: root.name;
+        accessible-value: root.field.value;
+    }
+    if root.field.unresolved: Label {
+        text: @tr("Reference to an entry that is not there");
+        color: Theme.warning;
+        font-size: Metrics.font-small;
+        horizontal-stretch: 0;
+    }
+    HorizontalLayout {
+        horizontal-stretch: 0;
+        spacing: 2px;
+
+        if root.field.protected && root.field.length > 0: IconButton {
+            visible-size: 26px;
+            name: root.field.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
+            icon: root.field.revealed ? IconName.eye : IconName.eye-off;
+            clicked => { root.reveal(); }
+        }
+        if root.field.openable: IconButton {
+            visible-size: 26px;
+            name: @tr("Open {}", root.name);
+            icon: IconName.open-link;
+            clicked => { root.open(); }
+        }
+        if root.field.length > 0: IconButton {
+            visible-size: 26px;
+            name: @tr("Copy {}", root.name);
+            icon: IconName.copy;
+            clicked => { root.copy(); }
+        }
+    }
+}
+
+export component CodeRowView inherits DetailRow {
+    in property <CodeRow> code;
+    callback copy();
+
+    name: root.code.issuer == "" ? @tr("One-time code") : root.code.issuer;
+
+    if root.code.problem == "": HorizontalLayout {
+        horizontal-stretch: 1;
+        spacing: 10px;
+        alignment: start;
+        cross-axis-alignment: center;
+
+        Label {
+            text: root.code.code;
+            font-size: Metrics.font-heading;
+            font-family: Metrics.font-secret;
+            letter-spacing: 1px;
+            overflow: clip;
+            accessible-label: root.name;
+            accessible-value: root.code.code;
+        }
+        RemainingRing { left: root.code.seconds-left; total: root.code.period; }
+        Label {
+            text: @tr("{} s", root.code.seconds-left);
+            muted: true;
+            font-size: Metrics.font-small;
+            overflow: clip;
+        }
+    }
+    if root.code.problem != "": Label {
+        horizontal-stretch: 1;
+        text: ErrorTexts.text(root.code.problem);
+        color: Theme.warning;
+    }
+    if root.code.problem == "": IconButton {
+        visible-size: 26px;
+        name: @tr("Copy one-time code");
+        icon: IconName.copy;
+        clicked => { root.copy(); }
+    }
+}
+
+export component AttachmentRowView inherits DetailRow {
+    in property <AttachmentRow> attachment;
+    in property <bool> first;
+    callback save();
+
+    name: root.first ? @tr("Attachments") : "";
+
+    Label { text: root.attachment.name; horizontal-stretch: 0; }
+    Label {
+        text: root.attachment.size;
+        muted: true;
+        font-size: Metrics.font-small;
+        horizontal-stretch: 1;
+    }
+    IconButton {
+        visible-size: 26px;
+        name: @tr("Save {} as…", root.attachment.name);
+        icon: IconName.save;
+        clicked => { root.save(); }
+    }
+}
+
+export component TextRow inherits DetailRow {
+    in property <string> text;
+    in property <bool> warning;
+
+    Label {
+        text: root.text;
+        color: root.warning ? Theme.warning : Theme.text;
+        horizontal-stretch: 1;
+        wrap: word-wrap;
+        overflow: clip;
+        accessible-label: root.name;
+        accessible-value: root.text;
+    }
+}

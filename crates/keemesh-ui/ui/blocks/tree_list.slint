@@ -1,0 +1,188 @@
+// Tree as a flat list (UI-30).
+//
+// Every row knows its level. Expanding and collapsing inserts or removes rows in the model;
+// this file only draws the rows and forwards mouse and keyboard input. `ListView` creates
+// elements for the visible rows only.
+//
+// Dragging (UI-15) works without the drag and drop of the system: nothing about the content
+// of a database is handed to the desktop. The row that is dragged reports the position of
+// the mouse, and the tree finds the row below it. The entry list uses the same functions.
+
+import { ListView } from "std-widgets.slint";
+import { TreeRow, TreeRowView } from "tree_row.slint";
+import { ScrollBar } from "scroll_bar.slint";
+
+export enum TreeMove { up, down, page-up, page-down, home, end, collapse, expand }
+
+export component TreeList inherits Rectangle {
+    in property <string> name;
+    in property <[TreeRow]> rows;
+    in property <int> current: -1;
+    in property <bool> two-lines;
+    callback activated(index: int);
+    callback toggled(index: int);
+    callback menu(index: int, x: length, y: length);
+    // A key moves the selection. Returns the index of the row to show.
+    callback navigate(move: TreeMove, page: int) -> int;
+    callback accepted();
+    // The user drags a row of the tree; the owner draws what is dragged.
+    callback dragged(index: int, x: length, y: length);
+    // Whether what is dragged may fall on the row.
+    callback accepts(index: int) -> bool;
+    callback dropped(index: int);
+    // Dragging has ended, wherever it was.
+    callback let-go();
+
+    out property <bool> has-focus: keys.has-focus;
+    in-out property <length> content-y <=> list.content-y;
+
+    property <length> row-height: root.two-lines ? 56px : 28px;
+    property <int> target: -1;
+    // -1 or 1 while something is held near the upper or lower edge.
+    property <int> edge;
+
+    public function show-row(index: int) {
+        if (index >= 0) {
+            list.ensure-row-visible(index, ScrollBehavior.instant);
+        }
+    }
+
+    function accepted-row(index: int) -> int {
+        return index >= 0 && index < root.rows.length && root.accepts(index) ? index : -1;
+    }
+
+    // Something is held at this position of the window.
+    public function drag-to(x: length, y: length) {
+        root.edge = 0;
+        if (x < root.absolute-position.x || x > root.absolute-position.x + root.width || y < root.absolute-position.y || y > root.absolute-position.y + root.height) {
+            root.target = -1;
+        } else {
+            root.target = root.accepted-row(Math.floor((y - root.absolute-position.y - list.content-y) / root.row-height));
+            if (y < root.absolute-position.y + 24px) {
+                root.edge = -1;
+            } else if (y > root.absolute-position.y + root.height - 24px) {
+                root.edge = 1;
+            }
+        }
+    }
+
+    // What was held is let go.
+    public function drop() {
+        if (root.target >= 0) {
+            root.dropped(root.target);
+        }
+        root.target = -1;
+        root.edge = 0;
+        root.let-go();
+    }
+
+    function step(move: TreeMove) {
+        root.show-row(root.navigate(move, Math.max(1, Math.floor(root.height / root.row-height) - 1)));
+    }
+
+    changed target => { unfold.restart(); }
+
+    // Holding something over a closed group opens it.
+    unfold := Timer {
+        interval: 700ms;
+        running: root.target >= 0;
+        triggered => {
+            if (root.rows[root.target].expandable && !root.rows[root.target].expanded) {
+                root.toggled(root.target);
+            }
+        }
+    }
+
+    Timer {
+        interval: 30ms;
+        running: root.edge != 0;
+        triggered => {
+            list.content-y = min(0px, max(min(0px, list.visible-height - list.content-height), list.content-y - root.edge * 8px));
+        }
+    }
+
+    forward-focus: keys;
+    clip: true;
+
+    keys := FocusScope {
+        accessible-role: AccessibleRole.tree;
+        accessible-label: root.name;
+        accessible-item-count: root.rows.length;
+        accessible-delegate-focus: root.current;
+
+        key-pressed(event) => {
+            if (event.modifiers.control || event.modifiers.alt) {
+                return reject;
+            }
+            if (event.text == Key.UpArrow) {
+                root.step(TreeMove.up);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.step(TreeMove.down);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.step(TreeMove.page-up);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.step(TreeMove.page-down);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.step(TreeMove.home);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.step(TreeMove.end);
+                return accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                root.step(TreeMove.collapse);
+                return accept;
+            }
+            if (event.text == Key.RightArrow) {
+                root.step(TreeMove.expand);
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.accepted();
+                return accept;
+            }
+            return reject;
+        }
+
+        list := ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            for row[index] in root.rows: TreeRowView {
+                item: row;
+                index: index;
+                count: root.rows.length;
+                selected: index == root.current;
+                target: index == root.target;
+                tree-focused: keys.has-focus;
+                two-lines: root.two-lines;
+                activated => {
+                    keys.focus();
+                    root.activated(index);
+                }
+                toggled => { root.toggled(index); }
+                menu(x, y) => { root.menu(index, x, y); }
+                dragged(x, y) => { root.dragged(index, x, y); }
+                dropped => { root.drop(); }
+            }
+        }
+
+        ScrollBar {
+            x: parent.width - self.width;
+            y: 4px;
+            height: parent.height - 8px;
+            content-height: list.content-height;
+            visible-height: list.visible-height;
+            content-y <=> list.content-y;
+        }
+    }
+}

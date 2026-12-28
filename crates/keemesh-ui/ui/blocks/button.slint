@@ -1,0 +1,160 @@
+// Push buttons: `Button` with text and optional icon, `IconButton` with an icon only.
+//
+// The controls do not take the focus on a mouse click, so the focus ring appears only for
+// those who work with the keyboard.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { FocusRing } from "focus_ring.slint";
+import { Label } from "label.slint";
+
+// `quiet` has no frame: for what is of less importance, such as "Add field".
+export enum ButtonKind { normal, primary, danger, quiet }
+
+// Mouse, keyboard and accessibility behaviour that all buttons share.
+export component ButtonBase inherits FocusScope {
+    in property <string> name;
+    in property <bool> checkable: false;
+    in property <bool> checked: false;
+    out property <bool> hovered: touch.has-hover && root.enabled;
+    out property <bool> pressed: touch.pressed && root.enabled;
+    callback clicked();
+
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.name;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+
+    @children
+
+    touch := TouchArea {
+        height: max(root.height, Metrics.tap-target);
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Button inherits ButtonBase {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.normal;
+    in property <bool> has-icon: false;
+    in property <IconName> icon;
+
+    property <bool> filled: root.kind == ButtonKind.primary || root.kind == ButtonKind.danger;
+    property <bool> quiet: root.kind == ButtonKind.quiet;
+    property <color> content-color: root.kind == ButtonKind.primary ? Theme.on-accent : root.kind == ButtonKind.danger ? Theme.on-error : root.quiet ? Theme.accent : Theme.text;
+    property <color> fill: root.kind == ButtonKind.primary ? (root.hovered ? Theme.accent-hover : Theme.accent) : root.kind == ButtonKind.danger ? (root.hovered ? Theme.error-hover : Theme.error) : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : root.quiet ? Theme.none : Theme.surface;
+
+    name: root.text;
+    height: Metrics.control-height;
+    // As wide as the content, also in a layout with free space.
+    min-width: content.preferred-width;
+    max-width: content.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    FocusRing { active: root.has-focus; }
+
+    Rectangle {
+        border-radius: Metrics.control-radius;
+        border-width: root.filled || root.quiet ? 0px : Metrics.hairline;
+        border-color: root.hovered ? Theme.outline-hover : Theme.outline;
+        background: root.fill;
+        opacity: root.enabled ? 1 : 0.45;
+        animate background, border-color { duration: Metrics.fast; }
+
+        content := HorizontalLayout {
+            padding-left: root.has-icon ? 10px : 14px;
+            padding-right: 14px;
+            spacing: 6px;
+            alignment: center;
+            cross-axis-alignment: center;
+
+            if root.has-icon: Icon {
+                name: root.icon;
+                size: 16px;
+                tint: root.filled || root.quiet ? root.content-color : Theme.text-muted;
+            }
+            Label {
+                text: root.text;
+                color: root.content-color;
+                font-weight: 500;
+                overflow: clip;
+            }
+        }
+    }
+}
+
+export component IconButton inherits ButtonBase {
+    in property <IconName> icon;
+    in property <color> tint: Theme.text-muted;
+    // The visible hover surface; the tap area may be larger (UI-06, UI-07).
+    in property <length> visible-size: Metrics.control-height;
+    in property <length> icon-size: Metrics.icon;
+    // Shown behind the name when the mouse rests on the button, such as "Ctrl+L".
+    in property <string> shortcut;
+
+    width: max(root.visible-size, Metrics.tap-target);
+    height: self.width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    Rectangle {
+        width: root.visible-size;
+        height: root.visible-size;
+        border-radius: Metrics.control-radius;
+        border-width: root.has-focus ? 1.5px : 0px;
+        border-color: Theme.accent;
+        background: root.checked ? Theme.accent-surface : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : Theme.none;
+        animate background { duration: Metrics.fast; }
+    }
+
+    // Placed on whole pixels so that the icon lines stay sharp.
+    Icon {
+        x: Math.floor((parent.width - self.width) / 2 / 1px) * 1px;
+        y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
+        name: root.icon;
+        size: root.icon-size;
+        tint: root.checked ? Theme.accent : root.tint;
+        opacity: root.enabled ? 1 : 0.4;
+    }
+
+    Tooltip {
+        Rectangle {
+            border-radius: Metrics.control-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.outline;
+            background: Theme.surface;
+
+            HorizontalLayout {
+                padding: 6px;
+                padding-left: 9px;
+                padding-right: 9px;
+                spacing: 8px;
+
+                Label { text: root.name; font-size: Metrics.font-small; overflow: clip; }
+                if root.shortcut != "": Label {
+                    text: root.shortcut;
+                    muted: true;
+                    font-size: Metrics.font-small;
+                    overflow: clip;
+                }
+            }
+        }
+    }
+}

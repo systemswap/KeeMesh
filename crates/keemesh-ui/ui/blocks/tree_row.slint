@@ -1,0 +1,161 @@
+// One row of the tree.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
+import { Label } from "label.slint";
+import { RowTouchArea } from "row_touch_area.slint";
+
+export struct TreeRow {
+    // 0 for the topmost group.
+    level: int,
+    title: string,
+    // Second line of an entry, empty for groups.
+    subtitle: string,
+    // Number of entries directly in the group.
+    count: int,
+    icon: ObjectIcon,
+    entry: bool,
+    expandable: bool,
+    expanded: bool,
+    expired: bool,
+}
+
+export component TreeRowView inherits Rectangle {
+    in property <TreeRow> item;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> selected;
+    in property <bool> tree-focused;
+    in property <bool> two-lines;
+    // The row a dragged object would fall on.
+    in property <bool> target;
+    callback activated();
+    callback toggled();
+    callback menu(x: length, y: length);
+    callback dragged(x: length, y: length);
+    callback dropped();
+
+    // UI-21: 16 dp per level, no further indentation from level 5.
+    property <length> indent: min(root.item.level, 5) * 16px;
+
+    height: root.two-lines ? 56px : 28px;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.item.title;
+    accessible-description: root.item.expired ? @tr("Expired") : root.item.subtitle;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-expandable: root.item.expandable;
+    accessible-expanded: root.item.expanded;
+    accessible-action-default => { root.activated(); }
+    accessible-action-expand => { root.toggled(); }
+
+    Rectangle {
+        x: 6px;
+        y: root.two-lines ? 2px : 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2 * self.y;
+        border-radius: Metrics.control-radius;
+        border-width: root.target ? 1.5px : root.selected && root.tree-focused ? Metrics.hairline : 0px;
+        border-color: Theme.accent;
+        background: root.selected || root.target ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+    }
+
+    touch := RowTouchArea {
+        activated => { root.activated(); }
+        menu(x, y) => { root.menu(x, y); }
+        dragged(x, y) => { root.dragged(x, y); }
+        dropped => { root.dropped(); }
+        clicked => {
+            // A finger expands with a single tap (UI-21), the mouse with a double-click.
+            if (root.two-lines && root.item.expandable) {
+                root.toggled();
+            }
+        }
+        double-clicked => {
+            if (!root.two-lines && root.item.expandable) {
+                root.toggled();
+            }
+        }
+    }
+
+    Icon {
+        x: root.indent + 12px;
+        y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
+        visible: root.item.expandable;
+        name: root.item.expanded ? IconName.chevron-down : IconName.chevron-right;
+        size: 12px;
+    }
+
+    if root.item.expandable && !root.two-lines: TouchArea {
+        x: root.indent + 6px;
+        width: 24px;
+        clicked => { root.toggled(); }
+    }
+
+    ObjectIconView {
+        x: root.indent + (root.two-lines ? 34px : 30px);
+        y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
+        icon: root.item.icon;
+        tint: root.selected ? Theme.accent : Theme.text-muted;
+    }
+
+    if !root.two-lines: HorizontalLayout {
+        padding-left: root.indent + 54px;
+        padding-right: 18px;
+        spacing: 8px;
+
+        Rectangle {
+            horizontal-stretch: 1;
+
+            title := Label {
+                x: 0px;
+                width: min(self.preferred-width, parent.width);
+                height: 100%;
+                text: root.item.title;
+                muted: root.item.expired;
+                accessible-role: AccessibleRole.none;
+            }
+            // Struck through, together with the clock (UI-15).
+            if root.item.expired: Rectangle {
+                x: 0px;
+                width: title.width;
+                height: Metrics.hairline;
+                background: Theme.text-muted;
+            }
+        }
+        if root.item.expired: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+
+            Icon { name: IconName.clock; size: 14px; tint: Theme.warning; }
+        }
+        if root.item.count > 0: Label {
+            text: root.item.count;
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-stretch: 0;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+
+    if root.two-lines: VerticalLayout {
+        padding-left: root.indent + 68px;
+        padding-right: 18px;
+        alignment: center;
+        spacing: 2px;
+
+        Label {
+            text: root.item.title;
+            accessible-role: AccessibleRole.none;
+        }
+        Label {
+            text: root.item.entry ? root.item.subtitle : @tr("{n} entry" | "{n} entries" % root.item.count);
+            muted: true;
+            font-size: Metrics.font-small;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}

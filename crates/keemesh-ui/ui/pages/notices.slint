@@ -1,0 +1,102 @@
+// Messages across the window that stay until they are settled. What has gone wrong with a
+// save is never shown only for a moment (concept: a change is in the file or the user is
+// told).
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button, IconButton } from "../blocks/button.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Notice, Shell, Topic } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+
+global NoticeTexts {
+    public pure function text(notice: Notice) -> string {
+        if (notice.topic == Topic.save-failed) { return @tr("Your last changes are not saved yet. {}", ErrorTexts.text(notice.error)); }
+        if (notice.topic == Topic.read-only) { return @tr("This database is open for reading only, because the start of the file is not protected against changes. Save a copy to work with it."); }
+        if (notice.topic == Topic.saved-beside) { return @tr("Another program has changed “{0}” in the meantime. It was not overwritten: your state is in “{1}”, and KeeMesh works with that file from now on.", notice.first, notice.second); }
+        if (notice.topic == Topic.recreated) { return @tr("The file “{}” was gone and has been written again.", notice.first); }
+        if (notice.topic == Topic.leftover) { return @tr("Beside the database is the file “{}” from a save that was interrupted. The database itself is whole.", notice.first); }
+        if (notice.topic == Topic.rescued) { return @tr("Your last changes could not be saved when the database was locked. They are in “{}”.", notice.first); }
+        if (notice.topic == Topic.changed-outside) { return @tr("Another program has changed this file. Lock the database and unlock it again to see the new state. If you change something before that, your state is saved in a file of its own and nothing is overwritten."); }
+        if (notice.topic == Topic.copy-saved) { return @tr("The copy was saved as “{}”.", notice.first); }
+        if (notice.topic == Topic.file-not-deleted) { return @tr("The file “{0}” was not deleted, and the database is still in the list. {1}", notice.first, ErrorTexts.text(notice.error)); }
+        if (notice.topic == Topic.file-gone) { return @tr("The file “{}” was not there any more. The database was only removed from the list.", notice.first); }
+        if (notice.topic == Topic.copy-failed) { return @tr("The copy was not saved. {}", ErrorTexts.text(notice.error)); }
+        if (notice.topic == Topic.action-failed) { return ErrorTexts.text(notice.error); }
+        if (notice.topic == Topic.config-backup-used) { return @tr("The settings were damaged. The last good state is used."); }
+        if (notice.topic == Topic.config-lost) { return @tr("The settings could not be read. KeeMesh starts with the default settings; your databases are not affected."); }
+        if (notice.topic == Topic.config-newer) { return @tr("The settings were written by a newer version of KeeMesh. Changes to them are not kept."); }
+        if (notice.topic == Topic.config-unreadable) { return @tr("The settings cannot be read at the moment. Changes to them are not kept."); }
+        // config-not-saved
+        return @tr("The settings could not be saved. {}", ErrorTexts.text(notice.error));
+    }
+
+    public pure function kind(topic: Topic) -> BannerKind {
+        if (topic == Topic.save-failed || topic == Topic.copy-failed || topic == Topic.file-not-deleted || topic == Topic.action-failed) { return BannerKind.error; }
+        if (topic == Topic.copy-saved) { return BannerKind.info; }
+        return BannerKind.warning;
+    }
+}
+
+export component Notices inherits VerticalLayout {
+    vertical-stretch: 0;
+
+    for notice[index] in Shell.notices: Banner {
+        kind: NoticeTexts.kind(notice.topic);
+        text: NoticeTexts.text(notice);
+
+        if notice.topic == Topic.save-failed: VerticalLayout {
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Button {
+                    text: @tr("Save copy as…");
+                    clicked => { Shell.save-copy(); }
+                }
+                Button {
+                    text: @tr("Try again");
+                    kind: primary;
+                    enabled: !Shell.saving;
+                    clicked => { Shell.retry-save(); }
+                }
+            }
+        }
+        if notice.topic == Topic.read-only: VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: @tr("Save copy as…");
+                clicked => { Shell.save-copy(); }
+            }
+        }
+        // The way back into the dialog.
+        if notice.topic == Topic.copy-failed && notice.error == "copy-exists": VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: @tr("Choose another name…");
+                clicked => { Shell.save-copy(); }
+            }
+        }
+        if notice.topic == Topic.rescued || notice.topic == Topic.leftover: VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: @tr("Open this file");
+                clicked => { Shell.open-notice-file(index); }
+            }
+        }
+        if notice.topic != Topic.save-failed && notice.topic != Topic.read-only: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                visible-size: 24px;
+                icon-size: 12px;
+                name: @tr("Close message");
+                icon: IconName.close;
+                clicked => { Shell.close-notice(index); }
+            }
+        }
+    }
+}

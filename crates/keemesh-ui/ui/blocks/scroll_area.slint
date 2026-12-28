@@ -1,0 +1,36 @@
+// Content that is moved up and down if it does not fit, with the slim scroll bar. The child
+// needs a `y` of its own: without one, content that is lower than the area is centred.
+
+import { ScrollBar } from "scroll_bar.slint";
+
+export component ScrollArea inherits Rectangle {
+    in property <length> content-height;
+    in-out property <length> content-y <=> view.content-y;
+    out property <length> content-width: view.width;
+
+    clip: true;
+
+    public function to-top() {
+        view.content-y = 0px;
+    }
+
+    view := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: self.width;
+        content-height: max(self.height, root.content-height);
+        // With a mouse, dragging selects text and moves dividers; it never moves the page.
+        interactive: true;
+
+        @children
+    }
+
+    ScrollBar {
+        x: parent.width - self.width;
+        y: 4px;
+        height: parent.height - 8px;
+        content-height: view.content-height;
+        visible-height: view.height;
+        content-y <=> view.content-y;
+    }
+}

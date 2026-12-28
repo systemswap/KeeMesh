@@ -1,0 +1,162 @@
+// Small dialogs: group, target group, generator, questions, path of a file.
+
+import { TreeMove } from "../blocks/tree_list.slint";
+import { TreeRow } from "../blocks/tree_row.slint";
+import { Strength } from "../blocks/strength_bar.slint";
+import { ObjectIcon } from "../theme/standard_icons.slint";
+
+export global GroupForm {
+    in property <bool> is-new;
+    // The group a new group goes into.
+    in property <string> parent;
+    in-out property <string> name;
+    in-out property <string> notes;
+    in property <ObjectIcon> icon;
+    in property <bool> expires;
+    in-out property <string> expiry;
+    in property <string> name-problem;
+    in property <string> expiry-problem;
+    in property <string> problem;
+    in property <bool> is-topmost;
+
+    callback edited();
+    callback choose-icon(number: int);
+    callback set-expires(expires: bool);
+    callback save();
+    callback cancel();
+}
+
+// Where a group or an entry is moved to.
+export global TargetGroup {
+    in property <string> object;
+    in property <[TreeRow]> groups;
+    in property <int> current: -1;
+    // The object may be moved to the group that is selected.
+    in property <bool> possible;
+
+    callback select(index: int);
+    callback toggle(index: int);
+    callback navigate(move: TreeMove, page: int) -> int;
+    callback move();
+    callback cancel();
+}
+
+
+export global Generator {
+    // Opened from the password field of the editor: the password can be used there.
+    in property <bool> for-field;
+    in property <string> password;
+    in property <Strength> strength;
+    in property <int> length;
+    in property <int> maximum-length: 1000;
+    // In the order of `GeneratorTexts.group`.
+    in property <[bool]> groups;
+    in-out property <string> also-include;
+    in-out property <string> exclude;
+    in property <bool> exclude-look-alikes;
+    in property <bool> every-group;
+    in property <bool> no-repetition;
+    in property <string> problem;
+
+    callback set-length(length: int);
+    callback set-group(index: int, selected: bool);
+    callback set-also-include(text: string);
+    callback set-exclude(text: string);
+    callback set-exclude-look-alikes(on: bool);
+    callback set-every-group(on: bool);
+    callback set-no-repetition(on: bool);
+    callback again();
+    callback copy();
+    callback use();
+    callback close();
+}
+
+export enum Question {
+    none,
+    // The editor has changes: save, discard, back.
+    leave-editor,
+    leave-group-form,
+    // The database has changes that are not saved (DB-08a): save, discard, back.
+    unsaved-lock,
+    unsaved-close,
+    unsaved-quit,
+    // Saving is not possible: discard for good, back.
+    discard-changes,
+    delete-entry-for-good,
+    delete-group-for-good,
+    empty-recycle-bin,
+    // A database in the list of the start page: remove, delete the file as well, back.
+    remove-database,
+    // The same for one whose file is not there.
+    remove-missing-database,
+    // Whether the file goes to the trash of the system.
+    trash-file,
+    trash-linked-file,
+    // There is no trash for the file.
+    delete-file-for-good,
+    never-lock,
+}
+
+export enum Answer {
+    // Does what the question is about: save, delete, restore.
+    yes,
+    // Only for questions with a second way: discard, delete the file as well.
+    other,
+    back,
+}
+
+export global Questions {
+    in property <Question> open;
+    // Another number for every question. The next one can be of the same kind, for another
+    // database.
+    in property <int> number;
+    // The name of what the question is about.
+    in property <string> name;
+    in property <int> count;
+    // Code of the error that led to the question.
+    in property <string> error;
+    // When the first change was made that the file does not have, or when the file was changed
+    // last. Empty if nobody knows.
+    in property <string> time;
+    // The file that is to be deleted, and the link that leads to it.
+    in property <string> path;
+    in property <string> link;
+    // A copy of the database with changes that could not be saved.
+    in property <string> rescued;
+
+    callback answered(answer: Answer);
+}
+
+// Asks for the path of a file where the system has no dialog for it.
+export global PathDialog {
+    in property <bool> open;
+    // A new file is written instead of an existing one read.
+    in property <bool> saving;
+    in property <string> title;
+    in-out property <string> path;
+    in property <string> problem;
+
+    callback accept();
+    callback cancel();
+}
+
+// Texts for the file dialogs of the system.
+export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment }
+
+export global FileDialogTexts {
+    public pure function title(purpose: FilePurpose) -> string {
+        if (purpose == FilePurpose.open-database) { return @tr("Open database"); }
+        if (purpose == FilePurpose.new-database) { return @tr("Where should the new database be?"); }
+        if (purpose == FilePurpose.database-copy) { return @tr("Save a copy of the database"); }
+        if (purpose == FilePurpose.key-file) { return @tr("Choose key file"); }
+        if (purpose == FilePurpose.attachment) { return @tr("Add attachment"); }
+        // save-attachment
+        return @tr("Save attachment");
+    }
+    out property <string> databases: @tr("KeePass databases");
+    out property <string> all-files: @tr("All files");
+    // Suggested file name of a new database without the extension.
+    out property <string> new-database: @tr("Passwords");
+    // Name of the group that is created for what is deleted.
+    out property <string> recycle-bin: @tr("Recycle bin");
+}

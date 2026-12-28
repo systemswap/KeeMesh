@@ -1,0 +1,67 @@
+// Row of a short fixed list at the side: a section of the editor, a filter below the tree
+// (UI-12, UI-16).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Label } from "label.slint";
+
+export component SideRow inherits FocusScope {
+    in property <string> text;
+    in property <IconName> icon;
+    in property <color> tint: root.selected ? Theme.accent : Theme.text-muted;
+    // Not shown if 0.
+    in property <int> count;
+    in property <bool> selected;
+    callback activated();
+
+    height: Metrics.compact ? 48px : 30px;
+    vertical-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.activated();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        x: 6px;
+        y: 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius;
+        border-width: root.has-focus ? 1.5px : 0px;
+        border-color: Theme.accent;
+        background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 18px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        Icon { name: root.icon; tint: root.tint; }
+        Label {
+            text: root.text;
+            horizontal-stretch: 1;
+            font-weight: root.selected ? 500 : 400;
+            accessible-role: AccessibleRole.none;
+        }
+        if root.count > 0: Label {
+            text: root.count;
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-stretch: 0;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.activated(); }
+    }
+}

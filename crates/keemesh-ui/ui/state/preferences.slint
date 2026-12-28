@@ -1,0 +1,30 @@
+// Settings of the program (concept: "App (per device)").
+
+import { ThemeChoice } from "../theme/theme.slint";
+
+export enum LanguageChoice { automatic, german, english }
+
+// What the system does not tell.
+export enum Unwatched { screen-lock, standby, session-end, user-switch }
+
+export global Preferences {
+    in property <LanguageChoice> language;
+    in property <ThemeChoice> theme;
+    in property <bool> save-automatically: true;
+    in property <bool> locks-automatically: true;
+    in property <int> lock-after-minutes: 5;
+    // Lock when the screen is locked, before standby and when another user comes.
+    in property <bool> lock-with-screen: true;
+    // Only what matters with the present settings.
+    in property <[Unwatched]> unwatched;
+    in property <int> clear-clipboard-after: 12;
+
+    callback set-language(language: LanguageChoice);
+    callback set-theme(theme: ThemeChoice);
+    callback set-save-automatically(on: bool);
+    callback set-locks-automatically(on: bool);
+    callback set-lock-after-minutes(minutes: int);
+    callback set-lock-with-screen(on: bool);
+    callback set-clear-clipboard-after(seconds: int);
+    callback close();
+}

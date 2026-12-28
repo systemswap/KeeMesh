@@ -1,0 +1,98 @@
+// Everything the user can do from a menu, a toolbar button or with a keyboard shortcut.
+//
+// A command has one text, one icon and one shortcut, wherever it appears. The program runs
+// it; a command that does not fit the present page does nothing.
+
+import { IconName } from "../theme/icons.slint";
+
+export enum Command {
+    new-entry, edit-entry, history, copy-user-name, copy-password, copy-address, open-address,
+    move-entry, delete-entry,
+    new-group, edit-group, move-group, delete-group, empty-recycle-bin,
+    search, save, lock, lock-all, close-tab, next-tab, previous-tab, start-page,
+    generator, preferences, about,
+}
+
+// One row of a menu.
+export struct MenuEntry {
+    command: Command,
+    disabled: bool,
+    // A line above the row.
+    separated: bool,
+}
+
+export global Commands {
+    callback run(command: Command);
+
+    public pure function text(command: Command) -> string {
+        if (command == Command.new-entry) { return @tr("New entry"); }
+        if (command == Command.edit-entry) { return @tr("Edit entry"); }
+        if (command == Command.history) { return @tr("History"); }
+        if (command == Command.copy-user-name) { return @tr("Copy username"); }
+        if (command == Command.copy-password) { return @tr("Copy password"); }
+        if (command == Command.copy-address) { return @tr("Copy address"); }
+        if (command == Command.open-address) { return @tr("Open address"); }
+        if (command == Command.move-entry) { return @tr("Move entry to…"); }
+        if (command == Command.delete-entry) { return @tr("Delete entry"); }
+        if (command == Command.new-group) { return @tr("New group"); }
+        if (command == Command.edit-group) { return @tr("Edit group"); }
+        if (command == Command.move-group) { return @tr("Move group to…"); }
+        if (command == Command.delete-group) { return @tr("Delete group"); }
+        if (command == Command.empty-recycle-bin) { return @tr("Empty recycle bin"); }
+        if (command == Command.search) { return @tr("Search"); }
+        if (command == Command.save) { return @tr("Save"); }
+        if (command == Command.lock) { return @tr("Lock"); }
+        if (command == Command.lock-all) { return @tr("Lock all"); }
+        if (command == Command.close-tab) { return @tr("Close database"); }
+        if (command == Command.next-tab) { return @tr("Next tab"); }
+        if (command == Command.previous-tab) { return @tr("Previous tab"); }
+        if (command == Command.start-page) { return @tr("Open another database"); }
+        if (command == Command.generator) { return @tr("Password generator"); }
+        if (command == Command.preferences) { return @tr("Settings"); }
+        // about
+        return @tr("About KeeMesh");
+    }
+
+    public pure function icon(command: Command) -> IconName {
+        if (command == Command.new-entry || command == Command.start-page) { return IconName.plus; }
+        if (command == Command.edit-entry || command == Command.edit-group) { return IconName.pencil; }
+        if (command == Command.history) { return IconName.history; }
+        if (command == Command.copy-user-name) { return IconName.user; }
+        if (command == Command.copy-password) { return IconName.key; }
+        if (command == Command.copy-address) { return IconName.copy; }
+        if (command == Command.open-address) { return IconName.open-link; }
+        if (command == Command.move-entry || command == Command.move-group) { return IconName.move; }
+        if (command == Command.delete-entry || command == Command.delete-group || command == Command.empty-recycle-bin) { return IconName.trash; }
+        if (command == Command.new-group) { return IconName.folder-plus; }
+        if (command == Command.search) { return IconName.search; }
+        if (command == Command.save) { return IconName.save; }
+        if (command == Command.lock || command == Command.lock-all) { return IconName.lock; }
+        if (command == Command.close-tab) { return IconName.close; }
+        if (command == Command.next-tab || command == Command.previous-tab) { return IconName.chevron-right; }
+        if (command == Command.generator) { return IconName.dice; }
+        if (command == Command.preferences) { return IconName.settings; }
+        // about
+        return IconName.info;
+    }
+
+    // The keys as they are shown, or an empty text. `ShortcutScope` reacts to the same keys.
+    public pure function shortcut(command: Command) -> string {
+        if (command == Command.new-entry) { return @tr("Ctrl+{}", "I"); }
+        if (command == Command.edit-entry) { return "F2"; }
+        if (command == Command.copy-user-name) { return @tr("Ctrl+{}", "B"); }
+        if (command == Command.copy-password) { return @tr("Ctrl+{}", "C"); }
+        if (command == Command.open-address) { return @tr("Ctrl+{}", "U"); }
+        if (command == Command.delete-entry) { return @tr("Key" => "Del"); }
+        if (command == Command.search) { return @tr("Ctrl+{}", "F"); }
+        if (command == Command.save) { return @tr("Ctrl+{}", "S"); }
+        if (command == Command.lock) { return @tr("Ctrl+{}", "L"); }
+        if (command == Command.close-tab) { return @tr("Ctrl+{}", "W"); }
+        if (command == Command.start-page) { return @tr("Ctrl+{}", "O"); }
+        if (command == Command.generator) { return @tr("Ctrl+{}", "G"); }
+        return "";
+    }
+
+    public pure function is-dangerous(command: Command) -> bool {
+        return command == Command.empty-recycle-bin;
+    }
+}

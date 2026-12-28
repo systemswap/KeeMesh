@@ -1,0 +1,253 @@
+// Main view of an open database: toolbar, tree, entry list, details (UI-10).
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { Divider } from "../blocks/divider.slint";
+import { EntryList } from "../blocks/entry_list.slint";
+import { Label } from "../blocks/label.slint";
+import { ContextMenu, MenuButton } from "../blocks/menu.slint";
+import { SideRow } from "../blocks/side_row.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { TreeList } from "../blocks/tree_list.slint";
+import { Browser, ListContent } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { DetailPane } from "detail_pane.slint";
+
+component Toolbar inherits Rectangle {
+    callback to-list();
+
+    public function to-search() {
+        search.select-all();
+    }
+
+    height: 48px;
+    vertical-stretch: 0;
+    background: Theme.background;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        search := TextField {
+            max-width: 380px;
+            name: @tr("Search");
+            placeholder: @tr("Search");
+            has-icon: true;
+            icon: IconName.search;
+            trailing-space: Browser.search-text == "" ? 0px : 20px;
+            text <=> Browser.search-text;
+            edited(text) => { Browser.search(text); }
+            accepted => { root.to-list(); }
+            leave-down => { root.to-list(); }
+
+            if Browser.search-text != "": IconButton {
+                x: parent.width - self.width - 3px;
+                visible-size: 24px;
+                icon-size: 12px;
+                name: @tr("Clear search");
+                icon: IconName.close;
+                clicked => { Browser.search(""); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if Shell.saves-by-hand: Button {
+            text: Commands.text(Command.save);
+            has-icon: true;
+            icon: IconName.save;
+            enabled: Shell.unsaved && !Shell.saving;
+            clicked => { Commands.run(Command.save); }
+        }
+        if !Browser.read-only: Button {
+            text: Commands.text(Command.new-entry);
+            kind: primary;
+            has-icon: true;
+            icon: IconName.plus;
+            clicked => { Commands.run(Command.new-entry); }
+        }
+        IconButton {
+            name: Commands.text(Command.lock);
+            shortcut: Commands.shortcut(Command.lock);
+            icon: IconName.lock;
+            clicked => { Commands.run(Command.lock); }
+        }
+        MenuButton {
+            name: @tr("Menu");
+            entries: Browser.main-menu;
+        }
+    }
+}
+
+export component MainView inherits Rectangle {
+    property <bool> dragging;
+    property <length> drag-x;
+    property <length> drag-y;
+
+    function follow(x: length, y: length) {
+        root.dragging = true;
+        root.drag-x = x - root.absolute-position.x;
+        root.drag-y = y - root.absolute-position.y;
+        tree.drag-to(x, y);
+    }
+
+    // Requests of the program, see `Browser`.
+    property <int> group-requests: Browser.group-requests;
+    property <int> entry-requests: Browser.entry-requests;
+    property <int> search-requests: Browser.search-requests;
+    property <int> focus-requests: Shell.focus-requests;
+    changed group-requests => { tree.show-row(Browser.group-to-show); }
+    changed entry-requests => { list.show-row(Browser.entry-to-show); }
+    changed search-requests => { toolbar.to-search(); }
+    changed focus-requests => { list.focus(); }
+
+    background: Theme.background;
+    forward-focus: list;
+
+    init => { list.focus(); }
+
+    VerticalLayout {
+        toolbar := Toolbar {
+            // The first match can be used at once.
+            to-list => {
+                list.focus();
+                if (Browser.current-entry < 0 && Browser.entries.length > 0) {
+                    Browser.select-entry(0);
+                }
+            }
+        }
+
+        body := Rectangle {
+            vertical-stretch: 1;
+
+            left := VerticalLayout {
+                x: 0px;
+                width: Browser.tree-width;
+                height: parent.height;
+                padding-top: 6px;
+
+                tree := TreeList {
+                    vertical-stretch: 1;
+                    name: @tr("Groups");
+                    rows: Browser.groups;
+                    current: Browser.content == ListContent.group ? Browser.current-group : -1;
+                    activated(index) => { Browser.select-group(index); }
+                    toggled(index) => { Browser.toggle-group(index); }
+                    navigate(move, page) => { return Browser.navigate-groups(move, page); }
+                    accepted => { list.focus(); }
+                    menu(index, x, y) => { group-menu.show-at(x, y); }
+                    dragged(index, x, y) => {
+                        if (!root.dragging) {
+                            Browser.drag-group(index);
+                        }
+                        root.follow(x, y);
+                    }
+                    accepts(index) => { return Browser.accepts-drop(index); }
+                    dropped(index) => { Browser.drop-on(index); }
+                    let-go => { root.dragging = false; }
+                }
+                Rectangle {
+                    height: Metrics.hairline;
+                    background: Theme.line;
+                }
+                // Further filters can be added below this one (UI-16).
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    vertical-stretch: 0;
+
+                    SideRow {
+                        text: @tr("Expired");
+                        icon: IconName.clock;
+                        tint: Browser.expired-count > 0 ? Theme.warning : Theme.text-muted;
+                        count: Browser.expired-count;
+                        selected: Browser.content == ListContent.expired;
+                        activated => { Browser.show-expired(); }
+                    }
+                }
+            }
+
+            right := Rectangle {
+                x: Browser.tree-width + Metrics.hairline;
+                width: parent.width - self.x;
+
+                list := EntryList {
+                    y: 0px;
+                    height: Browser.list-height;
+                    entries: Browser.entries;
+                    current: Browser.current-entry;
+                    show-path: Browser.content != ListContent.group;
+                    sorted-by: Browser.sorted-by;
+                    descending: Browser.descending;
+                    empty-text: Browser.content == ListContent.search ? @tr("Nothing found.") : Browser.content == ListContent.expired ? @tr("No entry has expired.") : @tr("There are no entries in this group.");
+                    activated(index) => { Browser.select-entry(index); }
+                    opened(index) => { Commands.run(Command.edit-entry); }
+                    sort(column) => { Browser.sort(column); }
+                    menu(index, x, y) => { entry-menu.show-at(x, y); }
+                    dragged(index, x, y) => {
+                        if (!root.dragging) {
+                            Browser.drag-entry(index);
+                        }
+                        root.follow(x, y);
+                    }
+                    dropped => { tree.drop(); }
+                }
+                DetailPane {
+                    y: Browser.list-height + Metrics.hairline;
+                    height: parent.height - self.y;
+                }
+                Divider {
+                    vertical: false;
+                    name: @tr("Height of the entry list");
+                    position <=> Browser.list-height;
+                    minimum: 124px;
+                    maximum: max(124px, right.height - 140px);
+                    extent: right.width;
+                    settled => { Browser.sizes-changed(); }
+                }
+            }
+            Divider {
+                vertical: true;
+                name: @tr("Width of the group tree");
+                position <=> Browser.tree-width;
+                minimum: 160px;
+                maximum: max(160px, body.width - 420px);
+                extent: body.height;
+                settled => { Browser.sizes-changed(); }
+            }
+        }
+    }
+
+    group-menu := ContextMenu {
+        name: @tr("Group");
+        entries: Browser.group-menu;
+    }
+    entry-menu := ContextMenu {
+        name: @tr("Entry");
+        entries: Browser.entry-menu;
+    }
+
+    // What is dragged follows the mouse.
+    if root.dragging: Rectangle {
+        x: root.drag-x + 12px;
+        y: root.drag-y + 8px;
+        width: name.preferred-width + 20px;
+        height: 26px;
+        border-radius: Metrics.control-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.accent;
+        background: Theme.surface;
+
+        name := Label {
+            text: Browser.dragged-name;
+            horizontal-alignment: center;
+        }
+    }
+}

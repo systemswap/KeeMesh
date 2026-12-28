@@ -1,0 +1,80 @@
+// Flag of a language, drawn in code (I18N-09, I18N-10).
+//
+// A code without a prepared flag shows the code itself in a green box (I18N-11).
+
+import { Metrics, Theme } from "theme.slint";
+import { Label } from "../blocks/label.slint";
+
+component UnionFlag inherits Rectangle {
+    // Path strokes are given in window units, so they follow the width of the flag.
+    property <length> unit: root.width / 24;
+
+    background: Theme.flag-navy;
+    clip: true;
+
+    for diagonal in ["M-3 -1.875 L27 16.875", "M-3 16.875 L27 -1.875"]: Rectangle {
+        Path {
+            viewbox-width: 24;
+            viewbox-height: 15;
+            commands: diagonal;
+            stroke: Theme.flag-white;
+            stroke-width: 3 * root.unit;
+        }
+
+        Path {
+            viewbox-width: 24;
+            viewbox-height: 15;
+            commands: diagonal;
+            stroke: Theme.flag-red;
+            stroke-width: 1 * root.unit;
+        }
+    }
+    Rectangle { width: 5 * root.unit; background: Theme.flag-white; }
+    Rectangle { height: 5 * root.unit; background: Theme.flag-white; }
+    Rectangle { width: 3 * root.unit; background: Theme.flag-red; }
+    Rectangle { height: 3 * root.unit; background: Theme.flag-red; }
+}
+
+export component Flag inherits Rectangle {
+    in property <string> code;
+
+    property <bool> prepared: root.code == "de" || root.code == "en" || root.code == "fr";
+
+    // 24 x 15 divides evenly into three stripes in both directions.
+    width: 24px;
+    height: self.width * 15 / 24;
+    border-radius: 2px;
+    clip: true;
+    accessible-role: AccessibleRole.none;
+
+    if root.code == "de": VerticalLayout {
+        Rectangle { background: Theme.flag-black; }
+        Rectangle { background: Theme.flag-red; }
+        Rectangle { background: Theme.flag-gold; }
+    }
+    if root.code == "fr": HorizontalLayout {
+        Rectangle { background: Theme.flag-blue; }
+        Rectangle { background: Theme.flag-white; }
+        Rectangle { background: Theme.flag-red; }
+    }
+    if root.code == "en": UnionFlag { }
+    if !root.prepared: Rectangle {
+        background: Theme.accent;
+
+        Label {
+            text: root.code.to-uppercase();
+            color: Theme.on-accent;
+            font-size: root.height * 0.68;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: clip;
+        }
+    }
+
+    // A hairline keeps white areas apart from a white background.
+    Rectangle {
+        border-width: Metrics.hairline;
+        border-color: Theme.flag-frame;
+        border-radius: root.border-radius;
+    }
+}

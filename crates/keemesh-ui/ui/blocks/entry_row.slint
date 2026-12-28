@@ -1,0 +1,137 @@
+// One row of the entry list: icon, title with a second line, address or group and date
+// (UI-10).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
+import { Label } from "label.slint";
+import { RowTouchArea } from "row_touch_area.slint";
+
+export struct EntryRow {
+    title: string,
+    user-name: string,
+    address: string,
+    // Path of the group, for lists with entries of several groups.
+    path: string,
+    modified: string,
+    icon: ObjectIcon,
+    expired: bool,
+    // The entry was changed on two devices at the same time and merged (SYNC-21a).
+    merged: bool,
+}
+
+export component EntryRowView inherits Rectangle {
+    in property <EntryRow> entry;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> selected;
+    in property <bool> list-focused;
+    in property <bool> show-path;
+    callback activated();
+    callback opened();
+    callback menu(x: length, y: length);
+    callback dragged(x: length, y: length);
+    callback dropped();
+
+    property <string> title: root.entry.title == "" ? @tr("(no title)") : root.entry.title;
+
+    height: 46px;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.title;
+    accessible-description: root.entry.expired ? @tr("Expired") : root.entry.user-name;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    if !root.selected: Rectangle {
+        x: 50px;
+        y: parent.height - self.height;
+        width: parent.width - 66px;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 6px;
+        y: 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius;
+        border-width: root.selected && root.list-focused ? Metrics.hairline : 0px;
+        border-color: Theme.accent;
+        background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+    }
+    ObjectIconView {
+        x: 20px;
+        y: 15px;
+        icon: root.entry.icon;
+        size: 16px;
+        tint: root.selected ? Theme.accent : Theme.text-muted;
+    }
+    HorizontalLayout {
+        padding-left: 50px;
+        padding-right: 22px;
+        spacing: 16px;
+
+        VerticalLayout {
+            horizontal-stretch: 3;
+            preferred-width: 0px;
+            alignment: center;
+            spacing: 1px;
+
+            Label {
+                text: root.title;
+                muted: root.entry.title == "";
+                font-weight: 500;
+                accessible-role: AccessibleRole.none;
+            }
+            if root.entry.user-name != "": Label {
+                text: root.entry.user-name;
+                muted: true;
+                font-size: Metrics.font-small;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        Label {
+            horizontal-stretch: 2;
+            preferred-width: 0px;
+            text: root.show-path ? root.entry.path : root.entry.address;
+            muted: true;
+            accessible-role: AccessibleRole.none;
+        }
+        HorizontalLayout {
+            width: 124px;
+            spacing: 6px;
+            alignment: end;
+            cross-axis-alignment: center;
+
+            if root.entry.merged: Icon {
+                name: IconName.two-devices;
+                size: 14px;
+            }
+            // Only the icon carries the warning colour: as text it would have too little
+            // contrast on the surface of a hovered row (UI-43).
+            if root.entry.expired: Icon {
+                name: IconName.clock;
+                size: 14px;
+                tint: Theme.warning;
+            }
+            Label {
+                text: root.entry.modified;
+                muted: true;
+                font-size: Metrics.font-small;
+                horizontal-alignment: right;
+                overflow: clip;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+    touch := RowTouchArea {
+        activated => { root.activated(); }
+        double-clicked => { root.opened(); }
+        menu(x, y) => { root.menu(x, y); }
+        dragged(x, y) => { root.dragged(x, y); }
+        dropped => { root.dropped(); }
+    }
+}

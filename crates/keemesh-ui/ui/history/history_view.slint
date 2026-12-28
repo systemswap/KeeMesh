@@ -1,0 +1,350 @@
+// History of an entry: the versions, and one of them beside the current one (UI-54). It is
+// a page of its own and a section of the editor.
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button, IconButton } from "../blocks/button.slint";
+import { Label, Paragraph } from "../blocks/label.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { ComparedPart, History, VersionRow } from "../state/history.slint";
+import { PartNames } from "../state/parts.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+component VersionRowView inherits FocusScope {
+    in property <VersionRow> version;
+    in property <bool> selected;
+    callback activated();
+
+    property <string> summary: root.version.oldest ? @tr("Oldest version") : root.version.changes == "" ? @tr("Without a visible change") : root.version.changes;
+
+    height: 46px;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: (root.version.current ? @tr("Current version, {}", root.version.time) : @tr("Version of {}", root.version.time)) + ". " + root.summary;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.activated();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        x: 6px;
+        y: 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius;
+        border-width: root.has-focus ? 1.5px : 0px;
+        border-color: Theme.accent;
+        background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            Label {
+                text: root.version.current ? @tr("Current version") : root.version.time;
+                font-weight: root.version.current ? 600 : 400;
+                accessible-role: AccessibleRole.none;
+            }
+            Label {
+                text: root.version.current ? root.version.time + (root.summary == "" ? "" : " · " + root.summary) : root.summary;
+                muted: true;
+                font-size: Metrics.font-small;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        // The entry was changed on two devices (SYNC-21a).
+        if root.version.merged: Icon {
+            name: IconName.two-devices;
+            size: 16px;
+            tint: Theme.warning;
+            accessible-role: AccessibleRole.image;
+            accessible-label: @tr("Changed on two devices");
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.activated(); }
+    }
+}
+
+// The value of a part in one of the two versions.
+component Value inherits Label {
+    in property <ComparedPart> part;
+    in property <string> value;
+    in property <int> length;
+    in property <string> version;
+
+    property <bool> hidden: root.part.protected && !root.part.revealed;
+
+    text: root.hidden ? (root.length == 0 ? "–" : @tr("Hidden · {n} character" | "Hidden · {n} characters" % root.length)) : root.value == "" ? "–" : root.value;
+    muted: root.hidden || root.value == "" || !root.part.differs;
+    font-family: root.part.protected && !root.hidden ? Metrics.font-secret : "";
+    wrap: word-wrap;
+    overflow: clip;
+    vertical-alignment: top;
+    accessible-label: root.version;
+    accessible-value: self.text;
+}
+
+component PartRow inherits Rectangle {
+    in property <ComparedPart> part;
+    in property <bool> can-take-over;
+    in property <string> version;
+
+    callback reveal();
+    callback take-over();
+
+    property <string> name: PartNames.text(root.part.kind, root.part.name);
+
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.part.differs ? @tr("{}, different", root.name) : root.name;
+
+    // Different rows stand out by colour, sign and weight (UI-43).
+    if root.part.differs: Rectangle {
+        background: Theme.accent-surface;
+        opacity: 0.6;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding: 9px;
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            width: 132px;
+            spacing: 6px;
+            alignment: start;
+
+            VerticalLayout {
+                alignment: start;
+                padding-top: 1px;
+                width: 14px;
+
+                if root.part.differs: Icon { name: IconName.differs; size: 14px; tint: Theme.accent; }
+            }
+            Label {
+                text: root.name;
+                width: 110px;
+                font-weight: root.part.differs ? 600 : 400;
+                muted: !root.part.differs;
+                wrap: word-wrap;
+                overflow: clip;
+                vertical-alignment: top;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        Value {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            part: root.part;
+            value: root.part.earlier;
+            length: root.part.earlier-length;
+            version: root.version;
+        }
+        Value {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            part: root.part;
+            value: root.part.current;
+            length: root.part.current-length;
+            version: @tr("Current version");
+        }
+        VerticalLayout {
+            width: 128px;
+            alignment: start;
+
+            HorizontalLayout {
+                height: 20px;
+                spacing: 2px;
+                alignment: end;
+                cross-axis-alignment: center;
+
+                if root.part.protected: IconButton {
+                    visible-size: 26px;
+                    name: root.part.revealed ? @tr("Hide {}", root.name) : @tr("Show {}", root.name);
+                    icon: root.part.revealed ? IconName.eye : IconName.eye-off;
+                    clicked => { root.reveal(); }
+                }
+                if root.part.differs && root.part.single && root.can-take-over: Button {
+                    kind: quiet;
+                    height: 26px;
+                    text: @tr("Take over");
+                    clicked => { root.take-over(); }
+                }
+            }
+        }
+    }
+}
+
+component Comparison inherits VerticalLayout {
+    property <VersionRow> version: History.versions[History.selected];
+    property <bool> usable: !History.read-only && !History.blocked;
+
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+        vertical-stretch: 0;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+
+            Label {
+                text: @tr("Version of {}", root.version.time);
+                font-weight: 600;
+            }
+            Label {
+                text: @tr("Restoring keeps the present version in the history.");
+                muted: true;
+                font-size: Metrics.font-small;
+            }
+        }
+        if !History.read-only: Button {
+            text: @tr("Restore whole version");
+            has-icon: true;
+            icon: IconName.restore;
+            enabled: root.usable;
+            clicked => { History.restore(); }
+        }
+    }
+    if History.blocked: Banner {
+        kind: BannerKind.info;
+        text: @tr("Save or cancel your changes first. Then you can take something back from the history.");
+    }
+    if History.problem != "": Banner {
+        kind: BannerKind.error;
+        // Only files of other programs lead to these two.
+        text: History.problem == "edit-characters" || History.problem == "edit-repeated-name" ? @tr("This part cannot be taken over by itself. Restore the whole version instead.") : ErrorTexts.text(History.problem);
+    }
+    Rectangle {
+        height: 30px;
+        vertical-stretch: 0;
+
+        Rectangle {
+            y: parent.height - self.height;
+            height: Metrics.hairline;
+            background: Theme.line;
+        }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            spacing: 12px;
+
+            Rectangle { width: 132px; }
+            Label {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                text: @tr("This version");
+                muted: true;
+                font-size: Metrics.font-small;
+            }
+            Label {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                text: @tr("Current version");
+                muted: true;
+                font-size: Metrics.font-small;
+            }
+            Rectangle { width: 128px; }
+        }
+    }
+    ScrollArea {
+        vertical-stretch: 1;
+        content-height: rows.preferred-height;
+
+        rows := VerticalLayout {
+            y: 0px;
+            width: parent.width;
+            height: self.preferred-height;
+
+            for part[index] in History.parts: PartRow {
+                part: part;
+                version: @tr("This version");
+                can-take-over: root.usable;
+                reveal => { History.reveal(index); }
+                take-over => { History.take-over(index); }
+            }
+        }
+    }
+}
+
+export component HistoryView inherits Rectangle {
+    background: Theme.surface;
+
+    HorizontalLayout {
+        VerticalLayout {
+            width: 250px;
+            horizontal-stretch: 0;
+
+            ScrollArea {
+                vertical-stretch: 1;
+                content-height: versions.preferred-height;
+                accessible-role: AccessibleRole.list;
+                accessible-label: @tr("Versions");
+
+                versions := VerticalLayout {
+                    y: 0px;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+
+                    for version[index] in History.versions: VersionRowView {
+                        version: version;
+                        selected: index == History.selected;
+                        activated => { History.select(index); }
+                    }
+                }
+            }
+            if History.shortened: VerticalLayout {
+                padding: 14px;
+                padding-top: 8px;
+                vertical-stretch: 0;
+
+                Paragraph {
+                    text: @tr("The history has reached the limit of this database. Older versions are no longer there.");
+                    muted: true;
+                    font-size: Metrics.font-small;
+                }
+            }
+        }
+        Rectangle {
+            width: Metrics.hairline;
+            background: Theme.line;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+
+            if History.selected > 0: Comparison { }
+            if History.selected <= 0: Label {
+                width: parent.width - 48px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                muted: true;
+                text: History.versions.length < 2 ? @tr("There is no earlier version yet. Every change adds one.") : @tr("Select an earlier version to compare it with the current one.");
+            }
+        }
+    }
+}

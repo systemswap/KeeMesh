@@ -1,0 +1,32 @@
+// Text in the font, sizes and colours of the theme.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component Label inherits Text {
+    in property <bool> muted: false;
+
+    color: root.muted ? Theme.text-muted : Theme.text;
+    font-size: Metrics.font-body;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Text that is as high as it needs to be, for explanations and messages.
+export component Paragraph inherits Label {
+    wrap: word-wrap;
+    overflow: clip;
+    vertical-alignment: top;
+    vertical-stretch: 0;
+}
+
+// The caption above a field.
+export component Caption inherits Label {
+    muted: true;
+    font-size: Metrics.font-small;
+    font-weight: 500;
+}
+
+export component Heading inherits Label {
+    font-size: Metrics.font-heading;
+    font-weight: 600;
+}

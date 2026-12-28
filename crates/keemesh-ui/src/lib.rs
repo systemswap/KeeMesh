@@ -4,4 +4,10 @@
 //! The user interface contains no domain logic. It shows what the service
 //! reports and passes on what the user does.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
+
+/// What the Slint compiler makes of the files in `ui/`.
+#[allow(missing_docs, unreachable_pub, unsafe_code, clippy::todo)]
+mod generated {
+    slint::include_modules!();
+}

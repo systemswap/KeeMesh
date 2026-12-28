@@ -1,0 +1,145 @@
+// Tab bar with one tab per open database (UI-14).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+import { Label } from "label.slint";
+
+export struct TabInfo {
+    title: string,
+    locked: bool,
+    // There are changes that the file does not have (DB-08a).
+    unsaved: bool,
+    // The last attempt to save has failed.
+    failed: bool,
+}
+
+component Tab inherits FocusScope {
+    in property <TabInfo> info;
+    in property <bool> selected;
+    callback activated();
+    callback closed();
+
+    property <string> state: root.info.failed ? @tr("Not saved") : root.info.unsaved ? @tr("Unsaved changes") : root.info.locked ? @tr("Locked") : "";
+
+    max-width: 240px;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.info.title;
+    accessible-description: root.state;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.activated();
+            return accept;
+        }
+        return reject;
+    }
+
+    touch := TouchArea {
+        clicked => { root.activated(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.middle) {
+                root.closed();
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 6px;
+            spacing: 7px;
+            cross-axis-alignment: center;
+
+            if root.info.failed: Icon {
+                name: IconName.warning;
+                size: 14px;
+                tint: Theme.error;
+            }
+            if root.info.locked: Icon {
+                name: IconName.lock;
+                size: 14px;
+                tint: root.selected ? Theme.text : Theme.text-muted;
+            }
+            Label {
+                text: root.info.title;
+                muted: !root.selected && !touch.has-hover;
+                font-weight: root.selected ? 600 : 400;
+                accessible-role: AccessibleRole.none;
+            }
+            // The dot has the shape of a mark behind the name, not only a colour (UI-43).
+            if root.info.unsaved && !root.info.failed: Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: root.selected ? Theme.accent : Theme.text-muted;
+            }
+            IconButton {
+                visible-size: 22px;
+                icon-size: 12px;
+                name: @tr("Close {}", root.info.title);
+                icon: IconName.close;
+                opacity: root.selected || touch.has-hover || self.has-focus || self.hovered ? 1 : 0;
+                clicked => { root.closed(); }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 10px;
+        y: parent.height - self.height;
+        width: parent.width - 20px;
+        height: 2px;
+        border-radius: 1px;
+        background: root.selected ? Theme.accent : root.has-focus ? Theme.outline-hover : Theme.none;
+        animate background { duration: Metrics.fast; }
+    }
+}
+
+export component TabBar inherits Rectangle {
+    in property <[TabInfo]> tabs;
+    // -1: none of the databases is shown.
+    in property <int> current;
+    // The page behind the button at the end of the row is shown.
+    in property <bool> start-shown;
+    callback selected(index: int);
+    callback closed(index: int);
+    callback add();
+
+    height: 40px;
+    vertical-stretch: 0;
+    background: Theme.background;
+    accessible-role: AccessibleRole.tab-list;
+
+    // Declared first, so that the mark of the selected tab lies on top of the line.
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        alignment: start;
+        spacing: 2px;
+
+        for info[index] in root.tabs: Tab {
+            info: info;
+            selected: index == root.current;
+            activated => { root.selected(index); }
+            closed => { root.closed(index); }
+        }
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                name: @tr("Open another database");
+                icon: IconName.plus;
+                checked: root.start-shown;
+                clicked => { root.add(); }
+            }
+        }
+    }
+}

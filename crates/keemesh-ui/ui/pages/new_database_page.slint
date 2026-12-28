@@ -1,0 +1,127 @@
+// New database (DB-03).
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button } from "../blocks/button.slint";
+import { Heading, Label } from "../blocks/label.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { PasswordField } from "../blocks/password_field.slint";
+import { Problem } from "../blocks/problem.slint";
+import { StrengthBar } from "../blocks/strength_bar.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { SecretFields, SecretInput } from "../state/secret_fields.slint";
+import { NewDatabase } from "../state/start.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
+import { FileRow } from "file_row.slint";
+import { PageFrame } from "page_frame.slint";
+
+export component NewDatabasePage inherits PageFrame {
+    upper-space: 0.2;
+    forward-focus: name;
+
+    init => { name.focus(); }
+
+    Heading { text: @tr("New database"); font-size: Metrics.font-title; }
+
+    FormField {
+        caption: @tr("Name");
+        problem: NewDatabase.name-problem;
+
+        name := TextField {
+            name: @tr("Name");
+            placeholder: @tr("For example “Family”");
+            text <=> NewDatabase.name;
+            problem: NewDatabase.name-problem != "";
+            edited(text) => { NewDatabase.name-edited(text); }
+        }
+    }
+    FormField {
+        caption: @tr("File");
+        problem: NewDatabase.path-problem;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            TextField {
+                name: @tr("File");
+                text <=> NewDatabase.path;
+                problem: NewDatabase.path-problem != "";
+                edited(text) => { NewDatabase.path-edited(text); }
+            }
+            Button {
+                text: @tr("Choose…");
+                height: Metrics.field-height;
+                clicked => { NewDatabase.choose-path(); }
+            }
+        }
+    }
+    FormField {
+        caption: @tr("Master password");
+
+        PasswordField {
+            name: @tr("Master password");
+            length: SecretFields.new-password.length;
+            revealed: SecretFields.new-password.revealed;
+            characters: SecretFields.new-password.characters;
+            typed(text) => { return SecretFields.typed(SecretInput.new-password, text); }
+            erase-last => { SecretFields.erase-last(SecretInput.new-password); }
+            erase-all => { SecretFields.erase-all(SecretInput.new-password); }
+            reveal(on) => { SecretFields.reveal(SecretInput.new-password, on); }
+            paste => { SecretFields.paste(SecretInput.new-password); }
+            accepted => { NewDatabase.create(); }
+        }
+        StrengthBar { strength: NewDatabase.strength; }
+    }
+    FormField {
+        caption: @tr("Repeat master password");
+        problem: NewDatabase.password-problem;
+
+        PasswordField {
+            name: @tr("Repeat master password");
+            length: SecretFields.repetition.length;
+            revealed: SecretFields.repetition.revealed;
+            characters: SecretFields.repetition.characters;
+            typed(text) => { return SecretFields.typed(SecretInput.repetition, text); }
+            erase-last => { SecretFields.erase-last(SecretInput.repetition); }
+            erase-all => { SecretFields.erase-all(SecretInput.repetition); }
+            reveal(on) => { SecretFields.reveal(SecretInput.repetition, on); }
+            paste => { SecretFields.paste(SecretInput.repetition); }
+            accepted => { NewDatabase.create(); }
+        }
+    }
+    Banner {
+        kind: BannerKind.warning;
+        radius: Metrics.control-radius;
+        text: @tr("Without the master password there is no recovery. Write it down and keep it in a safe place.");
+    }
+    FormField {
+        caption: @tr("Key file (optional)");
+
+        FileRow {
+            path: NewDatabase.key-file;
+            choose-text: @tr("Choose key file…");
+            remove-text: @tr("Without key file");
+            icon: IconName.key-file;
+            choose => { NewDatabase.choose-key-file(); }
+            remove => { NewDatabase.remove-key-file(); }
+        }
+    }
+    if NewDatabase.problem != "": Problem { code: NewDatabase.problem; font-size: Metrics.font-body; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        cross-axis-alignment: center;
+
+        if NewDatabase.busy: Label { text: @tr("Creating…"); muted: true; }
+        Button {
+            text: @tr("Cancel");
+            clicked => { NewDatabase.cancel(); }
+        }
+        Button {
+            text: @tr("Create");
+            kind: primary;
+            enabled: !NewDatabase.busy;
+            clicked => { NewDatabase.create(); }
+        }
+    }
+}

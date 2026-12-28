@@ -1,0 +1,108 @@
+// Main view: tree, entry list and the details of the selected entry (UI-10).
+
+import { EntryColumn } from "../blocks/entry_list.slint";
+import { EntryRow } from "../blocks/entry_row.slint";
+import { TreeMove } from "../blocks/tree_list.slint";
+import { TreeRow } from "../blocks/tree_row.slint";
+import { ObjectIcon } from "../theme/standard_icons.slint";
+import { MenuEntry } from "commands.slint";
+import { PartKind } from "parts.slint";
+
+export enum ListContent { group, expired, search }
+
+export global Browser {
+    in property <[TreeRow]> groups;
+    in property <int> current-group: -1;
+    in property <[EntryRow]> entries;
+    in property <int> current-entry: -1;
+    in property <ListContent> content;
+    in property <int> expired-count;
+    in property <EntryColumn> sorted-by;
+    in property <bool> descending;
+    in-out property <string> search-text;
+    in property <[MenuEntry]> group-menu;
+    in property <[MenuEntry]> entry-menu;
+    in property <[MenuEntry]> main-menu;
+    in property <bool> read-only;
+    // Sizes of the areas (UI-11).
+    in-out property <length> tree-width: 240px;
+    in-out property <length> list-height: 280px;
+
+    // Set by the program to bring a row into view; it counts up so that the same row can be
+    // asked for again.
+    in property <int> group-to-show: -1;
+    in property <int> group-requests;
+    in property <int> entry-to-show: -1;
+    in property <int> entry-requests;
+    in property <int> search-requests;
+
+    callback select-group(index: int);
+    callback toggle-group(index: int);
+    callback navigate-groups(move: TreeMove, page: int) -> int;
+    callback select-entry(index: int);
+    callback show-expired();
+    callback search(text: string);
+    callback sort(column: EntryColumn);
+    callback sizes-changed();
+
+    // Dragging (UI-15). The names are for what follows the mouse.
+    callback drag-group(index: int);
+    callback drag-entry(index: int);
+    in property <string> dragged-name;
+    callback accepts-drop(index: int) -> bool;
+    callback drop-on(index: int);
+}
+
+export struct DetailField {
+    kind: PartKind,
+    name: string,
+    // Empty while a protected value is hidden.
+    value: string,
+    protected: bool,
+    revealed: bool,
+    // Characters of a hidden value.
+    length: int,
+    // The value is an address that can be opened (UI-53).
+    openable: bool,
+    // The value refers to a field of another entry that is not there.
+    unresolved: bool,
+}
+
+export struct AttachmentRow {
+    name: string,
+    size: string,
+}
+
+export struct CodeRow {
+    // Empty if the setting cannot be used.
+    code: string,
+    issuer: string,
+    seconds-left: int,
+    period: int,
+    problem: string,
+}
+
+export global Details {
+    in property <bool> has-entry;
+    in property <string> title;
+    in property <string> path;
+    in property <ObjectIcon> icon;
+    in property <[DetailField]> fields;
+    in property <string> notes;
+    in property <[string]> tags;
+    in property <[AttachmentRow]> attachments;
+    in property <[CodeRow]> codes;
+    in property <string> created;
+    in property <string> modified;
+    // Empty if the entry does not expire.
+    in property <string> expiry;
+    in property <bool> expired;
+    in property <int> earlier-versions;
+    in property <bool> merged;
+
+    callback reveal(field: int);
+    callback copy(field: int);
+    callback open(field: int);
+    callback copy-code(index: int);
+    callback save-attachment(index: int);
+}

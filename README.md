@@ -27,6 +27,10 @@ cargo test --workspace
 cargo build --release
 ```
 
+On Linux the program finds the fonts of the system with Fontconfig. Building
+it needs `libfontconfig-dev` (Debian: `sudo apt install libfontconfig-dev`) or
+`fontconfig-devel` (Fedora: `sudo dnf install fontconfig-devel`).
+
 The dependencies are checked with `cargo deny check` (licences, sources) and
 `cargo audit` (known vulnerabilities).
 
@@ -51,6 +55,7 @@ keemesh-core  <-  keemesh-sync  <-  keemesh-service  <-  keemesh-ui  <-  keemesh
 |---|---|
 | `tests/corpus/` | Test databases with invented content; the tests of `keemesh-core` read all of them |
 | `tools/` | Helper programs for the development |
+| `i18n/` | Translations of the user interface, compiled into the program. |
 | `licenses/` | Licence texts of the components in `THIRD-PARTY-NOTICES.md`. Both are written by `tools/third-party-notices.py`; run it after every change of a dependency |
 
 A few tests compare KeeMesh with `keepassxc-cli`. They are skipped if it is

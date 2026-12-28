@@ -1,0 +1,108 @@
+// Surface of a dialog above the dimmed window.
+
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+import { Heading } from "label.slint";
+
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <length> card-width: 440px;
+    in property <bool> closable: true;
+    // Esc, the close button, never a click beside the card: what has been typed would be lost.
+    callback closed();
+
+    // A question above this card has closed: the keyboard is here again.
+    property <int> own-layer;
+    property <int> layers: FocusMemory.layers;
+    init => { root.own-layer = FocusMemory.layers; }
+    changed layers => {
+        if (root.layers == root.own-layer) {
+            keys.focus();
+        }
+    }
+
+    background: Theme.scrim;
+
+    // Nothing behind the card reacts to the mouse.
+    TouchArea { }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        // Everything the content does not want ends here. The shortcuts of the page behind the
+        // card must not run.
+        key-pressed(event) => {
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                root.closed();
+            }
+            return accept;
+        }
+
+        // The keyboard stays in the card: after the last control it goes on with the first one.
+        first := FocusScope {
+            width: 0px;
+            height: 0px;
+            focus-on-click: false;
+            key-pressed(event) => { return event.text == Key.Backtab ? accept : reject; }
+        }
+
+        surface := Rectangle {
+            width: min(root.card-width, root.width - 32px);
+            height: min(content.preferred-height, root.height - 32px);
+            background: Theme.surface;
+            border-radius: Metrics.card-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.line;
+            drop-shadow-color: Theme.shadow;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 6px;
+            clip: true;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: root.title;
+
+            content := VerticalLayout {
+                padding: 20px;
+                padding-top: 16px;
+                spacing: 14px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+                    vertical-stretch: 0;
+
+                    Heading {
+                        text: root.title;
+                        horizontal-stretch: 1;
+                    }
+                    if root.closable: IconButton {
+                        name: @tr("Close");
+                        icon: IconName.close;
+                        clicked => { root.closed(); }
+                    }
+                }
+                @children
+            }
+        }
+
+        FocusScope {
+            width: 0px;
+            height: 0px;
+            focus-on-click: false;
+            focus-gained => { first.focus(); }
+        }
+    }
+}
+
+// The row of buttons at the lower end of a card. Give the most important button last.
+export component CardButtons inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: end;
+    vertical-stretch: 0;
+    padding-top: 4px;
+}

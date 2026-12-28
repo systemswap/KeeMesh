@@ -1,0 +1,86 @@
+// The frame around the pages: tabs, the page that is shown, messages.
+
+import { TabInfo } from "../blocks/tab_bar.slint";
+
+export enum Page {
+    start,
+    new-database,
+    unlock,
+    main,
+    entry-editor,
+    history,
+    preferences,
+}
+
+export enum Dialog { none, about, generator, group, target-group }
+
+// What a message is about. The text for it is in `pages/notices.slint`.
+export enum Topic {
+    // Stay until the cause is gone.
+    save-failed,
+    read-only,
+    // Stay until the user closes them.
+    saved-beside,
+    recreated,
+    leftover,
+    rescued,
+    // Another program has changed the file while it is open.
+    changed-outside,
+    copy-saved,
+    copy-failed,
+    // Of a database that was taken out of the list.
+    file-not-deleted,
+    file-gone,
+    action-failed,
+    config-backup-used,
+    config-lost,
+    config-newer,
+    config-unreadable,
+    config-not-saved,
+}
+
+export struct Notice {
+    topic: Topic,
+    // Code of an error for `ErrorTexts`, or empty.
+    error: string,
+    // File names or paths.
+    first: string,
+    second: string,
+}
+
+export global Shell {
+    in property <string> version;
+    in property <string> window-title: "KeeMesh";
+    in property <Page> page;
+    in property <Dialog> dialog;
+    in property <[TabInfo]> tabs;
+    // -1: the start page or another page without a database.
+    in property <int> current-tab: -1;
+    // Whether the button "Save" is needed (DB-08a).
+    in property <bool> saves-by-hand;
+    in property <bool> unsaved;
+    in property <bool> saving;
+    in property <[Notice]> notices;
+    // Seconds until the clipboard is cleared, 0 if there is nothing to clear (SEC-10).
+    in property <int> clipboard-seconds;
+    in property <int> clipboard-total;
+    // Counts up when a dialog has closed: the page takes the keyboard again.
+    in-out property <int> focus-requests;
+    // Whether something on the screen depends on the time.
+    in property <bool> needs-tick;
+
+    callback select-tab(index: int);
+    callback close-tab(index: int);
+    callback show-start();
+    callback close-notice(index: int);
+    // Opens the file that a message is about.
+    callback open-notice-file(index: int);
+    callback retry-save();
+    callback save-copy();
+    callback discard-changes();
+    callback clear-clipboard();
+    callback close-dialog();
+    // The user is there: the period until the automatic lock starts again (SEC-01).
+    callback activity();
+    callback tick();
+}

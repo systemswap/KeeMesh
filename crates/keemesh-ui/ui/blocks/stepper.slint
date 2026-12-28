@@ -1,0 +1,134 @@
+// Field for a whole number with buttons for less and more.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+import { FieldFrame } from "field_frame.slint";
+import { Label } from "label.slint";
+
+export component Stepper inherits Rectangle {
+    in property <string> name;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <string> unit;
+    in property <int> value;
+    callback changed-to(value: int);
+
+    function propose(value: int) {
+        root.changed-to(Math.clamp(value, root.minimum, root.maximum));
+    }
+
+    // What has been typed counts when the field is left or Enter is pressed. A half-typed
+    // number would otherwise be corrected while the user is still typing.
+    function apply() {
+        if (input.text.is-float()) {
+            root.propose(Math.round(input.text.to-float()));
+        }
+        input.text = root.value;
+    }
+
+    changed value => { input.text = root.value; }
+
+    width: root.unit == "" ? 112px : 156px;
+    height: Metrics.field-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    forward-focus: input;
+    accessible-role: AccessibleRole.spinbox;
+    accessible-label: root.name;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.propose(root.value + 1); }
+    accessible-action-decrement => { root.propose(root.value - 1); }
+    accessible-action-set-value(value) => {
+        if (value.is-float()) {
+            root.propose(Math.round(value.to-float()));
+        }
+    }
+
+    FieldFrame {
+        focused: input.has-focus;
+        hovered: touch.has-hover;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+        scroll-event(event) => {
+            if (event.delta-y == 0px || !input.has-focus) {
+                return reject;
+            }
+            root.propose(root.value + (event.delta-y > 0px ? 1 : -1));
+            return accept;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 2px;
+        padding-right: 2px;
+        cross-axis-alignment: center;
+
+        IconButton {
+            visible-size: 26px;
+            icon-size: 12px;
+            name: @tr("Number" => "Less");
+            icon: IconName.minus;
+            enabled: root.value > root.minimum;
+            clicked => { root.propose(root.value - 1); }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            height: root.height;
+
+            input := TextInput {
+                width: max(8px, self.preferred-width + 2px);
+                text: root.value;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+                color: Theme.text;
+                font-size: Metrics.font-body;
+                selection-background-color: Theme.text-selection;
+                selection-foreground-color: Theme.text;
+                text-cursor-width: 1px;
+                input-type: number;
+                accessible-role: AccessibleRole.none;
+                accepted => { root.apply(); }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        self.select-all();
+                    } else {
+                        root.apply();
+                    }
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.UpArrow) {
+                        root.propose(root.value + 1);
+                        return accept;
+                    }
+                    if (event.text == Key.DownArrow) {
+                        root.propose(root.value - 1);
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            if root.unit != "": Label {
+                text: root.unit;
+                muted: true;
+                overflow: clip;
+            }
+        }
+        IconButton {
+            visible-size: 26px;
+            icon-size: 12px;
+            name: @tr("Number" => "More");
+            icon: IconName.plus;
+            enabled: root.value < root.maximum;
+            clicked => { root.propose(root.value + 1); }
+        }
+    }
+}

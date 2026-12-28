@@ -1,0 +1,192 @@
+// Drop-down list, optionally with a flag in front of every row (I18N-08).
+//
+// The list is a `PopupWindow` with its own focus: the arrow keys move the highlight, Enter
+// takes it, Escape and a click outside close the list without a change.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Flag } from "../theme/flag.slint";
+import { FocusRing } from "focus_ring.slint";
+import { Label } from "label.slint";
+
+export struct Choice {
+    text: string,
+    // Language code of the flag, or empty.
+    flag: string,
+}
+
+component ChoiceContent inherits HorizontalLayout {
+    in property <Choice> choice;
+
+    spacing: 8px;
+    cross-axis-alignment: center;
+    horizontal-stretch: 1;
+
+    if root.choice.flag != "": Flag { width: 20px; code: root.choice.flag; }
+    Label {
+        text: root.choice.text;
+        horizontal-stretch: 1;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+component ChoiceRow inherits Rectangle {
+    in property <Choice> choice;
+    in property <bool> current;
+    in property <bool> highlighted;
+    callback chosen();
+    callback pointed();
+
+    height: Metrics.menu-row;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.choice.text;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.chosen(); }
+
+    Rectangle {
+        x: 4px;
+        y: 1px;
+        width: parent.width - 8px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius - 2px;
+        background: root.highlighted ? Theme.accent-surface : Theme.none;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        ChoiceContent { choice: root.choice; }
+        if root.current: Icon {
+            name: IconName.check;
+            size: 14px;
+            tint: Theme.accent;
+        }
+    }
+    TouchArea {
+        clicked => { root.chosen(); }
+        moved => { root.pointed(); }
+        changed has-hover => {
+            if (self.has-hover) {
+                root.pointed();
+            }
+        }
+    }
+}
+
+export component DropDown inherits FocusScope {
+    in property <string> name;
+    in property <[Choice]> choices;
+    in property <int> current;
+    out property <bool> open: popup.is-open;
+    callback chosen(index: int);
+
+    property <int> highlighted;
+
+    function show() {
+        root.highlighted = root.current;
+        popup.show();
+    }
+
+    function choose(index: int) {
+        popup.close();
+        root.chosen(index);
+    }
+
+    width: 200px;
+    height: Metrics.field-height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.combobox;
+    accessible-label: root.name;
+    accessible-value: root.choices[root.current].text;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => { root.show(); }
+    accessible-action-expand => { root.show(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return || event.text == Key.DownArrow || event.text == Key.UpArrow) {
+            root.show();
+            return accept;
+        }
+        return reject;
+    }
+
+    FocusRing { active: root.has-focus; }
+
+    Rectangle {
+        border-radius: Metrics.control-radius;
+        border-width: Metrics.hairline;
+        border-color: root.open ? Theme.accent : touch.has-hover ? Theme.outline-hover : Theme.outline;
+        background: Theme.surface;
+        animate border-color { duration: Metrics.fast; }
+    }
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 9px;
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        ChoiceContent { choice: root.choices[root.current]; }
+        Icon { name: IconName.chevron-down; size: 12px; }
+    }
+    touch := TouchArea {
+        height: max(root.height, Metrics.tap-target);
+        clicked => { root.show(); }
+    }
+
+    popup := PopupWindow {
+        y: root.height + 4px;
+        width: root.width;
+        height: root.choices.length * Metrics.menu-row + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+
+        Rectangle {
+            border-radius: Metrics.control-radius + 2px;
+            border-width: Metrics.hairline;
+            border-color: Theme.outline;
+            background: Theme.surface;
+        }
+        keys := FocusScope {
+            accessible-role: AccessibleRole.list;
+            accessible-label: root.name;
+            accessible-item-count: root.choices.length;
+            accessible-delegate-focus: root.highlighted;
+
+            key-pressed(event) => {
+                if (event.text == Key.UpArrow) {
+                    root.highlighted = Math.max(0, root.highlighted - 1);
+                } else if (event.text == Key.DownArrow) {
+                    root.highlighted = Math.min(root.choices.length - 1, root.highlighted + 1);
+                } else if (event.text == Key.Home) {
+                    root.highlighted = 0;
+                } else if (event.text == Key.End) {
+                    root.highlighted = root.choices.length - 1;
+                } else if (event.text == Key.Return || event.text == Key.Space) {
+                    root.choose(root.highlighted);
+                } else if (event.text == Key.Escape || event.text == Key.Tab) {
+                    popup.close();
+                }
+                return accept;
+            }
+
+            VerticalLayout {
+                padding-top: 4px;
+                padding-bottom: 4px;
+
+                for choice[index] in root.choices: ChoiceRow {
+                    choice: choice;
+                    current: index == root.current;
+                    highlighted: index == root.highlighted;
+                    pointed => { root.highlighted = index; }
+                    chosen => { root.choose(index); }
+                }
+            }
+        }
+    }
+}

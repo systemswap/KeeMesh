@@ -1,0 +1,94 @@
+// The entry editor (UI-12). The program holds what has been entered; it learns of every
+// change through `edited` and says what of it cannot be used.
+
+import { Strength } from "../blocks/strength_bar.slint";
+import { ObjectIcon } from "../theme/standard_icons.slint";
+import { AttachmentRow, CodeRow } from "browser.slint";
+
+export enum EditorSection { entry, further, one-time-code, icon, history }
+
+export enum EditorField { title, user-name, password, address, tags, expiry, notes, code-key }
+
+export struct EditedField {
+    name: string,
+    // Empty while a protected value is hidden and not being edited.
+    value: string,
+    protected: bool,
+    revealed: bool,
+    // The name cannot be used: empty, taken or a name of a standard field.
+    name-problem: string,
+}
+
+export global EntryEditor {
+    in property <bool> is-new;
+    // Name of the group the entry goes into.
+    in property <string> group;
+    in property <string> name;
+    in property <EditorSection> section;
+    in property <bool> changed;
+    // Counts up with every entry that is opened, so that the fields start afresh.
+    in property <int> opened;
+
+    in-out property <string> title;
+    in-out property <string> user-name;
+    in-out property <string> password;
+    in property <bool> password-revealed;
+    in property <Strength> strength;
+    in-out property <string> address;
+    in-out property <string> tags;
+    in property <bool> expires;
+    in-out property <string> expiry;
+    in-out property <string> notes;
+
+    in property <[EditedField]> fields;
+    in property <[AttachmentRow]> attachments;
+    // A file of this size makes every sync slow (UI-52).
+    in property <string> large-attachment;
+
+    in property <bool> has-code;
+    in-out property <string> code-key;
+    in property <CodeRow> code;
+    in property <int> code-digits: 6;
+    in property <int> code-period: 30;
+    in property <int> code-algorithm;
+    in property <bool> code-steam;
+
+    in property <ObjectIcon> icon;
+    // Icons that are stored in the database.
+    in property <[ObjectIcon]> own-icons;
+    in property <int> own-icon: -1;
+
+    // Codes for `ErrorTexts`.
+    in property <string> expiry-problem;
+    in property <string> code-problem;
+    in property <string> problem;
+
+    callback choose-section(section: EditorSection);
+    callback edited(field: EditorField, text: string);
+    callback reveal-password(revealed: bool);
+    callback generate-password();
+    callback set-expires(expires: bool);
+    // 0 stands for today, otherwise a number of months from today.
+    callback expire-in(months: int);
+
+    callback add-field();
+    callback rename-field(index: int, name: string);
+    callback change-field(index: int, value: string);
+    callback protect-field(index: int, protected: bool);
+    callback reveal-field(index: int, revealed: bool);
+    callback remove-field(index: int);
+
+    callback add-attachment();
+    callback save-attachment(index: int);
+    callback remove-attachment(index: int);
+
+    callback set-code-settings(digits: int, period: int, algorithm: int, steam: bool);
+    callback remove-code();
+    callback copy-code();
+
+    callback choose-standard-icon(number: int);
+    callback choose-own-icon(index: int);
+
+    callback save();
+    callback cancel();
+}

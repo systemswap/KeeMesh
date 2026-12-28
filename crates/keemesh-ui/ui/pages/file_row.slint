@@ -1,0 +1,47 @@
+// Shows a chosen file with buttons to choose another one or none.
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { Label } from "../blocks/label.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component FileRow inherits HorizontalLayout {
+    // Empty if no file is chosen.
+    in property <string> path;
+    in property <string> choose-text;
+    in property <string> remove-text;
+    in property <IconName> icon: IconName.file;
+    in property <bool> enabled: true;
+    callback choose();
+    callback remove();
+
+    spacing: 8px;
+    height: Metrics.control-height;
+    vertical-stretch: 0;
+
+    if root.path == "": HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: root.choose-text;
+            has-icon: true;
+            icon: root.icon;
+            enabled: root.enabled;
+            clicked => { root.choose(); }
+        }
+    }
+    if root.path != "": HorizontalLayout {
+        spacing: 8px;
+        cross-axis-alignment: center;
+
+        Icon { name: root.icon; size: 16px; tint: Theme.accent; }
+        Label { text: root.path; horizontal-stretch: 1; }
+        IconButton {
+            name: root.remove-text;
+            icon: IconName.close;
+            icon-size: 12px;
+            enabled: root.enabled;
+            clicked => { root.remove(); }
+        }
+    }
+}

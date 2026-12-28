@@ -1,0 +1,158 @@
+// One-time codes: key or address, settings, the code that is valid now (UI-50).
+
+import { Button, IconButton } from "../blocks/button.slint";
+import { DropDown } from "../blocks/drop_down.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { Label, Paragraph } from "../blocks/label.slint";
+import { RemainingRing } from "../blocks/remaining_ring.slint";
+import { Stepper } from "../blocks/stepper.slint";
+import { Switch } from "../blocks/switch.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { EditorField, EntryEditor } from "../state/editor.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component CodeSection inherits VerticalLayout {
+    // Whoever sees the key can make the codes for ever (SEC-30).
+    property <bool> revealed;
+    property <int> opened: EntryEditor.opened;
+
+    function set(digits: int, period: int, algorithm: int, steam: bool) {
+        EntryEditor.set-code-settings(digits, period, algorithm, steam);
+    }
+
+    changed opened => { root.revealed = false; }
+
+    spacing: 14px;
+
+    Paragraph {
+        text: @tr("Many websites ask for a code when you sign in. Enter the key that the website shows, or its address that starts with “otpauth://”.");
+        muted: true;
+    }
+    FormField {
+        caption: @tr("Key or address");
+        problem: EntryEditor.code-problem;
+
+        TextField {
+            name: @tr("Key or address");
+            secret: !root.revealed;
+            monospace: true;
+            trailing-space: 26px;
+            problem: EntryEditor.code-problem != "";
+            text <=> EntryEditor.code-key;
+            edited(text) => { EntryEditor.edited(EditorField.code-key, text); }
+            accepted => { EntryEditor.save(); }
+
+            IconButton {
+                x: parent.width - self.width - 3px;
+                visible-size: 24px;
+                name: root.revealed ? @tr("Hide key") : @tr("Show key");
+                icon: root.revealed ? IconName.eye : IconName.eye-off;
+                clicked => { root.revealed = !root.revealed; }
+            }
+        }
+    }
+    if EntryEditor.has-code: Rectangle {
+        height: 56px;
+        border-radius: Metrics.control-radius;
+        background: Theme.accent-surface;
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 10px;
+            spacing: 12px;
+            cross-axis-alignment: center;
+
+            Label {
+                text: EntryEditor.code.code;
+                font-size: 24px;
+                font-family: Metrics.font-secret;
+                letter-spacing: 1.5px;
+                overflow: clip;
+                horizontal-stretch: 0;
+                accessible-label: @tr("One-time code");
+                accessible-value: self.text;
+            }
+            RemainingRing { left: EntryEditor.code.seconds-left; total: EntryEditor.code.period; }
+            Label {
+                text: @tr("{} s", EntryEditor.code.seconds-left);
+                muted: true;
+                font-size: Metrics.font-small;
+                overflow: clip;
+                horizontal-stretch: 0;
+            }
+            Label { text: EntryEditor.code.issuer; muted: true; horizontal-stretch: 1; }
+            IconButton {
+                name: @tr("Copy one-time code");
+                icon: IconName.copy;
+                clicked => { EntryEditor.copy-code(); }
+            }
+        }
+    }
+    if EntryEditor.has-code: Paragraph {
+        text: @tr("Compare the code with the one your other device shows before you save. The settings below are right for nearly every website.");
+        muted: true;
+    }
+    if EntryEditor.has-code: HorizontalLayout {
+        spacing: 14px;
+        alignment: start;
+
+        FormField {
+            caption: @tr("Code" => "Digits");
+
+            Stepper {
+                name: @tr("Code" => "Digits");
+                minimum: 6;
+                maximum: 10;
+                value: EntryEditor.code-digits;
+                changed-to(value) => {
+                    root.set(value, EntryEditor.code-period, EntryEditor.code-algorithm, false);
+                }
+            }
+        }
+        FormField {
+            caption: @tr("New code after");
+
+            Stepper {
+                name: @tr("New code after");
+                unit: @tr("seconds");
+                minimum: 5;
+                maximum: 3600;
+                value: EntryEditor.code-period;
+                changed-to(value) => {
+                    root.set(EntryEditor.code-digits, value, EntryEditor.code-algorithm, EntryEditor.code-steam);
+                }
+            }
+        }
+        FormField {
+            caption: @tr("Calculation");
+
+            DropDown {
+                name: @tr("Calculation");
+                width: 120px;
+                choices: [{ text: "SHA-1" }, { text: "SHA-256" }, { text: "SHA-512" }];
+                current: EntryEditor.code-algorithm;
+                chosen(index) => {
+                    root.set(EntryEditor.code-digits, EntryEditor.code-period, index, EntryEditor.code-steam);
+                }
+            }
+        }
+    }
+    if EntryEditor.has-code: Switch {
+        text: @tr("Codes for Steam (five letters and digits)");
+        checked: EntryEditor.code-steam;
+        toggled(on) => {
+            root.set(EntryEditor.code-digits, EntryEditor.code-period, EntryEditor.code-algorithm, on);
+        }
+    }
+    if EntryEditor.code-key != "": HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: @tr("Remove one-time code");
+            has-icon: true;
+            icon: IconName.trash;
+            clicked => { EntryEditor.remove-code(); }
+        }
+    }
+}

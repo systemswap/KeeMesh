@@ -1,0 +1,18 @@
+// The mark of the control that has the keyboard focus. It lies outside the control.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component FocusRing inherits Rectangle {
+    in property <bool> active;
+    in property <length> distance: 3px;
+
+    if root.active: Rectangle {
+        x: -root.distance;
+        y: -root.distance;
+        width: root.width + 2 * root.distance;
+        height: root.height + 2 * root.distance;
+        border-width: 1.5px;
+        border-color: Theme.accent;
+        border-radius: Metrics.control-radius + root.distance;
+    }
+}

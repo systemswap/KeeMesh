@@ -24,6 +24,8 @@ if pgrep -f -- "$OUT/$PROGRAM" > /dev/null 2>&1; then
 fi
 
 export DO_NOT_TRACK=1
+# Only the tests need the names of the elements in the program.
+unset SLINT_EMIT_DEBUG_INFO
 cd "$HERE"
 
 # The program must not carry paths of the machine it was built on. The flags are passed in

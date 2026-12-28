@@ -1,0 +1,11 @@
+// The icon of the program.
+
+export component Logo inherits Image {
+    in property <length> size: 56px;
+
+    width: root.size;
+    height: root.size;
+    source: @image-url("../../../../assets/icon/keemesh.svg");
+    image-fit: contain;
+    accessible-role: none;
+}

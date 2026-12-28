@@ -1,0 +1,210 @@
+// Page of a locked database.
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button } from "../blocks/button.slint";
+import { Heading, Label, Paragraph } from "../blocks/label.slint";
+import { PasswordField } from "../blocks/password_field.slint";
+import { Problem } from "../blocks/problem.slint";
+import { SecretFields, SecretInput } from "../state/secret_fields.slint";
+import { CostKind, CostRow, Unlock } from "../state/start.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { FileRow } from "file_row.slint";
+import { Logo } from "logo.slint";
+import { PageFrame } from "page_frame.slint";
+
+component ProgressLine inherits Rectangle {
+    // 0 to 1, or negative if it is not known.
+    in property <float> value;
+
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.line;
+    clip: true;
+    accessible-role: AccessibleRole.progress-indicator;
+    accessible-label: @tr("Progress");
+    accessible-value: root.value < 0 ? "" : Math.round(root.value * 100);
+
+    if root.value >= 0: Rectangle {
+        x: 0px;
+        width: parent.width * root.value;
+        border-radius: 2px;
+        background: Theme.accent;
+        animate width { duration: Metrics.fast; }
+    }
+    if root.value < 0: Rectangle {
+        x: parent.width * (0.5 + 0.5 * Math.sin(360deg * mod(animation-tick(), 2s) / 2s)) - self.width / 2;
+        width: 30%;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+}
+
+// The last changes are still being written. That is usually over before anybody could read it,
+// so it is only said after a moment.
+component SavingNote inherits Label {
+    property <bool> takes-long;
+
+    text: root.takes-long ? @tr("Your last changes are being saved…") : "";
+    muted: true;
+    horizontal-alignment: center;
+
+    Timer {
+        interval: 700ms;
+        running: !root.takes-long;
+        triggered => { root.takes-long = true; }
+    }
+}
+
+component CostText inherits Paragraph {
+    in property <CostRow> cost;
+
+    text: root.cost.kind == CostKind.memory ? @tr("Memory: {} MiB", root.cost.value) : root.cost.kind == CostKind.iterations ? @tr("Iterations: {}", root.cost.value) : root.cost.kind == CostKind.work ? @tr("Memory times iterations: {} MiB", root.cost.value) : root.cost.kind == CostKind.lanes ? @tr("Parallel lanes: {}", root.cost.value) : root.cost.kind == CostKind.rounds ? @tr("Rounds: {}", root.cost.value) : @tr("Another setting: {}", root.cost.value);
+    muted: true;
+}
+
+export component UnlockPage inherits PageFrame {
+    column-width: 400px;
+    upper-space: 0.32;
+    forward-focus: password;
+
+    init => { password.focus(); }
+
+    if Unlock.waiting: Banner {
+        kind: BannerKind.warning;
+        radius: Metrics.control-radius;
+        text: @tr("Your last changes could not be saved. {} They stay in memory until they are saved. With the master password you can go on, or save a copy in another place now.", ErrorTexts.text(Unlock.waiting-because));
+    }
+    if Unlock.waiting: HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+
+        Button {
+            text: @tr("Discard changes…");
+            clicked => { Shell.discard-changes(); }
+        }
+        Button {
+            text: @tr("Save copy as…");
+            clicked => { Shell.save-copy(); }
+        }
+        Button {
+            text: @tr("Save again");
+            enabled: !Unlock.busy && !Shell.saving;
+            clicked => { Shell.retry-save(); }
+        }
+    }
+    if Unlock.saving && !Unlock.waiting: SavingNote { }
+    if Unlock.rescued-path != "": Banner {
+        kind: BannerKind.warning;
+        radius: Metrics.control-radius;
+        text: Unlock.rescued-because == "" ? @tr("Your last changes could not be saved when the database was locked. They are safe in a copy: “{}”.", Unlock.rescued-path) : @tr("Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”.", ErrorTexts.text(Unlock.rescued-because), Unlock.rescued-path);
+
+        VerticalLayout {
+            alignment: center;
+
+            Button {
+                text: @tr("Understood");
+                clicked => { Unlock.rescue-read(); }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+
+        Logo { size: 64px; }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        padding-bottom: 6px;
+
+        Heading { text: Unlock.name; horizontal-alignment: center; font-size: Metrics.font-title; }
+        Label {
+            text: Unlock.path;
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-alignment: center;
+        }
+    }
+
+    password := PasswordField {
+        name: @tr("Master password");
+        placeholder: @tr("Master password");
+        length: SecretFields.unlock.length;
+        revealed: SecretFields.unlock.revealed;
+        characters: SecretFields.unlock.characters;
+        typed(text) => { return SecretFields.typed(SecretInput.unlock, text); }
+        erase-last => { SecretFields.erase-last(SecretInput.unlock); }
+        erase-all => { SecretFields.erase-all(SecretInput.unlock); }
+        reveal(on) => { SecretFields.reveal(SecretInput.unlock, on); }
+        paste => { SecretFields.paste(SecretInput.unlock); }
+        accepted => {
+            if (!Unlock.busy) {
+                Unlock.unlock();
+            }
+        }
+    }
+    FileRow {
+        path: Unlock.key-file;
+        choose-text: @tr("Choose key file…");
+        remove-text: @tr("Without key file");
+        icon: IconName.key-file;
+        enabled: !Unlock.busy;
+        choose => { Unlock.choose-key-file(); }
+        remove => { Unlock.remove-key-file(); }
+    }
+
+    if Unlock.problem != "": Problem { code: Unlock.problem; font-size: Metrics.font-body; }
+
+    if Unlock.costs.length > 0: Rectangle {
+        border-radius: Metrics.control-radius;
+        background: Theme.warning-surface;
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+
+            Paragraph { text: @tr("The settings of this file make unlocking slow or need a lot of memory. A file from someone else can use this to block your computer."); }
+            for cost in Unlock.costs: CostText { cost: cost; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                padding-top: 6px;
+
+                Button { text: @tr("Do not unlock"); clicked => { Unlock.refuse-costs(); } }
+                Button { text: @tr("Unlock anyway"); kind: primary; clicked => { Unlock.confirm-costs(); } }
+            }
+        }
+    }
+
+    if Unlock.busy: VerticalLayout {
+        spacing: 12px;
+        padding-top: 6px;
+
+        ProgressLine { value: Unlock.progress; }
+        HorizontalLayout {
+            cross-axis-alignment: center;
+
+            Label { text: @tr("Unlocking…"); muted: true; horizontal-stretch: 1; }
+            Button { text: @tr("Cancel"); clicked => { Unlock.cancel(); } }
+        }
+        Timer {
+            interval: 100ms;
+            running: true;
+            triggered => { Unlock.poll(); }
+        }
+    }
+    if !Unlock.busy && Unlock.costs.length == 0: HorizontalLayout {
+        alignment: end;
+
+        Button {
+            text: @tr("Unlock");
+            kind: primary;
+            has-icon: true;
+            icon: IconName.unlock;
+            clicked => { Unlock.unlock(); }
+        }
+    }
+}

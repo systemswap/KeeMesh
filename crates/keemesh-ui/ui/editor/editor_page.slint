@@ -1,0 +1,203 @@
+// The entry editor in place of the main view (UI-12).
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button } from "../blocks/button.slint";
+import { Heading, Label } from "../blocks/label.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { SideRow } from "../blocks/side_row.slint";
+import { HistoryView } from "../history/history_view.slint";
+import { EditorSection, EntryEditor } from "../state/editor.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { CodeSection } from "code_section.slint";
+import { EntrySection } from "entry_section.slint";
+import { FurtherSection } from "further_section.slint";
+import { IconSection } from "icon_section.slint";
+
+component Header inherits Rectangle {
+    height: 56px;
+    vertical-stretch: 0;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: Theme.accent-surface;
+
+            ObjectIconView {
+                icon: EntryEditor.icon;
+                size: 18px;
+                tint: Theme.accent;
+            }
+        }
+        Heading {
+            horizontal-stretch: 1;
+            text: EntryEditor.is-new ? @tr("New entry in “{}”", EntryEditor.group) : EntryEditor.name == "" ? @tr("Edit entry") : @tr("Edit “{}”", EntryEditor.name);
+        }
+        if EntryEditor.changed: Label {
+            text: @tr("Not saved yet");
+            muted: true;
+            font-size: Metrics.font-small;
+            horizontal-stretch: 0;
+        }
+        Button {
+            text: @tr("Cancel");
+            clicked => { EntryEditor.cancel(); }
+        }
+        Button {
+            text: @tr("Save");
+            kind: primary;
+            clicked => { EntryEditor.save(); }
+        }
+    }
+}
+
+component Sections inherits Rectangle {
+    callback chosen(section: EditorSection);
+
+    width: 190px;
+    horizontal-stretch: 0;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: @tr("Sections");
+
+    VerticalLayout {
+        padding-top: 8px;
+        alignment: start;
+
+        SideRow {
+            text: @tr("Entry");
+            icon: IconName.key;
+            selected: EntryEditor.section == EditorSection.entry;
+            activated => { root.chosen(EditorSection.entry); }
+        }
+        SideRow {
+            text: @tr("Fields and files");
+            icon: IconName.list;
+            count: EntryEditor.fields.length + EntryEditor.attachments.length;
+            selected: EntryEditor.section == EditorSection.further;
+            activated => { root.chosen(EditorSection.further); }
+        }
+        SideRow {
+            text: @tr("One-time code");
+            icon: IconName.timer;
+            selected: EntryEditor.section == EditorSection.one-time-code;
+            activated => { root.chosen(EditorSection.one-time-code); }
+        }
+        SideRow {
+            text: @tr("Icon");
+            icon: IconName.image;
+            selected: EntryEditor.section == EditorSection.icon;
+            activated => { root.chosen(EditorSection.icon); }
+        }
+        if !EntryEditor.is-new: SideRow {
+            text: @tr("History");
+            icon: IconName.history;
+            selected: EntryEditor.section == EditorSection.history;
+            activated => { root.chosen(EditorSection.history); }
+        }
+    }
+}
+
+export component EditorPage inherits Rectangle {
+    property <int> focus-requests: Shell.focus-requests;
+    property <length> column: min(620px, content.width - 48px);
+
+    background: Theme.background;
+    forward-focus: keys;
+
+    changed focus-requests => { keys.focus(); }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                EntryEditor.cancel();
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            Header { }
+            if EntryEditor.problem != "": Banner {
+                kind: BannerKind.error;
+                text: ErrorTexts.text(EntryEditor.problem);
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+
+                Sections {
+                    chosen(section) => { EntryEditor.choose-section(section); }
+                }
+                Rectangle {
+                    width: Metrics.hairline;
+                    background: Theme.line;
+                }
+                content := Rectangle {
+                    background: Theme.surface;
+                    clip: true;
+
+                    if EntryEditor.section == EditorSection.entry: ScrollArea {
+                        content-height: entry.preferred-height + 40px;
+
+                        init => { entry.take-focus(); }
+
+                        entry := EntrySection {
+                            x: 24px;
+                            y: 18px;
+                            width: root.column;
+                            height: self.preferred-height;
+                        }
+                    }
+                    if EntryEditor.section == EditorSection.further: ScrollArea {
+                        content-height: further.preferred-height + 40px;
+
+                        further := FurtherSection {
+                            x: 24px;
+                            y: 18px;
+                            width: root.column;
+                            height: self.preferred-height;
+                        }
+                    }
+                    if EntryEditor.section == EditorSection.one-time-code: ScrollArea {
+                        content-height: code.preferred-height + 40px;
+
+                        code := CodeSection {
+                            x: 24px;
+                            y: 18px;
+                            width: root.column;
+                            height: self.preferred-height;
+                        }
+                    }
+                    if EntryEditor.section == EditorSection.icon: ScrollArea {
+                        content-height: icons.preferred-height + 40px;
+
+                        icons := IconSection {
+                            x: 24px;
+                            y: 18px;
+                            width: root.column;
+                            height: self.preferred-height;
+                        }
+                    }
+                    if EntryEditor.section == EditorSection.history: HistoryView { }
+                }
+            }
+        }
+    }
+}

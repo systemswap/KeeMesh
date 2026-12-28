@@ -1,0 +1,116 @@
+// A new group or the properties of one (UI-15).
+
+import { Banner, BannerKind } from "../blocks/banner.slint";
+import { Button } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { IconGrid } from "../blocks/icon_grid.slint";
+import { Problem } from "../blocks/problem.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { Switch } from "../blocks/switch.slint";
+import { TextArea } from "../blocks/text_area.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { GroupForm } from "../state/dialogs.slint";
+import { ErrorTexts } from "../state/error_texts.slint";
+import { StandardIcons } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component GroupDialog inherits Card {
+    title: GroupForm.is-new ? @tr("New group in “{}”", GroupForm.parent) : @tr("Edit group");
+    closed => { GroupForm.cancel(); }
+
+    init => { name.select-all(); }
+
+    FormField {
+        caption: @tr("Name");
+        problem: GroupForm.name-problem;
+
+        name := TextField {
+            name: @tr("Name");
+            problem: GroupForm.name-problem != "";
+            text <=> GroupForm.name;
+            edited => { GroupForm.edited(); }
+            accepted => { GroupForm.save(); }
+        }
+    }
+    FormField {
+        caption: @tr("Icon");
+
+        Rectangle {
+            height: 116px;
+            border-radius: Metrics.control-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.outline;
+            clip: true;
+
+            ScrollArea {
+                content-height: icons.preferred-height + 8px;
+
+                icons := IconGrid {
+                    x: 6px;
+                    y: 5px;
+                    width: parent.width - 16px;
+                    height: self.preferred-height;
+                    count: StandardIcons.count;
+                    current: GroupForm.icon.has-picture ? -1 : StandardIcons.known(GroupForm.icon.number);
+                    icon-at(index) => { return { number: index }; }
+                    name-at(index) => { return StandardIcons.names[index]; }
+                    chosen(index) => { GroupForm.choose-icon(index); }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 5px;
+        vertical-stretch: 0;
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: Metrics.field-height;
+            cross-axis-alignment: center;
+
+            Switch {
+                text: @tr("Expires");
+                checked: GroupForm.expires;
+                toggled(on) => { GroupForm.set-expires(on); }
+            }
+            if GroupForm.expires: TextField {
+                name: @tr("Expiry date");
+                max-width: 150px;
+                problem: GroupForm.expiry-problem != "";
+                text <=> GroupForm.expiry;
+                edited => { GroupForm.edited(); }
+                accepted => { GroupForm.save(); }
+            }
+            Rectangle { }
+        }
+        if GroupForm.expiry-problem != "": Problem { code: GroupForm.expiry-problem; }
+    }
+    FormField {
+        caption: @tr("Notes");
+
+        TextArea {
+            name: @tr("Notes");
+            smallest: 64px;
+            tallest: 140px;
+            text <=> GroupForm.notes;
+            edited => { GroupForm.edited(); }
+        }
+    }
+    if GroupForm.problem != "": Banner {
+        kind: BannerKind.error;
+        radius: Metrics.control-radius;
+        text: ErrorTexts.text(GroupForm.problem);
+    }
+    CardButtons {
+        Button {
+            text: @tr("Cancel");
+            clicked => { GroupForm.cancel(); }
+        }
+        Button {
+            text: GroupForm.is-new ? @tr("Create") : @tr("Save");
+            kind: primary;
+            clicked => { GroupForm.save(); }
+        }
+    }
+}

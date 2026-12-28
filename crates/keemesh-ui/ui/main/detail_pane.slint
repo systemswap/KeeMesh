@@ -1,0 +1,138 @@
+// Details of the selected entry (UI-50). They only show: what is changed is changed in the
+// editor.
+
+import { Button } from "../blocks/button.slint";
+import { Chip } from "../blocks/chip.slint";
+import { Heading, Label } from "../blocks/label.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { Browser, Details } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { IconName } from "../theme/icons.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { AttachmentRowView, CodeRowView, DetailMetrics, FieldRow, TextRow } from "detail_rows.slint";
+
+export component DetailPane inherits Rectangle {
+    background: Theme.surface;
+    clip: true;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: @tr("Details");
+
+    if !Details.has-entry: Label {
+        text: @tr("Select an entry to see its details.");
+        muted: true;
+        horizontal-alignment: center;
+    }
+
+    if Details.has-entry: VerticalLayout {
+        HorizontalLayout {
+            padding: 14px;
+            padding-left: 20px;
+            padding-bottom: 8px;
+            spacing: 12px;
+            cross-axis-alignment: center;
+            vertical-stretch: 0;
+
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                background: Theme.accent-surface;
+
+                ObjectIconView {
+                    icon: Details.icon;
+                    size: 20px;
+                    tint: Theme.accent;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+
+                Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; }
+                Label { text: Details.path; muted: true; font-size: Metrics.font-small; }
+            }
+            // One click leads to the history (UI-54).
+            if Details.earlier-versions > 0: Button {
+                text: @tr("History ({})", Details.earlier-versions);
+                has-icon: true;
+                icon: Details.merged ? IconName.two-devices : IconName.history;
+                clicked => { Commands.run(Command.history); }
+            }
+            if !Browser.read-only: Button {
+                text: @tr("Edit");
+                has-icon: true;
+                icon: IconName.pencil;
+                clicked => { Commands.run(Command.edit-entry); }
+            }
+        }
+
+        ScrollArea {
+            vertical-stretch: 1;
+            content-height: rows.preferred-height;
+
+            rows := VerticalLayout {
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-left: 8px;
+                padding-right: 20px;
+                padding-bottom: 16px;
+                spacing: 1px;
+
+                if Details.expired: TextRow {
+                    name: @tr("Expired");
+                    text: Details.expiry;
+                    warning: true;
+                }
+                for field[index] in Details.fields: FieldRow {
+                    field: field;
+                    reveal => { Details.reveal(index); }
+                    copy => { Details.copy(index); }
+                    open => { Details.open(index); }
+                }
+                for code[index] in Details.codes: CodeRowView {
+                    code: code;
+                    copy => { Details.copy-code(index); }
+                }
+                if Details.expiry != "" && !Details.expired: TextRow {
+                    name: @tr("Expires");
+                    text: Details.expiry;
+                }
+                if Details.notes != "": TextRow {
+                    name: @tr("Notes");
+                    text: Details.notes;
+                }
+                if Details.tags.length > 0: HorizontalLayout {
+                    spacing: 12px;
+                    height: 30px;
+
+                    Label {
+                        width: DetailMetrics.label-width;
+                        text: @tr("Tags");
+                        muted: true;
+                        horizontal-alignment: right;
+                    }
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        alignment: start;
+                        cross-axis-alignment: center;
+
+                        for tag in Details.tags: Chip { text: tag; }
+                    }
+                }
+                for attachment[index] in Details.attachments: AttachmentRowView {
+                    attachment: attachment;
+                    first: index == 0;
+                    save => { Details.save-attachment(index); }
+                }
+                TextRow {
+                    name: @tr("Modified");
+                    text: Details.created == "" ? Details.modified : @tr("{0}, created {1}", Details.modified, Details.created);
+                }
+            }
+        }
+    }
+}

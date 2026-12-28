@@ -1,0 +1,205 @@
+// Entry list of the wide layout (UI-10).
+
+import { ListView } from "std-widgets.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { EntryRow, EntryRowView } from "entry_row.slint";
+import { Label } from "label.slint";
+import { ScrollBar } from "scroll_bar.slint";
+
+export enum EntryColumn { title, address, modified }
+
+// Title of a column. A click sorts by it, a second one turns the order around.
+component ColumnTitle inherits TouchArea {
+    in property <string> text;
+    in property <bool> sorted;
+    in property <bool> descending;
+    in property <bool> right;
+
+    // Both as in the rows, so that the titles stand above the values.
+    min-width: 0px;
+    preferred-width: 0px;
+    mouse-cursor: MouseCursor.pointer;
+    accessible-role: AccessibleRole.button;
+    accessible-label: @tr("Sort by {}", root.text);
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: root.right ? LayoutAlignment.end : LayoutAlignment.start;
+        cross-axis-alignment: center;
+
+        Label {
+            text: root.text;
+            muted: !root.has-hover;
+            font-size: Metrics.font-small;
+            font-weight: 500;
+            overflow: clip;
+            accessible-role: AccessibleRole.none;
+        }
+        if root.sorted: Icon {
+            name: root.descending ? IconName.arrow-down : IconName.arrow-up;
+            size: 11px;
+        }
+    }
+}
+
+export component EntryList inherits Rectangle {
+    in property <[EntryRow]> entries;
+    in property <int> current: -1;
+    // Entries of several groups: the path of the group in place of the address (UI-16).
+    in property <bool> show-path;
+    in property <EntryColumn> sorted-by;
+    in property <bool> descending;
+    // Shown if there are no entries.
+    in property <string> empty-text;
+    callback activated(index: int);
+    callback opened(index: int);
+    callback menu(index: int, x: length, y: length);
+    callback sort(column: EntryColumn);
+    callback dragged(index: int, x: length, y: length);
+    callback dropped();
+
+    out property <bool> has-focus: keys.has-focus;
+
+    property <int> page: Math.max(1, Math.floor(list.visible-height / 46px) - 1);
+
+    public function show-row(index: int) {
+        if (index >= 0) {
+            list.ensure-row-visible(index, ScrollBehavior.instant);
+        }
+    }
+
+    function select(index: int) {
+        if (root.entries.length > 0) {
+            root.activated(Math.clamp(index, 0, root.entries.length - 1));
+            root.show-row(Math.clamp(index, 0, root.entries.length - 1));
+        }
+    }
+
+    clip: true;
+    background: Theme.surface;
+    forward-focus: keys;
+
+    VerticalLayout {
+        Rectangle {
+            height: 32px;
+            vertical-stretch: 0;
+
+            HorizontalLayout {
+                padding-left: 50px;
+                padding-right: 22px;
+                spacing: 16px;
+
+                ColumnTitle {
+                    text: @tr("Title");
+                    horizontal-stretch: 3;
+                    sorted: root.sorted-by == EntryColumn.title;
+                    descending: root.descending;
+                    clicked => { root.sort(EntryColumn.title); }
+                }
+                ColumnTitle {
+                    text: root.show-path ? @tr("Group") : @tr("Address");
+                    horizontal-stretch: 2;
+                    sorted: root.sorted-by == EntryColumn.address;
+                    descending: root.descending;
+                    clicked => { root.sort(EntryColumn.address); }
+                }
+                ColumnTitle {
+                    text: @tr("Modified");
+                    width: 124px;
+                    right: true;
+                    sorted: root.sorted-by == EntryColumn.modified;
+                    descending: root.descending;
+                    clicked => { root.sort(EntryColumn.modified); }
+                }
+            }
+            Rectangle {
+                y: parent.height - self.height;
+                height: Metrics.hairline;
+                background: Theme.line;
+            }
+        }
+
+        keys := FocusScope {
+            vertical-stretch: 1;
+            accessible-role: AccessibleRole.list;
+            accessible-label: @tr("Entries");
+            accessible-item-count: root.entries.length;
+            accessible-delegate-focus: root.current;
+
+            key-pressed(event) => {
+                if (event.modifiers.control || event.modifiers.alt) {
+                    return reject;
+                }
+                if (event.text == Key.UpArrow) {
+                    root.select(root.current - 1);
+                    return accept;
+                }
+                if (event.text == Key.DownArrow) {
+                    root.select(root.current + 1);
+                    return accept;
+                }
+                if (event.text == Key.PageUp) {
+                    root.select(root.current - root.page);
+                    return accept;
+                }
+                if (event.text == Key.PageDown) {
+                    root.select(root.current + root.page);
+                    return accept;
+                }
+                if (event.text == Key.Home) {
+                    root.select(0);
+                    return accept;
+                }
+                if (event.text == Key.End) {
+                    root.select(root.entries.length - 1);
+                    return accept;
+                }
+                if (event.text == Key.Return && root.current >= 0) {
+                    root.opened(root.current);
+                    return accept;
+                }
+                return reject;
+            }
+
+            if root.entries.length == 0: Label {
+                width: parent.width - 32px;
+                height: parent.height;
+                text: root.empty-text;
+                muted: true;
+                horizontal-alignment: center;
+            }
+
+            list := ListView {
+                vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                for entry[index] in root.entries: EntryRowView {
+                    entry: entry;
+                    index: index;
+                    count: root.entries.length;
+                    selected: index == root.current;
+                    list-focused: keys.has-focus;
+                    show-path: root.show-path;
+                    activated => {
+                        keys.focus();
+                        root.activated(index);
+                    }
+                    opened => { root.opened(index); }
+                    menu(x, y) => { root.menu(index, x, y); }
+                    dragged(x, y) => { root.dragged(index, x, y); }
+                    dropped => { root.dropped(); }
+                }
+            }
+            ScrollBar {
+                x: parent.width - self.width;
+                y: 4px;
+                height: parent.height - 8px;
+                content-height: list.content-height;
+                visible-height: list.visible-height;
+                content-y <=> list.content-y;
+            }
+        }
+    }
+}

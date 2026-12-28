@@ -1,0 +1,52 @@
+// Message across the whole width that stays until its cause is gone.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Paragraph } from "label.slint";
+
+export enum BannerKind { info, warning, error }
+
+export component Banner inherits Rectangle {
+    in property <BannerKind> kind;
+    in property <string> text;
+    in property <length> radius;
+
+    property <color> tint: root.kind == BannerKind.error ? Theme.error : root.kind == BannerKind.warning ? Theme.warning : Theme.accent;
+
+    background: root.kind == BannerKind.error ? Theme.error-surface : root.kind == BannerKind.warning ? Theme.warning-surface : Theme.accent-surface;
+    border-radius: root.radius;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: AccessibleLiveness.assertive;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 10px;
+
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            horizontal-stretch: 0;
+
+            Icon {
+                size: 16px;
+                name: root.kind == BannerKind.info ? IconName.info : IconName.warning;
+                tint: root.tint;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+
+            Paragraph {
+                text: root.text;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        @children
+    }
+}

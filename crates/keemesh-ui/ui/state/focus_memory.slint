@@ -1,0 +1,45 @@
+// Brings the caret back after a dialog has closed.
+//
+// A dialog takes the keyboard from the field in which the user is typing. After "Back" the
+// user goes on typing, so the field gets it back. Fields register here, and the window
+// calls the field back when a dialog has closed.
+
+import { PathDialog, Question, Questions } from "dialogs.slint";
+import { Dialog, Shell } from "shell.slint";
+
+export global FocusMemory {
+    // How many dialogs lie above the page.
+    out property <int> layers: (Shell.dialog != Dialog.none ? 1 : 0) + (PathDialog.open ? 1 : 0) + (Questions.open != Question.none ? 1 : 0);
+    // Counts the calls. A field compares its turn with `is-next` at each one.
+    in-out property <int> calls;
+
+    property <int> turns;
+    // The turn of the field that had the keyboard last, on the page and in the lowest dialog.
+    // 0: no field had it.
+    property <int> on-page;
+    property <int> in-dialog;
+
+    // A field has got the keyboard. Returns its turn.
+    public function gained() -> int {
+        root.turns += 1;
+        if (root.layers == 0) {
+            root.on-page = root.turns;
+        } else if (root.layers == 1) {
+            root.in-dialog = root.turns;
+        }
+        return root.turns;
+    }
+
+    // A field has lost the keyboard. If that was to a dialog above it, it is remembered.
+    public function lost(turn: int) {
+        if (root.layers == 0 && root.on-page == turn) {
+            root.on-page = 0;
+        } else if (root.layers == 1 && root.in-dialog == turn) {
+            root.in-dialog = 0;
+        }
+    }
+
+    public pure function is-next(turn: int) -> bool {
+        return turn != 0 && turn == (root.layers == 0 ? root.on-page : root.layers == 1 ? root.in-dialog : 0);
+    }
+}

@@ -1,0 +1,21 @@
+// A control with its caption above and, if it cannot be used as it is, the reason below.
+
+import { Caption } from "label.slint";
+import { Problem } from "problem.slint";
+
+export component FormField inherits VerticalLayout {
+    in property <string> caption;
+    // Code for `ErrorTexts`, or empty.
+    in property <string> problem;
+
+    spacing: 5px;
+    vertical-stretch: 0;
+
+    Caption {
+        text: root.caption;
+        // The control says its name itself.
+        accessible-role: AccessibleRole.none;
+    }
+    @children
+    if root.problem != "": Problem { code: root.problem; }
+}

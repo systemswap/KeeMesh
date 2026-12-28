@@ -1,0 +1,31 @@
+// The icon of the entry: a built-in one or one that is stored in the database.
+
+import { IconGrid } from "../blocks/icon_grid.slint";
+import { Heading } from "../blocks/label.slint";
+import { EntryEditor } from "../state/editor.slint";
+import { StandardIcons } from "../theme/standard_icons.slint";
+import { Metrics } from "../theme/theme.slint";
+
+export component IconSection inherits VerticalLayout {
+    spacing: 10px;
+
+    if EntryEditor.own-icons.length > 0: Heading {
+        text: @tr("Icons in this database");
+        font-size: Metrics.font-body;
+    }
+    if EntryEditor.own-icons.length > 0: IconGrid {
+        count: EntryEditor.own-icons.length;
+        current: EntryEditor.own-icon;
+        icon-at(index) => { return EntryEditor.own-icons[index]; }
+        name-at(index) => { return @tr("Icon {}", index + 1); }
+        chosen(index) => { EntryEditor.choose-own-icon(index); }
+    }
+    Heading { text: @tr("Built-in icons"); font-size: Metrics.font-body; }
+    IconGrid {
+        count: StandardIcons.count;
+        current: EntryEditor.icon.has-picture ? -1 : StandardIcons.known(EntryEditor.icon.number);
+        icon-at(index) => { return { number: index }; }
+        name-at(index) => { return StandardIcons.names[index]; }
+        chosen(index) => { EntryEditor.choose-standard-icon(index); }
+    }
+}
