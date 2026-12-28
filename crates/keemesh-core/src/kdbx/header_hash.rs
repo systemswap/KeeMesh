@@ -24,18 +24,23 @@ const PATH: &[&str] = &["KeePassFile", "Meta", "HeaderHash"];
 /// caller has to know.
 ///
 /// The document is read with a real XML parser. A search for the name of the
-/// element would also find it in a comment or in a value of the user.
+/// element would also find it in a comment or in a value of the user. Base64
+/// may contain white space and XML may write every character as a reference;
+/// the original reads the hash in each of these forms, and refusing one would
+/// refuse the whole file. If the element occurs again, every hash has to
+/// match, as in the original.
 ///
 /// # Errors
 ///
-/// * [`Damage::HeaderHash`] if the hash does not match or is not one,
-/// * [`Damage::Xml`] if the document cannot be read up to the element,
-/// * [`Error::LimitExceeded`] if the elements up to there are nested too
-///   deeply or have a name that is too long.
+/// * [`Damage::HeaderHash`] if a hash does not match or is not one,
+/// * [`Damage::Xml`] if the document is not XML,
+/// * [`Error::LimitExceeded`] if its elements are nested too deeply or have a
+///   name that is too long.
 pub(super) fn matches(document: &[u8], header: &[u8]) -> Result<bool> {
     let mut reader = Reader::from_reader(document);
     let mut path = XmlPath::new(PATH);
     let mut stored = String::new();
+    let mut is_there = false;
     let mut depth: u64 = 0;
     loop {
         let position = usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX);
@@ -51,23 +56,35 @@ pub(super) fn matches(document: &[u8], header: &[u8]) -> Result<bool> {
             }
             Event::End(_) => {
                 if path.is_here() && !stored.is_empty() {
-                    break;
+                    compare(&stored, header)?;
+                    is_there = true;
+                    stored.clear();
                 }
                 depth = depth.saturating_sub(1);
                 path.leave();
             }
-            Event::Text(text) if path.is_here() => stored.push_str(text.as_ref().trim()),
-            Event::CData(text) if path.is_here() => stored.push_str(text.as_ref().trim()),
-            // Base64 never needs one.
-            Event::GeneralRef(_) if path.is_here() => {
-                return Err(Error::Damaged(Damage::HeaderHash));
+            Event::Text(text) if path.is_here() => push(&mut stored, text.as_ref()),
+            Event::CData(text) if path.is_here() => push(&mut stored, text.as_ref()),
+            Event::GeneralRef(name) if path.is_here() => {
+                // Base64 has none of the characters with a name.
+                let character = name.resolve_char_ref().ok().flatten();
+                let character = character.ok_or(Error::Damaged(Damage::HeaderHash))?;
+                push(&mut stored, character.encode_utf8(&mut [0; 4]));
             }
-            Event::Eof => return Ok(false),
+            Event::Eof => return Ok(is_there),
             _ => {}
         }
     }
+}
+
+/// Appends a piece of the hash without the white space in it.
+fn push(stored: &mut String, piece: &str) {
+    stored.extend(piece.split_ascii_whitespace());
+}
+
+fn compare(stored: &str, header: &[u8]) -> Result<()> {
     match STANDARD.decode(stored) {
-        Ok(hash) if hash == sha256(&[header]) => Ok(true),
+        Ok(hash) if hash == sha256(&[header]) => Ok(()),
         _ => Err(Error::Damaged(Damage::HeaderHash)),
     }
 }
@@ -98,13 +115,55 @@ mod tests {
         assert_eq!(hash_in(&document(&spaced)), Ok(true));
 
         let other = STANDARD.encode(sha256(&[b"another header"]));
-        for wrong in [&other[..], "AAAA", "not base64!", &hash[1..], "&amp;"] {
+        for wrong in [
+            &other[..],
+            "AAAA",
+            "not base64!",
+            &hash[1..],
+            "&amp;",
+            "&#0;",
+        ] {
             let element = format!("<HeaderHash>{wrong}</HeaderHash>");
             assert_eq!(
                 hash_in(&document(&element)),
                 Err(Error::Damaged(Damage::HeaderHash)),
                 "{wrong}"
             );
+        }
+    }
+
+    /// All these are the same text for a reader of XML and Base64.
+    #[test]
+    fn other_ways_to_write_the_hash() {
+        let hash = STANDARD.encode(sha256(&[HEADER]));
+        let (start, end) = hash.split_at(7);
+        let (first, others) = hash.split_at(1);
+        let number = first.as_bytes()[0];
+        for written in [
+            format!("{start} {end}"),
+            format!("{start}\r\n\t{end}\n"),
+            format!("&#{number};{others}"),
+            format!("&#x{number:x};{others}&#10;"),
+            format!("<![CDATA[{start}]]>{end}"),
+            format!("{start}<!-- a -->{end}"),
+        ] {
+            let element = format!("<HeaderHash>{written}</HeaderHash>");
+            assert_eq!(hash_in(&document(&element)), Ok(true), "{written}");
+        }
+    }
+
+    #[test]
+    fn every_hash_has_to_match() {
+        let right = STANDARD.encode(sha256(&[HEADER]));
+        let wrong = STANDARD.encode(sha256(&[b"another header"]));
+        let two = |a: &str, b: &str| {
+            let element = |hash| format!("<HeaderHash>{hash}</HeaderHash>");
+            hash_in(&document(&(element(a) + &element(b))))
+        };
+        assert_eq!(two(&right, &right), Ok(true));
+        assert_eq!(two("", &right), Ok(true));
+        for (a, b) in [(&right, &wrong), (&wrong, &right)] {
+            assert_eq!(two(a, b), Err(Error::Damaged(Damage::HeaderHash)));
         }
     }
 
