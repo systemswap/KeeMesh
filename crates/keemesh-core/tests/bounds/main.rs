@@ -40,6 +40,7 @@ mod addresses;
 mod header;
 mod header_hash;
 mod icons;
+mod one_time_codes;
 mod reading;
 mod references;
 mod searching;
@@ -75,6 +76,26 @@ fn address_space() -> u64 {
         .parse()
         .unwrap();
     kib / 1024
+}
+
+/// Takes the memory that is still allowed, except for a block of `bytes` and
+/// what is left in pieces of a few KiB. Without this, a list that does not
+/// fit into the limit can still find room where the input was prepared. The
+/// result holds the memory.
+fn leave_only(bytes: usize) -> Vec<Vec<u8>> {
+    let mut left = Vec::<u8>::new();
+    left.try_reserve_exact(bytes).unwrap();
+    let mut taken = Vec::with_capacity(1 << 16);
+    for size in [1 << 20, 64 << 10, 4 << 10] {
+        while taken.len() < taken.capacity() {
+            let mut block = Vec::new();
+            if block.try_reserve_exact(size).is_err() {
+                break;
+            }
+            taken.push(block);
+        }
+    }
+    taken
 }
 
 /// `done`, or the code of the error.

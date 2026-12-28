@@ -6,8 +6,6 @@
 //! An entry can carry several of them, and they can disagree when a program
 //! has changed only the ones it knows.
 
-use core::fmt::Write;
-
 use super::{
     Algorithm, CodeForm, DEFAULT_DIGITS, DEFAULT_PERIOD, Setup, SetupProblem,
     address::{digits_from, is_list, period_from},
@@ -332,15 +330,15 @@ fn read_address(text: &str) -> Result<Setup> {
 /// Steam. More can follow and means nothing to this program.
 fn read_pair(version: &EntryVersion) -> Result<Setup> {
     let mut settings = version.text(SETTINGS).split(';');
-    let mut next = || SecretText::from(settings.next().unwrap_or_default().to_owned());
+    let mut next = || settings.next().unwrap_or_default();
     let (period, digits) = (next(), next());
-    let form = if digits.expose().trim().eq_ignore_ascii_case("s") {
+    let form = if digits.trim().eq_ignore_ascii_case("s") {
         CodeForm::Steam
     } else {
-        digits_from(&digits)?
+        digits_from(digits)?
     };
     let secret = from_base32(version.text(SEED))?;
-    Setup::new(secret, Algorithm::Sha1, form, period_from(&period)?)
+    Setup::new(secret, Algorithm::Sha1, form, period_from(period)?)
 }
 
 /// The fields to write.
@@ -398,17 +396,19 @@ impl Texts {
         if setup.algorithm() != Algorithm::Sha1 {
             return Ok(false);
         }
-        let mut settings = match setup.form() {
+        let start = match setup.form() {
             CodeForm::Digits(digits) => format!("{};{digits}", setup.period()),
             CodeForm::Steam if setup.period() == DEFAULT_PERIOD => format!("{DEFAULT_PERIOD};S"),
             // Programs that read this pair take 30 seconds for Steam,
             // whatever the settings say.
             CodeForm::Steam => return Ok(false),
         };
+        let mut settings = SecretBytes::copy_of(start.as_bytes())?;
         if let Some(rest) = version.text(SETTINGS).splitn(3, ';').nth(2) {
-            // Writing to a string never fails.
-            let _ = write!(settings, ";{rest}");
+            settings.extend(b";")?;
+            settings.extend(rest.as_bytes())?;
         }
+        let settings = SecretText::from_utf8(settings).unwrap_or_default();
         self.0
             .push((SEED, to_base32(setup.secret().expose())?.into()));
         self.0.push((SETTINGS, settings.into()));

@@ -105,15 +105,21 @@ pub(super) fn from_hex(text: &str) -> Result<SecretBytes> {
 
 /// Writes hexadecimal digits.
 pub(super) fn to_hex(bytes: &[u8]) -> Result<SecretText> {
-    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
     let mut text = SecretBytes::with_capacity(bytes.len().saturating_mul(2))?;
     for byte in bytes {
-        for digit in [byte >> 4, byte & 15] {
-            let digit = usize::from(digit);
-            text.extend(DIGITS.get(digit..=digit).unwrap_or_default())?;
-        }
+        append_hex(&mut text, *byte)?;
     }
     Ok(SecretText::from_utf8(text).unwrap_or_default())
+}
+
+/// Appends the two digits of a byte.
+fn append_hex(text: &mut SecretBytes, byte: u8) -> Result<()> {
+    const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
+    for digit in [byte >> 4, byte & 15] {
+        let digit = usize::from(digit);
+        text.extend(DIGITS.get(digit..=digit).unwrap_or_default())?;
+    }
+    Ok(())
 }
 
 /// Reads Base64. White space does not count, and the padding may be missing.
@@ -165,8 +171,24 @@ pub(super) fn from_percent(text: &str, plus_is_space: bool) -> Result<SecretText
         };
         bytes.extend(&[byte])?;
     }
-    let text = String::from_utf8_lossy(bytes.expose());
-    Ok(SecretText::from(text.into_owned()))
+    if core::str::from_utf8(bytes.expose()).is_err() {
+        bytes = without_broken_characters(bytes.expose())?;
+    }
+    Ok(SecretText::from_utf8(bytes).unwrap_or_default())
+}
+
+/// Puts U+FFFD in the place of everything that is not UTF-8. The function of
+/// the standard library for this ends the program if there is no memory, and
+/// leaves pieces of a key behind when its text grows.
+fn without_broken_characters(bytes: &[u8]) -> Result<SecretBytes> {
+    let mut text = SecretBytes::with_capacity(bytes.len())?;
+    for chunk in bytes.utf8_chunks() {
+        text.extend(chunk.valid().as_bytes())?;
+        if !chunk.invalid().is_empty() {
+            text.extend("\u{FFFD}".as_bytes())?;
+        }
+    }
+    Ok(text)
 }
 
 fn is_hex(byte: u8) -> bool {
@@ -188,7 +210,7 @@ pub(super) fn append_percent(address: &mut SecretBytes, text: &str) -> Result<()
             address.extend(&[byte])?;
         } else {
             address.extend(b"%")?;
-            address.extend(to_hex(&[byte])?.expose().as_bytes())?;
+            append_hex(address, byte)?;
         }
     }
     Ok(())
@@ -294,7 +316,19 @@ mod tests {
         assert_eq!(read("a%20b+c%2bd", false).unwrap(), "a b+c+d");
         assert_eq!(read("%C3%A4%", true).unwrap(), "ä%");
         assert_eq!(read("100%zz%2", true).unwrap(), "100%zz%2");
-        assert_eq!(read("a%FFb", true).unwrap(), "a\u{FFFD}b");
+        for bytes in [
+            &b"a\xFFb"[..],
+            b"\xC3",
+            b"\xE2\x82a\xFF\xFF",
+            b"\xF0\x9F\x94\xF0\x9F\x94\x91",
+        ] {
+            let digits = to_hex(bytes).unwrap();
+            let digits = digits.expose().as_bytes().chunks(2);
+            let digits = digits.map(|pair| core::str::from_utf8(pair).unwrap());
+            let escaped: String = digits.map(|pair| format!("%{pair}")).collect();
+            let expected = String::from_utf8_lossy(bytes);
+            assert_eq!(read(&escaped, true).unwrap(), expected, "{escaped}");
+        }
 
         let mut address = SecretBytes::new();
         append_percent(&mut address, "A-z_0.~ä b+c&d=e:f%/?#").unwrap();

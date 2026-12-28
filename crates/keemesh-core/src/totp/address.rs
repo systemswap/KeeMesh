@@ -62,7 +62,7 @@ impl Setup {
         let (values, other) = parameters(query, ADDRESS_NAMES)?;
         let [secret, issuer, algorithm, digits, period, encoder] = values;
         let form = if encoder.is_empty() {
-            digits_from(&digits)?
+            digits_from(digits.expose())?
         } else if encoder.expose().eq_ignore_ascii_case("steam") {
             CodeForm::Steam
         } else {
@@ -72,7 +72,7 @@ impl Setup {
             from_base32(secret.expose())?,
             algorithm_from(&algorithm)?,
             form,
-            period_from(&period)?,
+            period_from(period.expose())?,
         )?;
 
         let label = from_percent(label, false)?;
@@ -129,7 +129,7 @@ impl Setup {
         let [key, algorithm, digits, period, kind, encoding] = values;
         let kind = kind.expose();
         let form = if kind.is_empty() || kind.eq_ignore_ascii_case("totp") {
-            digits_from(&digits)?
+            digits_from(digits.expose())?
         } else if kind.eq_ignore_ascii_case("steam") {
             CodeForm::Steam
         } else if kind.eq_ignore_ascii_case("hotp") {
@@ -145,7 +145,7 @@ impl Setup {
             from_base32(key.expose())?,
             algorithm_from(&algorithm)?,
             form,
-            period_from(&period)?,
+            period_from(period.expose())?,
         )?;
         Ok(Self {
             other: other.into(),
@@ -257,8 +257,11 @@ fn names<'a>(issuer: &'a str, label: &'a str) -> (&'a str, &'a str) {
 /// The hash function with this name, in any of the usual spellings, for
 /// example `SHA256`, `sha-256` and `HmacSHA256`.
 fn algorithm_from(name: &SecretText) -> Result<Algorithm> {
-    let mut plain = name.expose().trim().to_ascii_uppercase();
-    plain.retain(|c| c != '-' && c != '_');
+    // One character more than the longest spelling, whatever a file has here.
+    let characters = name.expose().trim().chars();
+    let characters = characters.filter(|c| !matches!(c, '-' | '_'));
+    let mut plain: String = characters.take("HMACSHA256".len() + 1).collect();
+    plain.make_ascii_uppercase();
     match plain.strip_prefix("HMAC").unwrap_or(&plain) {
         "" | "SHA1" => Ok(Algorithm::Sha1),
         "SHA256" => Ok(Algorithm::Sha256),
@@ -268,7 +271,7 @@ fn algorithm_from(name: &SecretText) -> Result<Algorithm> {
 }
 
 /// The number of digits, whose range [`Setup::new`] checks.
-pub(super) fn digits_from(text: &SecretText) -> Result<CodeForm> {
+pub(super) fn digits_from(text: &str) -> Result<CodeForm> {
     let digits = number(text, DEFAULT_DIGITS.into());
     match digits.and_then(|digits| u8::try_from(digits).ok()) {
         Some(digits) => Ok(CodeForm::Digits(digits)),
@@ -277,13 +280,13 @@ pub(super) fn digits_from(text: &SecretText) -> Result<CodeForm> {
 }
 
 /// The time for which a code is valid. [`Setup::new`] checks the range.
-pub(super) fn period_from(text: &SecretText) -> Result<u32> {
+pub(super) fn period_from(text: &str) -> Result<u32> {
     number(text, DEFAULT_PERIOD).map_or_else(|| unusable(SetupProblem::Period), Ok)
 }
 
 /// A number, or the default if there is none.
-fn number(text: &SecretText, default: u32) -> Option<u32> {
-    match text.expose().trim() {
+fn number(text: &str, default: u32) -> Option<u32> {
+    match text.trim() {
         "" => Some(default),
         text => text.parse().ok(),
     }
