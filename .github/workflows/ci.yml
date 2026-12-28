@@ -58,8 +58,8 @@ jobs:
       - name: Tests
         run: >-
           cargo test --workspace --locked --
-          --skip storage::tests::disks --skip the_clock_counts_standby
-      # Two tests mount a small disk, to fill it and to take it away, and one
+          --skip tests::disks:: --skip the_clock_counts_standby
+      # Four tests mount a small disk, to fill it and to take it away, and one
       # sets a clock as after a long standby. The system lets a user without
       # rights do that only during this step. The numbers make sure that the
       # tests were there.
@@ -70,9 +70,9 @@ jobs:
           rule=kernel.apparmor_restrict_unprivileged_userns
           trap 'sudo sysctl --write "$rule=1"' EXIT
           sudo sysctl --write "$rule=0"
-          cargo test -p keemesh-service --locked --lib storage::tests::disks |
+          cargo test -p keemesh-service --locked --lib tests::disks:: |
             tee "$RUNNER_TEMP/disks.txt"
-          grep --quiet '^test result: ok. 2 passed' "$RUNNER_TEMP/disks.txt"
+          grep --quiet '^test result: ok. 4 passed' "$RUNNER_TEMP/disks.txt"
           cargo test -p keemesh-platform --locked --lib the_clock_counts_standby |
             tee "$RUNNER_TEMP/clock.txt"
           grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/clock.txt"

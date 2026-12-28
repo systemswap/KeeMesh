@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 keemesh-core = { path = "../keemesh-core" }
 keemesh-platform = { path = "../keemesh-platform" }
+keemesh-sync = { path = "../keemesh-sync" }
 # The configuration. Its fields are read one by one, so nothing is derived.
 serde_json = "1.0.157"
 # Recognises a file that another program has changed.

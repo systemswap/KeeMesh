@@ -1,8 +1,10 @@
 //! Writing files so that nothing is lost (DB-07 to DB-09, CFG-05).
 //!
-//! This is the only module that writes and deletes. A file is never changed in place: a
-//! complete new one is written beside it and takes over its name. Whatever
-//! happens in between, the name always stands for a complete file.
+//! This is the only module that writes and deletes. A file is never changed in
+//! place: a complete new one is written beside it and takes over its name.
+//! Whatever happens in between, the name always stands for a complete file. The
+//! only exception is a sync target that the user has set up so, see
+//! [`shared::overwrite`].
 //!
 //! # The steps of a save
 //!
@@ -38,6 +40,8 @@ mod compare;
 mod deletion;
 mod latest;
 mod names;
+mod reading;
+pub(crate) mod shared;
 mod single;
 mod stored;
 mod temporary;
@@ -47,16 +51,18 @@ pub(crate) mod tests;
 use std::io;
 
 pub use compare::FileState;
+pub(crate) use compare::open_only_file;
 pub(crate) use deletion::{Candidate, NotDeleted, delete_for_ever};
 pub(crate) use latest::Latest;
 pub use names::Leftover;
-pub(crate) use names::leftovers;
+pub(crate) use names::{folder_of, follow_links, leftovers};
+pub(crate) use reading::{GRACE, read_settled};
 pub(crate) use single::{
     check_folder_of, create_beside, create_folder, create_new, export, move_aside, replace_any,
 };
 pub(crate) use stored::{StoredFile, Written};
 
-/// The steps of a save, in their order.
+/// The steps of a save, in their order, and those of a sync target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
     /// The new file is created.
@@ -67,7 +73,7 @@ pub(crate) enum Step {
     Rights,
     /// The new file is forced to the medium.
     Flush,
-    /// The new file is read back.
+    /// A piece of the new file is read back.
     ReadBack,
     /// The file on the medium is compared with the one that is known.
     Compare,
@@ -75,6 +81,12 @@ pub(crate) enum Step {
     Rename,
     /// The names in the folder are forced to the medium.
     FlushFolder,
+    /// A file at a sync target is looked at.
+    Look,
+    /// A file at a sync target was read to its end.
+    Loaded,
+    /// A file at a sync target is deleted.
+    Delete,
 }
 
 /// Is asked before every step of a save; an error is treated like one of the
@@ -82,6 +94,9 @@ pub(crate) enum Step {
 /// use it to let a step fail, to end the program there or to play another
 /// program that touches the file at that moment.
 pub(crate) type Watch<'a> = &'a dyn Fn(Step) -> io::Result<()>;
+
+/// A [`Watch`] that goes along to another thread.
+pub(crate) type StepWatch = dyn Fn(Step) -> io::Result<()> + Send + Sync;
 
 /// Lets every step happen.
 #[allow(clippy::unnecessary_wraps)]

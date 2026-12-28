@@ -13,7 +13,7 @@ use super::{
     Step, Watch,
     compare::open_file,
     names::{beside_name, damaged_name, folder_of, follow_links, free_name},
-    temporary::Temporary,
+    temporary::{Access, Temporary},
 };
 
 /// Writes a new file that only the user can read.
@@ -44,7 +44,7 @@ fn create(
     watch: Watch<'_>,
     place: impl FnOnce(&mut Temporary) -> io::Result<PathBuf>,
 ) -> io::Result<PathBuf> {
-    let mut new = Temporary::write(near, content, None, watch)?;
+    let mut new = Temporary::write(near, content, Access::Private, watch)?;
     watch(Step::Rename)?;
     let path = place(&mut new)?;
     let result = watch(Step::FlushFolder).and_then(|()| sync_folder(folder_of(&path)));
@@ -104,7 +104,8 @@ fn begins_like_a_database(file: &File) -> io::Result<bool> {
 
 fn replace(target: &Path, old: Option<&File>, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
     let rights = old.and_then(|file| Some(FileRights::of(file, &file.metadata().ok()?)));
-    let mut new = Temporary::write(target, content, rights.as_ref(), watch)?;
+    let access = rights.as_ref().map_or(Access::Private, Access::Like);
+    let mut new = Temporary::write(target, content, access, watch)?;
     watch(Step::Rename)?;
     new.replace(target)?;
     watch(Step::FlushFolder)?;

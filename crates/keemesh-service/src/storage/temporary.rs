@@ -16,6 +16,22 @@ use super::{
 /// Bytes that are written or compared at once.
 const PIECE: usize = 1 << 20;
 
+/// After this number of pieces the medium has to take what was written so far.
+/// Otherwise the last step of a large file would take as long as the whole one
+/// on a slow medium, and would look as if nothing happened any more.
+const PIECES_AT_ONCE: usize = 8;
+
+/// Who may read and write a new file.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Access<'a> {
+    /// Only the user.
+    Private,
+    /// The same people as another file.
+    Like(&'a FileRights),
+    /// Whoever may do that with new files in this folder.
+    Usual,
+}
+
 /// A complete file with a name of its own. It is removed on release unless it
 /// has got its real name.
 pub(super) struct Temporary {
@@ -28,44 +44,59 @@ pub(super) struct Temporary {
 impl Temporary {
     /// Writes a file beside `target` and proves that the medium has it.
     ///
-    /// Without rights that it is to have, only the user can read it.
-    ///
     /// # Errors
     ///
-    /// [`io::ErrorKind::InvalidData`] if the medium has something else than
-    /// was written, and the errors of the system. The file is removed.
+    /// Those of [`Temporary::write_at`].
     pub(super) fn write(
         target: &Path,
         content: &[u8],
-        rights: Option<&FileRights>,
+        access: Access<'_>,
         watch: Watch<'_>,
     ) -> io::Result<Self> {
         let path = folder_of(target).join(temporary_name(target)?);
+        Self::write_at(path, content, access, watch)
+    }
+
+    /// Writes a file with this name and proves that the medium has it.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::AlreadyExists`] if the name is taken,
+    /// [`io::ErrorKind::InvalidData`] if the medium has something else than
+    /// was written, and the errors of the system. The file is removed.
+    pub(super) fn write_at(
+        path: PathBuf,
+        content: &[u8],
+        access: Access<'_>,
+        watch: Watch<'_>,
+    ) -> io::Result<Self> {
         watch(Step::Create)?;
-        let mut file = create_private(&path)?;
+        let mut file = create(&path, matches!(access, Access::Usual))?;
         let mut new = Self {
             path,
             stamp: None,
             is_placed: false,
         };
         new.stamp = Some(FileStamp::of(&file.metadata()?));
-        for piece in content.chunks(PIECE) {
-            watch(Step::Write)?;
-            file.write_all(piece)?;
-        }
+        write_pieces(&mut file, content, &mut || watch(Step::Write))?;
         watch(Step::Rights)?;
-        if let Some(rights) = rights {
+        if let Access::Like(rights) = access {
             rights.apply(&file);
         }
         watch(Step::Flush)?;
         file.sync_all()?;
         forget_cached(&file);
         drop(file);
-        watch(Step::ReadBack)?;
-        if !holds(&new.path, content)? {
-            return Err(io::ErrorKind::InvalidData.into());
+        if holds(&File::open(&new.path)?, content, watch)? {
+            Ok(new)
+        } else {
+            Err(io::ErrorKind::InvalidData.into())
         }
-        Ok(new)
+    }
+
+    /// The name is the real one already.
+    pub(super) fn keep(&mut self) {
+        self.is_placed = true;
     }
 
     /// Takes the place of a file. After an error both are as before.
@@ -102,20 +133,44 @@ impl Drop for Temporary {
     }
 }
 
-/// Creates a file that nobody else can open.
-fn create_private(path: &Path) -> io::Result<File> {
+/// Creates a file, which nobody else can open unless it is `usual`.
+fn create(path: &Path, usual: bool) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    if !usual {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = usual;
     options.open(path)
 }
 
-/// Whether a file has exactly this content.
-fn holds(path: &Path, content: &[u8]) -> io::Result<bool> {
-    let mut file = File::open(path)?;
+/// Writes a content from the current position on. `next` is asked before every
+/// piece.
+pub(super) fn write_pieces(
+    file: &mut File,
+    content: &[u8],
+    next: &mut dyn FnMut() -> io::Result<()>,
+) -> io::Result<()> {
+    for (number, piece) in content.chunks(PIECE).enumerate() {
+        next()?;
+        if number > 0 && number.is_multiple_of(PIECES_AT_ONCE) {
+            file.sync_data()?;
+        }
+        file.write_all(piece)?;
+    }
+    Ok(())
+}
+
+/// Whether a file has exactly this content from the current position on.
+pub(super) fn holds(mut file: &File, content: &[u8], watch: Watch<'_>) -> io::Result<bool> {
     let mut piece = vec![0; PIECE.min(content.len())];
-    for expected in content.chunks(PIECE) {
+    watch(Step::ReadBack)?;
+    for (number, expected) in content.chunks(PIECE).enumerate() {
+        if number > 0 {
+            watch(Step::ReadBack)?;
+        }
         let piece = piece.get_mut(..expected.len()).unwrap_or_default();
         match file.read_exact(piece) {
             Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),

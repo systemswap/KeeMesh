@@ -25,6 +25,7 @@ mod sending;
 use std::fmt;
 
 pub use locked::{LockedCopy, send_while_locked};
+pub use names::temporary as temporary_name;
 
 use self::run::{Run, Sendable};
 use crate::{

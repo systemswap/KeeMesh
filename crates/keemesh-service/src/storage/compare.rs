@@ -126,7 +126,7 @@ pub(super) fn open_file(path: &Path) -> io::Result<Option<File>> {
 ///
 /// The errors of the system, [`io::ErrorKind::IsADirectory`] or
 /// [`io::ErrorKind::InvalidInput`] if there is something else.
-pub(super) fn open_only_file(path: &Path) -> io::Result<File> {
+pub(crate) fn open_only_file(path: &Path) -> io::Result<File> {
     if let Some(file) = open_file(path)? {
         return Ok(file);
     }

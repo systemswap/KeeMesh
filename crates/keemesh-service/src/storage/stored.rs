@@ -2,27 +2,19 @@
 
 use std::{
     fs, io,
-    io::Read,
     path::{Path, PathBuf},
     thread,
-    time::Duration,
 };
 
-use keemesh_platform::files::{FileRights, FileStamp, check_writable, device_of, sync_folder};
+use keemesh_platform::files::{FileRights, check_writable, device_of, sync_folder};
 
 use super::{
     Step, Watch,
-    compare::{Digest, FileState, Found, compare, open_file, open_only_file},
+    compare::{Digest, FileState, Found, compare, open_file},
     names::{beside_name, folder_of, follow_links, free_name},
-    temporary::Temporary,
+    reading::{GRACE, ROUNDS, read_settled},
+    temporary::{Access, Temporary},
 };
-
-/// How often a file is looked at again if it changes all the time.
-const ROUNDS: u32 = 5;
-
-/// How long a missing file may take to come back. Some programs, the original
-/// among them, save by deleting the old file and renaming the new one.
-const GRACE: Duration = Duration::from_millis(300);
 
 /// A file with the state in which it was read or written last.
 #[derive(Debug)]
@@ -68,35 +60,14 @@ impl StoredFile {
         other: &dyn Fn(),
     ) -> io::Result<(Vec<u8>, Self)> {
         let target = follow_links(path)?;
-        let mut round = 0;
-        loop {
-            round += 1;
-            let file = open_only_file(&target)?;
-            let metadata = file.metadata()?;
-            let expected = metadata.len().min(limit.saturating_add(1));
-            let mut content = Vec::new();
-            let size = usize::try_from(expected).map_err(|_| io::ErrorKind::OutOfMemory)?;
-            content
-                .try_reserve_exact(size)
-                .map_err(|_| io::ErrorKind::OutOfMemory)?;
-            (&file)
-                .take(limit.saturating_add(1))
-                .read_to_end(&mut content)?;
-            other();
-            // Another program was writing it. What was read may be a mixture.
-            let is_settled = FileStamp::of(&metadata) == FileStamp::of(&file.metadata()?);
-            if !is_settled && round < ROUNDS {
-                thread::sleep(GRACE);
-                continue;
-            }
-            let stored = Self {
-                path: path.to_owned(),
-                digest: Digest::of(&content),
-                rights: Some(FileRights::of(&file, &metadata)),
-                device: device_of(&fs::metadata(folder_of(&target))?),
-            };
-            return Ok((content, stored));
-        }
+        let read = read_settled(&target, limit, &|| Ok(()), other)?;
+        let stored = Self {
+            path: path.to_owned(),
+            digest: Digest::of(&read.content),
+            rights: Some(FileRights::of(&read.file, &read.metadata)),
+            device: device_of(&fs::metadata(folder_of(&target))?),
+        };
+        Ok((read.content, stored))
     }
 
     /// The file that was just created with this content.
@@ -154,7 +125,8 @@ impl StoredFile {
     pub(crate) fn write(&mut self, content: &[u8], watch: Watch<'_>) -> io::Result<Written> {
         let target = follow_links(&self.path)?;
         self.prepare(&target)?;
-        let mut new = Temporary::write(&target, content, self.rights.as_ref(), watch)?;
+        let access = self.rights.as_ref().map_or(Access::Private, Access::Like);
+        let mut new = Temporary::write(&target, content, access, watch)?;
         let written = self.place(&mut new, &target, watch)?;
         // From here on the new file has its name, whatever happens next.
         self.digest = Digest::of(content);

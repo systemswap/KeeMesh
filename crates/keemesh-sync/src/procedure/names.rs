@@ -18,10 +18,13 @@ const RANDOM: usize = 16;
 /// It is different every time: a late request of an earlier attempt then never
 /// touches the file of this one (SYNC-29b).
 ///
+/// A target can use such a name for a file of its own that it needs for a
+/// moment. If it stays behind, it is removed with the others (SYNC-28).
+///
 /// # Errors
 ///
 /// [`keemesh_core::Error::NoRandomNumbers`].
-pub(super) fn temporary(database: &str) -> keemesh_core::Result<String> {
+pub fn temporary(database: &str) -> keemesh_core::Result<String> {
     let random = Uuid::new_random()?;
     let digits = random.as_bytes().iter().take(RANDOM / 2);
     let digits: String = digits.map(|byte| format!("{byte:02x}")).collect();

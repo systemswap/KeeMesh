@@ -1,7 +1,7 @@
 //! Every step of a save fails, is the last one of the program, or meets
 //! another program (DB-07 to DB-09).
 
-mod disks;
+pub(crate) mod disks;
 
 use std::{
     cell::{Cell, RefCell},
@@ -34,13 +34,15 @@ fn new_content() -> Vec<u8> {
 }
 
 /// The steps of a save of this content that replaces a file.
-const STEPS: [Step; 10] = [
+const STEPS: [Step; 12] = [
     Step::Create,
     Step::Write,
     Step::Write,
     Step::Write,
     Step::Rights,
     Step::Flush,
+    Step::ReadBack,
+    Step::ReadBack,
     Step::ReadBack,
     Step::Compare,
     Step::Rename,

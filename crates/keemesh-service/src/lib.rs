@@ -8,10 +8,13 @@
 
 mod auto_lock;
 pub mod config;
+mod control;
 mod credentials;
 mod derivation;
 mod error;
 mod jobs;
+#[allow(dead_code)]
+mod local_path;
 mod removal;
 mod reveal;
 mod saving;

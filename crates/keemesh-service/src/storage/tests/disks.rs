@@ -14,8 +14,8 @@ use crate::storage::{FileState, Written, create_beside, create_new, no_watch, re
 const PLACE: &str = "KEEMESH_TEST_DISK";
 
 /// Runs `test` in this process if it has a place for a disk. Otherwise starts
-/// a process that has one, for the test with this name.
-fn with_disk(name: &str, test: impl FnOnce(&Path)) {
+/// a process that has one, for the test with this full name.
+pub(crate) fn with_disk(name: &str, test: impl FnOnce(&Path)) {
     if let Some(place) = env::var_os(PLACE) {
         return test(Path::new(&place));
     }
@@ -37,7 +37,7 @@ fn with_disk(name: &str, test: impl FnOnce(&Path)) {
     let folder = TestFolder::new();
     let output = unshare()
         .arg(env::current_exe().unwrap())
-        .args(["--exact", &format!("storage::tests::disks::{name}")])
+        .args(["--exact", name])
         .env(PLACE, folder.path())
         .output()
         .unwrap();
@@ -48,14 +48,14 @@ fn with_disk(name: &str, test: impl FnOnce(&Path)) {
     );
 }
 
-fn mount(place: &Path, size: &str) {
+pub(crate) fn mount(place: &Path, size: &str) {
     let options = format!("size={size},mode=700");
     let mut command = Command::new("mount");
     command.args(["-t", "tmpfs", "-o", &options, "none"]);
     assert!(command.arg(place).status().unwrap().success());
 }
 
-fn unmount(place: &Path) {
+pub(crate) fn unmount(place: &Path) {
     assert!(
         Command::new("umount")
             .arg(place)
@@ -67,7 +67,8 @@ fn unmount(place: &Path) {
 
 #[test]
 fn a_full_disk_leaves_the_old_file() {
-    with_disk("a_full_disk_leaves_the_old_file", |place| {
+    let name = "storage::tests::disks::a_full_disk_leaves_the_old_file";
+    with_disk(name, |place| {
         mount(place, "2m");
         let path = place.join(NAME);
         fs::write(&path, OLD).unwrap();
@@ -106,7 +107,8 @@ fn a_full_disk_leaves_the_old_file() {
 
 #[test]
 fn a_disk_that_was_taken_away_is_missed() {
-    with_disk("a_disk_that_was_taken_away_is_missed", |place| {
+    let name = "storage::tests::disks::a_disk_that_was_taken_away_is_missed";
+    with_disk(name, |place| {
         mount(place, "2m");
         let path = place.join(NAME);
         fs::write(&path, OLD).unwrap();

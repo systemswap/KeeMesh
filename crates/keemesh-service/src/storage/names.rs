@@ -32,7 +32,7 @@ const MAX_LINKS: usize = 40;
 /// A name that is no link comes back as it is. Behind a link, the folder gets
 /// its real name: "a/../b" would be shown to the user, and would not be
 /// recognised as the same file as "b".
-pub(super) fn follow_links(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn follow_links(path: &Path) -> io::Result<PathBuf> {
     let end = end_of_links(path)?;
     if end == path {
         return Ok(end);
@@ -65,7 +65,7 @@ fn end_of_links(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// The folder in which a file lies.
-pub(super) fn folder_of(file: &Path) -> &Path {
+pub(crate) fn folder_of(file: &Path) -> &Path {
     match file.parent() {
         Some(folder) if !folder.as_os_str().is_empty() => folder,
         _ => Path::new("."),
