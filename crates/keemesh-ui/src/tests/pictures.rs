@@ -1,0 +1,255 @@
+//! Pictures of every page for people to look at, in both languages and both
+//! colour schemes. The test is only run on request:
+//!
+//! ```text
+//! KEEMESH_PICTURES=<folder> cargo test -p keemesh-ui pictures -- --ignored
+//! ```
+
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use keemesh_platform::testing::TestFolder;
+use slint::ComponentHandle;
+
+use super::{
+    bench::{Bench, Setup, fill},
+    sample,
+};
+use crate::generated::{Command, Page, Preferences, Question, ThemeChoice};
+
+/// One way through the program with pictures on the way.
+struct Tour {
+    bench: Bench,
+    out: PathBuf,
+    is_german: bool,
+    is_dark: bool,
+}
+
+impl Tour {
+    /// Starts the program with the database of a family that is open already.
+    fn new(out: &Path, is_german: bool, is_dark: bool, files: &[&str]) -> Self {
+        let folder = Arc::new(TestFolder::new());
+        let place = |name: &&str| Some(folder.path().join(name));
+        let setup = Setup {
+            files: files.iter().map(place).collect(),
+            language: is_german.then_some("de_DE"),
+            ..Setup::default()
+        };
+        let bench = Bench::with(folder, setup);
+        let theme = if is_dark {
+            ThemeChoice::Dark
+        } else {
+            ThemeChoice::Light
+        };
+        bench.window.global::<Preferences>().invoke_set_theme(theme);
+        bench.settle();
+        Self {
+            bench,
+            out: out.to_owned(),
+            is_german,
+            is_dark,
+        }
+    }
+
+    fn picture(&self, name: &str) {
+        let language = if self.is_german { "de" } else { "en" };
+        let scheme = if self.is_dark { "dark" } else { "light" };
+        let file = format!("{name}-{language}-{scheme}.png");
+        self.bench.stage.save_picture(&self.out.join(file));
+    }
+
+    /// A name from the sample, which has its own words in each language.
+    fn name(&self, english: &'static str, german: &'static str) -> &'static str {
+        if self.is_german { german } else { english }
+    }
+
+    fn open_family(&self) -> PathBuf {
+        let folder = self.bench.folder.path().join("shelf");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join(self.name("Family.kdbx", "Familie.kdbx"));
+        sample::family(&path, self.is_german);
+        self.bench.desk.borrow_mut().open_at_start(path.clone());
+        self.bench.settle();
+        path
+    }
+}
+
+/// From the empty start page to a database with one entry.
+fn beginning(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    tour.picture("01-start-empty");
+    bench.press("New database");
+    tour.picture("02-new-database");
+    bench.type_text(tour.name("Family", "Familie"));
+    bench.type_password("Master password", sample::PASSWORD);
+    bench.type_password("Repeat master password", "another");
+    bench.press("Create");
+    assert_eq!(bench.page(), Page::NewDatabase);
+    tour.picture("03-new-database-mistake");
+    bench.press("Choose…");
+    tour.picture("04-path-of-a-file");
+    bench.press_on_top("Cancel");
+    bench.press("Cancel");
+    bench.create_database("Example");
+    tour.picture("05-main-empty");
+}
+
+/// Browsing, searching, details, menus and dialogs of a filled database.
+fn browsing(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    tour.open_family();
+    tour.picture("10-unlock");
+    bench.type_password("Master password", "a wrong password");
+    bench.press("Unlock");
+    tour.picture("11-unlock-wrong");
+    bench.unlock();
+    bench.select(tour.name("Money", "Geld"));
+    bench.select(tour.name("Example Bank", "Beispielbank"));
+    tour.picture("12-main");
+    let password = fill(&bench.say("Show {}"), &[&bench.say("Password")]);
+    bench.press(&password);
+    bench.press(&fill(&bench.say("Copy {}"), &[&bench.say("Password")]));
+    tour.picture("13-main-password-shown");
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    tour.picture("14-main-small");
+    bench.stage.resize(bench.window.window(), (1100, 720), 1.0);
+    bench.select(tour.name("Credit card", "Kreditkarte"));
+    tour.picture("15-main-expired-entry");
+    bench.press("Menu");
+    tour.picture("16-main-menu");
+    bench.press("New group");
+    tour.picture("17-group-new");
+    bench.press("Cancel");
+    bench.enter("Search", "example");
+    tour.picture("18-search");
+    bench.enter("Search", "nothing like it");
+    tour.picture("19-search-nothing");
+    bench.enter("Search", "");
+    bench.press("Expired");
+    tour.picture("20-expired");
+    bench.select(tour.name("Shopping", "Einkaufen"));
+    bench.select(tour.name("Book shop", "Buchladen"));
+    bench.run(Command::MoveEntry);
+    tour.picture("21-move-to");
+    bench.press("Cancel");
+    bench.select(tour.name("Recycle bin", "Papierkorb"));
+    bench.select(tour.name("Old forum", "Altes Forum"));
+    bench.run(Command::DeleteEntry);
+    assert_eq!(bench.question(), Question::DeleteEntryForGood);
+    tour.picture("22-delete-for-good");
+    bench.press("Back");
+    bench.run(Command::EmptyRecycleBin);
+    tour.picture("23-empty-recycle-bin");
+    bench.press("Back");
+    bench.run(Command::About);
+    tour.picture("24-about");
+    bench.press("Close");
+    bench.run(Command::Preferences);
+    tour.picture("25-settings");
+    bench.press("Done");
+}
+
+/// The editor with all its sections, and the history.
+fn editing(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    tour.open_family();
+    bench.unlock();
+    bench.select(tour.name("Money", "Geld"));
+    bench.select(tour.name("Example Bank", "Beispielbank"));
+    bench.press(&fill(&bench.say("History ({})"), &["2"]));
+    tour.picture("30-history");
+    bench.press("Back");
+    bench.press("Edit");
+    tour.picture("31-editor");
+    bench.press("Generate password");
+    tour.picture("32-generator");
+    bench.press("Use password");
+    bench.press("Fields and files");
+    bench.press("Add field");
+    let value = fill(&bench.say("Value of {}"), &[&bench.say("New field")]);
+    bench.enter(&value, "1");
+    bench.press("Save");
+    tour.picture("33-editor-fields");
+    bench.press("One-time code");
+    tour.picture("34-editor-code");
+    bench.press("Icon");
+    tour.picture("35-editor-icon");
+    bench.press("History");
+    tour.picture("36-editor-history-blocked");
+    bench.press("Cancel");
+    assert_eq!(bench.question(), Question::LeaveEditor);
+    tour.picture("37-leave-editor");
+    bench.press("Discard");
+    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.press("Edit");
+    tour.picture("38-editor-small");
+}
+
+/// What happens if something goes wrong.
+fn trouble(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    let path = tour.open_family();
+    bench.unlock();
+    let shelf = bench.block_folder("shelf");
+    bench.select(tour.name("Money", "Geld"));
+    bench.run(Command::NewEntry);
+    bench.enter("Title", tour.name("Library card", "Büchereiausweis"));
+    bench.press("Save");
+    tour.picture("40-not-saved");
+    bench.run(Command::Lock);
+    tour.picture("41-hidden");
+    bench.press("Discard changes…");
+    tour.picture("42-discard-for-good");
+    bench.press("Back");
+    // Nobody is there any more: the changes go into the data folder.
+    bench.wait(10 * 60);
+    assert_eq!(bench.page(), Page::Unlock);
+    tour.picture("43-unlock-rescued");
+    drop(shelf);
+    bench.unlock();
+    tour.picture("44-main-rescued");
+    // Another program has written the file.
+    sample::create_other(&path);
+    bench.select(tour.name("Money", "Geld"));
+    bench.run(Command::NewGroup);
+    bench.type_text(tour.name("Insurance", "Versicherung"));
+    bench.press("Create");
+    tour.picture("45-saved-beside");
+    // Without automatic saving, and with a second database.
+    bench
+        .window
+        .global::<Preferences>()
+        .invoke_set_save_automatically(false);
+    bench.settle();
+    bench.run(Command::DeleteGroup);
+    bench.run(Command::StartPage);
+    tour.picture("46-start-with-list");
+    bench.create_database("Example");
+    tour.picture("47-two-databases");
+    assert!(!bench.window.invoke_close_asked());
+    assert_eq!(bench.question(), Question::UnsavedQuit);
+    tour.picture("48-unsaved-quit");
+}
+
+#[test]
+#[ignore = "makes pictures for people to look at"]
+fn pictures() {
+    let out = PathBuf::from(std::env::var_os("KEEMESH_PICTURES").expect("a folder"));
+    std::fs::create_dir_all(&out).unwrap();
+    let tours: [fn(&Path, bool, bool); 4] = [beginning, browsing, editing, trouble];
+    std::thread::scope(|threads| {
+        for tour in tours {
+            for (is_german, is_dark) in [(false, false), (false, true), (true, false), (true, true)]
+            {
+                let out = &out;
+                threads.spawn(move || tour(out, is_german, is_dark));
+            }
+        }
+    });
+}

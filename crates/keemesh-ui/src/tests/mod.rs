@@ -1,0 +1,19 @@
+//! The program from the outside: a test uses the window as a person with a
+//! screen reader does, and looks at the files on the disk.
+
+mod bench;
+mod catalogue;
+mod contrast;
+mod daily;
+mod events;
+mod first_way;
+mod forgetting;
+mod hidden;
+mod leaving;
+mod meanwhile;
+mod pictures;
+mod removal;
+mod sample;
+mod speed;
+mod stage;
+mod trouble;

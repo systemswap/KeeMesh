@@ -2570,9 +2570,11 @@ name = "keemesh-ui"
 version = "0.0.64-beta"
 dependencies = [
  "chrono",
+ "i-slint-backend-testing",
  "keemesh-core",
  "keemesh-platform",
  "keemesh-service",
+ "png",
  "slint",
  "slint-build",
 ]

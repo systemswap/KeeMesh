@@ -56,7 +56,7 @@ keemesh-core  <-  keemesh-sync  <-  keemesh-service  <-  keemesh-ui  <-  keemesh
 |---|---|
 | `tests/corpus/` | Test databases with invented content; the tests of `keemesh-core` read all of them |
 | `tools/` | Helper programs for the development |
-| `i18n/` | Translations of the user interface, compiled into the program. |
+| `i18n/` | Translations of the user interface, compiled into the program. A test finds missing ones |
 | `licenses/` | Licence texts of the components in `THIRD-PARTY-NOTICES.md`. Both are written by `tools/third-party-notices.py`; run it after every change of a dependency |
 
 A few tests compare KeeMesh with `keepassxc-cli`. They are skipped if it is

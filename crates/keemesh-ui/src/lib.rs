@@ -20,6 +20,9 @@ mod generated {
 }
 
 mod app;
+// They use links and rights of files as they are on Linux.
+#[cfg(all(test, unix))]
+mod tests;
 
 pub use app::App;
 pub use system::{LocalTime, System};

@@ -1,0 +1,490 @@
+//! The whole program without the system of the user, and hands to use it.
+
+use std::{
+    cell::{Cell, RefCell},
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::{
+        Arc,
+        mpsc::{Sender, channel},
+    },
+    time::Duration,
+};
+
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use keemesh_core::model::{Database, Time};
+use keemesh_platform::{
+    AppPaths, Moment, SystemNews, WebAddress,
+    testing::{AnswerDialog, FolderTrash, MemoryClipboard, TestFolder},
+};
+use slint::{
+    ComponentHandle, LogicalPosition, SharedString,
+    platform::{PointerEventButton, WindowEvent},
+};
+
+use super::{
+    catalogue::{self, Catalogue},
+    sample,
+    stage::Stage,
+};
+use crate::{
+    desk::Desk,
+    generated::{Command, Commands, MainWindow, Page, Question, Questions, Shell},
+    presenter::date::{self, DateForm},
+    system::{LocalTime, System},
+};
+
+/// How long a job may take before a test gives up.
+///
+/// The service derives one key at a time. On a computer that is busy with
+/// something else, the jobs of all tests that run side by side can wait for
+/// more than a minute until it is their turn.
+const PATIENCE: Duration = Duration::from_secs(600);
+
+/// Seconds. Longer than the time without activity after which the program
+/// locks.
+pub(super) const LONG: u64 = 6 * 60;
+
+/// A time zone without daylight saving time.
+pub(super) struct TwoHoursAhead;
+
+impl TwoHoursAhead {
+    /// The date and the time now, in the international form.
+    pub(super) fn minute() -> String {
+        date::moment_text(Time::now(), DateForm::International, &Self)
+    }
+}
+
+impl LocalTime for TwoHoursAhead {
+    fn offset_at(&self, _: i64) -> i32 {
+        2 * 60 * 60
+    }
+}
+
+/// The program on a headless stage.
+pub(super) struct Bench {
+    pub(super) window: MainWindow,
+    pub(super) stage: Stage,
+    pub(super) folder: Arc<TestFolder>,
+    pub(super) clipboard: MemoryClipboard,
+    pub(super) desk: Rc<RefCell<Desk>>,
+    /// Announces something as the system does.
+    pub(super) news: Sender<SystemNews>,
+    clock: Rc<Cell<Duration>>,
+    /// The texts of the language, if it is not that of the source.
+    catalogue: Catalogue,
+}
+
+/// What the program finds when it starts.
+#[derive(Default)]
+pub(super) struct Setup {
+    /// The answers of the dialogs for files.
+    pub(super) files: Vec<Option<PathBuf>>,
+    /// The language of the system. English if there is none.
+    pub(super) language: Option<&'static str>,
+    pub(super) clipboard: MemoryClipboard,
+    /// A folder that is the trash. There is no trash without one.
+    pub(super) trash: Option<PathBuf>,
+}
+
+pub(super) fn paths_in(folder: &Path) -> AppPaths {
+    AppPaths {
+        config: folder.join("config"),
+        data: folder.join("data"),
+    }
+}
+
+/// Puts values into a text, as the window does: `{}` or `{0}`, `{1}`.
+pub(super) fn fill(text: &str, values: &[&str]) -> String {
+    let mut text = text.to_owned();
+    for (number, value) in values.iter().enumerate() {
+        text = text.replacen("{}", value, 1);
+        text = text.replace(&format!("{{{number}}}"), value);
+    }
+    text
+}
+
+/// A folder in which nothing can be written until this is dropped.
+pub(super) struct Blocked(PathBuf);
+
+impl Blocked {
+    fn set_mode(&self, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(mode));
+    }
+}
+
+impl Drop for Blocked {
+    fn drop(&mut self) {
+        self.set_mode(0o700);
+    }
+}
+
+/// Starts the program once more in the same folder. Slint knows one platform
+/// for each thread, so it is another thread.
+pub(super) fn start_again(folder: &Arc<TestFolder>, act: impl FnOnce(&Bench) + Send + 'static) {
+    let folder = Arc::clone(folder);
+    let start = move || act(&Bench::with(folder, Setup::default()));
+    if let Err(panic) = std::thread::spawn(start).join() {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+/// A program with an open database in a folder of its own, `shelf`, beside
+/// the data folder. `files` are the answers of the dialogs for files.
+pub(super) fn open_on_shelf(files: Vec<Option<PathBuf>>) -> (Bench, PathBuf) {
+    open_filled_on_shelf(files, |_, _| Ok(()))
+}
+
+pub(super) fn open_filled_on_shelf(
+    files: Vec<Option<PathBuf>>,
+    fill: impl FnOnce(&mut Database, Time) -> keemesh_core::Result<()>,
+) -> (Bench, PathBuf) {
+    let folder = Arc::new(TestFolder::new());
+    let shelf = folder.path().join("shelf");
+    std::fs::create_dir(&shelf).unwrap();
+    let path = shelf.join("Example.kdbx");
+    sample::create(&path, "Example", fill);
+    let setup = Setup {
+        files,
+        ..Setup::default()
+    };
+    let bench = Bench::with(folder, setup);
+    bench.desk.borrow_mut().open_at_start(path.clone());
+    bench.settle();
+    bench.unlock();
+    (bench, path)
+}
+
+fn open_nothing(_: &WebAddress) -> std::io::Result<()> {
+    Ok(())
+}
+
+impl Bench {
+    /// Starts the program in an empty folder.
+    pub(super) fn new() -> Self {
+        Self::with(Arc::new(TestFolder::new()), Setup::default())
+    }
+
+    /// Starts the program with what an earlier start has left in `folder`.
+    pub(super) fn with(folder: Arc<TestFolder>, setup: Setup) -> Self {
+        let stage = Stage::new();
+        let clipboard = setup.clipboard;
+        let is_german = setup.language == Some("de_DE");
+        let clock = Rc::new(Cell::new(Duration::from_secs(1_000)));
+        let time = Rc::clone(&clock);
+        let (news, events) = channel();
+        let system = System {
+            paths: paths_in(folder.path()),
+            clipboard: Box::new(clipboard.clone()),
+            dialog: Arc::new(AnswerDialog::new(setup.files)),
+            trash: Arc::new(
+                setup
+                    .trash
+                    .map_or_else(FolderTrash::default, FolderTrash::new),
+            ),
+            open_address: open_nothing,
+            events: events.into(),
+            clock: Box::new(move || Moment::from_start(time.get())),
+            local_time: Box::new(TwoHoursAhead),
+            language: Some(setup.language.unwrap_or("en_GB").to_owned()),
+        };
+        let window = MainWindow::new().unwrap();
+        let desk = Desk::start(&window, system);
+        stage.resize(window.window(), (1100, 720), 1.0);
+        window.show().unwrap();
+        let bench = Self {
+            window,
+            stage,
+            folder,
+            clipboard,
+            desk,
+            news,
+            clock,
+            catalogue: if is_german {
+                catalogue::catalogue("de")
+            } else {
+                Catalogue::new()
+            },
+        };
+        bench.settle();
+        bench
+    }
+
+    /// Creates a database with [`sample::PASSWORD`] in the folder of the
+    /// program.
+    pub(super) fn create_database(&self, name: &str) -> PathBuf {
+        self.press("New database");
+        self.type_text(name);
+        self.type_password("Master password", sample::PASSWORD);
+        self.type_password("Repeat master password", sample::PASSWORD);
+        self.press("Create");
+        assert_eq!(self.page(), Page::Main);
+        self.folder.path().join("data").join(format!("{name}.kdbx"))
+    }
+
+    /// Adds an entry to the group that is selected.
+    #[track_caller]
+    pub(super) fn add_entry(&self, title: &str) {
+        self.press("New entry");
+        self.type_text(title);
+        self.press("Save");
+        assert_eq!(self.page(), Page::Main);
+    }
+
+    /// Lets every save into a folder fail.
+    pub(super) fn block_folder(&self, name: &str) -> Blocked {
+        let blocked = Blocked(self.folder.path().join(name));
+        blocked.set_mode(0o500);
+        blocked
+    }
+
+    /// Unlocks the database of the present tab.
+    pub(super) fn unlock(&self) {
+        self.type_password("Master password", sample::PASSWORD);
+        self.press("Unlock");
+        assert_eq!(self.page(), Page::Main);
+    }
+
+    pub(super) fn page(&self) -> Page {
+        self.window.global::<Shell>().get_page()
+    }
+
+    pub(super) fn question(&self) -> Question {
+        self.window.global::<Questions>().get_open()
+    }
+
+    /// Runs a command, as a menu does.
+    pub(super) fn run(&self, command: Command) {
+        self.window.global::<Commands>().invoke_run(command);
+        self.settle();
+    }
+
+    /// A text of the window in the language of this bench. Tests name texts
+    /// in the language of the source.
+    pub(super) fn say(&self, text: &str) -> String {
+        catalogue::translated(&self.catalogue, text)
+    }
+
+    /// Waits until no job runs any more.
+    pub(super) fn settle(&self) {
+        let start = std::time::Instant::now();
+        loop {
+            self.window.invoke_job_ended();
+            if !self.desk.borrow().is_busy() {
+                break;
+            }
+            assert!(start.elapsed() < PATIENCE, "a job does not end");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        self.redraw();
+    }
+
+    /// Works on until something has happened that comes from another thread.
+    pub(super) fn settle_until(&self, has_happened: impl Fn(&Self) -> bool) {
+        let start = std::time::Instant::now();
+        loop {
+            self.settle();
+            if has_happened(self) {
+                return;
+            }
+            assert!(start.elapsed() < PATIENCE, "it does not happen");
+        }
+    }
+
+    /// Lets the window arrange itself anew.
+    pub(super) fn redraw(&self) {
+        self.stage.advance(Duration::from_millis(300));
+        self.stage.draw();
+    }
+
+    /// Lets the time of the program go on, with a tick for each second.
+    pub(super) fn wait(&self, seconds: u64) {
+        self.pass(seconds);
+        self.settle();
+    }
+
+    /// The same while a job runs: its result is not taken over yet.
+    pub(super) fn pass(&self, seconds: u64) {
+        for _ in 0..seconds {
+            self.clock.set(self.clock.get() + Duration::from_secs(1));
+            self.window.global::<Shell>().invoke_tick();
+        }
+    }
+
+    /// The elements that are visible and have this name.
+    pub(super) fn all(&self, name: &str) -> Vec<ElementHandle> {
+        ElementHandle::find_by_accessible_label(&self.window, &self.say(name))
+            .filter(|element| element.size().width > 0.0)
+            .collect()
+    }
+
+    pub(super) fn has(&self, name: &str) -> bool {
+        !self.all(name).is_empty()
+    }
+
+    fn controls(&self, name: &str, roles: &[AccessibleRole]) -> Vec<ElementHandle> {
+        let mut found = self.all(name);
+        found.retain(|element| {
+            element
+                .accessible_role()
+                .is_some_and(|role| roles.contains(&role))
+        });
+        found
+    }
+
+    /// The only control with this name.
+    #[track_caller]
+    fn control(&self, name: &str, roles: &[AccessibleRole]) -> ElementHandle {
+        let mut found = self.controls(name, roles);
+        assert_eq!(
+            found.len(),
+            1,
+            "controls with the name \"{name}\" as {roles:?}"
+        );
+        found.remove(0)
+    }
+
+    /// Presses a button as a screen reader does.
+    #[track_caller]
+    pub(super) fn press(&self, name: &str) {
+        let button = self.control(name, &[AccessibleRole::Button]);
+        assert_ne!(
+            button.accessible_enabled(),
+            Some(false),
+            "\"{name}\" can be pressed"
+        );
+        button.invoke_accessible_default_action();
+        self.settle();
+    }
+
+    /// Presses a button in the dialog on top. The page below can have one
+    /// with the same name.
+    #[track_caller]
+    pub(super) fn press_on_top(&self, name: &str) {
+        let button = self.controls(name, &[AccessibleRole::Button]).pop();
+        button
+            .expect("a button on top")
+            .invoke_accessible_default_action();
+        self.settle();
+    }
+
+    #[track_caller]
+    pub(super) fn is_enabled(&self, name: &str) -> bool {
+        self.control(name, &[AccessibleRole::Button])
+            .accessible_enabled()
+            != Some(false)
+    }
+
+    /// Writes into a text field.
+    #[track_caller]
+    pub(super) fn enter(&self, name: &str, text: &str) {
+        let field = self.control(name, &[AccessibleRole::TextInput]);
+        field.set_accessible_value(text);
+        self.settle();
+    }
+
+    #[track_caller]
+    pub(super) fn text_in(&self, name: &str) -> String {
+        let field = self.control(name, &[AccessibleRole::TextInput]);
+        field
+            .accessible_value()
+            .map(String::from)
+            .unwrap_or_default()
+    }
+
+    /// Selects a row of a list or one of several choices.
+    #[track_caller]
+    pub(super) fn select(&self, name: &str) {
+        self.act_on(
+            name,
+            &[AccessibleRole::ListItem, AccessibleRole::RadioButton],
+        );
+    }
+
+    #[track_caller]
+    pub(super) fn select_tab(&self, name: &str) {
+        self.act_on(name, &[AccessibleRole::Tab]);
+    }
+
+    #[track_caller]
+    fn act_on(&self, name: &str, roles: &[AccessibleRole]) {
+        self.control(name, roles).invoke_accessible_default_action();
+        self.settle();
+    }
+
+    /// Clicks into the middle of an element.
+    pub(super) fn click_at(&self, element: &ElementHandle, count: usize) {
+        let (corner, size) = (element.absolute_position(), element.size());
+        let position =
+            LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0);
+        let window = self.window.window();
+        let button = PointerEventButton::Left;
+        window.dispatch_event(WindowEvent::PointerMoved { position });
+        for _ in 0..count {
+            window.dispatch_event(WindowEvent::PointerPressed { position, button });
+            window.dispatch_event(WindowEvent::PointerReleased { position, button });
+        }
+        window.dispatch_event(WindowEvent::PointerExited);
+        self.settle();
+    }
+
+    /// Types a password into its field, as a person does.
+    #[track_caller]
+    pub(super) fn type_password(&self, name: &str, password: &str) {
+        let field = self.control(name, &[AccessibleRole::TextInput]);
+        self.click_at(&field, 1);
+        self.type_text(password);
+    }
+
+    /// Presses and releases a key in the control that has the focus.
+    pub(super) fn key(&self, key: impl Into<SharedString>) {
+        let text = key.into();
+        let window = self.window.window();
+        window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window.dispatch_event(WindowEvent::KeyReleased { text });
+        self.settle();
+    }
+
+    /// Types a text into the control that has the focus.
+    pub(super) fn type_text(&self, text: &str) {
+        let window = self.window.window();
+        for character in text.chars() {
+            let text = SharedString::from(character);
+            window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            window.dispatch_event(WindowEvent::KeyReleased { text });
+            self.stage.advance(Duration::from_millis(30));
+        }
+        self.settle();
+    }
+
+    /// Presses a key together with Ctrl.
+    pub(super) fn control_key(&self, key: char) {
+        let control: SharedString = slint::platform::Key::Control.into();
+        let window = self.window.window();
+        window.dispatch_event(WindowEvent::KeyPressed {
+            text: control.clone(),
+        });
+        self.key(key);
+        window.dispatch_event(WindowEvent::KeyReleased { text: control });
+        self.settle();
+    }
+
+    /// The names of everything that is visible, for the message of a test
+    /// that fails.
+    pub(super) fn names(&self) -> Vec<String> {
+        let window = i_slint_backend_testing::ElementRoot::root_element(&self.window);
+        let mut names = Vec::new();
+        window
+            .query_descendants()
+            .match_predicate(|_| true)
+            .find_all()
+            .iter()
+            .for_each(|element| {
+                if let Some(name) = element.accessible_label().filter(|name| !name.is_empty()) {
+                    names.push(format!("{name} ({:?})", element.accessible_role()));
+                }
+            });
+        names
+    }
+}

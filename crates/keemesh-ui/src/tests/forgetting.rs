@@ -1,0 +1,230 @@
+//! After locking, nothing of the content is left in the window: not on the
+//! screen, not in a field, not in a list (SEC-03).
+
+use std::fmt::Debug;
+
+use keemesh_core::{
+    kdbx::Attachment,
+    model::{Database, Time},
+    secret::{SecretBytes, SharedText},
+};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, platform::Key};
+
+use super::{
+    bench::{Bench, LONG, open_filled_on_shelf},
+    sample,
+};
+#[allow(clippy::wildcard_imports)]
+use crate::generated::*;
+
+/// Part of every text of the database in this test.
+const MARK: &str = "quokka";
+
+/// What a property of the window can hold.
+trait Held {
+    fn held(&self) -> String;
+}
+
+impl Held for SharedString {
+    fn held(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl<T: Debug + 'static> Held for ModelRc<T> {
+    fn held(&self) -> String {
+        format!("{:?}", self.iter().collect::<Vec<_>>())
+    }
+}
+
+/// Lists the texts and lists of globals with their values.
+macro_rules! properties {
+    ($window:expr; $($global:ident: $($get:ident)+;)*) => {
+        vec![$($((
+            format!("{}.{}", stringify!($global), &stringify!($get)["get_".len()..]),
+            $window.global::<$global>().$get().held(),
+        ),)+)*]
+    };
+}
+
+/// Every text and every list that the program gives to the window. Dates are
+/// texts as well.
+fn properties(window: &MainWindow) -> Vec<(String, String)> {
+    properties! { window;
+        Browser: get_groups get_entries get_search_text get_group_menu get_entry_menu
+            get_main_menu get_dragged_name;
+        Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
+            get_created get_modified get_expiry;
+        GroupForm: get_parent get_name get_notes get_expiry get_name_problem
+            get_expiry_problem get_problem;
+        TargetGroup: get_object get_groups;
+        Generator: get_password get_groups get_also_include get_exclude get_problem;
+        Questions: get_name get_error get_time get_path get_link get_rescued;
+        PathDialog: get_title get_path get_problem;
+        EntryEditor: get_group get_name get_title get_user_name get_password get_address
+            get_tags get_expiry get_notes get_fields get_attachments get_large_attachment
+            get_code_key get_own_icons get_expiry_problem get_code_problem get_problem;
+        ErrorTexts: get_date_example;
+        History: get_title get_versions get_parts get_problem;
+        Preferences: get_unwatched;
+        Shell: get_version get_window_title get_tabs get_notices;
+        StartPage: get_databases;
+        NewDatabase: get_name get_path get_key_file get_name_problem get_path_problem
+            get_password_problem get_problem;
+        Unlock: get_name get_path get_key_file get_problem get_costs get_rescued_path
+            get_rescued_because get_waiting_because;
+    }
+}
+
+/// The names of the texts and lists in the files of the window.
+fn declared() -> Vec<String> {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/state");
+    let mut names = Vec::new();
+    for file in std::fs::read_dir(folder).unwrap() {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        let mut global = String::new();
+        for line in text.lines() {
+            if let Some(name) = line.strip_prefix("export global ") {
+                name.trim_end_matches(" {").clone_into(&mut global);
+            }
+            let line = line.trim_start();
+            let rest = line.strip_prefix("in property <");
+            let rest = rest.or_else(|| line.strip_prefix("in-out property <"));
+            if let Some((kind, name)) = rest.and_then(|rest| rest.split_once("> "))
+                && (kind == "string" || kind.starts_with('['))
+            {
+                let end = name.find([';', ':']).unwrap();
+                names.push(format!("{global}.{}", name[..end].replace('-', "_")));
+            }
+        }
+    }
+    names.sort();
+    names
+}
+
+#[test]
+fn every_text_and_list_of_the_window_is_looked_at() {
+    let bench = Bench::new();
+    let mut names: Vec<_> = properties(&bench.window)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    names.sort();
+    assert_eq!(names, declared());
+}
+
+fn fill(database: &mut Database, now: Time) -> keemesh_core::Result<()> {
+    let text = |text: &str| SharedText::copy_of(&format!("{text} {MARK}")).unwrap();
+    let root = database.root.uuid;
+    let group = sample::group(database, root, "Group quokka", 1, now)?;
+    sample::group(database, group, "Inner quokka", 1, now)?;
+    let usual = sample::usual("Title quokka", "User quokka", "https://quokka.example", 0);
+    let entry = sample::entry(database, group, &usual, now, |version| {
+        version.set_field("Notes", text("Notes"), false);
+        version.set_field("Own quokka", text("Value"), true);
+        let content = SecretBytes::from(MARK.as_bytes().to_vec());
+        version.set_attachment("quokka.txt", Attachment::new(content, false));
+        version.tags = Some(text("tag"));
+        Ok(())
+    })?;
+    let mut version = database.entry(entry).unwrap().current.copy()?;
+    version.set_field("Password", text("Password"), true);
+    keemesh_core::edit::change_entry(database, entry, version, now)?;
+    Ok(())
+}
+
+/// Where the mark is still to be found.
+fn traces(bench: &Bench) -> Vec<String> {
+    bench.redraw();
+    let mut found: Vec<_> = properties(&bench.window)
+        .into_iter()
+        .filter(|(_, value)| value.contains(MARK))
+        .map(|(name, _)| name)
+        .collect();
+    let names = bench.names();
+    found.extend(names.into_iter().filter(|name| name.contains(MARK)));
+    found
+}
+
+/// Opens the database, lets `act` show something of it and locks by time.
+#[track_caller]
+fn shows_and_forgets(act: impl FnOnce(&Bench)) {
+    let (bench, _) = open_filled_on_shelf(Vec::new(), fill);
+    bench.select("Group quokka");
+    bench.select("Title quokka");
+    act(&bench);
+    assert!(!traces(&bench).is_empty());
+    bench.wait(LONG);
+    assert_eq!(bench.page(), Page::Unlock);
+    assert_eq!(traces(&bench), Vec::<String>::new());
+}
+
+#[test]
+fn the_main_view_is_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.press("Show Password");
+        bench.press("Show Own quokka");
+        let shown = traces(bench);
+        assert!(shown.contains(&"Details.fields".to_owned()), "{shown:?}");
+    });
+}
+
+#[test]
+fn a_search_is_forgotten() {
+    shows_and_forgets(|bench| bench.enter("Search", MARK));
+}
+
+#[test]
+fn the_editor_is_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.press("Edit");
+        bench.press("Show password");
+        for section in ["Fields and files", "One-time code", "Icon", "History"] {
+            bench.press(section);
+        }
+        assert!(traces(bench).contains(&"EntryEditor.password".to_owned()));
+    });
+}
+
+#[test]
+fn the_history_is_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.press("History (1)");
+        assert_eq!(bench.page(), Page::History);
+        bench.press("Show Password");
+        assert!(traces(bench).contains(&"History.parts".to_owned()));
+    });
+}
+
+#[test]
+fn the_dialogs_for_groups_are_forgotten() {
+    shows_and_forgets(|bench| bench.run(Command::EditGroup));
+    shows_and_forgets_in_a_thread(|bench| bench.run(Command::MoveEntry));
+}
+
+/// A second program needs a thread of its own, see `start_again`.
+fn shows_and_forgets_in_a_thread(act: impl FnOnce(&Bench) + Send + 'static) {
+    std::thread::spawn(|| shows_and_forgets(act))
+        .join()
+        .unwrap();
+}
+
+/// The name of an attachment is in the path that is suggested.
+#[test]
+fn a_suggested_path_is_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.press("Save quokka.txt as…");
+        assert!(traces(bench).contains(&"PathDialog.path".to_owned()));
+    });
+}
+
+#[test]
+fn questions_are_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.run(Command::DeleteEntry);
+        bench.select("Recycle bin");
+        bench.select("Title quokka");
+        bench.key(Key::Delete);
+        assert_eq!(bench.question(), Question::DeleteEntryForGood);
+    });
+}

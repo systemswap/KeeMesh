@@ -31,5 +31,11 @@ slint = { version = "=1.19.1", default-features = false, features = [
 [build-dependencies]
 slint-build = "=1.19.1"
 
+[dev-dependencies]
+# Finds the elements of a window by their names, as assistive tools do.
+i-slint-backend-testing = "=1.19.1"
+# Writes the pictures of the pages.
+png = "0.18.1"
+
 [lints]
 workspace = true

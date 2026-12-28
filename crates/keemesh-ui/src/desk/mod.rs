@@ -261,6 +261,18 @@ impl Desk {
         self.end_if_ready();
     }
 
+    /// Whether a job still runs. For tests, which wait for it.
+    #[cfg(all(test, unix))]
+    pub(crate) fn is_busy(&self) -> bool {
+        self.jobs.running() > 0
+    }
+
+    /// Whether the program is about to end. For tests.
+    #[cfg(all(test, unix))]
+    pub(crate) fn has_quit(&self) -> bool {
+        self.has_quit
+    }
+
     fn window(&self) -> MainWindow {
         // The desk belongs to the window: every call comes from it.
         self.window.unwrap()
