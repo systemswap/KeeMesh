@@ -1,0 +1,374 @@
+//! One target on its way through a sync.
+
+use super::{
+    ATTEMPTS, Job, RESTARTS, Report,
+    access::{Access, Halt, Step},
+    leftovers, names,
+    sending::{Basis, Sending, confirmed},
+};
+use crate::{
+    decide::{
+        AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, after_load, after_look, after_open,
+        because_of, before_write,
+    },
+    fingerprint::{Checksum, Fingerprint, Known},
+    local::{Local, Opened, Revision, WorkingCopy},
+    status::{Problem, Status},
+    summary::Summary,
+    target::{Control, Existing, Place},
+};
+
+/// The working copy, ready to be sent.
+#[derive(Clone, Copy)]
+pub(super) struct Sendable<'a> {
+    pub(super) file: &'a [u8],
+    pub(super) checksum: Checksum,
+    pub(super) is_old_format: bool,
+}
+
+/// A target with everything that is known of it in this sync.
+pub(super) struct Run<'t> {
+    pub(super) access: Access<'t>,
+    pub(super) known: Known,
+    pub(super) agreed: Agreed,
+    overwrites_directly: bool,
+    state: State,
+    /// The last version from this target that is in the open database.
+    merged: Option<Merged>,
+    /// How often a file was sent and has not arrived.
+    attempts: u8,
+    /// How often it was looked at again for another reason.
+    restarts: u8,
+    /// Whether a new file has waited too long for its place once.
+    was_late: bool,
+    has_written: bool,
+}
+
+enum State {
+    /// It has to be looked at.
+    Open,
+    /// What is new there is in the open database. The rest waits until this is
+    /// saved.
+    Waiting(Waiting),
+    /// It has everything that is in the working copy with this checksum.
+    Done(Checksum),
+    /// It is left alone.
+    Stopped(Status),
+}
+
+/// What happens after the working copy is saved.
+#[derive(Clone)]
+enum Waiting {
+    /// There is no file yet.
+    Create,
+    /// This version was merged. If the target lacks something, it is replaced.
+    Merged(Basis),
+    /// This version is damaged, and the user has agreed to replace it.
+    SetAside(Basis),
+}
+
+struct Merged {
+    checksum: Checksum,
+    is_old_format: bool,
+    is_target_behind: bool,
+    revision: Revision,
+}
+
+impl<'t> Run<'t> {
+    pub(super) fn new(job: Job<'t>, limit: u64, control: &'t dyn Control) -> Self {
+        Self {
+            access: Access::new(job.target, control, limit),
+            known: job.known,
+            agreed: job.agreed,
+            overwrites_directly: job.overwrites_directly,
+            state: State::Open,
+            merged: None,
+            attempts: 0,
+            restarts: 0,
+            was_late: false,
+            has_written: false,
+        }
+    }
+
+    pub(super) fn is_open(&self) -> bool {
+        matches!(self.state, State::Open)
+    }
+
+    pub(super) fn is_waiting(&self) -> bool {
+        matches!(self.state, State::Waiting(_))
+    }
+
+    /// Takes what is new at the target into the open database.
+    pub(super) fn collect<L: Local>(
+        &mut self,
+        local: &mut L,
+        working_copy: WorkingCopy,
+        summary: &mut Summary,
+    ) {
+        let result = self.try_collect(local, working_copy, summary);
+        self.go_on(result);
+    }
+
+    fn try_collect<L: Local>(
+        &mut self,
+        local: &mut L,
+        working_copy: WorkingCopy,
+        summary: &mut Summary,
+    ) -> Step<State> {
+        let look = self.access.look(Place::Database)?;
+        let after = after_look(
+            look.as_ref(),
+            &self.known,
+            working_copy.checksum,
+            self.access.capabilities(),
+            self.agreed,
+            self.access.control().now(),
+        );
+        let look = match (after, look) {
+            (AfterLook::Load, Some(look)) => look,
+            (AfterLook::Nothing, _) => return Ok(State::Done(working_copy.checksum)),
+            (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
+            (AfterLook::Create | AfterLook::Load, _) => return Ok(State::Waiting(Waiting::Create)),
+        };
+
+        let file = self.access.load()?;
+        let checksum = Checksum::of(&file);
+        let merged = self.merged.as_ref().map(|merged| merged.checksum);
+        let basis = Basis { look, checksum };
+        match after_load(checksum, &self.known, working_copy.checksum, merged) {
+            AfterLoad::UpToDate => {
+                self.note_up_to_date(basis, working_copy);
+                Ok(State::Done(working_copy.checksum))
+            }
+            AfterLoad::Merged => Ok(State::Waiting(Waiting::Merged(basis))),
+            AfterLoad::Open => {
+                let opened = local.open(file, self.access.control());
+                self.merge(local, opened, basis, summary)
+            }
+        }
+    }
+
+    /// Merges a version if that is allowed.
+    fn merge<L: Local>(
+        &mut self,
+        local: &mut L,
+        opened: keemesh_core::Result<Opened<L::Version>>,
+        basis: Basis,
+        summary: &mut Summary,
+    ) -> Step<State> {
+        let now = self.access.control().now();
+        let latest = opened.as_ref().map(|opened| opened.latest_change);
+        let opened = match (after_open(latest, self.agreed, now), opened) {
+            (AfterOpen::Merge, Ok(opened)) => opened,
+            (AfterOpen::SetAside, _) => return Ok(State::Waiting(Waiting::SetAside(basis))),
+            (AfterOpen::Stop(status), _) => return Err(Halt::Stop(status)),
+            (AfterOpen::Merge, Err(error)) => return Err(Halt::Stop(because_of(&error))),
+        };
+        let adopted = local.adopt(opened.version);
+        let adopted = adopted.map_err(|error| Halt::Stop(because_of(&error)))?;
+        summary.add(&adopted);
+        self.merged = Some(Merged {
+            checksum: basis.checksum,
+            is_old_format: opened.is_old_format,
+            is_target_behind: adopted.is_target_behind,
+            revision: adopted.revision,
+        });
+        Ok(State::Waiting(Waiting::Merged(basis)))
+    }
+
+    /// The content at the target is known, and nothing is pending.
+    pub(super) fn note_up_to_date(&mut self, basis: Basis, working_copy: WorkingCopy) {
+        let is_old_format = if basis.checksum == working_copy.checksum {
+            working_copy.is_old_format
+        } else {
+            let fingerprint = self.known.fingerprint.as_ref();
+            fingerprint.is_some_and(|fingerprint| fingerprint.is_old_format)
+        };
+        self.note_synced(basis, is_old_format, working_copy.checksum);
+    }
+
+    /// Sends the working copy, if the target waits for it and lacks something.
+    /// `revision` is the state of the database that is in it.
+    pub(super) fn distribute(&mut self, copy: Sendable<'_>, revision: Revision) {
+        let State::Waiting(waiting) = &self.state else {
+            return;
+        };
+        let waiting = waiting.clone();
+        let result = self.try_distribute(waiting, copy, revision);
+        self.go_on(result.map(|()| State::Done(copy.checksum)));
+    }
+
+    fn try_distribute(
+        &mut self,
+        waiting: Waiting,
+        copy: Sendable<'_>,
+        revision: Revision,
+    ) -> Step<()> {
+        let basis = match waiting {
+            Waiting::Create => None,
+            Waiting::SetAside(basis) => {
+                self.set_aside(&basis)?;
+                None
+            }
+            Waiting::Merged(basis) => {
+                // It lacks something also if anything was added to the database
+                // since this version was merged: from another target or by the
+                // user.
+                let merged = self.merged.as_ref();
+                let needs_file =
+                    merged.is_none_or(|it| it.is_target_behind || it.revision != revision);
+                let is_old_format = merged.is_some_and(|merged| merged.is_old_format);
+                match self.may_write(needs_file, is_old_format, copy) {
+                    BeforeWrite::Write => Some(basis),
+                    BeforeWrite::Nothing => {
+                        self.note_synced(basis, is_old_format, copy.checksum);
+                        return Ok(());
+                    }
+                    BeforeWrite::Stop(status) => {
+                        self.note_merged(basis, is_old_format, copy.checksum);
+                        return Err(Halt::Stop(status));
+                    }
+                }
+            }
+        };
+        self.send(basis.as_ref(), copy)?;
+        self.merged = Some(Merged {
+            checksum: copy.checksum,
+            is_old_format: copy.is_old_format,
+            is_target_behind: false,
+            revision,
+        });
+        Ok(())
+    }
+
+    /// The working copy includes the file `basis`.
+    fn note_merged(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
+        self.known.fingerprint = Some(Fingerprint {
+            look: basis.look,
+            checksum: basis.checksum,
+            is_old_format,
+        });
+        self.known.includes = Some(working_copy);
+    }
+
+    /// The same, and the file has everything that is in the working copy.
+    fn note_synced(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
+        self.note_merged(basis, is_old_format, working_copy);
+        self.known.arrived = Some(working_copy);
+    }
+
+    pub(super) fn may_write(
+        &self,
+        needs_file: bool,
+        is_old_format: bool,
+        copy: Sendable<'_>,
+    ) -> BeforeWrite {
+        before_write(
+            needs_file,
+            is_old_format,
+            copy.is_old_format,
+            self.access.capabilities(),
+            self.agreed,
+        )
+    }
+
+    /// Sends the working copy and remembers it after the proof that it has
+    /// arrived.
+    pub(super) fn send(&mut self, basis: Option<&Basis>, copy: Sendable<'_>) -> Step<()> {
+        let sending = Sending {
+            file: copy.file,
+            checksum: copy.checksum,
+            overwrites_directly: self.overwrites_directly,
+        };
+        let look = sending.send(&mut self.access, basis)?;
+        self.has_written = true;
+        let basis = Basis {
+            look,
+            checksum: copy.checksum,
+        };
+        self.note_synced(basis, copy.is_old_format, copy.checksum);
+        leftovers::remove(&mut self.access);
+        Ok(())
+    }
+
+    /// Moves a damaged file out of the way. It is not deleted: somebody may
+    /// still get something out of it (SYNC-29a).
+    ///
+    /// It is loaded a second time before. It may have been damaged only on the
+    /// way here, or another device was still writing it.
+    ///
+    /// If the answer is lost, the work at this target ends. The request could
+    /// still happen later and move the new file away, and nothing calls it back.
+    fn set_aside(&mut self, basis: &Basis) -> Step<()> {
+        let access = &mut self.access;
+        confirmed(access, basis)?;
+        let name = names::set_aside(&access.name(), access.control().now());
+        let result = access.rename(Place::Database, Place::Beside(&name), Existing::Keep);
+        access.ask(|_, _| result)?;
+        // The user has agreed to a new file. If it does not get there now, that
+        // still holds for the next attempt.
+        self.agreed.create_again = true;
+        Ok(())
+    }
+
+    /// Looks at the target once more if it was done with another working copy
+    /// than this one.
+    pub(super) fn reopen_unless(&mut self, checksum: Checksum) {
+        let is_behind = matches!(self.state, State::Done(done) if done != checksum);
+        if is_behind {
+            self.restarts = self.restarts.saturating_add(1);
+            self.state = if self.restarts > RESTARTS {
+                State::Stopped(Status::Pending)
+            } else {
+                State::Open
+            };
+        }
+    }
+
+    fn go_on(&mut self, result: Step<State>) {
+        self.state = match result {
+            Ok(state) => state,
+            Err(Halt::Stop(status)) => State::Stopped(status),
+            Err(Halt::Restart) => {
+                self.restarts = self.restarts.saturating_add(1);
+                if self.restarts > RESTARTS {
+                    State::Stopped(Status::Failed(Problem::TooManyChanges))
+                } else {
+                    State::Open
+                }
+            }
+            // Something keeps this device from its work, such as sleep.
+            Err(Halt::TooLate) if self.was_late => State::Stopped(Status::Pending),
+            Err(Halt::TooLate) => {
+                self.was_late = true;
+                State::Open
+            }
+            Err(Halt::Failed(problem)) => {
+                self.attempts = self.attempts.saturating_add(1);
+                if self.attempts >= ATTEMPTS {
+                    State::Stopped(Status::Failed(problem))
+                } else {
+                    State::Open
+                }
+            }
+        };
+    }
+
+    /// Goes on after a step that needs no save, for a locked database.
+    pub(super) fn go_on_locked(&mut self, result: Step<()>, copy: Sendable<'_>) {
+        self.go_on(result.map(|()| State::Done(copy.checksum)));
+    }
+
+    pub(super) fn report(self) -> Report {
+        Report {
+            status: match self.state {
+                State::Done(_) => Status::Synced,
+                State::Stopped(status) => status,
+                // The working copy could not be read or saved.
+                State::Open | State::Waiting(_) => Status::Failed(Problem::WorkingCopy),
+            },
+            known: self.known,
+            has_written: self.has_written,
+        }
+    }
+}
