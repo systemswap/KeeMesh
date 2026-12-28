@@ -48,11 +48,22 @@ jobs:
             --retry 3 --output "$RUNNER_TEMP/downloaded.xsd" "$SCHEMA"
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
-          # Tests mount a small disk of their own, to fill it and to take it away.
-          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked -- --skip storage::tests::disks
+      # Two tests mount a small disk, to fill it and to take it away. The system
+      # lets a user without rights do that only during this step. The number
+      # makes sure that the tests were there.
+      - name: Tests with a disk of their own
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          rule=kernel.apparmor_restrict_unprivileged_userns
+          trap 'sudo sysctl --write "$rule=1"' EXIT
+          sudo sysctl --write "$rule=0"
+          cargo test -p keemesh-service --locked --lib storage::tests::disks |
+            tee "$RUNNER_TEMP/disks.txt"
+          grep --quiet '^test result: ok. 2 passed' "$RUNNER_TEMP/disks.txt"
       # Only an optimised build says something about the program that is shipped.
       - name: No secret stays in memory
         if: runner.os == 'Linux'
