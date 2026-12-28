@@ -1,14 +1,16 @@
 //! What can be entered at all.
 //!
-//! The format cannot hold every text, and other programs refuse a file with
-//! two fields of the same name. Both can be in a file all the same. What is
-//! there already does not stand in the way of a change to something else.
+//! The format cannot hold every text, other programs refuse a file with two
+//! fields of the same name, and the original loses one of two whose names it
+//! takes for the same. All of that can be in a file all the same. What is there
+//! already does not stand in the way of a change to something else.
 
 use super::place::problem;
 use crate::{
     error::{EditProblem, Result},
     memory::collect,
     model::EntryVersion,
+    names::find_similar,
     secret::SharedText,
     xml::{can_hold, lossy_texts},
 };
@@ -23,29 +25,52 @@ use crate::{
 ///   have any character, because it can be encrypted, and so can a text at a
 ///   place that was encrypted in the file already.
 /// * [`EditProblem::RepeatedName`] if two fields, two attachments or two items
-///   of custom data have the same name.
+///   of custom data have the same name, or two attachments names that the
+///   original takes for the same.
+/// * [`EditProblem::SimilarName`] if two fields or two items of custom data
+///   have such names.
+/// * [`crate::Error::OutOfMemory`].
 pub(super) fn check_version(version: &EntryVersion, before: Option<&EntryVersion>) -> Result<()> {
     refuse_lossy(lossy_texts(version), || {
         before.map(lossy_texts).into_iter().flatten()
     })?;
-    for names in [field_names, file_names, item_names] {
-        let repeated = repeated(names(version)?)?;
-        if repeated.is_empty() {
-            continue;
-        }
-        let known = match before {
-            Some(before) => self::repeated(names(before)?)?,
+    let kinds: [(Names, EditProblem); 3] = [
+        (field_names, EditProblem::SimilarName),
+        (file_names, EditProblem::RepeatedName),
+        (item_names, EditProblem::SimilarName),
+    ];
+    for (names, if_similar) in kinds {
+        let mut new = names(version)?;
+        new.sort_unstable();
+        let mut old = match before {
+            Some(before) => names(before)?,
             None => Vec::new(),
         };
-        if repeated
+        old.sort_unstable();
+        let known = repeated(&old)?;
+        if repeated(&new)?
             .iter()
             .any(|name| known.binary_search(name).is_err())
         {
             return Err(problem(EditProblem::RepeatedName));
         }
+        // A pair is new if one of its names is.
+        new.dedup();
+        let mut is_new = false;
+        find_similar(&new, |left, right| {
+            is_new |= [left, right]
+                .iter()
+                .any(|name| old.binary_search(name).is_err());
+        })?;
+        if is_new {
+            return Err(problem(if_similar));
+        }
     }
     Ok(())
 }
+
+/// Gives the names of one kind in an entry.
+type Names = fn(&EntryVersion) -> Result<Vec<&str>>;
 
 /// Refuses texts that would lose characters in the file. `before` gives those
 /// that were there already.
@@ -99,9 +124,8 @@ fn item_names(version: &EntryVersion) -> Result<Vec<&str>> {
     collect(names.map(SharedText::expose))
 }
 
-/// The names that occur more than once, sorted.
-fn repeated(mut names: Vec<&str>) -> Result<Vec<&str>> {
-    names.sort_unstable();
+/// The names that occur more than once in a sorted list, each of them once.
+fn repeated<'t>(names: &[&'t str]) -> Result<Vec<&'t str>> {
     let next = names.iter().skip(1);
     let repeated = names.iter().zip(next).filter(|(name, next)| name == next);
     let mut repeated: Vec<&str> = collect(repeated.map(|(name, _)| *name))?;

@@ -408,6 +408,39 @@ fn references_to_icons() {
     assert_eq!(group_of(&write(&database)), "");
 }
 
+/// Names that only the original takes for the same: all stay, and all can be
+/// read.
+#[test]
+fn similar_names() {
+    let data = "<CustomData><Item><Key>Straße</Key><Value>1</Value></Item>\
+                <Item><Key>Strasse</Key><Value>2</Value></Item></CustomData>";
+    let entry = format!(
+        "<String><Key>Straße</Key><Value>1</Value></String>\
+         <String><Key>STRASSE</Key><Value>2</Value></String>\
+         <String><Key>Strasse</Key><Value>3</Value></String>\
+         <String><Key>Strasse</Key><Value>4</Value></String>\
+         <Binary><Key>ä</Key><Value Ref=\"0\"></Value></Binary>\
+         <Binary><Key>a</Key><Value Ref=\"0\"></Value></Binary>\
+         <Binary><Key>a\u{308}</Key><Value Ref=\"0\"></Value></Binary>{data}"
+    );
+    let contents = [content("one", false)];
+    let (database, found) = read_with(&with_entry(&entry), &contents).unwrap();
+    let expected = remarks(|all| {
+        all.repeated_names = 1;
+        all.similar_names = 3;
+    });
+    assert_eq!(found, expected);
+    let current = &only_entry(&database).current;
+    assert_eq!(current.text("Straße"), "1");
+    assert_eq!(current.text("Strasse"), "4");
+    assert_eq!(entry_of(&write_with(&database).0), entry);
+
+    for document in [with_group(data), with_meta(data)] {
+        let (_, found) = read_with(&document, &[]).unwrap();
+        assert_eq!(found, remarks(|all| all.similar_names = 1));
+    }
+}
+
 /// Several fields, attachments or items with one name: all stay, the last one
 /// counts.
 #[test]

@@ -63,6 +63,7 @@ mod header_hash;
 mod history;
 mod judge;
 mod key_files;
+mod names;
 mod random;
 mod references;
 mod there_and_back;

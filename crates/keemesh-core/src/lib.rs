@@ -33,6 +33,7 @@ pub mod icon;
 pub mod kdbx;
 pub mod key;
 pub mod model;
+pub mod names;
 pub mod refs;
 pub mod search;
 pub mod secret;

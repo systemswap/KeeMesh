@@ -227,6 +227,25 @@ fn a_repeated_name_is_one_difference() {
     assert_eq!(current(&database, 20).fields.len(), 2);
 }
 
+/// The entry has got a name since then that the original takes for the one of
+/// the earlier version.
+#[test]
+fn a_part_does_not_come_back_beside_a_similar_name() {
+    let mut database = database();
+    let mut earlier = current(&database, 20).clone();
+    earlier.set_field("Straße", "1".into(), false);
+    let entry = database.entry_mut(uuid(20)).unwrap();
+    entry.current.set_field("Strasse", "2".into(), false);
+    entry.history.as_mut().unwrap().versions.push(earlier);
+    let before = database.clone();
+    assert_eq!(
+        restore_part(&mut database, uuid(20), 1, &field("Straße"), at(0)),
+        problem(EditProblem::SimilarName)
+    );
+    assert!(database == before);
+    assert_eq!(restore_version(&mut database, uuid(20), 1, at(0)), Ok(true));
+}
+
 #[test]
 fn a_field_keeps_its_place() {
     let mut database = database();

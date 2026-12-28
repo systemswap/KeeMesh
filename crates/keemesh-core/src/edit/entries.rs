@@ -69,8 +69,8 @@ pub fn new_entry(database: &Database) -> Result<EntryVersion> {
 ///   for the group,
 /// * [`EditProblem::IdentifierInUse`] if there is or was an object with the
 ///   identifier of the content,
-/// * [`EditProblem::Characters`] and [`EditProblem::RepeatedName`] for the
-///   content, see [`change_entry`],
+/// * [`EditProblem::Characters`], [`EditProblem::RepeatedName`] and
+///   [`EditProblem::SimilarName`] for the content, see [`change_entry`],
 /// * [`crate::Error::LimitExceeded`] if unknown content in it is nested too
 ///   deeply for this group,
 /// * [`crate::Error::NoRandomNumbers`] and [`crate::Error::OutOfMemory`].
@@ -87,11 +87,11 @@ pub fn add_entry(
     if is_known(database, version.uuid) {
         return Err(problem(EditProblem::IdentifierInUse));
     }
-    check_version(&version, None)?;
     let new = field_name::STANDARD.len();
     version.fields.try_reserve(new).map_err(out_of_memory)?;
     drop_missing_icon(&database.meta, &mut version.custom_icon, None);
     add_standard_fields(&mut version, &database.meta);
+    check_version(&version, None)?;
     let times = version.times.take().unwrap_or_default();
     version.times = Some(new_times_with(now, times));
     version.previous_parent = Value::Absent;
@@ -164,6 +164,10 @@ fn add_standard_fields(version: &mut EntryVersion, meta: &Meta) {
 ///   place.
 /// * [`EditProblem::RepeatedName`] if two fields, two attachments or two items
 ///   of custom data have the same new name. Other programs refuse such a file.
+///   The new name of an attachment is also refused if the original takes it
+///   for that of another one ([`crate::names`]): it would lose one of them.
+/// * [`EditProblem::SimilarName`] if the original takes the new name of a field
+///   or of an item of custom data for that of another one.
 /// * [`crate::Error::LimitExceeded`] if unknown content is nested so deeply
 ///   that it does not fit into the history,
 /// * [`crate::Error::OutOfMemory`].

@@ -4,6 +4,7 @@ use crate::{
     error::Result,
     memory::push,
     model::{CustomData, Database, Group, Uuid, Value},
+    names::find_similar,
     secret::SharedText,
     xml::Remarks,
 };
@@ -111,6 +112,14 @@ impl<'a> Look<'a, '_> {
         }
         self.names.sort_unstable();
         add(&mut self.remarks.repeated_names, repeated(&self.names));
+        self.names.dedup();
+        let (mut last, mut similar) = (None, 0);
+        find_similar(&self.names, |name, _| {
+            if last.replace(name) != Some(name) {
+                similar += 1;
+            }
+        })?;
+        add(&mut self.remarks.similar_names, similar);
         Ok(())
     }
 }

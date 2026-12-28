@@ -460,6 +460,68 @@ fn names_that_occur_twice_are_refused() {
     assert_eq!(result, problem(EditProblem::RepeatedName));
 }
 
+/// The original takes "Straße" and "Strasse" for the same name and would lose
+/// one of the two.
+#[test]
+fn names_that_the_original_takes_for_one_are_refused() {
+    type Name = fn(&mut EntryVersion, &str);
+    let field: Name = |version, name| version.set_field(name, "value".into(), false);
+    let file: Name = |version, name| version.set_attachment(name, attachment("content"));
+    let item: Name = |version, name| {
+        let data = version.custom_data.get_or_insert_default();
+        data.set(&name.into(), "value".into(), Value::Absent);
+    };
+    for (name, expected) in [
+        (field, EditProblem::SimilarName),
+        (file, EditProblem::RepeatedName),
+        (item, EditProblem::SimilarName),
+    ] {
+        let mut database = database();
+        let with = |database: &Database, names: &[&str]| {
+            let mut version = current(database, 20).clone();
+            names.iter().for_each(|new| name(&mut version, new));
+            version
+        };
+        let set = |database: &mut Database, version| {
+            let before = database.clone();
+            let result = change_entry(database, uuid(20), version, at(0));
+            assert!(result.is_ok() || *database == before);
+            result
+        };
+        let both = with(&database, &["Straße", "Strasse"]);
+        assert_eq!(set(&mut database, both.clone()), problem(expected));
+        let mut new = both.clone();
+        new.uuid = Uuid::ZERO;
+        let before = database.clone();
+        let result = add_entry(&mut database, uuid(1), new, at(0));
+        assert_eq!(result, problem(expected));
+        assert!(database == before);
+
+        let one = with(&database, &["Straße", "STRASSE", "Strase"]);
+        assert_eq!(set(&mut database, one), Ok(true));
+        let other = with(&database, &["Strasse"]);
+        assert_eq!(set(&mut database, other), problem(expected));
+
+        // What is there already stays and does not stand in the way.
+        database.entry_mut(uuid(20)).unwrap().current = both;
+        change(&mut database, 20, "still possible", 1);
+        let third = with(&database, &["Stra\u{17F}se"]);
+        assert_eq!(set(&mut database, third), problem(expected));
+        let fourth = with(&database, &["Straßen"]);
+        assert_eq!(set(&mut database, fourth), Ok(true));
+    }
+}
+
+/// The standard fields are added to a new entry if they are missing.
+#[test]
+fn a_new_entry_has_no_name_like_that_of_a_standard_field() {
+    let mut database = database();
+    let mut version = EntryVersion::with_uuid(Uuid::ZERO);
+    version.set_field("U\u{200D}RL", "value".into(), false);
+    let result = add_entry(&mut database, uuid(1), version, at(0));
+    assert_eq!(result, problem(EditProblem::SimilarName));
+}
+
 #[test]
 fn entries_that_cannot_be_changed() {
     let mut database = with_repeated_identifier();

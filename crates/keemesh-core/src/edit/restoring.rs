@@ -31,9 +31,10 @@ use crate::{
 ///
 /// * [`EditProblem::UnknownObject`] and [`EditProblem::RepeatedIdentifier`],
 /// * [`EditProblem::UnknownVersion`] if there is no version with this number,
-/// * [`EditProblem::Characters`] and [`EditProblem::RepeatedName`] if the part
-///   has something that only a file of another program can have and that the
-///   current version could not keep. [`super::restore_version`] can still
+/// * [`EditProblem::Characters`], [`EditProblem::RepeatedName`] and
+///   [`EditProblem::SimilarName`] if the part has something that only a file of
+///   another program can have, or that does not go together with a name in the
+///   current version. [`super::restore_version`] can still
 ///   bring back the whole version.
 /// * [`crate::Error::LimitExceeded`] and [`crate::Error::OutOfMemory`] as for
 ///   [`super::change_entry`].

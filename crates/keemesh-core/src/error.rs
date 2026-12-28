@@ -144,8 +144,13 @@ pub enum EditProblem {
     /// way to write. They would be gone in the file.
     Characters,
     /// Two fields, two attachments or two items of custom data of an entry
-    /// would have the same name.
+    /// would have the same name. Of attachments this includes names that only
+    /// the original takes for the same, see [`crate::names`].
     RepeatedName,
+    /// Two fields or two items of custom data of an entry would have names that
+    /// the original takes for the same, for example "Straße" and "Strasse", see
+    /// [`crate::names`]. It would lose one of them.
+    SimilarName,
     /// The name of a custom icon is too long or has a control character.
     IconName,
 }
@@ -366,6 +371,7 @@ impl Error {
                 EditProblem::IntoItself => "edit-into-itself",
                 EditProblem::Characters => "edit-characters",
                 EditProblem::RepeatedName => "edit-repeated-name",
+                EditProblem::SimilarName => "edit-similar-name",
                 EditProblem::IconName => "edit-icon-name",
             },
             Error::Generator(problem) => problem.code(),
@@ -571,6 +577,7 @@ mod tests {
             (Error::Edit(EditProblem::IntoItself), "edit-into-itself"),
             (Error::Edit(EditProblem::Characters), "edit-characters"),
             (Error::Edit(EditProblem::RepeatedName), "edit-repeated-name"),
+            (Error::Edit(EditProblem::SimilarName), "edit-similar-name"),
             (Error::Edit(EditProblem::IconName), "edit-icon-name"),
         ];
         for (error, code) in &expected {

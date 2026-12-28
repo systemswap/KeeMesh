@@ -81,6 +81,11 @@ pub struct Remarks {
     /// Fields, attachments and items of custom data with a name that another
     /// one in the same place has already. All are kept; the last one counts.
     pub repeated_names: u64,
+    /// Fields, attachments and items of custom data whose name is another one
+    /// here, but the same for the original as that of one in the same place,
+    /// see [`crate::names`]. All are kept. If the original saves the file, up
+    /// to so many of them are gone.
+    pub similar_names: u64,
     /// Custom icons, items of custom data and auto-type associations that
     /// lack a mandatory part. They are kept.
     pub incomplete_items: u64,
