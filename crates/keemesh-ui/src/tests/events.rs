@@ -117,6 +117,7 @@ fn the_user_can_switch_it_off_but_not_for_the_end_of_the_session() {
     }
     // What does not matter now is not mentioned.
     bench.run(Command::Preferences);
+    bench.select_tab("Security");
     let missed = |bench: &Bench, what: &str| {
         bench.has(&format!(
             "On this system, KeeMesh does not notice when {what}."

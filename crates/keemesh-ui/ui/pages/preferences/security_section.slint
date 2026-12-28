@@ -1,0 +1,64 @@
+// When the program locks and forgets (SEC-01, SEC-02, SEC-10).
+
+import { Stepper } from "../../blocks/stepper.slint";
+import { Switch } from "../../blocks/switch.slint";
+import { Preferences, Unwatched } from "../../state/preferences.slint";
+import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
+
+global UnwatchedTexts {
+    pure public function text(what: Unwatched) -> string {
+        if (what == Unwatched.screen-lock) { return @tr("On this system, KeeMesh does not notice when the screen is locked."); }
+        if (what == Unwatched.standby) { return @tr("On this system, KeeMesh does not notice when the computer goes to standby."); }
+        if (what == Unwatched.session-end) { return @tr("On this system, KeeMesh does not notice when you sign out or shut down the computer."); }
+        // user-switch
+        return @tr("On this system, KeeMesh does not notice when someone else switches to their account.");
+    }
+}
+
+export component SecuritySection inherits CardColumn {
+    SettingsCard {
+        title: @tr("Automatic lock");
+
+        Switch {
+            text: @tr("Lock when nobody uses the program");
+            checked: Preferences.locks-automatically;
+            // Switching off is only done after a question.
+            toggled(on) => { Preferences.set-locks-automatically(on); }
+        }
+        if Preferences.locks-automatically: Setting {
+            text: @tr("Lock after");
+
+            Stepper {
+                name: @tr("Lock after");
+                unit: @tr("minutes");
+                minimum: 1;
+                maximum: 120;
+                value: Preferences.lock-after-minutes;
+                changed-to(value) => { Preferences.set-lock-after-minutes(value); }
+            }
+        }
+        Switch {
+            text: @tr("Lock with the screen");
+            checked: Preferences.lock-with-screen;
+            toggled(on) => { Preferences.set-lock-with-screen(on); }
+        }
+        Note { text: @tr("Also before standby and when another user takes over."); }
+        for what in Preferences.unwatched: Note { text: UnwatchedTexts.text(what); }
+    }
+    SettingsCard {
+        title: @tr("Clipboard");
+
+        Setting {
+            text: @tr("Clear the clipboard after copying");
+
+            Stepper {
+                name: @tr("Clear the clipboard after copying");
+                unit: @tr("seconds");
+                minimum: 5;
+                maximum: 120;
+                value: Preferences.clear-clipboard-after;
+                changed-to(value) => { Preferences.set-clear-clipboard-after(value); }
+            }
+        }
+    }
+}

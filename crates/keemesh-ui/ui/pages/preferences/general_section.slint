@@ -1,0 +1,59 @@
+// How the program looks and when it saves (UI-41, I18N-05, DB-08a).
+
+import { DropDown } from "../../blocks/drop_down.slint";
+import { Switch } from "../../blocks/switch.slint";
+import { LanguageChoice, Preferences } from "../../state/preferences.slint";
+import { ThemeChoice } from "../../theme/theme.slint";
+import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
+
+export component GeneralSection inherits CardColumn {
+    SettingsCard {
+        title: @tr("Appearance");
+
+        Setting {
+            text: @tr("Language");
+
+            // The languages have their own names in every language (I18N-08).
+            DropDown {
+                name: @tr("Language");
+                choices: [
+                    { text: @tr("Like the system") },
+                    { text: "Deutsch", flag: "de" },
+                    { text: "English", flag: "en" },
+                ];
+                current: Preferences.language == LanguageChoice.german ? 1 : Preferences.language == LanguageChoice.english ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-language(index == 1 ? LanguageChoice.german : index == 2 ? LanguageChoice.english : LanguageChoice.automatic);
+                }
+            }
+        }
+        Setting {
+            text: @tr("Colours");
+
+            DropDown {
+                name: @tr("Colours");
+                choices: [
+                    { text: @tr("Like the system") },
+                    { text: @tr("Light") },
+                    { text: @tr("Dark") },
+                ];
+                current: Preferences.theme == ThemeChoice.light ? 1 : Preferences.theme == ThemeChoice.dark ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-theme(index == 1 ? ThemeChoice.light : index == 2 ? ThemeChoice.dark : ThemeChoice.system);
+                }
+            }
+        }
+    }
+    SettingsCard {
+        title: @tr("Saving");
+
+        Switch {
+            text: @tr("Save automatically after every change");
+            checked: Preferences.save-automatically;
+            toggled(on) => { Preferences.set-save-automatically(on); }
+        }
+        Note {
+            text: Preferences.save-automatically ? @tr("There is nothing else to do: what you change is in the file at once.") : @tr("Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them.");
+        }
+    }
+}

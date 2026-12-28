@@ -7,7 +7,10 @@ export enum LanguageChoice { automatic, german, english }
 // What the system does not tell.
 export enum Unwatched { screen-lock, standby, session-end, user-switch }
 
+export enum PreferencesSection { general, security }
+
 export global Preferences {
+    in property <PreferencesSection> section;
     in property <LanguageChoice> language;
     in property <ThemeChoice> theme;
     in property <bool> save-automatically: true;
@@ -19,6 +22,7 @@ export global Preferences {
     in property <[Unwatched]> unwatched;
     in property <int> clear-clipboard-after: 12;
 
+    callback choose-section(section: PreferencesSection);
     callback set-language(language: LanguageChoice);
     callback set-theme(theme: ThemeChoice);
     callback set-save-automatically(on: bool);

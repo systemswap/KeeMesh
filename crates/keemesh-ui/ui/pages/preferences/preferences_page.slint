@@ -1,0 +1,76 @@
+// The settings of the program.
+
+import { Button } from "../../blocks/button.slint";
+import { Heading } from "../../blocks/label.slint";
+import { SectionTabs } from "../../blocks/section_tabs.slint";
+import { Preferences, PreferencesSection } from "../../state/preferences.slint";
+import { Shell } from "../../state/shell.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+import { GeneralSection } from "general_section.slint";
+import { SecuritySection } from "security_section.slint";
+
+export component PreferencesPage inherits Rectangle {
+    property <length> column: min(640px, root.width - 48px);
+    property <int> focus-requests: Shell.focus-requests;
+
+    background: Theme.background;
+    forward-focus: keys;
+
+    init => { keys.focus(); }
+    changed focus-requests => { keys.focus(); }
+
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                Preferences.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            padding-top: 20px;
+
+            HorizontalLayout {
+                alignment: center;
+                vertical-stretch: 0;
+
+                VerticalLayout {
+                    width: root.column;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        cross-axis-alignment: center;
+
+                        Heading { text: @tr("Settings"); font-size: Metrics.font-title; horizontal-stretch: 1; }
+                        Button {
+                            text: @tr("Done");
+                            kind: primary;
+                            clicked => { Preferences.close(); }
+                        }
+                    }
+                    SectionTabs {
+                        name: @tr("Sections");
+                        tabs: [
+                            { text: @tr("General") },
+                            { text: @tr("Security") },
+                        ];
+                        current: Preferences.section == PreferencesSection.general ? 0 : 1;
+                        selected(index) => {
+                            Preferences.choose-section(index == 0 ? PreferencesSection.general : PreferencesSection.security);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+
+                if Preferences.section == PreferencesSection.general: GeneralSection { column-width: root.column; }
+                if Preferences.section == PreferencesSection.security: SecuritySection { column-width: root.column; }
+            }
+        }
+    }
+}

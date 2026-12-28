@@ -25,6 +25,7 @@ const USUAL_MINUTES: u32 = 5;
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<Preferences>();
+        on_choose_section => |desk, section| desk.preferences_section = section;
         on_set_language => |desk, language| desk.change_settings(|settings| {
             settings.language = match language {
                 LanguageChoice::Automatic => Language::Automatic,
@@ -186,6 +187,7 @@ impl Desk {
 
     pub(super) fn show_preferences(&self, window: &MainWindow) {
         let page = window.global::<Preferences>();
+        page.set_section(self.preferences_section);
         let settings = &self.config.settings;
         page.set_language(match settings.language {
             Language::Automatic => LanguageChoice::Automatic,

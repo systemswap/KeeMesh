@@ -554,7 +554,7 @@ msgid "New code after"
 msgstr "Neuer Code nach"
 
 #: ui/editor/code_section.slint
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
 msgid "seconds"
 msgstr "Sekunden"
 
@@ -604,6 +604,7 @@ msgid "History"
 msgstr "Historie"
 
 #: ui/editor/editor_page.slint
+#: ui/pages/preferences/preferences_page.slint
 msgid "Sections"
 msgstr "Abschnitte"
 
@@ -1002,96 +1003,108 @@ msgstr "Diese Datei öffnen"
 msgid "Close message"
 msgstr "Meldung schließen"
 
-#: ui/pages/preferences_page.slint
-msgid "On this system, KeeMesh does not notice when the screen is locked."
-msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Bildschirm gesperrt wird."
+#: ui/pages/preferences/general_section.slint
+msgid "Appearance"
+msgstr "Darstellung"
 
-#: ui/pages/preferences_page.slint
-msgid "On this system, KeeMesh does not notice when the computer goes to standby."
-msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Rechner in den Ruhezustand geht."
+#: ui/pages/preferences/general_section.slint
+msgid "Language"
+msgstr "Sprache"
 
-#: ui/pages/preferences_page.slint
-msgid "On this system, KeeMesh does not notice when you sign out or shut down the computer."
-msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn Sie sich abmelden oder den Rechner herunterfahren."
+#: ui/pages/preferences/general_section.slint
+msgid "Like the system"
+msgstr "Wie das System"
 
-#: ui/pages/preferences_page.slint
-msgid "On this system, KeeMesh does not notice when someone else switches to their account."
-msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn jemand anderes zu seinem Konto wechselt."
+#: ui/pages/preferences/general_section.slint
+msgid "Colours"
+msgstr "Farben"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/general_section.slint
+msgid "Light"
+msgstr "Hell"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Dark"
+msgstr "Dunkel"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Saving"
+msgstr "Speichern"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Save automatically after every change"
+msgstr "Nach jeder Änderung automatisch speichern"
+
+#: ui/pages/preferences/general_section.slint
+msgid "There is nothing else to do: what you change is in the file at once."
+msgstr "Mehr ist nicht zu tun: Was Sie ändern, steht sofort in der Datei."
+
+#: ui/pages/preferences/general_section.slint
+msgid "Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them."
+msgstr "Änderungen bleiben im Arbeitsspeicher, bis Sie „Speichern“ drücken. Bevor eine Datenbank gesperrt oder geschlossen wird, fragt KeeMesh, was damit geschehen soll."
+
+#: ui/pages/preferences/preferences_page.slint
 #: ui/state/commands.slint
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/preferences_page.slint
 msgid "Done"
 msgstr "Fertig"
 
-#: ui/pages/preferences_page.slint
-msgid "Appearance"
-msgstr "Darstellung"
+#: ui/pages/preferences/preferences_page.slint
+msgid "General"
+msgstr "Allgemein"
 
-#: ui/pages/preferences_page.slint
-msgid "Language"
-msgstr "Sprache"
-
-#: ui/pages/preferences_page.slint
-msgid "Like the system"
-msgstr "Wie das System"
-
-#: ui/pages/preferences_page.slint
-msgid "Colours"
-msgstr "Farben"
-
-#: ui/pages/preferences_page.slint
-msgid "Light"
-msgstr "Hell"
-
-#: ui/pages/preferences_page.slint
-msgid "Dark"
-msgstr "Dunkel"
-
-#: ui/pages/preferences_page.slint
-msgid "Saving"
-msgstr "Speichern"
-
-#: ui/pages/preferences_page.slint
-msgid "Save automatically after every change"
-msgstr "Nach jeder Änderung automatisch speichern"
-
-#: ui/pages/preferences_page.slint
-msgid "There is nothing else to do: what you change is in the file at once."
-msgstr "Mehr ist nicht zu tun: Was Sie ändern, steht sofort in der Datei."
-
-#: ui/pages/preferences_page.slint
-msgid "Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them."
-msgstr "Änderungen bleiben im Arbeitsspeicher, bis Sie „Speichern“ drücken. Bevor eine Datenbank gesperrt oder geschlossen wird, fragt KeeMesh, was damit geschehen soll."
-
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/preferences_page.slint
 msgid "Security"
 msgstr "Sicherheit"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
+msgid "On this system, KeeMesh does not notice when the screen is locked."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Bildschirm gesperrt wird."
+
+#: ui/pages/preferences/security_section.slint
+msgid "On this system, KeeMesh does not notice when the computer goes to standby."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn der Rechner in den Ruhezustand geht."
+
+#: ui/pages/preferences/security_section.slint
+msgid "On this system, KeeMesh does not notice when you sign out or shut down the computer."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn Sie sich abmelden oder den Rechner herunterfahren."
+
+#: ui/pages/preferences/security_section.slint
+msgid "On this system, KeeMesh does not notice when someone else switches to their account."
+msgstr "Auf diesem System bemerkt KeeMesh nicht, wenn jemand anderes zu seinem Konto wechselt."
+
+#: ui/pages/preferences/security_section.slint
+msgid "Automatic lock"
+msgstr "Automatisch sperren"
+
+#: ui/pages/preferences/security_section.slint
 msgid "Lock when nobody uses the program"
 msgstr "Sperren, wenn niemand das Programm benutzt"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
 msgid "Lock after"
 msgstr "Sperren nach"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
 msgid "minutes"
 msgstr "Minuten"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
 msgid "Lock with the screen"
 msgstr "Mit dem Bildschirm sperren"
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
 msgid "Also before standby and when another user takes over."
 msgstr "Auch vor dem Ruhezustand und wenn ein anderer Benutzer übernimmt."
 
-#: ui/pages/preferences_page.slint
+#: ui/pages/preferences/security_section.slint
+msgid "Clipboard"
+msgstr "Zwischenablage"
+
+#: ui/pages/preferences/security_section.slint
 msgid "Clear the clipboard after copying"
 msgstr "Zwischenablage nach dem Kopieren leeren"
 

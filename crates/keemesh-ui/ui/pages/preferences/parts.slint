@@ -1,0 +1,66 @@
+// What the sections of the settings are made of.
+
+import { Label, Paragraph } from "../../blocks/label.slint";
+import { ScrollArea } from "../../blocks/scroll_area.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+
+// Settings that belong together.
+export component SettingsCard inherits Rectangle {
+    in property <string> title;
+
+    border-radius: Metrics.card-radius;
+    border-width: Metrics.hairline;
+    border-color: Theme.line;
+    background: Theme.surface;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.title;
+
+    VerticalLayout {
+        padding: 16px;
+        padding-top: 13px;
+        spacing: 12px;
+
+        Label { text: root.title; font-weight: 600; }
+        @children
+    }
+}
+
+// What is set on the left, the control on the right.
+export component Setting inherits HorizontalLayout {
+    in property <string> text;
+
+    spacing: 12px;
+    cross-axis-alignment: center;
+    vertical-stretch: 0;
+
+    Label {
+        text: root.text;
+        horizontal-stretch: 1;
+        accessible-role: AccessibleRole.none;
+    }
+    @children
+}
+
+export component Note inherits Paragraph {
+    muted: true;
+    font-size: Metrics.font-small;
+}
+
+// A section with cards one below the other.
+export component CardColumn inherits ScrollArea {
+    // The width of the cards. The area for scrolling is as wide as the page.
+    in property <length> column-width;
+
+    content-height: column.preferred-height + 40px;
+
+    column := VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: 16px;
+        width: root.column-width;
+        height: self.preferred-height;
+        spacing: 16px;
+
+        @children
+    }
+}

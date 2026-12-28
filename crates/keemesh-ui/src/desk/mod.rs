@@ -68,7 +68,7 @@ use self::{
     tab::{Tab, TabId},
 };
 use crate::{
-    generated::{MainWindow, Notice, Shell},
+    generated::{MainWindow, Notice, PreferencesSection, Shell},
     jobs::Jobs,
     presenter::date::DateForm,
     system::{LocalTime, System},
@@ -130,6 +130,7 @@ pub(crate) struct Desk {
     questions: VecDeque<Pending>,
     /// The file that the open question is about.
     doomed: Option<Doomed>,
+    preferences_section: PreferencesSection,
     /// Whether the program ends as soon as every database is settled.
     is_quitting: bool,
     /// Whether everything is settled and only the configuration is written.
@@ -220,6 +221,7 @@ impl Desk {
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
+            preferences_section: PreferencesSection::General,
             is_quitting: false,
             has_quit: false,
             lists: Lists::new(window),
