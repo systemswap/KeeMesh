@@ -30,6 +30,7 @@ mod removal;
 mod saving;
 mod secrets;
 mod shell;
+mod similar_names;
 mod start;
 mod switching;
 mod tab;

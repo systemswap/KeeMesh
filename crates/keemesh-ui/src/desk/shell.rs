@@ -289,13 +289,7 @@ impl Desk {
                 });
             }
         }
-        // What is said about the content is for those who see the content.
-        let is_for_all = |notice: &&Notice| notice.topic != Topic::SimilarNames;
-        let own = tab.notices.iter();
-        notices.extend(
-            own.filter(|notice| tab.has_content() || is_for_all(notice))
-                .cloned(),
-        );
+        notices.extend(tab.notices.iter().cloned());
         notices
     }
 

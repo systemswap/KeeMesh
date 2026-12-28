@@ -46,7 +46,7 @@ fn a_file_with_similar_names_is_pointed_out_once() {
     assert_eq!(bench.page(), Page::Unlock);
     assert!(!says(&bench, NOTICE));
     bench.unlock();
-    assert!(says(&bench, NOTICE));
+    assert!(says(&bench, NOTICE) && says(&bench, "Entries: Mail"));
     bench.press("Close message");
     assert!(!says(&bench, NOTICE));
     // The entry can be changed all the same, and keeps both.
@@ -60,6 +60,28 @@ fn a_file_with_similar_names_is_pointed_out_once() {
         assert_eq!(version.title(), "Post");
         assert!(version.field("Straße").is_some() && version.field("Strasse").is_some());
     });
+}
+
+#[test]
+fn nothing_is_said_any_more_when_the_names_differ() {
+    let (bench, path) = open_filled_on_shelf(Vec::new(), fill);
+    bench.select("Mail");
+    bench.run(Command::EditEntry);
+    bench.select_tab("Fields and files");
+    let editor = bench.window.global::<EntryEditor>();
+    editor.invoke_rename_field(1, "Street".into());
+    bench.settle();
+    assert!(says(&bench, NOTICE));
+    bench.press("Save");
+    assert_eq!(bench.page(), Page::Main);
+    assert!(!says(&bench, NOTICE));
+    // The earlier version has both names still, and nobody can rename them.
+    sample::read(&path, |database| {
+        assert_eq!(database.root.entries[0].versions().count(), 2);
+    });
+    bench.run(Command::Lock);
+    bench.unlock();
+    assert!(!says(&bench, NOTICE));
 }
 
 #[test]

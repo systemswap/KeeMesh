@@ -934,8 +934,8 @@ msgid "Beside the database is the file “{}” from a save that was interrupted
 msgstr "Neben der Datenbank liegt die Datei „{}“ von einem unterbrochenen Speichern. Die Datenbank selbst ist vollständig."
 
 #: ui/pages/notices.slint
-msgid "Some fields or attachments in this database have names that other KeePass programs may take for the same, such as “Straße” and “Strasse”. KeeMesh keeps them all, but another program could lose one of them when it saves the file. Give them names that differ clearly."
-msgstr "Einige Felder oder Anhänge in dieser Datenbank haben Namen, die andere KeePass-Programme für gleich halten können, zum Beispiel „Straße“ und „Strasse“. KeeMesh behält alle, aber ein anderes Programm könnte beim Speichern einen davon verlieren. Geben Sie ihnen deutlich verschiedene Namen."
+msgid "Some fields or attachments in this database have names that other KeePass programs may take for the same, such as “Straße” and “Strasse”. KeeMesh keeps them all, but another program could lose one of them when it saves the file. Give them names that differ clearly. Entries: {}"
+msgstr "Einige Felder oder Anhänge in dieser Datenbank haben Namen, die andere KeePass-Programme für gleich halten können, zum Beispiel „Straße“ und „Strasse“. KeeMesh behält alle, aber ein anderes Programm könnte beim Speichern einen davon verlieren. Geben Sie ihnen deutlich verschiedene Namen. Einträge: {}"
 
 #: ui/pages/notices.slint
 msgid "Your last changes could not be saved when the database was locked. They are in “{}”."

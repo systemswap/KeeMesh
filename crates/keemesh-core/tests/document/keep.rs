@@ -5,6 +5,7 @@
 use keemesh_core::{
     kdbx::{FormatVersion, Limits},
     model::{Database, Inheritable, MemoryProtection, Time, Uuid, Value},
+    names,
     xml::{self, Remarks},
 };
 
@@ -433,12 +434,29 @@ fn similar_names() {
     let current = &only_entry(&database).current;
     assert_eq!(current.text("Straße"), "1");
     assert_eq!(current.text("Strasse"), "4");
+    let uuid = only_entry(&database).uuid();
+    assert_eq!(names::entries_with_similar_names(&database), Ok(vec![uuid]));
     assert_eq!(entry_of(&write_with(&database).0), entry);
 
     for document in [with_group(data), with_meta(data)] {
         let (_, found) = read_with(&document, &[]).unwrap();
         assert_eq!(found, remarks(|all| all.similar_names = 1));
     }
+}
+
+/// Who has renamed them is not told again because of the earlier version or of
+/// what no program shows.
+#[test]
+fn similar_names_that_nobody_can_change() {
+    let field = |name: &str| format!("<String><Key>{name}</Key><Value>1</Value></String>");
+    let pair = field("Straße") + &field("Strasse");
+    let data = "<CustomData><Item><Key>ß</Key><Value>1</Value></Item>\
+                <Item><Key>ss</Key><Value>2</Value></Item></CustomData>";
+    let id = "AQEBAQEBAQEBAQEBAQEBAQ==";
+    let history = format!("<History><Entry><UUID>{id}</UUID>{pair}</Entry></History>");
+    let (database, found) = read_with(&with_entry(&format!("{data}{history}")), &[]).unwrap();
+    assert_eq!(found.similar_names, 2);
+    assert_eq!(names::entries_with_similar_names(&database), Ok(Vec::new()));
 }
 
 /// Several fields, attachments or items with one name: all stay, the last one

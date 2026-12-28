@@ -62,6 +62,7 @@ impl Desk {
 
     /// Shows a database for the first time after unlocking.
     pub(super) fn start_browsing(&mut self, id: TabId) {
+        self.point_out_similar_names(id);
         let Some(tab) = self.tab(id) else { return };
         let Some(database) = tab.session.database() else {
             return;

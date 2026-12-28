@@ -85,6 +85,7 @@ impl Desk {
             tab.unsaved_since = Some(Time::now());
         }
         self.save_if_due(id, Occasion::Change);
+        self.check_similar_names(id);
         self.refresh(id);
         Ok(result)
     }

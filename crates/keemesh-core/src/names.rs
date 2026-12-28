@@ -51,7 +51,12 @@
 
 use unicode_normalization::char::{decompose_canonical, decompose_compatible};
 
-use crate::{error::Result, memory::push, secret::SecretBytes};
+use crate::{
+    error::Result,
+    memory::push,
+    model::{Database, Uuid},
+    secret::{SecretBytes, SharedText},
+};
 
 /// Whether the original takes two names for the same: because they are equal,
 /// or because it does not see their difference.
@@ -68,6 +73,37 @@ pub fn is_same_for_original(left: &str, right: &str) -> Result<bool> {
     }
     let (left, right) = (Seen::new(left)?, Seen::new(right)?);
     Ok(covers(&left, &right.0) || covers(&right, &left.0))
+}
+
+/// The entries with different names in their current version that the original
+/// takes for the same: of fields or of attachments. These are the ones that
+/// the user can change.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn entries_with_similar_names(database: &Database) -> Result<Vec<Uuid>> {
+    let mut entries = Vec::new();
+    for entry in database.entries() {
+        let version = &entry.current;
+        let files = version.attachments.iter().map(|file| &file.name);
+        if has_similar(version.fields.iter().map(|field| &field.name))? || has_similar(files)? {
+            push(&mut entries, entry.uuid())?;
+        }
+    }
+    Ok(entries)
+}
+
+fn has_similar<'a>(names: impl Iterator<Item = &'a SharedText>) -> Result<bool> {
+    let mut all = Vec::new();
+    for name in names {
+        push(&mut all, name.expose())?;
+    }
+    all.sort_unstable();
+    all.dedup();
+    let mut is_found = false;
+    find_similar(&all, |_, _| is_found = true)?;
+    Ok(is_found)
 }
 
 /// Whether another name is the same as this one or as a beginning of it.
