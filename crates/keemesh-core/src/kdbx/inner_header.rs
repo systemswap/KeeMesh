@@ -1,14 +1,15 @@
 //! The inner header of KDBX 4: the key of the protected values and the
 //! attachments, in front of the XML document.
 
-use std::sync::Arc;
+use core::fmt;
+use std::sync::{Arc, OnceLock};
 
 use super::{
     compression::{PayloadReader, PayloadWriter, as_u64},
     limits::{LimitKind, check},
 };
 use crate::{
-    crypto::{InnerKey, InnerStreamAlgorithm},
+    crypto::{InnerKey, InnerStreamAlgorithm, sha256},
     error::{Damage, Error, FieldProblem, Result},
     memory::push,
     secret::SecretBytes,
@@ -34,11 +35,37 @@ mod id {
 ///
 /// A copy shares the content. Two attachments are equal if their contents and
 /// all their flags are.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Attachment {
     /// All bits are kept, also those without a meaning today.
     flags: u8,
-    data: Arc<SecretBytes>,
+    content: Arc<Content>,
+}
+
+/// The content with its SHA-256, which is computed when somebody asks for it for
+/// the first time.
+///
+/// All versions of an entry can refer to the same large content. Two files that
+/// were read share nothing, so to compare the entries of both would read it
+/// again for every version. With the checksum it is read once.
+struct Content {
+    data: SecretBytes,
+    checksum: OnceLock<[u8; 32]>,
+}
+
+impl Content {
+    fn new(data: SecretBytes) -> Self {
+        let checksum = OnceLock::new();
+        Self { data, checksum }
+    }
+}
+
+/// Does not show the checksum: it would tell what the content is to somebody
+/// who can guess it.
+impl fmt::Debug for Content {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.data.fmt(f)
+    }
 }
 
 impl Attachment {
@@ -47,14 +74,25 @@ impl Attachment {
     pub fn new(data: SecretBytes, protected: bool) -> Self {
         Self {
             flags: if protected { FLAG_PROTECTED } else { 0 },
-            data: Arc::new(data),
+            content: Arc::new(Content::new(data)),
         }
     }
 
     /// The content.
     #[must_use]
     pub fn data(&self) -> &SecretBytes {
-        &self.data
+        &self.content.data
+    }
+
+    /// The SHA-256 of the content.
+    pub(crate) fn checksum(&self) -> &[u8; 32] {
+        let checksum = &self.content.checksum;
+        checksum.get_or_init(|| sha256(&[self.data().expose()]))
+    }
+
+    fn has_same_content(&self, other: &Self) -> bool {
+        self.shares_content_with(other)
+            || self.data().len() == other.data().len() && self.checksum() == other.checksum()
     }
 
     /// Whether the file asks for the content to be protected in memory. This
@@ -67,13 +105,13 @@ impl Attachment {
     /// Whether both have the same content in the same place in memory.
     #[must_use]
     pub fn shares_content_with(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.data, &other.data)
+        Arc::ptr_eq(&self.content, &other.content)
     }
 
     /// Where the content is in memory. Attachments with the same address
     /// share their content.
     pub(crate) fn address(&self) -> usize {
-        Arc::as_ptr(&self.data).addr()
+        Arc::as_ptr(&self.content).addr()
     }
 
     /// All flags, also those without a meaning today.
@@ -81,6 +119,14 @@ impl Attachment {
         self.flags
     }
 }
+
+impl PartialEq for Attachment {
+    fn eq(&self, other: &Self) -> bool {
+        self.flags == other.flags && self.has_same_content(other)
+    }
+}
+
+impl Eq for Attachment {}
 
 /// The order of the fields and the content of those that this program does
 /// not know (KDBX-04).
@@ -198,17 +244,17 @@ pub(super) fn read(payload: &mut PayloadReader<'_>, known: &[Attachment]) -> Res
                     return Err(wrong_size);
                 };
                 let flags = value(1)?.expose().first().copied().ok_or(wrong_size)?;
-                let known = known.get(attachments.len()).map(|known| &known.data);
-                let data = match known {
-                    Some(known) if known.len() == len => {
-                        if !payload.is_next(known.expose())? {
+                let known = known.get(attachments.len()).map(|known| &known.content);
+                let content = match known {
+                    Some(known) if known.data.len() == len => {
+                        if !payload.is_next(known.data.expose())? {
                             return Err(Error::SaveNotProven);
                         }
                         Arc::clone(known)
                     }
-                    _ => Arc::new(value(len)?),
+                    _ => Arc::new(Content::new(value(len)?)),
                 };
-                push(&mut attachments, Attachment { flags, data })?;
+                push(&mut attachments, Attachment { flags, content })?;
                 layout.push_attachment()?;
             }
             id => {
@@ -268,7 +314,7 @@ fn write_attachments<'a>(
     attachments: impl Iterator<Item = &'a Attachment>,
 ) -> Result<()> {
     for attachment in attachments {
-        let content = attachment.data.expose();
+        let content = attachment.data().expose();
         field(out, id::ATTACHMENT, &[&[attachment.flags], content])?;
     }
     Ok(())
@@ -284,4 +330,39 @@ fn field(out: &mut PayloadWriter, id: u8, parts: &[&[u8]]) -> Result<()> {
     out.write(&[id])?;
     out.write(&size.to_le_bytes())?;
     parts.iter().try_for_each(|part| out.write(part))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attachment(content: &[u8], protected: bool) -> Attachment {
+        Attachment::new(SecretBytes::from(content.to_vec()), protected)
+    }
+
+    /// The content counts and not its place in memory.
+    #[test]
+    fn equal_attachments() {
+        let one = attachment(b"one", false);
+        assert_eq!(one, one.clone());
+        assert_eq!(one, attachment(b"one", false));
+        for other in [
+            attachment(b"one", true),
+            attachment(b"two", false),
+            attachment(b"one ", false),
+            attachment(b"", false),
+        ] {
+            assert_ne!(one, other);
+        }
+        assert_eq!(attachment(b"", false), attachment(b"", false));
+    }
+
+    #[test]
+    fn debug_output_shows_neither_content_nor_checksum() {
+        let one = attachment(b"one", false);
+        let before = format!("{one:?}");
+        assert_eq!(one.checksum(), &sha256(&[b"one"]));
+        assert_eq!(format!("{one:?}"), before);
+        assert_eq!(before, "Attachment { flags: 0, content: SecretBytes(..) }");
+    }
 }
