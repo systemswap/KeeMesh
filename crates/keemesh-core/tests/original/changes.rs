@@ -2,8 +2,6 @@
 //! gives the same file: fields, history, times, records of deleted objects,
 //! recycle bin (KDBX-07, KDBX-12).
 
-use std::collections::BTreeSet;
-
 use base64::{Engine, engine::general_purpose::STANDARD};
 use keemesh_core::{
     edit::{
@@ -15,11 +13,11 @@ use keemesh_core::{
 
 use crate::{
     example::{at, database, file, uuid},
-    judge::{As, Judge, document, time},
+    judge::{As, Judge, document, set_time},
     maker::Maker,
     random::{after_changes, without_limits},
     support::default_key,
-    tool::{Original, Span, each},
+    tool::{Original, each},
     xml::Node,
 };
 
@@ -194,40 +192,22 @@ fn identifier_of(title: &str, tree: &Node) -> Uuid {
     Uuid::from_bytes(bytes.try_into().unwrap())
 }
 
-/// The times at which the original can have made its change. It also writes the
-/// time of its start, where a time is missing in the file.
-fn moments(tree: &Node, span: Span) -> BTreeSet<Time> {
-    let mut found = BTreeSet::new();
-    tree.clone()
-        .visit_mut(&mut |node| found.extend(time(&node.text)));
-    found.retain(|time| span.contains(*time));
-    found
-}
-
 /// Lets both programs change a file, and compares the results.
 fn compare(original: &Original, what: &str, before: &Database, change: &Change) {
     let (data, key) = (file(before), default_key());
     let (command, arguments) = change.theirs.split_first().unwrap();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    let mut differences = Vec::new();
-    // Sometimes a second ends while the original works, and one change has two
-    // times.
-    for _ in 0..5 {
-        let made = original.change(&data, &key, command, &arguments);
-        let made = made.unwrap_or_else(|error| panic!("{what}: {error}"));
-        let theirs = document(&made.data, &key);
-        for now in moments(&theirs, made.span) {
-            let mut database = before.clone();
-            (change.ours)(&mut database, now, &theirs);
-            let ours = document(&file(&database), &key);
-            let theirs = (As::File, &theirs);
-            match Judge::default().difference(&ours, theirs, made.span) {
-                None => return,
-                Some(difference) => differences.push(difference),
-            }
-        }
-    }
-    panic!("{what}: {differences:#?}");
+    let made = original.change(&data, &key, command, &arguments);
+    let made = made.unwrap_or_else(|error| panic!("{what}: {error}"));
+    let mut theirs = document(&made.data, &key);
+    // The original asks for the time more than once. On a busy computer a
+    // second ends in between, and one change has two times.
+    let now = made.span.end;
+    set_time(&mut theirs, made.span, now);
+    let mut database = before.clone();
+    (change.ours)(&mut database, now, &theirs);
+    let ours = document(&file(&database), &key);
+    Judge::default().compare(what, &ours, (As::File, &theirs), made.span);
 }
 
 #[test]

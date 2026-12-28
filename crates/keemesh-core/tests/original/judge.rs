@@ -343,12 +343,7 @@ impl Judge {
 
     /// The first difference between what is expected and what the original
     /// has written in this time.
-    pub(crate) fn difference(
-        &mut self,
-        ours: &Node,
-        found: (As, &Node),
-        span: Span,
-    ) -> Option<String> {
+    fn difference(&mut self, ours: &Node, found: (As, &Node), span: Span) -> Option<String> {
         let (form, found) = found;
         let mut expected = self.expect(ours);
         if form == As::Export {
@@ -554,6 +549,15 @@ pub(crate) fn time(text: &str) -> Option<Time> {
     Some(Time::from_seconds(i64::from_le_bytes(
         bytes.try_into().ok()?,
     )))
+}
+
+/// Replaces every time of the call by the same one.
+pub(crate) fn set_time(tree: &mut Node, span: Span, now: Time) {
+    tree.visit_mut(&mut |node| {
+        if time(&node.text).is_some_and(|time| span.contains(time)) {
+            node.text = STANDARD.encode(now.seconds().to_le_bytes());
+        }
+    });
 }
 
 /// Accepts every time of the call where the start of the original is
