@@ -1,6 +1,8 @@
 //! The limits for the earlier versions of an entry (KDBX-11).
 
 use crate::{
+    error::Result,
+    memory::{collect, push},
     model::{Database, EntryVersion, History, Meta, Time},
     secret::SharedText,
 };
@@ -103,11 +105,11 @@ impl HistoryLimits {
     pub(super) fn apply_to_change(self, history: &mut History) -> usize {
         self.shorten(history, |versions| {
             let Some((added, others)) = versions.split_last() else {
-                return Vec::new();
+                return Ok(Vec::new());
             };
-            let mut order = oldest_first(others, last_modified(added));
-            order.push(others.len());
-            order
+            let mut order = oldest_first(others, last_modified(added))?;
+            push(&mut order, others.len())?;
+            Ok(order)
         })
     }
 
@@ -125,25 +127,44 @@ impl HistoryLimits {
     /// zero, which means that the user wants no history. Otherwise a change of
     /// an entry with a large attachment would remove the version that it has
     /// just added, and the old password would be gone at once without a word.
+    ///
+    /// If there is no memory to find out which ones are too many, all of them
+    /// stay. The next change of the entry removes them.
     fn shorten(
         self,
         history: &mut History,
-        oldest_first: impl FnOnce(&[EntryVersion]) -> Vec<usize>,
+        oldest_first: impl FnOnce(&[EntryVersion]) -> Result<Vec<usize>>,
     ) -> usize {
         let versions = &mut history.versions;
+        let Ok(is_kept) = self.choose(versions, oldest_first) else {
+            return 0;
+        };
+        let before = versions.len();
+        let mut is_kept = is_kept.into_iter();
+        versions.retain(|_| is_kept.next().unwrap_or(true));
+        before.saturating_sub(versions.len())
+    }
+
+    /// Whether each of the versions stays. The list can end early: the rest
+    /// stays.
+    fn choose(
+        self,
+        versions: &[EntryVersion],
+        oldest_first: impl FnOnce(&[EntryVersion]) -> Result<Vec<usize>>,
+    ) -> Result<Vec<bool>> {
         let mut count = u64::try_from(versions.len()).unwrap_or(u64::MAX);
         let is_beyond = |value: u64, limit: Option<u64>| limit.is_some_and(|limit| value > limit);
         let sizes: Vec<u64> = match self.size {
-            Some(_) => versions.iter().map(estimated_size).collect(),
+            Some(_) => collect(versions.iter().map(estimated_size))?,
             None => Vec::new(),
         };
         let mut size = sizes.iter().copied().fold(0, u64::saturating_add);
         if !is_beyond(count, self.items) && !is_beyond(size, self.size) {
-            return 0;
+            return Ok(Vec::new());
         }
 
-        let mut is_kept = vec![true; versions.len()];
-        for index in oldest_first(versions) {
+        let mut is_kept = collect(versions.iter().map(|_| true))?;
+        for index in oldest_first(versions)? {
             // As long as there are too many versions, their size does not
             // matter: both limits remove the same one next.
             let is_too_large = is_beyond(size, self.size) && (count > 1 || self.size == Some(0));
@@ -156,10 +177,7 @@ impl HistoryLimits {
             count = count.saturating_sub(1);
             size = size.saturating_sub(sizes.get(index).copied().unwrap_or(0));
         }
-        let before = versions.len();
-        let mut is_kept = is_kept.into_iter();
-        versions.retain(|_| is_kept.next().unwrap_or(true));
-        before.saturating_sub(versions.len())
+        Ok(is_kept)
     }
 
     /// Applies the limits to every entry of a database. Returns how many
@@ -192,14 +210,14 @@ pub(super) fn last_modified(version: &EntryVersion) -> Option<Time> {
 ///
 /// `newest` is the time of the version that has replaced them all. A later one
 /// comes from a clock that ran ahead, so it says nothing and counts as none.
-fn oldest_first(versions: &[EntryVersion], newest: Option<Time>) -> Vec<usize> {
+fn oldest_first(versions: &[EntryVersion], newest: Option<Time>) -> Result<Vec<usize>> {
     let is_possible = |time: &Time| newest.is_none_or(|newest| *time <= newest);
     let mut before: Option<Time> = None;
-    let mut ages: Vec<(Option<Time>, usize)> = Vec::with_capacity(versions.len());
+    let mut ages: Vec<(Option<Time>, usize)> = Vec::new();
     for (index, version) in versions.iter().enumerate() {
         before = last_modified(version).filter(is_possible).or(before);
-        ages.push((before, index));
+        push(&mut ages, (before, index))?;
     }
     ages.sort_unstable();
-    ages.into_iter().map(|(_, index)| index).collect()
+    collect(ages.into_iter().map(|(_, index)| index))
 }

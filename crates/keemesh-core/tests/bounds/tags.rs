@@ -28,7 +28,7 @@ fn millions_of_tags_in_a_history() {
         let database = database();
         let work = move || {
             let version = &database.root.entries[0].current;
-            let is_same = is_same_content(version, version);
+            let is_same = is_same_content(version, version).unwrap();
             format!("{is_same} {}", estimated_size(version) < 1000)
         };
         Box::new(work) as Work

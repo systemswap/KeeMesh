@@ -112,7 +112,7 @@ mod tests {
         let time = || Value::from(Time::from_seconds(0));
         assert_eq!(with(|_| {}), FormatVersion::V4_0);
         for reason in [
-            with(|db| db.root.groups[0].set_tags(&["a"])),
+            with(|db| db.root.groups[0].set_tags(&["a"]).unwrap()),
             with(|db| db.root.entries[0].current.quality_check = false.into()),
             with(|db| {
                 let history = db.root.entries[0].history.as_mut().unwrap();
@@ -131,7 +131,7 @@ mod tests {
         let time = || Value::from(Time::from_seconds(0));
         for other in [
             with(|db| db.root.tags = Some(" ; ,".into())),
-            with(|db| db.root.entries[0].current.set_tags(&["a"])),
+            with(|db| db.root.entries[0].current.set_tags(&["a"]).unwrap()),
             with(|db| db.root.entries[0].current.quality_check = true.into()),
             with(|db| {
                 db.root.entries[0].current.quality_check = Value::Unreadable("no".into());

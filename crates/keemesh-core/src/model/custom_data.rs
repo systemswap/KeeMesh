@@ -1,7 +1,7 @@
 //! Data that plugins and other programs keep in a database.
 
 use super::{Time, Unknown, Value};
-use crate::secret::SharedText;
+use crate::{error::Result, memory::copy_each, secret::SharedText};
 
 /// The custom data of the database, a group or an entry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -29,6 +29,19 @@ pub struct CustomDataItem {
 }
 
 impl CustomData {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn copy(&self) -> Result<Self> {
+        let Self { items, unknown } = self;
+        Ok(Self {
+            items: copy_each(items, CustomDataItem::copy)?,
+            unknown: unknown.copy()?,
+        })
+    }
+
     /// The value of the item with this name. If there are several, the last
     /// one counts, as in the original (KDBX-12).
     #[must_use]
@@ -64,6 +77,15 @@ impl CustomData {
 }
 
 impl CustomDataItem {
+    fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            key: self.key.clone(),
+            value: self.value.clone(),
+            last_modified: self.last_modified.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
+
     fn is_named(&self, key: &str) -> bool {
         self.key.as_ref().is_some_and(|own| own.expose() == key)
     }

@@ -88,6 +88,8 @@ pub fn add_entry(
         return Err(problem(EditProblem::IdentifierInUse));
     }
     check_version(&version, None)?;
+    let new = field_name::STANDARD.len();
+    version.fields.try_reserve(new).map_err(out_of_memory)?;
     drop_missing_icon(&database.meta, &mut version.custom_icon, None);
     add_standard_fields(&mut version, &database.meta);
     let times = version.times.take().unwrap_or_default();
@@ -134,11 +136,11 @@ fn add_standard_fields(version: &mut EntryVersion, meta: &Meta) {
 /// Replaces the content of an entry by a new one. Returns whether there was
 /// anything to change.
 ///
-/// `version` is the complete new content: usually a copy of the current
-/// version with the changes in it, so that everything the caller does not
-/// know is still there. The core compares both, see
-/// [`is_same_content`]. If nothing differs, nothing happens at all: no
-/// earlier version, no new time, no use (KDBX-10, TEST-26).
+/// `version` is the complete new content: usually a
+/// [`copy`](EntryVersion::copy) of the current version with the changes in it,
+/// so that everything the caller does not know is still there. The core
+/// compares both, see [`is_same_content`]. If nothing differs, nothing happens
+/// at all: no earlier version, no new time, no use (KDBX-10, TEST-26).
 ///
 /// Otherwise the version before goes to the end of the history, and the
 /// history is shortened to the limits of the database (KDBX-11). The version
@@ -199,8 +201,10 @@ pub fn restore_version(
 ) -> Result<bool> {
     let place = find_entry(database, entry)?;
     let earlier = entry_at(&database.root, &place)?.earlier_versions();
-    let version = earlier.get(index).cloned();
-    let version = version.ok_or(problem(EditProblem::UnknownVersion))?;
+    let version = earlier.get(index);
+    let version = version
+        .ok_or(problem(EditProblem::UnknownVersion))?
+        .copy()?;
     replace(database, &place, version, now)
 }
 
@@ -218,7 +222,7 @@ pub(super) fn replace(
     take_over_identity(&mut version, before);
     forget_inner_history(&mut version)?;
     forget_absent_values(&mut version);
-    if is_same_content(before, &version) {
+    if is_same_content(before, &version)? {
         return Ok(false);
     }
     check_versions_fit(&version, before, depth_of(&place.parent))?;
@@ -255,7 +259,7 @@ fn take_over_identity(version: &mut EntryVersion, before: &EntryVersion) {
         expiry: new.expiry,
         expires: new.expires,
         unknown: new.unknown,
-        ..before.times.clone().unwrap_or_default()
+        ..before.times.as_ref().map(Times::known).unwrap_or_default()
     });
 }
 

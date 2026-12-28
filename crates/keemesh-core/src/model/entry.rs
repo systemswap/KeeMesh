@@ -3,7 +3,12 @@
 use super::{
     Colour, CustomData, Times, Unknown, Uuid, Value, custom_data::keep_last, meta::reference, tags,
 };
-use crate::{error::Result, kdbx::Attachment, secret::SharedText};
+use crate::{
+    error::Result,
+    kdbx::Attachment,
+    memory::{copy_each, out_of_memory},
+    secret::SharedText,
+};
 
 /// The names of the fields that every entry has. The interface shows them
 /// under translated names.
@@ -169,7 +174,80 @@ impl Entry {
     }
 }
 
+/// How many fields or attachments an editor can add to a copy of an entry
+/// before the list of them has to move.
+const ROOM: usize = 16;
+
+impl Field {
+    pub(crate) fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            name: self.name.clone(),
+            value: self.value.clone(),
+            protected: self.protected,
+            unknown: self.unknown.copy()?,
+        })
+    }
+}
+
+impl AttachedFile {
+    pub(crate) fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            name: self.name.clone(),
+            content: self.content.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
+}
+
+impl Association {
+    fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            window: self.window.clone(),
+            sequence: self.sequence.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
+}
+
 impl EntryVersion {
+    /// A copy, for example for an editor. It shares all texts and contents.
+    ///
+    /// An entry from a file can have millions of fields, and
+    /// [`Clone::clone`] ends the program if there is no memory for the list
+    /// of them. This reports it, and it leaves room for a few new fields and
+    /// attachments.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn copy(&self) -> Result<Self> {
+        let mut fields = copy_each(&self.fields, Field::copy)?;
+        fields.try_reserve(ROOM).map_err(out_of_memory)?;
+        let mut attachments = copy_each(&self.attachments, AttachedFile::copy)?;
+        attachments.try_reserve(ROOM).map_err(out_of_memory)?;
+        Ok(Self {
+            uuid: self.uuid,
+            icon: self.icon.clone(),
+            custom_icon: self.custom_icon.clone(),
+            foreground: self.foreground.clone(),
+            background: self.background.clone(),
+            override_url: self.override_url.clone(),
+            quality_check: self.quality_check.clone(),
+            tags: self.tags.clone(),
+            previous_parent: self.previous_parent.clone(),
+            times: self.times.as_ref().map(Times::copy).transpose()?,
+            fields,
+            attachments,
+            auto_type: self.auto_type.as_ref().map(AutoType::copy).transpose()?,
+            custom_data: self
+                .custom_data
+                .as_ref()
+                .map(CustomData::copy)
+                .transpose()?,
+            unknown: self.unknown.copy()?,
+        })
+    }
+
     /// A version with nothing but its identifier.
     #[must_use]
     pub fn with_uuid(uuid: Uuid) -> Self {
@@ -292,12 +370,32 @@ impl EntryVersion {
     }
 
     /// Sets the tags, see [`super::Group::set_tags`].
-    pub fn set_tags(&mut self, tags: &[&str]) {
-        self.tags = Some(tags::join(tags));
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn set_tags(&mut self, tags: &[&str]) -> Result<()> {
+        self.tags = Some(tags::join(tags)?);
+        Ok(())
     }
 }
 
 impl AutoType {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            enabled: self.enabled.clone(),
+            obfuscation: self.obfuscation.clone(),
+            default_sequence: self.default_sequence.clone(),
+            associations: copy_each(&self.associations, Association::copy)?,
+            unknown: self.unknown.copy()?,
+        })
+    }
+
     /// Whether the entry can be typed at all.
     #[must_use]
     pub fn is_enabled(&self) -> bool {

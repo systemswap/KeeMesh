@@ -135,7 +135,7 @@ impl Maker {
                     version.set_attachment(self.one_of(&["file 0", "new"]), content);
                 }
                 5 => drop(version.attachments.pop()),
-                6 => version.set_tags(&[text.as_str(), "tag"]),
+                6 => version.set_tags(&[text.as_str(), "tag"]).unwrap(),
                 7 => version.icon = u32::try_from(self.below(69)).unwrap().into(),
                 8 => version.custom_icon = self.icon_or_none(database),
                 9 => {
@@ -415,7 +415,7 @@ impl Maker {
                 replace_icon_image(database, icon, image, now),
             ),
             4 => {
-                let uses = icon_uses(database).into_iter();
+                let uses = icon_uses(database).unwrap().into_iter();
                 let unused = uses.filter(|(_, uses)| uses.is_unused());
                 let unused = unused.map(|(icon, _)| icon).collect();
                 return Step {

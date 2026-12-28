@@ -1,6 +1,7 @@
 //! The times of groups and entries.
 
 use super::{Time, Unknown, Value};
+use crate::error::Result;
 
 /// The times of a group or an entry.
 ///
@@ -27,6 +28,32 @@ pub struct Times {
 }
 
 impl Times {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            unknown: self.unknown.copy()?,
+            ..self.known()
+        })
+    }
+
+    /// The times without what else the file contains here.
+    pub(crate) fn known(&self) -> Self {
+        Self {
+            created: self.created.clone(),
+            last_modified: self.last_modified.clone(),
+            last_accessed: self.last_accessed.clone(),
+            expiry: self.expiry.clone(),
+            expires: self.expires.clone(),
+            usage_count: self.usage_count.clone(),
+            location_changed: self.location_changed.clone(),
+            unknown: Unknown::default(),
+        }
+    }
+
     /// Whether the object expires at all.
     #[must_use]
     pub fn expires(&self) -> bool {

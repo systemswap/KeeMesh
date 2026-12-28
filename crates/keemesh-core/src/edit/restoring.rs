@@ -8,7 +8,8 @@ use super::{
 };
 use crate::{
     error::{EditProblem, Result},
-    model::{AttachedFile, Database, EntryVersion, Field, Time, Uuid},
+    memory::{out_of_memory, push},
+    model::{AttachedFile, AutoType, CustomData, Database, EntryVersion, Field, Time, Uuid},
 };
 
 /// Gives an entry one part of an earlier version again, for example only its
@@ -47,24 +48,24 @@ pub fn restore_part(
     let entry = entry_at(&database.root, &place)?;
     let earlier = entry.earlier_versions().get(index);
     let earlier = earlier.ok_or(problem(EditProblem::UnknownVersion))?;
-    let mut version = entry.current.clone();
-    part.copy(earlier, &mut version);
+    let mut version = entry.current.copy()?;
+    part.copy(earlier, &mut version)?;
     check_version(&version, Some(&entry.current))?;
     replace(database, &place, version, now)
 }
 
 impl EntryPart {
     /// Gives `to` this part of another version.
-    fn copy(&self, from: &EntryVersion, to: &mut EntryVersion) {
+    fn copy(&self, from: &EntryVersion, to: &mut EntryVersion) -> Result<()> {
         match self {
             Self::Field(name) => {
-                replace_named(&mut to.fields, &from.fields, |field: &Field| {
-                    field.name == *name
-                });
+                let is_meant = |field: &Field| field.name == *name;
+                replace_named(&mut to.fields, &from.fields, is_meant, Field::copy)?;
             }
             Self::Attachment(name) => {
                 let is_meant = |file: &AttachedFile| file.name == *name;
-                replace_named(&mut to.attachments, &from.attachments, is_meant);
+                let (to, from) = (&mut to.attachments, &from.attachments);
+                replace_named(to, from, is_meant, AttachedFile::copy)?;
             }
             Self::Tags => to.tags.clone_from(&from.tags),
             Self::Icon => {
@@ -76,27 +77,43 @@ impl EntryPart {
             Self::OverrideUrl => to.override_url.clone_from(&from.override_url),
             Self::QualityCheck => to.quality_check.clone_from(&from.quality_check),
             Self::Expiry => {
-                let from = from.times.clone().unwrap_or_default();
+                let from = from.times.as_ref();
                 let to = to.times.get_or_insert_default();
-                to.expiry = from.expiry;
-                to.expires = from.expires;
+                to.expiry = from.map(|times| times.expiry.clone()).unwrap_or_default();
+                to.expires = from.map(|times| times.expires.clone()).unwrap_or_default();
             }
-            Self::AutoType => to.auto_type.clone_from(&from.auto_type),
-            Self::CustomData => to.custom_data.clone_from(&from.custom_data),
+            Self::AutoType => {
+                to.auto_type = from.auto_type.as_ref().map(AutoType::copy).transpose()?;
+            }
+            Self::CustomData => {
+                let from = from.custom_data.as_ref();
+                to.custom_data = from.map(CustomData::copy).transpose()?;
+            }
             Self::Unknown => {
-                to.unknown.clone_from(&from.unknown);
-                let from = from.times.clone().unwrap_or_default();
-                to.times.get_or_insert_default().unknown = from.unknown;
+                to.unknown = from.unknown.copy()?;
+                let from = from.times.as_ref().map(|times| times.unknown.copy());
+                to.times.get_or_insert_default().unknown = from.transpose()?.unwrap_or_default();
             }
         }
+        Ok(())
     }
 }
 
 /// Replaces the members of a list that are meant by those of another one. They
 /// come to the place of the first one, or to the end if there was none.
-fn replace_named<T: Clone>(list: &mut Vec<T>, other: &[T], is_meant: impl Fn(&T) -> bool) {
+fn replace_named<T>(
+    list: &mut Vec<T>,
+    other: &[T],
+    is_meant: impl Fn(&T) -> bool,
+    copy: impl Fn(&T) -> Result<T>,
+) -> Result<()> {
     let place = list.iter().position(&is_meant).unwrap_or(list.len());
     list.retain(|member| !is_meant(member));
-    let new = other.iter().filter(|member| is_meant(member)).cloned();
+    let mut new = Vec::new();
+    for member in other.iter().filter(|member| is_meant(member)) {
+        push(&mut new, copy(member)?)?;
+    }
+    list.try_reserve(new.len()).map_err(out_of_memory)?;
     list.splice(place..place, new);
+    Ok(())
 }

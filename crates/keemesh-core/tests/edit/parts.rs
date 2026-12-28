@@ -68,7 +68,7 @@ fn every_change_has_a_name_and_can_be_taken_back() {
         (EntryPart::Attachment("picture".into()), |v| {
             v.set_attachment("picture", attachment("new"));
         }),
-        (EntryPart::Tags, |v| v.set_tags(&["one", "two"])),
+        (EntryPart::Tags, |v| v.set_tags(&["one", "two"]).unwrap()),
         (EntryPart::Icon, |v| v.icon = 7.into()),
         (EntryPart::Foreground, |v| {
             v.foreground = Some(Colour::from_rgb([1, 2, 3]))
@@ -104,16 +104,25 @@ fn every_change_has_a_name_and_can_be_taken_back() {
         let before = current(&database, 20).clone();
         changed(&mut database, 10, change);
         let after = current(&database, 20).clone();
-        assert_eq!(differences(&before, &after), std::slice::from_ref(&part));
-        assert_eq!(differences(&after, &before), std::slice::from_ref(&part));
-        assert_eq!(differences(&before, &before), []);
+        assert_eq!(
+            differences(&before, &after).unwrap(),
+            std::slice::from_ref(&part)
+        );
+        assert_eq!(
+            differences(&after, &before).unwrap(),
+            std::slice::from_ref(&part)
+        );
+        assert_eq!(differences(&before, &before).unwrap(), []);
 
         let index = earlier(&database).len() - 1;
         assert_eq!(
             restore_part(&mut database, uuid(20), index, &part, at(20)),
             Ok(true)
         );
-        assert!(is_same_content(current(&database, 20), &before), "{part:?}");
+        assert!(
+            is_same_content(current(&database, 20), &before).unwrap(),
+            "{part:?}"
+        );
         assert!(earlier(&database).last() == Some(&after));
         assert!(reopened(&database) == as_saved(&database));
         // Once more there is nothing to take back.
@@ -141,7 +150,7 @@ fn the_password_of_another_device_comes_back_without_losing_the_own_notes() {
     entry.history.as_mut().unwrap().versions.push(other);
 
     let index = earlier(&database).len() - 1;
-    let found = differences(&earlier(&database)[index], current(&database, 20));
+    let found = differences(&earlier(&database)[index], current(&database, 20)).unwrap();
     assert_eq!(found, [field("Notes"), field("Password")]);
     let count = earlier(&database).len();
     assert_eq!(
@@ -164,7 +173,7 @@ fn the_names_are_in_a_fixed_order() {
         left.set_attachment(name, attachment(name));
     }
     left.icon = 1.into();
-    left.set_tags(&["tag"]);
+    left.set_tags(&["tag"]).unwrap();
     let right = EntryVersion::with_uuid(uuid(1));
     let file = |name: &str| EntryPart::Attachment(name.into());
     let expected = [
@@ -177,10 +186,10 @@ fn the_names_are_in_a_fixed_order() {
         EntryPart::Tags,
         EntryPart::Icon,
     ];
-    assert_eq!(differences(&left, &right), expected);
+    assert_eq!(differences(&left, &right).unwrap(), expected);
     left.fields.reverse();
     left.attachments.rotate_left(1);
-    assert_eq!(differences(&right, &left), expected);
+    assert_eq!(differences(&right, &left).unwrap(), expected);
 }
 
 /// Other programs can write a file in which several fields have the same name.
@@ -199,8 +208,8 @@ fn a_repeated_name_is_one_difference() {
         version
     };
     let (left, right) = (twice(["a", "b"]), twice(["b", "a"]));
-    assert_eq!(differences(&left, &right), [field("Own")]);
-    assert_eq!(differences(&left, &left), []);
+    assert_eq!(differences(&left, &right).unwrap(), [field("Own")]);
+    assert_eq!(differences(&left, &left).unwrap(), []);
 
     // The entry cannot get them again one by one, only with the whole version.
     let mut database = database();
@@ -359,12 +368,12 @@ fn take_back_everything(seeds: core::ops::Range<u64>) -> (usize, usize) {
                 let now = at(20_000 + i64::try_from(index).unwrap());
                 let current = |database: &Database| database.entry(entry).unwrap().current.clone();
                 let wanted = database.entry(entry).unwrap().earlier_versions()[index].clone();
-                let open = differences(&wanted, &current(&database));
+                let open = differences(&wanted, &current(&database)).unwrap();
                 assert_eq!(
                     open.is_empty(),
-                    is_same_content(&wanted, &current(&database))
+                    is_same_content(&wanted, &current(&database)).unwrap()
                 );
-                assert_eq!(open, differences(&current(&database), &wanted));
+                assert_eq!(open, differences(&current(&database), &wanted).unwrap());
 
                 // A text with characters that XML cannot hold has to be
                 // encrypted in the file. What says so is another part, the
@@ -386,7 +395,7 @@ fn take_back_everything(seeds: core::ops::Range<u64>) -> (usize, usize) {
                     // earlier, and stay different if only one of the versions
                     // has a value that is no content, such as a default.
                     let is_known = |part: &&EntryPart| **part != EntryPart::Unknown;
-                    let rest = differences(&wanted, &current(&database));
+                    let rest = differences(&wanted, &current(&database)).unwrap();
                     let expected = later.iter().chain(&open[number + 1..]);
                     let expected: Vec<_> = expected.filter(is_known).collect();
                     let count = rest.iter().filter(is_known).count();
@@ -396,7 +405,7 @@ fn take_back_everything(seeds: core::ops::Range<u64>) -> (usize, usize) {
                 if later.is_empty() {
                     let found = current(&database);
                     assert_eq!(unknown_elements(&wanted), unknown_elements(&found));
-                    let is_same = is_same_content(&wanted, &found);
+                    let is_same = is_same_content(&wanted, &found).unwrap();
                     assert!(is_same || seed % 2 == 1);
                 }
             }
@@ -406,7 +415,7 @@ fn take_back_everything(seeds: core::ops::Range<u64>) -> (usize, usize) {
         for (entry, saved) in database.entries().zip(saved.entries()) {
             assert!(entry.versions().count() == saved.versions().count());
             let mut versions = entry.versions().zip(saved.versions());
-            assert!(versions.all(|(version, saved)| is_same_content(version, saved)));
+            assert!(versions.all(|(version, saved)| is_same_content(version, saved).unwrap()));
         }
         assert!(reopened(&saved) == saved);
     }

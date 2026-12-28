@@ -23,9 +23,10 @@
 //!
 //! # Entries
 //!
-//! An editor works on a copy of [`Entry::current`](crate::model::Entry) or on
-//! a [`new_entry`] and hands the finished version to [`change_entry`] or
-//! [`add_entry`]. Until then nothing reaches the database (UI-12).
+//! An editor works on a [`copy`](crate::model::EntryVersion::copy) of
+//! [`Entry::current`](crate::model::Entry) or on a [`new_entry`] and hands the
+//! finished version to [`change_entry`] or [`add_entry`]. Until then nothing
+//! reaches the database (UI-12).
 //!
 //! # Deleting
 //!

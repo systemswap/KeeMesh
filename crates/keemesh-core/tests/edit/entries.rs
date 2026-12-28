@@ -66,7 +66,7 @@ fn a_new_entry_starts_outside_of_the_database() {
     ];
     assert_eq!(fields, expected);
     // Nothing was entered as long as it is the same as another new one.
-    assert!(is_same_content(&version, &new_entry(&database).unwrap()));
+    assert!(is_same_content(&version, &new_entry(&database).unwrap()).unwrap());
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn an_added_entry_is_new_in_every_respect() {
     };
     assert_eq!(entry.current.times, Some(expected));
     assert_eq!(entry.current.previous_parent, Value::Absent);
-    assert!(is_same_content(&entry.current, &version));
+    assert!(is_same_content(&entry.current, &version).unwrap());
 
     let group = database.group_mut(uuid(4)).unwrap();
     group.entries.pop();
@@ -221,7 +221,7 @@ fn the_same_content_leaves_no_trace() {
         let value = same.text(name).to_owned();
         filled_in.set_field(name, value.into(), false);
     }
-    filled_in.set_tags(&[]);
+    filled_in.set_tags(&[]).unwrap();
     filled_in.override_url = Some("".into());
     // What a change sets is not up to the caller.
     same.times.as_mut().unwrap().last_modified = at(77).into();
@@ -323,7 +323,7 @@ fn an_earlier_version_can_be_restored() {
     assert_eq!(restore_version(&mut database, uuid(20), 0, at(0)), Ok(true));
 
     let entry = database.entry(uuid(20)).unwrap();
-    assert!(is_same_content(&entry.current, &earlier));
+    assert!(is_same_content(&entry.current, &earlier).unwrap());
     let expected = Times {
         last_modified: at(0).into(),
         last_accessed: at(0).into(),
@@ -368,7 +368,7 @@ fn earlier_versions_can_be_removed() {
     assert_eq!(found.usage_count.get(), Some(7));
     assert_eq!(times(&database, 1), times(&before, 1));
     let content = current(&before, 20);
-    assert!(is_same_content(current(&database, 20), content));
+    assert!(is_same_content(current(&database, 20), content).unwrap());
 
     database.entry_mut(uuid(20)).unwrap().history = None;
     let none = remove_versions(&mut database, uuid(20), |_| true, at(9));
@@ -391,7 +391,7 @@ fn texts_that_would_not_survive_are_refused() {
         &|v| v.set_field(bad, "value".into(), false),
         &|v| v.set_attachment(bad, attachment("x")),
         &|v| v.override_url = Some(bad.into()),
-        &|v| v.set_tags(&["good", bad]),
+        &|v| v.set_tags(&["good", bad]).unwrap(),
         &|v| v.foreground = Some(keemesh_core::secret::SharedText::from(bad).into()),
         &|v| v.background = Some(keemesh_core::secret::SharedText::from(bad).into()),
         &|v| {

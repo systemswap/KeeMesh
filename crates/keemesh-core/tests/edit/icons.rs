@@ -113,7 +113,7 @@ fn a_new_icon_is_there_and_used_nowhere() {
         ..CustomIcon::default()
     };
     assert_eq!(*database.meta.custom_icon(second).unwrap(), expected);
-    let uses = icon_uses(&database);
+    let uses = icon_uses(&database).unwrap();
     assert_eq!(uses.len(), 2);
     assert!(uses.values().all(IconUses::is_unused));
     database.meta.custom_icons = None;
@@ -209,7 +209,7 @@ fn a_new_image_keeps_the_identifier() {
 #[test]
 fn uses_are_counted_by_kind() {
     let mut database = with_icons();
-    let uses = |database: &Database, number| icon_uses(database)[&uuid(number)];
+    let uses = |database: &Database, number| icon_uses(database).unwrap()[&uuid(number)];
     let expected = |groups, entries, earlier_versions| IconUses {
         groups,
         entries,
@@ -223,7 +223,7 @@ fn uses_are_counted_by_kind() {
     database.root.custom_icon = uuid(201).into();
     database.entry_mut(uuid(30)).unwrap().current.custom_icon = uuid(209).into();
     assert_eq!(uses(&database, 201), expected(2, 1, 1));
-    let all = icon_uses(&database);
+    let all = icon_uses(&database).unwrap();
     assert_eq!(all.len(), 4, "a missing icon is none of the database");
 }
 

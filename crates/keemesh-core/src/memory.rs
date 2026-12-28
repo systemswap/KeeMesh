@@ -31,6 +31,35 @@ pub(crate) fn extend(list: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// A list of everything that an iterator gives.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn collect<T>(items: impl IntoIterator<Item = T>) -> Result<Vec<T>> {
+    let mut list = Vec::new();
+    for item in items {
+        push(&mut list, item)?;
+    }
+    Ok(list)
+}
+
+/// A list of the same length with a copy of every item.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`] and those of `copy`.
+pub(crate) fn copy_each<T>(items: &[T], copy: impl Fn(&T) -> Result<T>) -> Result<Vec<T>> {
+    let mut copies = Vec::new();
+    copies
+        .try_reserve_exact(items.len())
+        .map_err(out_of_memory)?;
+    for item in items {
+        copies.push(copy(item)?);
+    }
+    Ok(copies)
+}
+
 /// A copy of bytes from a file.
 ///
 /// # Errors

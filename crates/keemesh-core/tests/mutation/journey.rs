@@ -276,7 +276,7 @@ fn use_everything(database: &Database, dice: &mut Maker) {
     for image in icons.filter_map(|icon| icon.data.known()).take(20) {
         drop(icon::Picture::decode(image.expose()));
     }
-    drop(edit::icon_uses(database));
+    drop(edit::icon_uses(database).unwrap());
 }
 
 /// However a setup is written, every form of it gives the same codes: as an

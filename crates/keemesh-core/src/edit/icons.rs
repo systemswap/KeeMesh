@@ -1,9 +1,6 @@
 //! The custom icons of a database.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use super::{
     clock::after,
@@ -12,7 +9,7 @@ use super::{
 };
 use crate::{
     error::{EditProblem, Result},
-    memory::push,
+    memory::{collect, out_of_memory, push},
     model::{CustomIcon, Database, EntryVersion, Meta, Time, Uuid, Value},
     secret::{SecretBytes, SharedText},
     xml::{can_hold, forget_absent_values, forget_absent_values_of_group},
@@ -43,12 +40,17 @@ impl IconUses {
 /// Counts for every custom icon of the database where it is used (ICON-20).
 ///
 /// Icons without an identifier are not in the list: nothing can refer to them.
-#[must_use]
-pub fn icon_uses(database: &Database) -> BTreeMap<Uuid, IconUses> {
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn icon_uses(database: &Database) -> Result<HashMap<Uuid, IconUses>> {
     let icons = database.meta.custom_icons.iter().flat_map(|all| &all.icons);
-    let icons = icons.filter_map(|icon| icon.uuid);
-    let mut uses: BTreeMap<Uuid, IconUses> =
-        icons.map(|uuid| (uuid, IconUses::default())).collect();
+    let mut uses: HashMap<Uuid, IconUses> = HashMap::new();
+    for uuid in icons.filter_map(|icon| icon.uuid) {
+        uses.try_reserve(1).map_err(out_of_memory)?;
+        uses.insert(uuid, IconUses::default());
+    }
     let mut count = |icon: Option<Uuid>, number: fn(&mut IconUses) -> &mut usize| {
         if let Some(uses) = icon.and_then(|icon| uses.get_mut(&icon)) {
             let number = number(uses);
@@ -64,7 +66,7 @@ pub fn icon_uses(database: &Database) -> BTreeMap<Uuid, IconUses> {
             }
         }
     }
-    uses
+    Ok(uses)
 }
 
 /// Adds a custom icon and returns its identifier.
@@ -191,14 +193,16 @@ pub fn delete_icons(
     replacement: Option<Uuid>,
     now: Time,
 ) -> Result<()> {
-    let mut unwanted = icons.to_vec();
+    let mut unwanted = collect(icons.iter().copied())?;
     unwanted.sort_unstable();
     unwanted.dedup();
     let is_unwanted = |uuid: Uuid| unwanted.binary_search(&uuid).is_ok();
     let all = database.meta.custom_icons.iter().flat_map(|all| &all.icons);
-    let existing: BTreeSet<Uuid> = all.filter_map(|icon| icon.uuid).collect();
-    let is_possible = unwanted.iter().all(|uuid| existing.contains(uuid))
-        && replacement.is_none_or(|uuid| existing.contains(&uuid) && !is_unwanted(uuid));
+    let mut existing = collect(all.filter_map(|icon| icon.uuid))?;
+    existing.sort_unstable();
+    let exists = |uuid: Uuid| existing.binary_search(&uuid).is_ok();
+    let is_possible = unwanted.iter().all(|uuid| exists(*uuid))
+        && replacement.is_none_or(|uuid| exists(uuid) && !is_unwanted(uuid));
     if !is_possible {
         return Err(problem(EditProblem::UnknownObject));
     }
@@ -235,9 +239,9 @@ pub fn delete_icons(
 /// [`EditProblem::RepeatedIdentifier`] and [`crate::Error::OutOfMemory`] as
 /// for [`delete_icons`].
 pub fn remove_unused_icons(database: &mut Database, now: Time) -> Result<usize> {
-    let uses = icon_uses(database);
+    let uses = icon_uses(database)?;
     let unused = uses.iter().filter(|(_, uses)| uses.is_unused());
-    let unused: Vec<Uuid> = unused.map(|(uuid, _)| *uuid).collect();
+    let unused = collect(unused.map(|(uuid, _)| *uuid))?;
     delete_icons(database, &unused, None, now)?;
     Ok(unused.len())
 }

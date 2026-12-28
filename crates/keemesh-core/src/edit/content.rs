@@ -2,6 +2,8 @@
 //! it differ.
 
 use crate::{
+    error::Result,
+    memory::{collect, push},
     model::{
         Association, AttachedFile, AutoType, Colour, CustomData, CustomDataItem, EntryVersion,
         Field, Times, field_name,
@@ -32,8 +34,11 @@ use crate::{
 /// shows without that being a change (KDBX-10, TEST-26). The order of fields,
 /// attachments, tags and custom data does not matter: the original sorts them
 /// whenever it saves a file, and that is no change either.
-#[must_use]
-pub fn is_same_content(left: &EntryVersion, right: &EntryVersion) -> bool {
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn is_same_content(left: &EntryVersion, right: &EntryVersion) -> Result<bool> {
     // Names every value, so that a new one cannot be forgotten here: it belongs
     // to one of the parts, or it is no content.
     let EntryVersion {
@@ -53,11 +58,17 @@ pub fn is_same_content(left: &EntryVersion, right: &EntryVersion) -> bool {
         custom_data: _,
         unknown: _,
     } = left;
-    differing_fields(fields, &right.fields).is_empty()
-        && differing_attachments(attachments, &right.attachments).is_empty()
-        && EntryPart::SINGLE
-            .iter()
-            .all(|part| part.is_same(left, right))
+    if !differing_fields(fields, &right.fields)?.is_empty()
+        || !differing_attachments(attachments, &right.attachments)?.is_empty()
+    {
+        return Ok(false);
+    }
+    for part in EntryPart::SINGLE {
+        if !part.is_same(left, right)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// A part of the content of an entry, as a user knows it.
@@ -109,17 +120,17 @@ impl EntryPart {
     ];
 
     /// Whether two versions have the same in this part.
-    fn is_same(&self, left: &EntryVersion, right: &EntryVersion) -> bool {
-        match self {
+    fn is_same(&self, left: &EntryVersion, right: &EntryVersion) -> Result<bool> {
+        Ok(match self {
             Self::Field(name) => {
-                let mut all = differing_fields(&left.fields, &right.fields).into_iter();
+                let mut all = differing_fields(&left.fields, &right.fields)?.into_iter();
                 !all.any(|field| field.name == *name)
             }
             Self::Attachment(name) => {
-                let all = differing_attachments(&left.attachments, &right.attachments);
+                let all = differing_attachments(&left.attachments, &right.attachments)?;
                 !all.into_iter().any(|file| file.name == *name)
             }
-            Self::Tags => are_same_tags(left, right),
+            Self::Tags => are_same_tags(left, right)?,
             Self::Icon => left.icon() == right.icon() && left.custom_icon() == right.custom_icon(),
             Self::Foreground => is_same_colour(left.foreground.as_ref(), right.foreground.as_ref()),
             Self::Background => is_same_colour(left.background.as_ref(), right.background.as_ref()),
@@ -129,9 +140,11 @@ impl EntryPart {
             Self::QualityCheck => left.is_quality_checked() == right.is_quality_checked(),
             Self::Expiry => is_same_expiry(left.times.as_ref(), right.times.as_ref()),
             Self::AutoType => is_same_auto_type(left.auto_type.as_ref(), right.auto_type.as_ref()),
-            Self::CustomData => is_same_data(left.custom_data.as_ref(), right.custom_data.as_ref()),
+            Self::CustomData => {
+                is_same_data(left.custom_data.as_ref(), right.custom_data.as_ref())?
+            }
             Self::Unknown => is_same_unknown(left, right),
-        }
+        })
     }
 }
 
@@ -144,17 +157,24 @@ impl EntryPart {
 /// the versions does not matter.
 ///
 /// It names a password that has changed, but holds none of its values.
-#[must_use]
-pub fn differences(left: &EntryVersion, right: &EntryVersion) -> Vec<EntryPart> {
-    let fields = differing_fields(&left.fields, &right.fields);
-    let files = differing_attachments(&left.attachments, &right.attachments);
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn differences(left: &EntryVersion, right: &EntryVersion) -> Result<Vec<EntryPart>> {
+    let fields = differing_fields(&left.fields, &right.fields)?;
+    let files = differing_attachments(&left.attachments, &right.attachments)?;
     let fields = fields.into_iter().map(|field| field.name.clone());
     let fields = fields.map(EntryPart::Field);
     let files = files.into_iter().map(|file| file.name.clone());
     let files = files.map(EntryPart::Attachment);
-    let single = EntryPart::SINGLE.into_iter();
-    let single = single.filter(|part| !part.is_same(left, right));
-    fields.chain(files).chain(single).collect()
+    let mut differing = collect(fields.chain(files))?;
+    for part in EntryPart::SINGLE {
+        if !part.is_same(left, right)? {
+            push(&mut differing, part)?;
+        }
+    }
+    Ok(differing)
 }
 
 /// An absent text is an empty one.
@@ -164,19 +184,14 @@ pub(super) fn is_same_text(left: Option<&SharedText>, right: Option<&SharedText>
 }
 
 /// The original sorts the tags, so their order says nothing.
-///
-/// Without memory for the lists they count as different: one version too many
-/// in a history does no harm, a change that is not noticed is lost.
-fn are_same_tags(left: &EntryVersion, right: &EntryVersion) -> bool {
+fn are_same_tags(left: &EntryVersion, right: &EntryVersion) -> Result<bool> {
     if left.tags == right.tags {
-        return true;
+        return Ok(true);
     }
-    let (Ok(mut left), Ok(mut right)) = (left.tags(), right.tags()) else {
-        return false;
-    };
+    let (mut left, mut right) = (left.tags()?, right.tags()?);
     left.sort_unstable();
     right.sort_unstable();
-    left == right
+    Ok(left == right)
 }
 
 fn is_same_colour(left: Option<&Colour>, right: Option<&Colour>) -> bool {
@@ -208,24 +223,28 @@ fn differing<'m, T>(
     right: impl IntoIterator<Item = &'m T>,
     name: impl Fn(&'m T) -> &'m str,
     is_same: impl Fn(&T, &T) -> bool,
-) -> Vec<&'m T> {
-    let mut left: Vec<&T> = left.into_iter().collect();
-    let mut right: Vec<&T> = right.into_iter().collect();
-    left.sort_by_key(|member| name(member));
-    right.sort_by_key(|member| name(member));
+) -> Result<Vec<&'m T>> {
+    let mut left: Vec<&T> = collect(left)?;
+    let mut right: Vec<&T> = collect(right)?;
+    // Members with the same name stay in their order, which in a list is that
+    // of their addresses. A sort that keeps it by itself needs memory and
+    // cannot report that there is none.
+    let key = |member: &&'m T| (name(member), core::ptr::from_ref::<T>(*member));
+    left.sort_unstable_by_key(key);
+    right.sort_unstable_by_key(key);
     let (mut left, mut right) = (left.as_slice(), right.as_slice());
     let mut differing = Vec::new();
     loop {
         let first = [left.first(), right.first()].into_iter().flatten();
         let Some(next) = first.min_by_key(|member| name(member)) else {
-            return differing;
+            return Ok(differing);
         };
         let next: &'m T = next;
         let own = take_named(&mut left, |member| name(member) == name(next));
         let other = take_named(&mut right, |member| name(member) == name(next));
         let mut pairs = own.iter().zip(other);
         if own.len() != other.len() || !pairs.all(|(own, other)| is_same(own, other)) {
-            differing.push(next);
+            push(&mut differing, next)?;
         }
     }
 }
@@ -242,13 +261,13 @@ fn take_named<'l, 'm, T>(list: &mut &'l [&'m T], is_meant: impl Fn(&'m T) -> boo
 fn differing_attachments<'f>(
     left: &'f [AttachedFile],
     right: &'f [AttachedFile],
-) -> Vec<&'f AttachedFile> {
+) -> Result<Vec<&'f AttachedFile>> {
     differing(left, right, |file| file.name.expose(), PartialEq::eq)
 }
 
 /// The fields that differ, one for each name. An empty standard field that is
 /// only on one side does not.
-fn differing_fields<'f>(left: &'f [Field], right: &'f [Field]) -> Vec<&'f Field> {
+fn differing_fields<'f>(left: &'f [Field], right: &'f [Field]) -> Result<Vec<&'f Field>> {
     fn counting<'f>(own: &'f [Field], other: &[Field]) -> impl Iterator<Item = &'f Field> {
         let missing = field_name::STANDARD.map(|name| {
             let mut other = other.iter();
@@ -309,11 +328,11 @@ fn name_of_item(item: &CustomDataItem) -> &str {
     item.key.as_ref().map_or("", SharedText::expose)
 }
 
-fn is_same_data(left: Option<&CustomData>, right: Option<&CustomData>) -> bool {
+fn is_same_data(left: Option<&CustomData>, right: Option<&CustomData>) -> Result<bool> {
     let default = CustomData::default();
     let (left, right) = (left.unwrap_or(&default), right.unwrap_or(&default));
-    differing(&left.items, &right.items, name_of_item, PartialEq::eq).is_empty()
-        && left.unknown == right.unknown
+    let items = differing(&left.items, &right.items, name_of_item, PartialEq::eq)?;
+    Ok(items.is_empty() && left.unknown == right.unknown)
 }
 
 #[cfg(test)]
@@ -443,10 +462,10 @@ mod tests {
         ];
         for (index, left) in different.iter().enumerate() {
             for (other, right) in different.iter().enumerate() {
-                let parts = differences(left, right);
+                let parts = differences(left, right).unwrap();
                 assert_eq!(parts.is_empty(), index == other, "{index} and {other}");
-                assert_eq!(is_same_content(left, right), index == other);
-                assert_eq!(parts, differences(right, left));
+                assert_eq!(is_same_content(left, right).unwrap(), index == other);
+                assert_eq!(parts, differences(right, left).unwrap());
             }
         }
     }
@@ -488,8 +507,8 @@ mod tests {
             });
             v.custom_data = Some(CustomData::default());
         });
-        assert!(is_same_content(&plain, &filled_in));
-        assert!(is_same_content(&filled_in, &plain));
+        assert!(is_same_content(&plain, &filled_in).unwrap());
+        assert!(is_same_content(&filled_in, &plain).unwrap());
 
         let unreadable = with(|v| {
             v.icon = Value::Unreadable("x".into());
@@ -497,14 +516,14 @@ mod tests {
             v.quality_check = Value::Unreadable("x".into());
             v.times = times(|t| t.expires = Value::Unreadable("x".into()));
         });
-        assert!(is_same_content(&unreadable, &filled_in));
+        assert!(is_same_content(&unreadable, &filled_in).unwrap());
 
         let red = |text: &str| with(|v| v.foreground = Some(SharedText::from(text).into()));
-        assert!(is_same_content(&red("Red"), &red("#ff0000")));
-        assert!(!is_same_content(&red("Red"), &red("#ff0001")));
-        assert!(!is_same_content(&red("rot"), &red("no")));
+        assert!(is_same_content(&red("Red"), &red("#ff0000")).unwrap());
+        assert!(!is_same_content(&red("Red"), &red("#ff0001")).unwrap());
+        assert!(!is_same_content(&red("rot"), &red("no")).unwrap());
         let tags = |text: &str| with(|v| v.tags = Some(text.into()));
-        assert!(is_same_content(&tags("b, a;b"), &tags("a;b")));
+        assert!(is_same_content(&tags("b, a;b"), &tags("a;b")).unwrap());
         let window = |window: Option<&str>| {
             with(|v| {
                 let window = window.map(Into::into);
@@ -520,7 +539,7 @@ mod tests {
                 });
             })
         };
-        assert!(is_same_content(&window(None), &window(Some(""))));
+        assert!(is_same_content(&window(None), &window(Some(""))).unwrap());
     }
 
     /// What the writer makes of the marks is not a change.
@@ -528,7 +547,7 @@ mod tests {
     fn only_marks_of_own_fields_that_a_file_can_leave_out_are_content() {
         let is_same = |name: &str, value: &str| {
             let marked = |mark| with(|v| v.set_field(name, value.into(), mark));
-            is_same_content(&marked(true), &marked(false))
+            is_same_content(&marked(true), &marked(false)).unwrap()
         };
         for name in field_name::STANDARD {
             assert!(is_same(name, "a"), "{name}");
@@ -555,11 +574,11 @@ mod tests {
         }
         let mut sorted = version.clone();
         sorted.fields.reverse();
-        assert!(is_same_content(&version, &sorted));
+        assert!(is_same_content(&version, &sorted).unwrap());
         sorted.attachments.reverse();
-        assert!(is_same_content(&version, &sorted));
+        assert!(is_same_content(&version, &sorted).unwrap());
         sorted.custom_data.as_mut().unwrap().items.reverse();
-        assert!(is_same_content(&version, &sorted));
+        assert!(is_same_content(&version, &sorted).unwrap());
         // Sequences are tried one after the other.
         let associations = ["a", "b"].map(|window| Association {
             window: Some(window.into()),
@@ -567,8 +586,8 @@ mod tests {
         });
         version.auto_type.get_or_insert_default().associations = associations.to_vec();
         let mut other = version.clone();
-        assert!(is_same_content(&version, &other));
+        assert!(is_same_content(&version, &other).unwrap());
         other.auto_type.as_mut().unwrap().associations.reverse();
-        assert!(!is_same_content(&version, &other));
+        assert!(!is_same_content(&version, &other).unwrap());
     }
 }

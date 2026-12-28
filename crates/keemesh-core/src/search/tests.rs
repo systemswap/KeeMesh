@@ -50,7 +50,7 @@ fn an_entry_is_found_by_everything_that_is_visible() {
             ("Customer number", "No 4711"),
         ],
     );
-    item.current.set_tags(&["money", "two words"]);
+    item.current.set_tags(&["money", "two words"]).unwrap();
     let database = one(item);
     for query in [
         "shop",
@@ -140,7 +140,7 @@ fn case_and_accents_make_no_difference() {
 fn groups_are_found_by_name_notes_tags_and_icon() {
     let mut inner = group("Banks", Vec::new(), Vec::new());
     inner.notes = Some("all accounts".into());
-    inner.set_tags(&["money"]);
+    inner.set_tags(&["money"]).unwrap();
     inner.icon = 2.into();
     let database = Database::new(group("Root", Vec::new(), vec![inner]));
     for query in ["bank", "accounts", "mon", "bank money"] {
@@ -156,10 +156,10 @@ fn groups_are_found_by_name_notes_tags_and_icon() {
 fn tags_of_groups_count_for_the_entries_in_them() {
     let deep = group("deep", vec![entry("low", &[])], Vec::new());
     let mut middle = group("middle", vec![entry("mid", &[])], vec![deep]);
-    middle.set_tags(&["Müll", "work"]);
+    middle.set_tags(&["Müll", "work"]).unwrap();
     let beside = group("beside", vec![entry("other", &[])], Vec::new());
     let mut root = group("root", vec![entry("top", &[])], vec![middle, beside]);
-    root.set_tags(&["family"]);
+    root.set_tags(&["family"]).unwrap();
     let database = Database::new(root);
     assert_eq!(find(&database, "mull"), ["[middle]", "mid", "low"]);
     assert_eq!(find(&database, "work low"), ["low"]);

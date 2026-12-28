@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::{
     error::Result,
     kdbx::Attachment,
-    memory::{out_of_memory, push},
+    memory::{copy_each, out_of_memory, push},
     secret::{SecretBytes, SecretText, SharedText},
 };
 
@@ -64,6 +64,12 @@ impl Attributes {
         let mut attributes = Self(list);
         attributes.settle()?;
         Ok(attributes)
+    }
+
+    /// A copy that reports a lack of memory.
+    fn copy(&self) -> Result<Self> {
+        let copy = |attribute: &Attribute| Ok(attribute.clone());
+        copy_each(&self.0, copy).map(Self)
     }
 
     /// The attributes in the order of their names.
@@ -145,7 +151,58 @@ pub(crate) enum Part {
     Close,
 }
 
+impl Part {
+    /// A copy that reports a lack of memory.
+    fn copy(&self) -> Result<Self> {
+        Ok(match self {
+            Self::Open { name, attributes } => Self::Open {
+                name: name.clone(),
+                attributes: attributes.copy()?,
+            },
+            Self::Reference {
+                attributes,
+                content,
+            } => Self::Reference {
+                attributes: attributes.copy()?,
+                content: content.clone(),
+            },
+            Self::Text(text) => Self::Text(text.clone()),
+            Self::Protected {
+                name,
+                attributes,
+                value,
+                content,
+            } => Self::Protected {
+                name: name.clone(),
+                attributes: attributes.copy()?,
+                value: value.clone(),
+                content: content.clone(),
+            },
+            Self::Close => Self::Close,
+        })
+    }
+}
+
 impl Unknown {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn copy(&self) -> Result<Self> {
+        let Some(parts) = &self.0 else {
+            return Ok(Self::default());
+        };
+        let copy = |(value, attributes): &(SharedText, Attributes)| {
+            Ok((value.clone(), attributes.copy()?))
+        };
+        Ok(Self(Some(Box::new(Parts {
+            attributes: parts.attributes.copy()?,
+            value_attributes: copy_each(&parts.value_attributes, copy)?,
+            content: copy_each(&parts.content, Part::copy)?,
+        }))))
+    }
+
     /// Whether there is nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {

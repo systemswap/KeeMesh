@@ -7,6 +7,7 @@
 use super::place::problem;
 use crate::{
     error::{EditProblem, Result},
+    memory::collect,
     model::EntryVersion,
     secret::SharedText,
     xml::{can_hold, lossy_texts},
@@ -28,11 +29,14 @@ pub(super) fn check_version(version: &EntryVersion, before: Option<&EntryVersion
         before.map(lossy_texts).into_iter().flatten()
     })?;
     for names in [field_names, file_names, item_names] {
-        let repeated = repeated(names(version));
+        let repeated = repeated(names(version)?)?;
         if repeated.is_empty() {
             continue;
         }
-        let known = before.map_or(Vec::new(), |before| self::repeated(names(before)));
+        let known = match before {
+            Some(before) => self::repeated(names(before)?)?,
+            None => Vec::new(),
+        };
         if repeated
             .iter()
             .any(|name| known.binary_search(name).is_err())
@@ -57,7 +61,7 @@ pub(super) fn refuse_lossy<'t, Before: Iterator<Item = &'t str>>(
     if lossy.peek().is_none() {
         return Ok(());
     }
-    let mut before: Vec<&str> = before().collect();
+    let mut before: Vec<&str> = collect(before())?;
     before.sort_unstable();
     if lossy.all(|text| before.binary_search(&text).is_ok()) {
         Ok(())
@@ -79,28 +83,28 @@ pub(super) fn check_text(text: &str) -> Result<()> {
     }
 }
 
-fn field_names(version: &EntryVersion) -> Vec<&str> {
+fn field_names(version: &EntryVersion) -> Result<Vec<&str>> {
     let fields = version.fields.iter();
-    fields.map(|field| field.name.expose()).collect()
+    collect(fields.map(|field| field.name.expose()))
 }
 
-fn file_names(version: &EntryVersion) -> Vec<&str> {
+fn file_names(version: &EntryVersion) -> Result<Vec<&str>> {
     let files = version.attachments.iter();
-    files.map(|file| file.name.expose()).collect()
+    collect(files.map(|file| file.name.expose()))
 }
 
-fn item_names(version: &EntryVersion) -> Vec<&str> {
+fn item_names(version: &EntryVersion) -> Result<Vec<&str>> {
     let items = version.custom_data.iter().flat_map(|data| &data.items);
     let names = items.filter_map(|item| item.key.as_ref());
-    names.map(SharedText::expose).collect()
+    collect(names.map(SharedText::expose))
 }
 
 /// The names that occur more than once, sorted.
-fn repeated(mut names: Vec<&str>) -> Vec<&str> {
+fn repeated(mut names: Vec<&str>) -> Result<Vec<&str>> {
     names.sort_unstable();
     let next = names.iter().skip(1);
     let repeated = names.iter().zip(next).filter(|(name, next)| name == next);
-    let mut repeated: Vec<&str> = repeated.map(|(name, _)| *name).collect();
+    let mut repeated: Vec<&str> = collect(repeated.map(|(name, _)| *name))?;
     repeated.dedup();
-    repeated
+    Ok(repeated)
 }

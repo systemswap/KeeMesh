@@ -143,8 +143,13 @@ impl Group {
 
     /// Sets the tags. They are sorted, each one is taken once, and a comma or
     /// a semicolon in a tag becomes a dot, as in the original.
-    pub fn set_tags(&mut self, tags: &[&str]) {
-        self.tags = Some(tags::join(tags));
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn set_tags(&mut self, tags: &[&str]) -> Result<()> {
+        self.tags = Some(tags::join(tags)?);
+        Ok(())
     }
 }
 

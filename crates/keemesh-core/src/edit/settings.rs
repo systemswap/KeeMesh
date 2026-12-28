@@ -215,7 +215,9 @@ pub fn set_entry_templates_group(
 /// (KDBX-11): first by number and then by size, the oldest version first. The
 /// newest earlier version of an entry goes only if one of the limits is zero,
 /// which means that there is to be no history. The entries do not count as
-/// changed. Returns how many versions are gone for good.
+/// changed. If there is no memory to find the oldest versions of an entry, it
+/// keeps all of them until its next change. Returns how many versions are gone
+/// for good.
 pub fn set_history_limits(
     database: &mut Database,
     max_items: Option<u64>,

@@ -40,7 +40,7 @@ fn assert_same_in_file(mut database: Database, entry: Uuid, what: &str) {
     let other = saved.entry(entry).unwrap();
     let own = database.entry(entry).unwrap().versions();
     for (own, other) in own.zip(other.versions()) {
-        assert!(is_same_content(own, other), "{what}");
+        assert!(is_same_content(own, other).unwrap(), "{what}");
     }
     let result = change_entry(&mut database, entry, other.current.clone(), at(500));
     assert_eq!(result, Ok(false), "{what}");

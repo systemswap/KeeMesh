@@ -177,7 +177,7 @@ fn unknown_content_survives_every_change() {
         version.set_field("Title", "new".into(), false);
         version.set_field("Password", "new".into(), true);
         version.set_attachment("file", content("other", false));
-        version.set_tags(&["tag"]);
+        version.set_tags(&["tag"]).unwrap();
         change_entry(d, entry, version, now).unwrap()
     });
     kept.change("a restored part", |d, now| {
@@ -294,7 +294,7 @@ fn a_history_in_an_earlier_version_does_not_come_back_with_it() {
         assert!(only_entry(&restored).earlier_versions()[0] == earlier);
         let mut changed = before.clone();
         let mut version = earlier.clone();
-        version.set_tags(&["new"]);
+        version.set_tags(&["new"]).unwrap();
         assert_eq!(change_entry(&mut changed, entry, version, at(9)), Ok(true));
         let mut copied = before.clone();
         let mut version = earlier.clone();

@@ -118,7 +118,7 @@ fn has_content(
     wanted: &EntryVersion,
     found: &EntryVersion,
 ) -> bool {
-    if is_same_content(found, wanted) {
+    if is_same_content(found, wanted).unwrap() {
         return true;
     }
     let mut other = before.clone();
@@ -134,7 +134,7 @@ fn has_content(
         ..current.times.clone().unwrap_or_default()
     });
     *current = wanted;
-    is_same_content(found, &reopened(&other).entry(entry).unwrap().current)
+    is_same_content(found, &reopened(&other).entry(entry).unwrap().current).unwrap()
 }
 
 /// Checks one change against what it was meant to do. No two objects of the

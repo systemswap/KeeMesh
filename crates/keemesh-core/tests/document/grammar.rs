@@ -391,7 +391,7 @@ fn try_documents(seeds: core::ops::Range<u64>) {
         for (entry, saved) in first.entries().zip(second.entries()) {
             assert_eq!(entry.versions().count(), saved.versions().count());
             for (version, saved) in entry.versions().zip(saved.versions()) {
-                let is_same = is_same_content(version, saved);
+                let is_same = is_same_content(version, saved).unwrap();
                 assert!(is_same, "{seed}: other content\n{document}");
             }
         }

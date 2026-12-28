@@ -25,7 +25,7 @@ fn check_file(database: &Database) -> Database {
     );
     for (entry, saved) in database.entries().zip(again.entries()) {
         let mut versions = entry.versions().zip(saved.versions());
-        assert!(versions.all(|(version, saved)| is_same_content(version, saved)));
+        assert!(versions.all(|(version, saved)| is_same_content(version, saved).unwrap()));
     }
     again
 }

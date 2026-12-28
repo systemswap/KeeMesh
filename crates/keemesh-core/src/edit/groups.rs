@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     error::Result,
-    memory::push,
+    memory::{collect, push},
     model::{Database, Group, Inheritable, Time, Uuid, Value},
     secret::SharedText,
     xml::{forget_absent_values_of_group, lossy_texts_of_group},
@@ -64,6 +64,27 @@ impl GroupProperties {
         })
     }
 
+    /// The same properties with other tags.
+    fn with_tags(&self, tags: Vec<SharedText>) -> Self {
+        Self {
+            name: self.name.clone(),
+            notes: self.notes.clone(),
+            icon: self.icon,
+            custom_icon: self.custom_icon,
+            expires: self.expires,
+            expiry: self.expiry,
+            default_auto_type_sequence: self.default_auto_type_sequence.clone(),
+            auto_type_enabled: self.auto_type_enabled,
+            searching_enabled: self.searching_enabled,
+            tags,
+        }
+    }
+
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    fn copy(&self) -> Result<Self> {
+        Ok(self.with_tags(collect(self.tags.iter().cloned())?))
+    }
+
     fn without_tags(group: &Group) -> Self {
         let times = group.times.as_ref();
         let text = |text: &Option<SharedText>| text.clone().unwrap_or_default();
@@ -89,7 +110,7 @@ impl GroupProperties {
     fn check_for(&self, group: &Group) -> Result<()> {
         let mut changed = Group::with_uuid(group.uuid);
         // It says which texts were encrypted and are encrypted again.
-        changed.unknown = group.unknown.clone();
+        changed.unknown = group.unknown.copy()?;
         self.give_to(&mut changed)?;
         refuse_lossy(lossy_texts_of_group(&changed), || {
             lossy_texts_of_group(group)
@@ -100,9 +121,8 @@ impl GroupProperties {
     /// same way before and after stays in the form in which the file has it.
     /// Returns whether anything differed. After an error nothing is changed.
     fn give_to(&self, group: &mut Group) -> Result<bool> {
-        let tags = as_stored(&self.tags);
-        let mut wanted = self.clone();
-        wanted.tags = sorted_tags(tags.as_ref())?;
+        let tags = as_stored(&self.tags)?;
+        let wanted = self.with_tags(sorted_tags(tags.as_ref())?);
         let before = Self::of(group)?;
         if wanted == before {
             return Ok(false);
@@ -147,11 +167,11 @@ fn optional<T>(value: Option<T>) -> Value<T> {
 }
 
 /// The text for tags in the form of the original.
-fn as_stored(tags: &[SharedText]) -> Option<SharedText> {
-    let tags: Vec<&str> = tags.iter().map(SharedText::expose).collect();
+fn as_stored(tags: &[SharedText]) -> Result<Option<SharedText>> {
+    let tags = collect(tags.iter().map(SharedText::expose))?;
     let mut group = Group::with_uuid(Uuid::ZERO);
-    group.set_tags(&tags);
-    group.tags
+    group.set_tags(&tags)?;
+    Ok(group.tags)
 }
 
 fn sorted_tags(text: Option<&SharedText>) -> Result<Vec<SharedText>> {
@@ -184,7 +204,7 @@ pub(super) fn new_group(properties: &GroupProperties, now: Time) -> Result<Group
     group.last_top_visible_entry = Uuid::ZERO.into();
     let properties = GroupProperties {
         expiry: properties.expiry.or(Some(now)),
-        ..properties.clone()
+        ..properties.copy()?
     };
     properties.give_to(&mut group)?;
     Ok(group)
@@ -255,7 +275,7 @@ pub fn change_group(
     drop_missing_icon(&database.meta, &mut icon, before);
     let properties = GroupProperties {
         custom_icon: icon.get(),
-        ..properties.clone()
+        ..properties.copy()?
     };
     let group = group_at_mut(&mut database.root, &way)?;
     let is_changed = properties.give_to(group)?;

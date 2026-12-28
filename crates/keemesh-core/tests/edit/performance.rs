@@ -171,13 +171,13 @@ fn performance() {
         (
             "count the uses of icons",
             Box::new(|database| {
-                assert_eq!(icon_uses(database).len(), 1);
+                assert_eq!(icon_uses(database).unwrap().len(), 1);
             }),
         ),
         (
             "delete an icon",
             Box::new(|database| {
-                let icon = icon_uses(database).into_keys().next().unwrap();
+                let icon = icon_uses(database).unwrap().into_keys().next().unwrap();
                 delete_icons(database, &[icon], None, at(0)).unwrap();
             }),
         ),
@@ -222,7 +222,7 @@ fn performance_with_unusual_content() {
     let ((small, small_version), (large, large_version)) = (unusual(10_000), unusual(40_000));
     let change = |version: &EntryVersion, database: &mut Database| {
         let mut version = version.clone();
-        version.set_tags(&["new"]);
+        version.set_tags(&["new"]).unwrap();
         assert_eq!(change_entry(database, entry, version, at(0)), Ok(true));
     };
     let remove = |database: &mut Database| {
