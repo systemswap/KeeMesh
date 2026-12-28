@@ -8,6 +8,7 @@ use keemesh_core::{
         delete_icons, icon_uses, new_entry, remove_unused_icons, rename_icon, replace_icon_image,
     },
     error::EditProblem,
+    merge::merge,
     model::{
         CustomIcon, CustomIcons, Database, DeletedObject, DeletedObjects, Time, Unknown, Uuid,
         Value,
@@ -302,8 +303,14 @@ fn a_deleted_icon_has_a_record_after_its_last_use() {
     for (icon, last_modified) in uses {
         let mut database = with_icons();
         *last_modified(&mut database) = at(50).into();
+        let before = database.clone();
         delete_icons(&mut database, &[uuid(icon)], None, at(0)).unwrap();
         assert_eq!(records(&database), [(uuid(icon), Some(at(51)))]);
+        for (local, remote) in [(&database, &before), (&before, &database)] {
+            let merged = merge(local, remote).unwrap().database;
+            assert!(!icons(&merged).contains(&uuid(icon)));
+            assert!(merged == database);
+        }
     }
 }
 

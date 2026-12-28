@@ -12,6 +12,7 @@ use crate::{
     icon::IconProblem,
     kdbx::{Cost, LimitKind},
     key::ComponentKind,
+    merge::MergeProblem,
     totp::SetupProblem,
 };
 
@@ -113,6 +114,8 @@ pub enum Error {
     SaveNotProven,
     /// A change to the database is not possible. Nothing was changed.
     Edit(EditProblem),
+    /// Two versions of a database cannot be merged. Nothing was changed.
+    Merge(MergeProblem),
     /// No password can be made with the settings of the generator.
     Generator(GeneratorProblem),
     /// The setup of a one-time code cannot be used.
@@ -374,6 +377,7 @@ impl Error {
                 EditProblem::SimilarName => "edit-similar-name",
                 EditProblem::IconName => "edit-icon-name",
             },
+            Error::Merge(problem) => problem.code(),
             Error::Generator(problem) => problem.code(),
             Error::OneTimeCode(problem) => problem.code(),
             Error::Icon(problem) => problem.code(),
@@ -579,6 +583,16 @@ mod tests {
             (Error::Edit(EditProblem::RepeatedName), "edit-repeated-name"),
             (Error::Edit(EditProblem::SimilarName), "edit-similar-name"),
             (Error::Edit(EditProblem::IconName), "edit-icon-name"),
+            (
+                Error::Merge(MergeProblem::DifferentDatabases),
+                "merge-different-databases",
+            ),
+            (
+                Error::Merge(MergeProblem::RepeatedIdentifier),
+                "merge-repeated-identifier",
+            ),
+            (Error::Merge(MergeProblem::MixedKinds), "merge-mixed-kinds"),
+            (Error::Merge(MergeProblem::NotProven), "merge-not-proven"),
         ];
         for (error, code) in &expected {
             assert_eq!(error.code(), *code);

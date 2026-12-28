@@ -1,12 +1,181 @@
-//! Changed copies of the example.
+//! Merges two versions and checks what has to hold for every pair (SYNC-23).
 
-use keemesh_core::model::Database;
+use keemesh_core::{
+    merge::{Merged, merge},
+    model::{Database, Entry, EntryVersion, Group, Time, Times, Uuid, Value},
+};
 
-use crate::example::database;
+use crate::example::{at, database, uuid};
 
 /// A copy of the example with a change.
 pub(crate) fn with(change: impl FnOnce(&mut Database)) -> Database {
     let mut database = database();
     change(&mut database);
     database
+}
+
+pub(crate) fn times_mut(database: &mut Database, number: u8) -> &mut Times {
+    let is_entry = database.entry(uuid(number)).is_some();
+    let times = if is_entry {
+        &mut database.entry_mut(uuid(number)).unwrap().current.times
+    } else {
+        &mut database.group_mut(uuid(number)).unwrap().times
+    };
+    times.as_mut().unwrap()
+}
+
+/// The titles of the versions of an entry with the times of their last change
+/// in seconds, the current one first.
+pub(crate) fn versions(database: &Database, number: u8) -> Vec<(String, Option<i64>)> {
+    let entry = database.entry(uuid(number)).unwrap();
+    let version = |version: &EntryVersion| (version.title().to_owned(), changed(version));
+    entry.versions().map(version).collect()
+}
+
+/// When a version was changed, in the seconds of the tests.
+pub(crate) fn changed(version: &EntryVersion) -> Option<i64> {
+    let time = version.times.as_ref()?.last_modified.get();
+    time.map(seconds)
+}
+
+pub(crate) fn seconds(time: Time) -> i64 {
+    time.seconds() - at(0).seconds()
+}
+
+/// The database without the state of the view, which is different on every
+/// device.
+pub(crate) fn without_view(database: &Database) -> Database {
+    let mut database = database.clone();
+    database.meta.last_selected_group = Value::Absent;
+    database.meta.last_top_visible_group = Value::Absent;
+    let mut open: Vec<&mut Group> = vec![&mut database.root];
+    while let Some(group) = open.pop() {
+        group.expanded = Value::Absent;
+        group.last_top_visible_entry = Value::Absent;
+        open.extend(&mut group.groups);
+    }
+    database
+}
+
+/// Fails with what is different.
+pub(crate) fn assert_same(left: &Database, right: &Database, what: &str) {
+    if left != right {
+        panic!("{what}: {:?}", differences(left, right));
+    }
+}
+
+/// Which objects and parts of two databases differ.
+pub(crate) fn differences(left: &Database, right: &Database) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut note = |is_same: bool, what: String| {
+        if !is_same {
+            out.push(what);
+        }
+    };
+    note(left.meta == right.meta, "meta".into());
+    note(
+        left.meta.custom_icons == right.meta.custom_icons,
+        "icons".into(),
+    );
+    note(
+        left.meta.unknown == right.meta.unknown,
+        "unknown of meta".into(),
+    );
+    note(
+        left.deleted_objects == right.deleted_objects,
+        "records".into(),
+    );
+    note(left.root_unknown == right.root_unknown, "root".into());
+    note(left.unknown == right.unknown, "document".into());
+    for group in left.groups() {
+        let uuid = group.uuid;
+        let Some(other) = right.group(uuid) else {
+            note(false, format!("group {uuid:?} is missing"));
+            continue;
+        };
+        let entries =
+            |group: &Group| -> Vec<Uuid> { group.entries.iter().map(Entry::uuid).collect() };
+        let groups =
+            |group: &Group| -> Vec<Uuid> { group.groups.iter().map(|group| group.uuid).collect() };
+        note(
+            entries(group) == entries(other),
+            format!("entries in {uuid:?}"),
+        );
+        note(
+            groups(group) == groups(other),
+            format!("groups in {uuid:?}"),
+        );
+        note(group.times == other.times, format!("times of {uuid:?}"));
+        note(
+            group.unknown == other.unknown,
+            format!("unknown of {uuid:?}"),
+        );
+        note(
+            group.previous_parent == other.previous_parent,
+            format!("previous of {uuid:?}"),
+        );
+        for entry in &group.entries {
+            let uuid = entry.uuid();
+            let Some(other) = right.entry(uuid) else {
+                note(false, format!("entry {uuid:?} is missing"));
+                continue;
+            };
+            note(
+                entry.current == other.current,
+                format!("current of {uuid:?}"),
+            );
+            let times = |entry: &Entry| -> Vec<_> {
+                let versions = entry.versions().map(|version| {
+                    let times = version.times.as_ref();
+                    times.map(|times| {
+                        times
+                            .last_modified
+                            .get()
+                            .map(|time| time.seconds() - at(0).seconds())
+                    })
+                });
+                versions.collect()
+            };
+            let (own, others) = (times(entry), times(other));
+            note(
+                entry.history == other.history,
+                format!("history of {uuid:?}: {own:?} {others:?}"),
+            );
+        }
+    }
+    let count = |database: &Database| (database.groups().count(), database.entries().count());
+    note(
+        count(left) == count(right),
+        format!("{:?} {:?} objects", count(left), count(right)),
+    );
+    out
+}
+
+/// Merges in both directions and checks what holds for every pair.
+pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
+    let merged = merge(local, remote).unwrap();
+    let back = merge(remote, local).unwrap();
+    assert_same(
+        &without_view(&merged.database),
+        &without_view(&back.database),
+        "the direction makes a difference",
+    );
+    assert_eq!(merged.local, back.remote);
+    assert_eq!(merged.remote, back.local);
+    let result = &merged.database;
+    for side in [local, remote] {
+        let again = merge(result, side).unwrap();
+        assert_same(&again.database, result, "a second merge changes something");
+        assert!(again.local.is_empty(), "{:?}", again.local);
+        let again = merge(side, result).unwrap();
+        assert_same(
+            &without_view(&again.database),
+            &without_view(result),
+            "the second merge in the other direction",
+        );
+        assert!(again.remote.is_empty(), "{:?}", again.remote);
+    }
+    let itself = merge(result, result).unwrap();
+    assert!(itself.database == *result);
+    merged
 }

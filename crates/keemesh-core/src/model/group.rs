@@ -61,6 +61,31 @@ pub enum Inheritable {
 }
 
 impl Group {
+    /// A copy without the entries and groups in it. It reports a lack of
+    /// memory, unlike [`Clone::clone`].
+    pub(crate) fn copy_alone(&self) -> Result<Self> {
+        let custom_data = self.custom_data.as_ref();
+        Ok(Self {
+            uuid: self.uuid,
+            name: self.name.clone(),
+            notes: self.notes.clone(),
+            icon: self.icon.clone(),
+            custom_icon: self.custom_icon.clone(),
+            times: self.times.as_ref().map(Times::copy).transpose()?,
+            expanded: self.expanded.clone(),
+            default_auto_type_sequence: self.default_auto_type_sequence.clone(),
+            auto_type_enabled: self.auto_type_enabled.clone(),
+            searching_enabled: self.searching_enabled.clone(),
+            last_top_visible_entry: self.last_top_visible_entry.clone(),
+            previous_parent: self.previous_parent.clone(),
+            tags: self.tags.clone(),
+            custom_data: custom_data.map(CustomData::copy).transpose()?,
+            entries: Vec::new(),
+            groups: Vec::new(),
+            unknown: self.unknown.copy()?,
+        })
+    }
+
     /// An empty group with nothing but its identifier.
     #[must_use]
     pub fn with_uuid(uuid: Uuid) -> Self {

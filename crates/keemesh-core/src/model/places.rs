@@ -33,11 +33,11 @@ impl Database {
             in_times(group.times.as_mut(), change)?;
             in_data(group.custom_data.as_mut(), change)?;
             for entry in &mut group.entries {
-                in_version(&mut entry.current, change)?;
+                entry.current.change_unknown(change)?;
                 if let Some(history) = &mut entry.history {
                     change(&mut history.unknown)?;
                     for version in &mut history.versions {
-                        in_version(version, change)?;
+                        version.change_unknown(change)?;
                     }
                 }
             }
@@ -53,22 +53,30 @@ impl Database {
     }
 }
 
-fn in_version(version: &mut EntryVersion, change: &mut Change<'_>) -> Result<()> {
-    change(&mut version.unknown)?;
-    in_times(version.times.as_mut(), change)?;
-    for field in &mut version.fields {
-        change(&mut field.unknown)?;
-    }
-    for file in &mut version.attachments {
-        change(&mut file.unknown)?;
-    }
-    if let Some(auto_type) = &mut version.auto_type {
-        change(&mut auto_type.unknown)?;
-        for association in &mut auto_type.associations {
-            change(&mut association.unknown)?;
+impl EntryVersion {
+    /// Calls `change` for the unknown content of the version and of everything
+    /// in it. The first error ends it.
+    ///
+    /// # Errors
+    ///
+    /// Those of `change`.
+    pub(crate) fn change_unknown(&mut self, change: &mut Change<'_>) -> Result<()> {
+        change(&mut self.unknown)?;
+        in_times(self.times.as_mut(), change)?;
+        for field in &mut self.fields {
+            change(&mut field.unknown)?;
         }
+        for file in &mut self.attachments {
+            change(&mut file.unknown)?;
+        }
+        if let Some(auto_type) = &mut self.auto_type {
+            change(&mut auto_type.unknown)?;
+            for association in &mut auto_type.associations {
+                change(&mut association.unknown)?;
+            }
+        }
+        in_data(self.custom_data.as_mut(), change)
     }
-    in_data(version.custom_data.as_mut(), change)
 }
 
 fn in_times(times: Option<&mut Times>, change: &mut Change<'_>) -> Result<()> {

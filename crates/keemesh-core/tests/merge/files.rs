@@ -1,4 +1,5 @@
-//! The settings of the two files (SYNC-20a).
+//! The settings of the two files (SYNC-20a), and the way of a merged database
+//! into a file and back.
 
 use keemesh_core::{
     Error,
@@ -8,12 +9,14 @@ use keemesh_core::{
         Compression, Confirmed, FormatVersion, Limits, LockedFile, TransformedKey,
         VariantDictionary, VariantValue,
     },
-    merge::{FileSettings, MergedSettings, Side, merge_settings},
+    merge::{FileSettings, MergedSettings, Side, merge, merge_settings},
 };
 
 use crate::{
+    checks::assert_same,
     example::{as_saved, at},
     forge::{self, Forge},
+    maker::Maker,
     support::{CLASSIC, PASSWORD, default_key},
 };
 
@@ -241,5 +244,37 @@ fn a_file_without_proof_for_its_header_is_not_merged() {
     for (local, remote) in [(&good, &odd), (&odd, &good)] {
         let result = merge_settings(settings_of(local), settings_of(remote));
         assert_eq!(result.err(), Some(Error::HeaderNotProven));
+    }
+}
+
+/// A merged database comes back from its file as it was, and the next merge
+/// finds nothing to do.
+#[test]
+fn a_merged_database_in_a_file() {
+    let (settings, key) = &*crate::doc::CHEAP;
+    for seed in 0..60 {
+        let mut maker = Maker::new(seed, seed % 2 == 1).readable();
+        let old = maker.database(0);
+        let mut sides = [old.clone(), old];
+        for (number, side) in sides.iter_mut().enumerate() {
+            for step in 0..8 {
+                let time = i64::try_from(maker.below(300) + number * 100).unwrap();
+                let _ = maker.step(side, at(time + step));
+            }
+        }
+        let [local, remote] = &sides;
+        let merged = merge(local, remote).unwrap().database;
+        let data = file::save(&merged, settings, key, &Limits::DESKTOP).unwrap();
+        let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
+        let again = file::open(&locked, key, &Limits::DESKTOP).unwrap().database;
+        assert_same(&again, &as_saved(&merged), "after saving");
+        for side in [local, remote] {
+            let next = merge(&again, side).unwrap();
+            // Only the name of the program that has written the file is new.
+            let mut expected = again.clone();
+            expected.meta.generator = next.database.meta.generator.clone();
+            assert_same(&next.database, &expected, "after reading");
+            assert!(next.local.objects.is_empty(), "{seed}");
+        }
     }
 }

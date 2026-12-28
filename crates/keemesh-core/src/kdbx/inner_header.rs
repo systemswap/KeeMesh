@@ -119,6 +119,19 @@ impl Attachment {
     pub(crate) fn flags(&self) -> u8 {
         self.flags
     }
+
+    /// The same content without flags.
+    pub(crate) fn without_flags(&self) -> Self {
+        Self {
+            flags: 0,
+            content: Arc::clone(&self.content),
+        }
+    }
+
+    /// Sets the flags that another attachment has as well.
+    pub(crate) fn join_flags(&mut self, other: &Self) {
+        self.flags |= other.flags;
+    }
 }
 
 impl PartialEq for Attachment {

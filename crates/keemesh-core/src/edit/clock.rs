@@ -16,8 +16,14 @@ pub(super) fn after(now: Time, previous: &Value<Time>) -> Time {
     let Some(previous) = previous.get() else {
         return now;
     };
-    let next = previous.seconds().saturating_add(1).min(LAST_SECOND);
-    now.max(Time::from_seconds(next)).max(previous)
+    now.max(second_after(previous))
+}
+
+/// The time one second later. Only a time at the end of the calendar cannot
+/// grow.
+pub(crate) fn second_after(time: Time) -> Time {
+    let next = time.seconds().saturating_add(1).min(LAST_SECOND);
+    Time::from_seconds(next).max(time)
 }
 
 /// Notes that an object was used.

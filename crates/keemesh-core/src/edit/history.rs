@@ -3,7 +3,7 @@
 use crate::{
     error::Result,
     memory::{collect, push},
-    model::{Database, EntryVersion, History, Meta, Time},
+    model::{Database, EntryVersion, History, Meta, Time, field_name},
     secret::SharedText,
 };
 
@@ -62,6 +62,19 @@ pub fn estimated_size(version: &EntryVersion) -> u64 {
     )
 }
 
+/// The size of a version that has all standard fields.
+///
+/// A program can leave out empty ones or write them. Two forms of the same
+/// version have to count the same in a merge, and the original counts what it
+/// has written itself.
+pub(crate) fn size_with_standard_fields(version: &EntryVersion) -> u64 {
+    let missing = field_name::STANDARD.into_iter();
+    let missing = missing.filter(|name| version.field(name).is_none());
+    missing.fold(estimated_size(version), |size, name| {
+        size.saturating_add(FIELD).saturating_add(size_of(name))
+    })
+}
+
 fn size_of_text(text: &SharedText) -> u64 {
     size_of(text.expose())
 }
@@ -79,7 +92,7 @@ fn size_of(text: &str) -> u64 {
 /// How many earlier versions an entry keeps and how large they may be
 /// together. `None` means any number and any size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct HistoryLimits {
+pub(crate) struct HistoryLimits {
     items: Option<u64>,
     size: Option<u64>,
 }
@@ -87,7 +100,7 @@ pub(super) struct HistoryLimits {
 impl HistoryLimits {
     /// The limits of a database. Absent ones have the default of the
     /// original; negative and unreadable ones mean that there is none.
-    pub(super) fn of(meta: &Meta) -> Self {
+    pub(crate) fn of(meta: &Meta) -> Self {
         Self {
             items: meta.history_max_items(),
             size: meta.history_max_size(),
@@ -178,6 +191,39 @@ impl HistoryLimits {
             size = size.saturating_sub(sizes.get(index).copied().unwrap_or(0));
         }
         Ok(is_kept)
+    }
+
+    /// Whether the user wants no history: one of the limits is zero.
+    pub(crate) fn is_no_history(self) -> bool {
+        self.items == Some(0) || self.size == Some(0)
+    }
+
+    /// Which versions stay if several histories become one. `sizes` are those of
+    /// the versions, in the order in which they are to stay.
+    ///
+    /// Every version stays that still fits behind those in front of it, and the
+    /// first one always, as in [`HistoryLimits::shorten`]. Another one that is
+    /// too large is passed over and does not end the list. What stays is
+    /// therefore the same whichever of the others are there: devices that merge
+    /// the same versions in another order, or some of them twice, keep the same
+    /// ones (SYNC-23).
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub(crate) fn fitting(self, sizes: impl IntoIterator<Item = u64>) -> Result<Vec<bool>> {
+        let (mut count, mut total) = (0u64, 0u64);
+        let is_within = |value: u64, limit: Option<u64>| limit.is_none_or(|limit| value <= limit);
+        let sizes = sizes.into_iter();
+        let fits = sizes.map(|size| {
+            let (next, sum) = (count.saturating_add(1), total.saturating_add(size));
+            let fits = count == 0 || (is_within(next, self.items) && is_within(sum, self.size));
+            if fits {
+                (count, total) = (next, sum);
+            }
+            fits && !self.is_no_history()
+        });
+        collect(fits)
     }
 
     /// Applies the limits to every entry of a database. Returns how many

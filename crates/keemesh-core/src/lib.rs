@@ -21,6 +21,12 @@
 //!
 //! The functions of [`edit`] change a database as a user does it. They keep
 //! the history of the entries and set the times that a merge relies on.
+//!
+//! # Merging two versions
+//!
+//! [`merge::merge`] makes one database of two versions that were changed on
+//! different devices. It loses nothing of either side and says what it had to
+//! decide.
 
 #![forbid(unsafe_code)]
 

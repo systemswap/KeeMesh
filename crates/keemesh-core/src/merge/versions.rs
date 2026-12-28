@@ -1,0 +1,295 @@
+//! Which of two versions of the same object is the current one, and what of
+//! the other one goes into it.
+
+use super::{
+    checksum::{Checksum, sorted},
+    encoding::Digester,
+    side::Both,
+};
+use crate::{
+    error::Result,
+    memory::collect,
+    model::{EntryVersion, Group, Time, Times, Uuid, Value},
+    xml::{forget_absent_values, forget_absent_values_of_group},
+};
+
+/// What tells the versions of an object from each other. Two versions are the
+/// same if both the time of the last change and the content are the same.
+///
+/// The greater one is the current version: the one with the newer time and,
+/// of two with the same time, the one with the greater checksum (SYNC-16,
+/// SYNC-16a). A version without a time is older than every one with a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) struct Key {
+    pub(super) time: Option<Time>,
+    pub(super) checksum: Checksum,
+}
+
+/// An object whose content has versions.
+pub(super) trait Versioned: Ord + Sized {
+    /// A copy without the objects in it.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    fn copy(&self) -> Result<Self>;
+    /// The checksum of the content.
+    fn checksum(&self, digester: &mut Digester) -> Result<Checksum>;
+    /// The checksum of the content as if there were no custom icon.
+    fn checksum_without_icon(&self, digester: &mut Digester) -> Result<Checksum>;
+    fn times(&self) -> Option<&Times>;
+    fn times_mut(&mut self) -> &mut Option<Times>;
+    fn previous_parent(&self) -> &Value<Uuid>;
+    fn previous_parent_mut(&mut self) -> &mut Value<Uuid>;
+    fn custom_icon_mut(&mut self) -> &mut Value<Uuid>;
+    /// Forgets the attributes of values that are not there any more.
+    fn tidy(&mut self);
+    /// Marks as protected what is protected in another version with the same
+    /// content.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    fn join_marks(&mut self, other: &Self) -> Result<()>;
+}
+
+impl Versioned for EntryVersion {
+    fn copy(&self) -> Result<Self> {
+        self.copy_to_keep()
+    }
+
+    fn checksum(&self, digester: &mut Digester) -> Result<Checksum> {
+        digester.version(self)
+    }
+
+    fn checksum_without_icon(&self, digester: &mut Digester) -> Result<Checksum> {
+        digester.version_without_icon(self)
+    }
+
+    fn times(&self) -> Option<&Times> {
+        self.times.as_ref()
+    }
+
+    fn times_mut(&mut self) -> &mut Option<Times> {
+        &mut self.times
+    }
+
+    fn previous_parent(&self) -> &Value<Uuid> {
+        &self.previous_parent
+    }
+
+    fn previous_parent_mut(&mut self) -> &mut Value<Uuid> {
+        &mut self.previous_parent
+    }
+
+    fn custom_icon_mut(&mut self) -> &mut Value<Uuid> {
+        &mut self.custom_icon
+    }
+
+    fn tidy(&mut self) {
+        forget_absent_values(self);
+    }
+
+    fn join_marks(&mut self, other: &Self) -> Result<()> {
+        join_pairs(
+            &mut self.fields,
+            &other.fields,
+            |field| field.name.expose(),
+            |own, other| own.protected |= other.protected,
+        )?;
+        join_pairs(
+            &mut self.attachments,
+            &other.attachments,
+            |file| file.name.expose(),
+            |own, other| own.content.join_flags(&other.content),
+        )
+    }
+}
+
+impl Versioned for Group {
+    fn copy(&self) -> Result<Self> {
+        self.copy_alone()
+    }
+
+    fn checksum(&self, digester: &mut Digester) -> Result<Checksum> {
+        digester.group(self)
+    }
+
+    fn checksum_without_icon(&self, digester: &mut Digester) -> Result<Checksum> {
+        digester.group_without_icon(self)
+    }
+
+    fn times(&self) -> Option<&Times> {
+        self.times.as_ref()
+    }
+
+    fn times_mut(&mut self) -> &mut Option<Times> {
+        &mut self.times
+    }
+
+    fn previous_parent(&self) -> &Value<Uuid> {
+        &self.previous_parent
+    }
+
+    fn previous_parent_mut(&mut self) -> &mut Value<Uuid> {
+        &mut self.previous_parent
+    }
+
+    fn custom_icon_mut(&mut self) -> &mut Value<Uuid> {
+        &mut self.custom_icon
+    }
+
+    fn tidy(&mut self) {
+        forget_absent_values_of_group(self);
+    }
+
+    fn join_marks(&mut self, _: &Self) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// When a version was changed.
+pub(super) fn changed(version: &impl Versioned) -> Option<Time> {
+    version.times()?.last_modified.get()
+}
+
+/// The key of a version.
+pub(super) fn key(version: &impl Versioned, digester: &mut Digester) -> Result<Key> {
+    Ok(Key {
+        time: changed(version),
+        checksum: version.checksum(digester)?,
+    })
+}
+
+/// Calls `join` for the members of two lists that belong together: those with
+/// the same name and, if there are several, the same place among them.
+fn join_pairs<T>(
+    own: &mut [T],
+    other: &[T],
+    name: impl Fn(&T) -> &str,
+    mut join: impl FnMut(&mut T, &T),
+) -> Result<()> {
+    let mut own = collect(own.iter_mut().enumerate())?;
+    own.sort_unstable_by(|(place, left), (other_place, right)| {
+        let names = name(left).cmp(name(right));
+        names.then(place.cmp(other_place))
+    });
+    let mut other = sorted(other, &name)?.into_iter().peekable();
+    for (_, own) in own {
+        while other.next_if(|other| name(other) < name(own)).is_some() {}
+        if let Some(other) = other.next_if(|other| name(other) == name(own)) {
+            join(own, other);
+        }
+    }
+    Ok(())
+}
+
+/// Where an object is and since when. The greater one counts: the one with
+/// the newer time (SYNC-17, SYNC-17a). The other parts only make sure that all
+/// devices take the same one of two moves in the same second.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Location {
+    pub(super) time: Option<Time>,
+    /// `None` only for the topmost group.
+    pub(super) parent: Option<Uuid>,
+    pub(super) previous: Value<Uuid>,
+    pub(super) changed: Value<Time>,
+}
+
+impl Location {
+    pub(super) fn of(version: &impl Versioned, parent: Option<Uuid>) -> Self {
+        let times = version.times();
+        let changed = times.map_or(Value::Absent, |times| times.location_changed.clone());
+        Self {
+            time: changed.get(),
+            parent,
+            previous: version.previous_parent().clone(),
+            changed,
+        }
+    }
+}
+
+/// The greater of two values. One that is known counts more than one that is
+/// not.
+fn greater<T: Ord + Clone>(values: &Both<Value<T>>) -> Value<T> {
+    let key = |value: &Value<T>| (value.known().is_some(), value.clone());
+    let keys = values.as_ref().map(key);
+    values.get(keys.greater()).clone()
+}
+
+/// The current version of an object that both sides have.
+///
+/// It is the version with the greater key, apart from what does not belong to
+/// its content: the place, which follows the newer move, and the time and the
+/// number of the uses, of which the greater ones count.
+///
+/// If both sides have the same version, they can still differ in how they
+/// write it down, for example because one of them leaves out empty fields.
+/// Then always the same form is taken, and what is protected on one side is
+/// protected.
+pub(super) fn current<T: Versioned>(
+    versions: &Both<&T>,
+    keys: &Both<Key>,
+    location: &Location,
+) -> Result<T> {
+    let uses = versions.map(|version| {
+        let times = version.times();
+        times.map_or_else(Default::default, |times| {
+            (times.last_accessed.clone(), times.usage_count.clone())
+        })
+    });
+    let last_accessed = greater(&uses.as_ref().map(|(time, _)| time.clone()));
+    let usage_count = greater(&uses.as_ref().map(|(_, count)| count.clone()));
+    let settled = |version: &T| {
+        let mut version = version.copy()?;
+        let has_times = version.times().is_some();
+        let has_values =
+            !last_accessed.is_absent() || !usage_count.is_absent() || !location.changed.is_absent();
+        if has_times || has_values {
+            let times = version.times_mut().get_or_insert_default();
+            times.last_accessed = last_accessed.clone();
+            times.usage_count = usage_count.clone();
+            times.location_changed = location.changed.clone();
+        }
+        *version.previous_parent_mut() = location.previous.clone();
+        version.tidy();
+        Ok(version)
+    };
+    let winner = settled(versions.get(keys.greater()))?;
+    if !keys.is_same() {
+        return Ok(winner);
+    }
+    let other = settled(versions.get(keys.greater().other()))?;
+    same_form(winner, [other])
+}
+
+/// One of several forms of the same version, on every device the same one: the
+/// one that was moved and used last. What is protected in one of them is
+/// protected.
+pub(super) fn same_form<T: Versioned>(
+    mut first: T,
+    others: impl IntoIterator<Item = T>,
+) -> Result<T> {
+    // First all get the same marks. Otherwise the marks could decide about the
+    // form, and with it the order in which devices meet.
+    let mut others = collect(others)?;
+    others
+        .iter()
+        .try_for_each(|other| first.join_marks(other))?;
+    others
+        .iter_mut()
+        .try_for_each(|other| other.join_marks(&first))?;
+    // An entry that was moved and then changed has its old version with the new
+    // place in the history, and another device still has it with the old one.
+    let age = |form: &T| {
+        let times = form.times()?;
+        let (moved, used) = (times.location_changed.get(), times.last_accessed.get());
+        Some((moved, used, times.usage_count.get()))
+    };
+    let is_newer = |one: &T, other: &T| {
+        let order = age(one).cmp(&age(other));
+        order.then_with(|| one.cmp(other)).is_gt()
+    };
+    let newer = |one: T, other: T| if is_newer(&other, &one) { other } else { one };
+    Ok(others.into_iter().fold(first, newer))
+}

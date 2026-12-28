@@ -18,7 +18,7 @@ use crate::{
     memory::collect,
     model::{
         AutoType, Colour, CustomData, CustomDataItem, CustomIcon, EntryVersion, Field, Group,
-        Inheritable, Times, field_name,
+        Inheritable, Part, Times, field_name,
     },
     secret::SharedText,
     xml::{CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, USAGE_COUNT},
@@ -52,7 +52,8 @@ impl fmt::Debug for Checksum {
 /// The checksum of a version of an entry.
 ///
 /// It tells the versions in the history of an entry from each other, together
-/// with the time of the last modification.
+/// with the time of the last modification: a program can find the version that
+/// [`super::ChangedOnBothSides`] names.
 ///
 /// # Errors
 ///
@@ -64,6 +65,11 @@ pub fn checksum(version: &EntryVersion) -> Result<Checksum> {
 impl Digester {
     pub(super) fn version(&mut self, version: &EntryVersion) -> Result<Checksum> {
         self.version_with(version, true)
+    }
+
+    /// The checksum of a version as if it had no custom icon.
+    pub(super) fn version_without_icon(&mut self, version: &EntryVersion) -> Result<Checksum> {
+        self.version_with(version, false)
     }
 
     fn version_with(&mut self, version: &EntryVersion, has_icon: bool) -> Result<Checksum> {
@@ -115,6 +121,11 @@ impl Digester {
     /// The checksum of the properties of a group, without what is in it.
     pub(super) fn group(&mut self, group: &Group) -> Result<Checksum> {
         self.group_with(group, true)
+    }
+
+    /// The checksum of a group as if it had no custom icon.
+    pub(super) fn group_without_icon(&mut self, group: &Group) -> Result<Checksum> {
+        self.group_with(group, false)
     }
 
     fn group_with(&mut self, group: &Group, has_icon: bool) -> Result<Checksum> {
@@ -174,6 +185,20 @@ impl Digester {
         self.value(data, |out, data| out.bytes(data.expose()))?;
         self.text(name.as_ref())?;
         self.unknown(unknown)?;
+        Ok(self.finish())
+    }
+
+    /// The checksum of an item of the custom data of the database.
+    pub(super) fn item(&mut self, item: &CustomDataItem) -> Result<Checksum> {
+        self.begin(b"KeeMesh 1 item")?;
+        self.write_item(item)?;
+        Ok(self.finish())
+    }
+
+    /// The checksum of unknown elements.
+    pub(super) fn parts(&mut self, parts: &[Part]) -> Result<Checksum> {
+        self.begin(b"KeeMesh 1 unknown")?;
+        self.elements(parts)?;
         Ok(self.finish())
     }
 

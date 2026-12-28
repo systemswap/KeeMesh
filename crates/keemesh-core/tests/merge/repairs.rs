@@ -1,16 +1,64 @@
-//! Making identifiers unique.
+//! Databases that cannot be merged, and making identifiers unique.
 
 use std::collections::BTreeSet;
 
 use keemesh_core::{
-    merge::{ObjectKind, Repaired, checksum, repair},
+    Error,
+    merge::{MergeProblem, ObjectKind, Repaired, checksum, merge, repair},
     model::{CustomIcon, CustomIcons, Database, Entry, Group, Uuid},
 };
 
 use crate::{
-    checks::with,
-    example::{database, entry, uuid, with_repeated_identifier},
+    checks::{merged, with},
+    example::{database, entry, group, uuid, with_repeated_identifier},
 };
+
+fn problem(local: &Database, remote: &Database) -> Option<MergeProblem> {
+    let result = |local, remote| match merge(local, remote) {
+        Ok(_) => None,
+        Err(Error::Merge(problem)) => Some(problem),
+        Err(other) => panic!("{other}"),
+    };
+    let problem = result(local, remote);
+    assert_eq!(result(remote, local), problem);
+    problem
+}
+
+#[test]
+fn versions_that_cannot_be_merged() {
+    let database = database();
+    assert_eq!(problem(&database, &database), None);
+    let other = Database::new(group(9, &[10], Vec::new()));
+    let different = Some(MergeProblem::DifferentDatabases);
+    assert_eq!(problem(&database, &other), different);
+
+    let repeated = Some(MergeProblem::RepeatedIdentifier);
+    assert_eq!(problem(&database, &with_repeated_identifier()), repeated);
+    let same_groups = with(|own| own.group_mut(uuid(5)).unwrap().uuid = uuid(3));
+    assert_eq!(problem(&database, &same_groups), repeated);
+    let like_group = with(|own| own.entry_mut(uuid(40)).unwrap().current.uuid = uuid(3));
+    assert_eq!(problem(&database, &like_group), repeated);
+    let with_icons = |icons: &[u8]| {
+        with(|own| {
+            own.meta.custom_icons = Some(CustomIcons {
+                icons: icons.iter().map(|number| icon(*number)).collect(),
+                ..CustomIcons::default()
+            });
+        })
+    };
+    assert_eq!(problem(&database, &with_icons(&[99, 99])), repeated);
+    assert_eq!(problem(&database, &with_icons(&[10])), repeated);
+
+    // Unique on each side, but not the same kind of object.
+    let mixed = Some(MergeProblem::MixedKinds);
+    let entry_5 = with(|own| {
+        own.root.groups.retain(|group| group.uuid != uuid(5));
+        own.root.entries.push(entry(5));
+    });
+    assert_eq!(problem(&database, &entry_5), mixed);
+    let entry_99 = with(|own| own.root.entries.push(entry(99)));
+    assert_eq!(problem(&with_icons(&[99]), &entry_99), mixed);
+}
 
 fn icon(number: u8) -> CustomIcon {
     CustomIcon {
@@ -68,7 +116,8 @@ fn repeated_identifiers_become_unique() {
     );
     let count = |database: &Database| database.entries().count();
     assert_eq!(count(&database), count(&before));
-    // It did not count as changed.
+    // It can be merged now, and it did not count as changed.
+    assert_eq!(merged(&database, &database).log, Default::default());
     assert_eq!(
         renamed.current.times,
         before.entries().last().unwrap().current.times
@@ -103,6 +152,8 @@ fn devices_choose_the_same_identifiers() {
     let kinds = |kind| repaired.iter().filter(|one| one.kind == kind).count();
     let kinds = [ObjectKind::Group, ObjectKind::Entry, ObjectKind::Icon].map(kinds);
     assert_eq!(kinds, [1, 3, 3]);
+    let merged = merged(&one, &other);
+    assert!(merged.local.is_empty() && merged.database == one);
 }
 
 /// An object gets the same identifier wherever it is in the document: a program

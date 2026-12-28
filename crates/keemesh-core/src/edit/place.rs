@@ -236,6 +236,16 @@ pub(super) fn check_group_fits(
     check_elements(elements)
 }
 
+/// Checks that the elements of a whole tree are not nested more deeply than
+/// this program can read again.
+///
+/// # Errors
+///
+/// [`Error::LimitExceeded`].
+pub(crate) fn check_elements_of(topmost: &Group) -> Result<()> {
+    check_group_fits(topmost, 1, Some(1))
+}
+
 /// Checks that an entry can be in a group at this depth.
 ///
 /// # Errors

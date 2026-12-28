@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use super::{Colour, CustomData, Time, Unknown, Uuid, Value, field_name};
-use crate::secret::{SecretBytes, SharedText};
+use crate::{
+    error::Result,
+    secret::{SecretBytes, SharedText},
+};
 
 /// Everything a database says about itself.
 ///
@@ -108,6 +111,33 @@ pub struct CustomIcon {
     pub last_modified: Value<Time>,
     /// What else the file contains here.
     pub unknown: Unknown,
+}
+
+impl MemoryProtection {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    pub(crate) fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            title: self.title.clone(),
+            user_name: self.user_name.clone(),
+            password: self.password.clone(),
+            url: self.url.clone(),
+            notes: self.notes.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
+}
+
+impl CustomIcon {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    pub(crate) fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            uuid: self.uuid,
+            data: self.data.clone(),
+            name: self.name.clone(),
+            last_modified: self.last_modified.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
 }
 
 /// Items of the history of an entry that the original keeps by default.

@@ -135,7 +135,25 @@ pub struct Association {
     pub unknown: Unknown,
 }
 
+impl History {
+    fn copy_to_keep(&self) -> Result<Self> {
+        Ok(Self {
+            versions: copy_each(&self.versions, EntryVersion::copy_to_keep)?,
+            unknown: self.unknown.copy()?,
+        })
+    }
+}
+
 impl Entry {
+    /// A copy with all versions, see [`EntryVersion::copy_to_keep`].
+    pub(crate) fn copy_to_keep(&self) -> Result<Self> {
+        let history = self.history.as_ref();
+        Ok(Self {
+            current: self.current.copy_to_keep()?,
+            history: history.map(History::copy_to_keep).transpose()?,
+        })
+    }
+
     /// An empty entry with nothing but its identifier.
     #[must_use]
     pub fn with_uuid(uuid: Uuid) -> Self {

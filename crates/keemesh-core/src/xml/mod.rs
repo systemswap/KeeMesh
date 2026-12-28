@@ -44,7 +44,7 @@ pub(crate) use losses::{
     forget_absent_values, forget_absent_values_of_group, lossy_texts, lossy_texts_of_group,
 };
 pub(crate) use names::{
-    CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, PROTECTED, USAGE_COUNT,
+    CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, PROTECTED, USAGE_COUNT, VALUE,
 };
 pub use version::version_for;
 

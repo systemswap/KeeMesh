@@ -12,7 +12,7 @@ pub(super) const COMPRESSED: &str = "Compressed";
 pub(super) const REFERENCE: &str = "Ref";
 /// The element with the value of a field, or with the content of an attachment
 /// or its number.
-pub(super) const VALUE: &str = "Value";
+pub(crate) const VALUE: &str = "Value";
 /// The element with the reference to a custom icon.
 pub(crate) const CUSTOM_ICON: &str = "CustomIconUUID";
 /// The element with the group in which an object was before.

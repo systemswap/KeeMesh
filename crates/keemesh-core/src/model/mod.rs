@@ -44,7 +44,7 @@ pub use meta::{CustomIcon, CustomIcons, MemoryProtection, Meta};
 pub use time::{CalendarTime, Time};
 pub use times::Times;
 pub use unknown::Unknown;
-pub(crate) use unknown::{Attribute, Attributes, Part};
+pub(crate) use unknown::{Attribute, Attributes, NOTHING, Part};
 pub use uuid::Uuid;
 pub use value::Value;
 
@@ -84,6 +84,17 @@ pub struct DeletedObject {
     pub deleted: Value<Time>,
     /// What else the file contains here.
     pub unknown: Unknown,
+}
+
+impl DeletedObject {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    pub(crate) fn copy(&self) -> crate::error::Result<Self> {
+        Ok(Self {
+            uuid: self.uuid,
+            deleted: self.deleted.clone(),
+            unknown: self.unknown.copy()?,
+        })
+    }
 }
 
 impl Database {

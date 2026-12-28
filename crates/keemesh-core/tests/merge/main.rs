@@ -1,4 +1,4 @@
-//! Tests of what a merge of two versions of a database needs.
+//! Tests of the merge of two versions of a database.
 
 // Helpers of tests may fail loudly, like the tests themselves.
 #![allow(
@@ -23,6 +23,12 @@ mod example;
 #[path = "../file_layer/forge.rs"]
 #[allow(dead_code)]
 mod forge;
+#[path = "../edit/maker.rs"]
+#[allow(dead_code)]
+mod maker;
+#[path = "../edit/steps.rs"]
+#[allow(dead_code)]
+mod steps;
 #[path = "../file_layer/support.rs"]
 #[allow(dead_code)]
 mod support;
@@ -31,5 +37,15 @@ mod support;
 mod xml;
 
 mod checks;
+mod contents;
+mod deletions;
+mod entries;
 mod files;
+mod forms;
+mod icons;
+mod performance;
+mod places;
+mod properties;
 mod repairs;
+mod settings;
+mod unknown;

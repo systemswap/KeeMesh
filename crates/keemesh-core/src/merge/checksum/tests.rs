@@ -7,7 +7,7 @@ use super::*;
 use crate::{
     edit::is_same_content,
     kdbx::Attachment,
-    model::{Association, AttachedFile, Attribute, Attributes, Part, Time, Unknown, Uuid, Value},
+    model::{Association, AttachedFile, Attribute, Attributes, Time, Unknown, Uuid, Value},
     secret::SecretBytes,
 };
 

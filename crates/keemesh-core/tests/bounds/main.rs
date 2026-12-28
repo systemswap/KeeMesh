@@ -41,6 +41,7 @@ mod editing;
 mod header;
 mod header_hash;
 mod icons;
+mod merging;
 mod one_time_codes;
 mod reading;
 mod references;

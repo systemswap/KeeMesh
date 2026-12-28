@@ -75,7 +75,7 @@ pub fn icon_uses(database: &Database) -> Result<HashMap<Uuid, IconUses>> {
 /// # Errors
 ///
 /// [`crate::Error::OutOfMemory`].
-fn newest_icon_uses(database: &Database) -> Result<HashMap<Uuid, Time>> {
+pub(crate) fn newest_icon_uses(database: &Database) -> Result<HashMap<Uuid, Time>> {
     let mut uses: HashMap<Uuid, Time> = HashMap::new();
     let mut note = |icon: Option<Uuid>, times: Option<&Times>| {
         let changed = times.and_then(|times| times.last_modified.get());

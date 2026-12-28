@@ -20,6 +20,9 @@ use crate::{
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Unknown(Option<Box<Parts>>);
 
+/// What an object without unknown content has.
+pub(crate) static NOTHING: Unknown = Unknown(None);
+
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Parts {
     /// Attributes of the object itself.
@@ -282,6 +285,18 @@ impl Unknown {
             }
         }
         Ok(())
+    }
+
+    /// Removes the attribute with this name from every value that has it.
+    pub(crate) fn remove_from_values(&mut self, attribute: &str) {
+        let Some(parts) = &mut self.0 else { return };
+        parts.value_attributes.retain_mut(|(_, attributes)| {
+            attributes.remove(attribute);
+            !attributes.is_empty()
+        });
+        if **parts == Parts::default() {
+            self.0 = None;
+        }
     }
 
     /// Removes the attributes of the value with this name.
