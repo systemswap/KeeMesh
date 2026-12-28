@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+	<Meta>
+		<Generator>KeeMesh test corpus</Generator>
+		<DatabaseName>Example Classic</DatabaseName>
+		<DatabaseNameChanged>2020-01-02T03:04:05Z</DatabaseNameChanged>
+		<DatabaseDescription>Only features of KDBX 3.1</DatabaseDescription>
+		<DatabaseDescriptionChanged>2020-01-02T03:04:06Z</DatabaseDescriptionChanged>
+		<DefaultUserName>user@example.org</DefaultUserName>
+		<DefaultUserNameChanged>2020-01-02T03:04:07Z</DefaultUserNameChanged>
+		<MaintenanceHistoryDays>365</MaintenanceHistoryDays>
+		<Color>#00AA00</Color>
+		<MasterKeyChanged>2020-02-02T10:00:00Z</MasterKeyChanged>
+		<MasterKeyChangeRec>-1</MasterKeyChangeRec>
+		<MasterKeyChangeForce>-1</MasterKeyChangeForce>
+		<MemoryProtection>
+			<ProtectTitle>False</ProtectTitle>
+			<ProtectUserName>False</ProtectUserName>
+			<ProtectPassword>True</ProtectPassword>
+			<ProtectURL>False</ProtectURL>
+			<ProtectNotes>False</ProtectNotes>
+		</MemoryProtection>
+		<CustomIcons>
+			<Icon>
+				<UUID>aWNvbi1ibHVlLS0tLTAwMQ==</UUID>
+				<Data>iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR42mOQCzgBRAwQCgAfTgTZEvSTZgAAAABJRU5ErkJggg==</Data>
+			</Icon>
+		</CustomIcons>
+		<RecycleBinEnabled>True</RecycleBinEnabled>
+		<RecycleBinUUID>Z3JvdXAtcmVjeWNsZS0wMQ==</RecycleBinUUID>
+		<RecycleBinChanged>2020-01-10T00:00:00Z</RecycleBinChanged>
+		<EntryTemplatesGroup>AAAAAAAAAAAAAAAAAAAAAA==</EntryTemplatesGroup>
+		<EntryTemplatesGroupChanged>2020-01-11T00:00:00Z</EntryTemplatesGroupChanged>
+		<LastSelectedGroup>AAAAAAAAAAAAAAAAAAAAAA==</LastSelectedGroup>
+		<LastTopVisibleGroup>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleGroup>
+		<HistoryMaxItems>10</HistoryMaxItems>
+		<HistoryMaxSize>6291456</HistoryMaxSize>
+		<Binaries>
+			<Binary ID="0" Compressed="True">H4sIAAAAAAAAA/PMK0vNK0lNUUjOzyspSkwuUShJrSjR4wpOBQqkKORk5qXqcQEAYK9ZNCUAAAA=</Binary>
+			<Binary ID="1" Compressed="True">H4sIAAAAAAAAA/PPSVEoSy0qzszPU8hPUyjJSFVIzs8rKUpMLtHjAgC76gZJHQAAAA==</Binary>
+		</Binaries>
+		<CustomData>
+			<Item>
+				<Key>KPXC_RANDOM_SLUG</Key>
+				<Value>188cc1bc7baebf2d17b6cfcb48865788844678495a77a38f64d974f9b4ece9b24abf13ece40f4543c74f055a32867e2c2c755060f0553bc8f9c41ac60dc571f5629693eba703e95f75b1176b25d420231b90238146fb11eeaf4b5fad26b9776cf874c933d2691efea70b6a9bb11d14bb3b6b4794384295527503860e6d694e5d4ae7584d397ee93124ca3dde0604483c91a44b6a2deaf3f18e7d7e503aebea71835ec4f20eb07f64cee2f47e556c865ce37dbcb01dd0879e70470672b07caada0dc0bc5e009ab5086ccc48d77e3df1b9692491cb68267e91a3daaddb97a825910804afc212ac380651539dc244fa831788ba6c5a8935c13f54a9f2efc901d8d8d5ea7efbdce52545ef393e06b43c1be3def274185db30d521e001df53ba1fdff54efc48264fdcff0ce9eb166e1d8dfcda6ce59a6070d07e3b5bb91f54226de14c613e3374d20877655b0f881afa9234232a3833396ce4b56fc4cde73316deba1bee02410c47f061ab524b224a8e4bffdffbe44c48240c289a02cd46ca1adac2c58b476dab46056db19d083baf741501481217aaeadc502487cfaf35a562e4187059689be5fe6398f8343c329bc7d3601ddb57e574c4f30192b1c78f3e6ca6628d73fda9266f921358fcf81692ccbdc3c</Value>
+			</Item>
+			<Item>
+				<Key>ExamplePlugin.Setting</Key>
+				<Value>plain</Value>
+			</Item>
+			<Item>
+				<Key>_LAST_MODIFIED</Key>
+				<Value>Mon Dec 28 00:42:19 2026 GMT</Value>
+			</Item>
+		</CustomData>
+	</Meta>
+	<Root>
+		<Group>
+			<UUID>cm9vdC1ncm91cC0wMDAwMQ==</UUID>
+			<Name>Classic</Name>
+			<Notes/>
+			<IconID>49</IconID>
+			<Times>
+				<LastModificationTime>2020-01-01T00:00:01Z</LastModificationTime>
+				<CreationTime>2020-01-01T00:00:00Z</CreationTime>
+				<LastAccessTime>2020-01-01T00:00:02Z</LastAccessTime>
+				<ExpiryTime>2020-01-01T00:00:03Z</ExpiryTime>
+				<Expires>False</Expires>
+				<UsageCount>1</UsageCount>
+				<LocationChanged>2020-01-01T00:00:04Z</LocationChanged>
+			</Times>
+			<IsExpanded>True</IsExpanded>
+			<DefaultAutoTypeSequence/>
+			<EnableAutoType>null</EnableAutoType>
+			<EnableSearching>null</EnableSearching>
+			<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+			<Entry>
+				<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+				<IconID>0</IconID>
+				<CustomIconUUID>aWNvbi1ibHVlLS0tLTAwMQ==</CustomIconUUID>
+				<ForegroundColor>#112233</ForegroundColor>
+				<BackgroundColor>#445566</BackgroundColor>
+				<OverrideURL>cmd://example {URL}</OverrideURL>
+				<Tags>one,two</Tags>
+				<Times>
+					<LastModificationTime>2020-02-03T00:00:01Z</LastModificationTime>
+					<CreationTime>2020-02-01T00:00:00Z</CreationTime>
+					<LastAccessTime>2020-02-03T00:00:02Z</LastAccessTime>
+					<ExpiryTime>2031-02-03T00:00:03Z</ExpiryTime>
+					<Expires>True</Expires>
+					<UsageCount>4</UsageCount>
+					<LocationChanged>2020-02-02T00:00:04Z</LocationChanged>
+				</Times>
+				<String>
+					<Key>Notes</Key>
+					<Value>Two
+lines</Value>
+				</String>
+				<String>
+					<Key>Password</Key>
+					<Value ProtectInMemory="True">Classic-Pässword-2</Value>
+				</String>
+				<String>
+					<Key>Protected extra</Key>
+					<Value ProtectInMemory="True">1234</Value>
+				</String>
+				<String>
+					<Key>Title</Key>
+					<Value>Example Shop</Value>
+				</String>
+				<String>
+					<Key>URL</Key>
+					<Value>https://shop.example.org/</Value>
+				</String>
+				<String>
+					<Key>UserName</Key>
+					<Value>user@example.org</Value>
+				</String>
+				<Binary>
+					<Key>contract.txt</Key>
+					<Value Ref="0"/>
+				</Binary>
+				<AutoType>
+					<Enabled>True</Enabled>
+					<DataTransferObfuscation>0</DataTransferObfuscation>
+					<DefaultSequence>{PASSWORD}{ENTER}</DefaultSequence>
+					<Association>
+						<Window>Example Shop*</Window>
+						<KeystrokeSequence>{USERNAME}{ENTER}</KeystrokeSequence>
+					</Association>
+				</AutoType>
+				<History>
+					<Entry>
+						<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+						<IconID>3</IconID>
+						<ForegroundColor/>
+						<BackgroundColor/>
+						<OverrideURL/>
+						<Tags/>
+						<Times>
+							<LastModificationTime>2020-02-01T00:00:01Z</LastModificationTime>
+							<CreationTime>2020-02-01T00:00:00Z</CreationTime>
+							<LastAccessTime>2020-02-01T00:00:02Z</LastAccessTime>
+							<ExpiryTime>2020-02-01T00:00:03Z</ExpiryTime>
+							<Expires>False</Expires>
+							<UsageCount>1</UsageCount>
+							<LocationChanged>2020-02-01T00:00:04Z</LocationChanged>
+						</Times>
+						<String>
+							<Key>Notes</Key>
+							<Value/>
+						</String>
+						<String>
+							<Key>Password</Key>
+							<Value ProtectInMemory="True">Classic-Password-1</Value>
+						</String>
+						<String>
+							<Key>Title</Key>
+							<Value>Example Shop</Value>
+						</String>
+						<String>
+							<Key>URL</Key>
+							<Value/>
+						</String>
+						<String>
+							<Key>UserName</Key>
+							<Value/>
+						</String>
+						<Binary>
+							<Key>contract.txt</Key>
+							<Value Ref="1"/>
+						</Binary>
+						<AutoType>
+							<Enabled>True</Enabled>
+							<DataTransferObfuscation>0</DataTransferObfuscation>
+							<DefaultSequence/>
+						</AutoType>
+					</Entry>
+				</History>
+			</Entry>
+			<Group>
+				<UUID>Z3JvdXAtcmVjeWNsZS0wMQ==</UUID>
+				<Name>Recycle Bin</Name>
+				<Notes/>
+				<IconID>43</IconID>
+				<Times>
+					<LastModificationTime>2020-01-10T00:00:01Z</LastModificationTime>
+					<CreationTime>2020-01-10T00:00:00Z</CreationTime>
+					<LastAccessTime>2020-01-10T00:00:02Z</LastAccessTime>
+					<ExpiryTime>2020-01-10T00:00:03Z</ExpiryTime>
+					<Expires>False</Expires>
+					<UsageCount>0</UsageCount>
+					<LocationChanged>2020-01-10T00:00:04Z</LocationChanged>
+				</Times>
+				<IsExpanded>False</IsExpanded>
+				<DefaultAutoTypeSequence/>
+				<EnableAutoType>false</EnableAutoType>
+				<EnableSearching>false</EnableSearching>
+				<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+			</Group>
+		</Group>
+		<DeletedObjects>
+			<DeletedObject>
+				<UUID>ZGVsZXRlZC1vYmotLTAwMQ==</UUID>
+				<DeletionTime>2020-06-01T12:00:00Z</DeletionTime>
+			</DeletedObject>
+		</DeletedObjects>
+	</Root>
+</KeePassFile>

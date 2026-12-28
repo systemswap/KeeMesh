@@ -3,24 +3,18 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.2-beta"
+version = "0.0.3-beta"
 edition = "2024"
 rust-version = "1.101"
 license-file = "LICENSE"
 repository = "https://github.com/systemswap/KeeMesh"
 publish = false
 
-# The crates of the workspace. The allowed directions are
-# core <- sync <- service <- ui <- app; platform is used by service, ui and
-# app and may itself use core and sync. A crate adds one of these lines to
-# its own manifest when it starts to use the other crate, never against the
-# direction.
-[workspace.dependencies]
-keemesh-core = { path = "crates/keemesh-core" }
-keemesh-sync = { path = "crates/keemesh-sync" }
-keemesh-platform = { path = "crates/keemesh-platform" }
-keemesh-service = { path = "crates/keemesh-service" }
-keemesh-ui = { path = "crates/keemesh-ui" }
+# How the crates of the workspace may use each other: core <- sync <- service
+# <- ui <- app; platform is used by service, ui and app and may itself use core
+# and sync. A crate names another one in its own manifest when it starts to use
+# it, for example `keemesh-core = { path = "../keemesh-core" }`, and never
+# against the direction.
 
 [workspace.lints.rust]
 missing_docs = "warn"
@@ -33,6 +27,16 @@ print_stdout = "deny"
 print_stderr = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+# The building blocks of the encryption are slow without optimisation; with it
+# the tests of the file format run in seconds in debug builds as well.
+[profile.dev.package."*"]
+opt-level = 3
+
+# The same holds for the loop of AES-KDF, which is compiled as part of this
+# crate. The checks of a debug build stay on.
+[profile.dev.package.keemesh-core]
+opt-level = 2
 
 [profile.release]
 opt-level = 3

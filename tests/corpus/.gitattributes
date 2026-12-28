@@ -1,0 +1,3 @@
+# The tests need these files byte for byte: a key file with other line endings
+# is another key. Git must not change them on any system.
+* -text

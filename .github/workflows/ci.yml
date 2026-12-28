@@ -45,6 +45,8 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: Install cargo-deny and cargo-audit
         run: cargo install --locked cargo-deny@0.22.3 cargo-audit@0.23.0
+      - name: The list of third-party components is up to date
+        run: cargo fetch --locked && python3 tools/third-party-notices.py --check
       - name: Licences, banned crates and sources
         run: cargo deny check
       - name: Known vulnerabilities

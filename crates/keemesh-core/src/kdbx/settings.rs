@@ -1,0 +1,95 @@
+//! Everything besides the content that is needed to write a file.
+
+use super::{
+    compression::Compression,
+    dictionary::VariantDictionary,
+    header::{FormatVersion, Layout},
+    inner_header::InnerLayout,
+    keys::TransformedKey,
+};
+use crate::{
+    crypto::{Argon2, Argon2Variant, Argon2Version, Cipher, Control, KdfParams},
+    error::Result,
+    key::CompositeKey,
+};
+
+/// The settings of a file.
+///
+/// They come from the file that was read, so that a save keeps what the user
+/// or another program has chosen (KDBX-02), and can be changed before saving.
+/// Fields of the headers that this program does not know are part of them and
+/// are written back unchanged (KDBX-04).
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// The version that is written. Only the major version 4 can be written;
+    /// for a file that was read as 3.1 the caller sets 4.0 or 4.1 here.
+    pub version: FormatVersion,
+    /// The cipher of the payload.
+    pub cipher: Cipher,
+    /// The compression of the payload.
+    pub compression: Compression,
+    /// The key derivation with its salt. If it is changed, the key has to be
+    /// derived again, see [`Settings::renew_key`].
+    pub kdf: KdfParams,
+    /// Data that other programs store readable without a key.
+    pub public_custom_data: Option<VariantDictionary>,
+    pub(super) layout: Layout,
+    pub(super) inner_layout: InnerLayout,
+}
+
+impl Settings {
+    /// The settings for a new database (KDBX-06): AES-256, GZip, Argon2id
+    /// with 64 MiB, two iterations and two lanes. The salt is new.
+    ///
+    /// The version is 4.0, which every program for KDBX 4 can read. The
+    /// caller sets 4.1 if the content needs it.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::NoRandomNumbers`] if the operating system gives none.
+    pub fn for_new_database() -> Result<Self> {
+        let kdf = KdfParams::Argon2(Argon2 {
+            variant: Argon2Variant::Id,
+            version: Argon2Version::V13,
+            salt: Vec::new(),
+            memory: 64 << 20,
+            iterations: 2,
+            parallelism: 2,
+            secret_key: None,
+            associated_data: None,
+        });
+        Ok(Self {
+            version: FormatVersion::V4_0,
+            cipher: Cipher::Aes256,
+            compression: Compression::GZip,
+            kdf: kdf.with_new_salt()?,
+            public_custom_data: None,
+            layout: Layout::default(),
+            inner_layout: InnerLayout::default(),
+        })
+    }
+
+    /// Draws a new salt and derives the key for it.
+    ///
+    /// This is needed when the master password, the key file or the
+    /// parameters in [`Settings::kdf`] have changed, and only then: an
+    /// ordinary save uses the key at hand and keeps the salt (KDBX-13a).
+    ///
+    /// The settings stay as they are if anything fails, so that the key at
+    /// hand still belongs to them.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`TransformedKey::derive`] and
+    /// [`crate::Error::NoRandomNumbers`].
+    pub fn renew_key(
+        &mut self,
+        key: &CompositeKey,
+        control: &dyn Control,
+    ) -> Result<TransformedKey> {
+        let kdf = self.kdf.with_new_salt()?;
+        let transformed = TransformedKey::derive(&kdf, key, control)?;
+        self.kdf = kdf;
+        Ok(transformed)
+    }
+}

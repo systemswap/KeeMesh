@@ -1,0 +1,250 @@
+//! The inner header of KDBX 4: the key of the protected values and the
+//! attachments, in front of the XML document.
+
+use std::sync::Arc;
+
+use super::{
+    compression::{PayloadReader, PayloadWriter, as_u64},
+    limits::{LimitKind, check},
+};
+use crate::{
+    crypto::{InnerKey, InnerStreamAlgorithm},
+    error::{Damage, Error, FieldProblem, Result},
+    secret::SecretBytes,
+};
+
+/// Most fields that are accepted. An empty attachment takes six bytes in the
+/// file but far more in memory.
+const MAX_FIELDS: u64 = 1 << 20;
+
+/// The flag of an attachment whose content should be protected in memory.
+const FLAG_PROTECTED: u8 = 0x01;
+
+/// The numbers of the fields.
+mod id {
+    pub(super) const END: u8 = 0;
+    pub(super) const ALGORITHM: u8 = 1;
+    pub(super) const KEY: u8 = 2;
+    pub(super) const ATTACHMENT: u8 = 3;
+}
+
+/// The content of an attachment. The XML document refers to it by its place
+/// in the list.
+///
+/// A copy shares the content.
+#[derive(Debug, Clone)]
+pub struct Attachment {
+    /// All bits are kept, also those without a meaning today.
+    flags: u8,
+    data: Arc<SecretBytes>,
+}
+
+impl Attachment {
+    /// A new attachment.
+    #[must_use]
+    pub fn new(data: SecretBytes, protected: bool) -> Self {
+        Self {
+            flags: if protected { FLAG_PROTECTED } else { 0 },
+            data: Arc::new(data),
+        }
+    }
+
+    /// The content.
+    #[must_use]
+    pub fn data(&self) -> &SecretBytes {
+        &self.data
+    }
+
+    /// Whether the file asks for the content to be protected in memory. This
+    /// program protects every attachment; the flag is only kept.
+    #[must_use]
+    pub fn is_protected(&self) -> bool {
+        self.flags & FLAG_PROTECTED != 0
+    }
+}
+
+/// The order of the fields and the content of those that this program does
+/// not know (KDBX-04).
+#[derive(Debug, Clone)]
+pub(super) struct InnerLayout(Vec<Slot>);
+
+#[derive(Debug, Clone)]
+enum Slot {
+    Algorithm,
+    Key,
+    /// A number of attachments in a row.
+    Attachments(usize),
+    Unknown {
+        id: u8,
+        data: Arc<SecretBytes>,
+    },
+}
+
+impl Default for InnerLayout {
+    /// The order for new files.
+    fn default() -> Self {
+        Self(vec![Slot::Algorithm, Slot::Key, Slot::Attachments(0)])
+    }
+}
+
+impl InnerLayout {
+    pub(super) fn has_unknown(&self) -> bool {
+        self.0
+            .iter()
+            .any(|slot| matches!(slot, Slot::Unknown { .. }))
+    }
+
+    fn push_attachment(&mut self) {
+        if let Some(Slot::Attachments(count)) = self.0.last_mut() {
+            *count = count.saturating_add(1);
+        } else {
+            self.0.push(Slot::Attachments(1));
+        }
+    }
+}
+
+/// What the inner header says.
+#[derive(Debug)]
+pub(super) struct InnerHeader {
+    pub(super) key: InnerKey,
+    pub(super) attachments: Vec<Attachment>,
+    pub(super) layout: InnerLayout,
+}
+
+fn damaged(problem: FieldProblem) -> Error {
+    Error::Damaged(Damage::InnerHeader(problem))
+}
+
+/// Reads the inner header up to and including its closing field.
+///
+/// # Errors
+///
+/// [`Damage::InnerHeader`], [`Error::UnknownInnerStream`] and the errors of
+/// the [`PayloadReader`].
+pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
+    let mut algorithm = None;
+    let mut key = None;
+    let mut attachments = Vec::new();
+    let mut layout = InnerLayout(Vec::new());
+    for count in 1u64.. {
+        check(LimitKind::HeaderItems, count, MAX_FIELDS)?;
+        let mut start = [0; 5];
+        if !payload.fill(&mut start)? {
+            return Err(damaged(FieldProblem::Truncated));
+        }
+        let [id, size @ ..] = start;
+        let size = usize::try_from(i32::from_le_bytes(size))
+            .map_err(|_| damaged(FieldProblem::SizeOutOfRange(id)))?;
+        let mut value = |len| {
+            payload
+                .bytes(len)?
+                .ok_or(damaged(FieldProblem::SizeOutOfRange(id)))
+        };
+        let duplicate = damaged(FieldProblem::Duplicate(id));
+        let wrong_size = damaged(FieldProblem::WrongSize(id));
+        match id {
+            id::END => {
+                value(size)?;
+                break;
+            }
+            id::ALGORITHM => {
+                let number = value(size)?.expose().try_into().map_err(|_| wrong_size)?;
+                let number = InnerStreamAlgorithm::from_id(u32::from_le_bytes(number))?;
+                if algorithm.replace(number).is_some() {
+                    return Err(duplicate);
+                }
+                layout.0.push(Slot::Algorithm);
+            }
+            id::KEY => {
+                if size == 0 {
+                    return Err(wrong_size);
+                }
+                if key.replace(value(size)?).is_some() {
+                    return Err(duplicate);
+                }
+                layout.0.push(Slot::Key);
+            }
+            id::ATTACHMENT => {
+                let Some(len) = size.checked_sub(1) else {
+                    return Err(wrong_size);
+                };
+                let flags = value(1)?.expose().first().copied().ok_or(wrong_size)?;
+                attachments.push(Attachment {
+                    flags,
+                    data: Arc::new(value(len)?),
+                });
+                layout.push_attachment();
+            }
+            id => layout.0.push(Slot::Unknown {
+                id,
+                data: Arc::new(value(size)?),
+            }),
+        }
+    }
+    let algorithm = algorithm.ok_or(damaged(FieldProblem::Missing(id::ALGORITHM)))?;
+    let key = key.ok_or(damaged(FieldProblem::Missing(id::KEY)))?;
+    Ok(InnerHeader {
+        key: InnerKey::from_file(algorithm, key),
+        attachments,
+        layout,
+    })
+}
+
+/// Writes the inner header with its closing field.
+///
+/// Unknown fields keep their place. If the number of attachments has changed,
+/// those that are new come behind the last one that was there.
+///
+/// # Errors
+///
+/// [`Error::LimitExceeded`] if there are too many attachments or one is
+/// larger than the format allows, and [`Error::OutOfMemory`].
+pub(super) fn write(
+    out: &mut PayloadWriter,
+    layout: &InnerLayout,
+    key: &InnerKey,
+    attachments: &[Attachment],
+) -> Result<()> {
+    let fields = as_u64(attachments.len()).saturating_add(as_u64(layout.0.len()));
+    // The closing field counts as well.
+    check(LimitKind::HeaderItems, fields.saturating_add(1), MAX_FIELDS)?;
+    let last = layout
+        .0
+        .iter()
+        .rposition(|slot| matches!(slot, Slot::Attachments(_)));
+    let mut open = attachments.iter();
+    for (index, slot) in layout.0.iter().enumerate() {
+        match slot {
+            Slot::Algorithm => field(out, id::ALGORITHM, &[&key.algorithm().id().to_le_bytes()])?,
+            Slot::Key => field(out, id::KEY, &[key.stored().expose()])?,
+            Slot::Attachments(_) if last == Some(index) => write_attachments(out, &mut open)?,
+            Slot::Attachments(count) => write_attachments(out, open.by_ref().take(*count))?,
+            Slot::Unknown { id, data } => field(out, *id, &[data.expose()])?,
+        }
+    }
+    write_attachments(out, open)?;
+    field(out, id::END, &[])
+}
+
+fn write_attachments<'a>(
+    out: &mut PayloadWriter,
+    attachments: impl Iterator<Item = &'a Attachment>,
+) -> Result<()> {
+    for attachment in attachments {
+        let content = attachment.data.expose();
+        field(out, id::ATTACHMENT, &[&[attachment.flags], content])?;
+    }
+    Ok(())
+}
+
+fn field(out: &mut PayloadWriter, id: u8, parts: &[&[u8]]) -> Result<()> {
+    let len = parts.iter().map(|part| part.len()).sum::<usize>();
+    let size = i32::try_from(len).map_err(|_| Error::LimitExceeded {
+        limit: LimitKind::FieldSize,
+        value: as_u64(len),
+        maximum: (1 << 31) - 1,
+    })?;
+    out.write(&[id])?;
+    out.write(&size.to_le_bytes())?;
+    parts.iter().try_for_each(|part| out.write(part))
+}

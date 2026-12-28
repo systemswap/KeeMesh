@@ -47,6 +47,15 @@ keemesh-core  <-  keemesh-sync  <-  keemesh-service  <-  keemesh-ui  <-  keemesh
                      keemesh-platform (used by service, ui and app)
 ```
 
+| Folder | Content |
+|---|---|
+| `tests/corpus/` | Test databases with invented content; the tests of `keemesh-core` read all of them |
+| `tools/` | Helper programs for the development |
+| `licenses/` | Licence texts of the components in `THIRD-PARTY-NOTICES.md`. Both are written by `tools/third-party-notices.py`; run it after every change of a dependency |
+
+A few tests compare KeeMesh with `keepassxc-cli`. They are skipped if it is
+not installed.
+
 ## Licence
 
 All rights reserved. A "source-available" model is planned: anyone may use

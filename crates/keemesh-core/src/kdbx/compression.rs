@@ -1,0 +1,332 @@
+//! The compression of the payload.
+
+use std::io::{ErrorKind, Read, Write};
+
+use flate2::{bufread::GzDecoder, write::GzEncoder};
+
+use super::limits::{LimitKind, check};
+use crate::{
+    error::{Damage, Error, Result},
+    secret::SecretBytes,
+};
+
+/// Most bytes that are unpacked in one step.
+const STEP: usize = 1 << 16;
+
+/// How the payload is compressed (KDBX-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Compression {
+    /// Not at all.
+    None,
+    /// GZip (RFC 1952).
+    GZip,
+}
+
+impl Compression {
+    /// The number in the outer header.
+    #[must_use]
+    pub fn id(self) -> u32 {
+        match self {
+            Compression::None => 0,
+            Compression::GZip => 1,
+        }
+    }
+
+    /// The method with this number.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownCompression`] if there is none.
+    pub fn from_id(id: u32) -> Result<Self> {
+        match id {
+            0 => Ok(Compression::None),
+            1 => Ok(Compression::GZip),
+            other => Err(Error::UnknownCompression(other)),
+        }
+    }
+}
+
+/// Reads the unpacked payload from the decrypted one.
+///
+/// A few kilobytes can unpack to gigabytes. The payload is therefore unpacked
+/// piece by piece, and memory grows only with what has really been unpacked.
+/// As soon as there is more than the limit allows, reading ends with an error
+/// (KDBX-07).
+pub(super) struct PayloadReader<'a> {
+    source: Source<'a>,
+    /// Bytes unpacked so far. Never more than `maximum`.
+    unpacked: u64,
+    maximum: u64,
+}
+
+enum Source<'a> {
+    Plain(&'a [u8]),
+    GZip(Box<GzDecoder<&'a [u8]>>),
+}
+
+impl<'a> PayloadReader<'a> {
+    pub(super) fn new(compression: Compression, data: &'a [u8], maximum: u64) -> Self {
+        let source = match compression {
+            Compression::None => Source::Plain(data),
+            Compression::GZip => Source::GZip(Box::new(GzDecoder::new(data))),
+        };
+        Self {
+            source,
+            unpacked: 0,
+            maximum,
+        }
+    }
+
+    /// Unpacks up to `target.len()` bytes. Returns zero only at the end of
+    /// the payload.
+    fn read_some(&mut self, target: &mut [u8]) -> Result<usize> {
+        let count = loop {
+            let result = match &mut self.source {
+                Source::Plain(data) => data.read(target),
+                Source::GZip(decoder) => decoder.read(target),
+            };
+            match result {
+                Ok(count) => break count,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(_) => return Err(Error::Damaged(Damage::Compression)),
+            }
+        };
+        let total = self.unpacked.saturating_add(as_u64(count));
+        check(LimitKind::Payload, total, self.maximum)?;
+        self.unpacked = total;
+        Ok(count)
+    }
+
+    /// Fills `target`. Returns `false` if the payload ends before that.
+    pub(super) fn fill(&mut self, mut target: &mut [u8]) -> Result<bool> {
+        while !target.is_empty() {
+            let count = self.read_some(target)?;
+            if count == 0 {
+                return Ok(false);
+            }
+            target = target.get_mut(count..).unwrap_or_default();
+        }
+        Ok(true)
+    }
+
+    /// The next `len` bytes, or `None` if the payload ends before that. The
+    /// length comes from the file: more than the limit allows is refused at
+    /// once, and memory is requested only for what is really there.
+    pub(super) fn bytes(&mut self, len: usize) -> Result<Option<SecretBytes>> {
+        let end = self.unpacked.saturating_add(as_u64(len));
+        check(LimitKind::Payload, end, self.maximum)?;
+        let mut out = SecretBytes::with_capacity(len.min(STEP))?;
+        self.append(&mut out, len)?;
+        Ok((out.len() == len).then_some(out))
+    }
+
+    /// Everything up to the end of the payload.
+    pub(super) fn rest(&mut self) -> Result<SecretBytes> {
+        // The buffer doubles from here on. Starting with a power of two, it
+        // meets a limit that is one as well and never goes beyond it.
+        let mut out = SecretBytes::with_capacity(STEP)?;
+        self.append(&mut out, usize::MAX)?;
+        Ok(out)
+    }
+
+    /// Appends up to `len` bytes, fewer only at the end of the payload.
+    ///
+    /// Every step goes through a small buffer. `out` therefore grows only for
+    /// bytes that are there and within the limit. If it made room first, a
+    /// payload that ends exactly at its capacity, or one that is too large,
+    /// would need twice the memory for nothing.
+    fn append(&mut self, out: &mut SecretBytes, len: usize) -> Result<()> {
+        let mut buffer = SecretBytes::new();
+        buffer.extend_with_zeros(len.min(STEP))?;
+        let mut open = len;
+        while open > 0 {
+            let step = open.min(buffer.len());
+            let target = buffer.expose_mut().get_mut(..step).unwrap_or_default();
+            let count = self.read_some(target)?;
+            if count == 0 {
+                break;
+            }
+            out.extend(buffer.expose().get(..count).unwrap_or_default())?;
+            open = open.saturating_sub(count);
+        }
+        Ok(())
+    }
+
+    /// Whether there is packed data behind the end of the payload.
+    pub(super) fn has_trailing_data(&self) -> bool {
+        match &self.source {
+            Source::Plain(data) => !data.is_empty(),
+            Source::GZip(decoder) => !decoder.get_ref().is_empty(),
+        }
+    }
+}
+
+/// Packs the payload that is written into it piece by piece.
+pub(super) struct PayloadWriter {
+    target: Target,
+    unpacked: u64,
+}
+
+enum Target {
+    Plain(SecretBytes),
+    GZip(Box<GzEncoder<SecretBytes>>),
+}
+
+impl PayloadWriter {
+    pub(super) fn new(compression: Compression) -> Self {
+        let out = SecretBytes::new();
+        let target = match compression {
+            Compression::None => Target::Plain(out),
+            Compression::GZip => Target::GZip(Box::new(GzEncoder::new(
+                out,
+                flate2::Compression::default(),
+            ))),
+        };
+        Self {
+            target,
+            unpacked: 0,
+        }
+    }
+
+    /// Bytes written so far, before they are packed.
+    pub(super) fn unpacked(&self) -> u64 {
+        self.unpacked
+    }
+
+    pub(super) fn write(&mut self, data: &[u8]) -> Result<()> {
+        self.unpacked = self.unpacked.saturating_add(as_u64(data.len()));
+        match &mut self.target {
+            Target::Plain(out) => out.extend(data),
+            // Writing into memory fails only if there is no more of it.
+            Target::GZip(out) => out.write_all(data).map_err(|_| Error::OutOfMemory),
+        }
+    }
+
+    pub(super) fn finish(self) -> Result<SecretBytes> {
+        match self.target {
+            Target::Plain(out) => Ok(out),
+            Target::GZip(out) => out.finish().map_err(|_| Error::OutOfMemory),
+        }
+    }
+}
+
+/// No platform of this program has addresses of more than 64 bits.
+pub(super) fn as_u64(len: usize) -> u64 {
+    u64::try_from(len).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BOTH: [Compression; 2] = [Compression::None, Compression::GZip];
+
+    fn pack(compression: Compression, data: &[u8]) -> SecretBytes {
+        let mut writer = PayloadWriter::new(compression);
+        for part in data.chunks(1000) {
+            writer.write(part).unwrap();
+        }
+        writer.finish().unwrap()
+    }
+
+    fn sample(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i * i / 7) as u8).collect()
+    }
+
+    #[test]
+    fn packed_data_comes_back() {
+        for compression in BOTH {
+            assert_eq!(Compression::from_id(compression.id()), Ok(compression));
+            for len in [0, 1, STEP - 1, STEP, 3 * STEP + 5] {
+                let data = sample(len);
+                let packed = pack(compression, &data);
+                let mut reader = PayloadReader::new(compression, packed.expose(), as_u64(len));
+                assert_eq!(reader.rest().unwrap().expose(), data);
+                assert!(!reader.has_trailing_data());
+            }
+        }
+        assert_eq!(Compression::from_id(2), Err(Error::UnknownCompression(2)));
+    }
+
+    #[test]
+    fn reads_in_pieces() {
+        let data = sample(200_000);
+        for compression in BOTH {
+            let packed = pack(compression, &data);
+            let mut reader = PayloadReader::new(compression, packed.expose(), 1 << 20);
+            let mut start = [0; 5];
+            assert!(reader.fill(&mut start).unwrap());
+            assert_eq!(start, data[..5]);
+            let part = reader.bytes(150_000).unwrap().unwrap();
+            assert_eq!(part.expose(), &data[5..150_005]);
+            assert!(reader.bytes(0).unwrap().unwrap().is_empty());
+            assert!(reader.bytes(50_000).unwrap().is_none());
+            assert!(!reader.fill(&mut start).unwrap());
+        }
+    }
+
+    #[test]
+    fn stops_at_the_limit() {
+        let exceeded = |value, maximum| {
+            Some(Error::LimitExceeded {
+                limit: LimitKind::Payload,
+                value,
+                maximum,
+            })
+        };
+        // 64 MiB of zeros take 64 KiB.
+        let bomb = pack(Compression::GZip, &vec![0; 64 << 20]);
+        assert!(bomb.len() < 100_000);
+        let mut reader = PayloadReader::new(Compression::GZip, bomb.expose(), 100_000);
+        let error = reader.rest().err();
+        assert!(
+            matches!(error, Some(Error::LimitExceeded { value, .. })
+                if value > 100_000 && value <= 100_000 + as_u64(STEP)),
+            "{error:?}"
+        );
+        for compression in BOTH {
+            let packed = pack(compression, &[1; 11]);
+            let mut reader = PayloadReader::new(compression, packed.expose(), 10);
+            assert_eq!(reader.rest().err(), exceeded(11, 10));
+            // A length from the file is refused before anything is unpacked.
+            let mut reader = PayloadReader::new(compression, packed.expose(), 10);
+            assert_eq!(reader.bytes(11).err(), exceeded(11, 10));
+            assert_eq!(
+                reader.bytes(i32::MAX as usize).err(),
+                exceeded(i32::MAX as u64, 10)
+            );
+        }
+    }
+
+    #[test]
+    fn damaged_gzip_data() {
+        let data = sample(5000);
+        let packed = pack(Compression::GZip, &data);
+        let read = |packed: &[u8]| {
+            PayloadReader::new(Compression::GZip, packed, 1 << 20)
+                .rest()
+                .map(|out| out.len())
+        };
+        let damaged = Err(Error::Damaged(Damage::Compression));
+        for len in 0..packed.len() {
+            assert_eq!(read(&packed.expose()[..len]), damaged, "{len}");
+        }
+        // The checksum and the length at the end.
+        for from_end in 1..=8 {
+            let mut changed = packed.expose().to_vec();
+            let index = changed.len() - from_end;
+            changed[index] ^= 1;
+            assert_eq!(read(&changed), damaged);
+        }
+    }
+
+    #[test]
+    fn notices_trailing_data() {
+        let mut packed = pack(Compression::GZip, b"abc").expose().to_vec();
+        packed.push(0);
+        let mut reader = PayloadReader::new(Compression::GZip, &packed, 100);
+        assert_eq!(reader.rest().unwrap().expose(), b"abc");
+        assert!(reader.has_trailing_data());
+    }
+}

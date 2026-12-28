@@ -12,6 +12,8 @@
 !/.gitignore
 !/README.md
 !/LICENSE
+!/THIRD-PARTY-NOTICES.md
+!/licenses/
 
 # The workspace
 !/Cargo.toml
@@ -20,6 +22,12 @@
 !/clippy.toml
 !/deny.toml
 !/crates/
+
+# Test databases with invented content
+!/tests/
+
+# Helper programs for the development
+!/tools/
 
 # The CI
 !/.github/
