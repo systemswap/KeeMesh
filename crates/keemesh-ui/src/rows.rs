@@ -35,7 +35,8 @@ impl<T: Clone + PartialEq + 'static> Rows<T> {
             .take_while(|back| is_same(before - 1 - back, &rows[after - 1 - back]))
             .count();
         let (old_middle, new_middle) = (before - end - start, after - end - start);
-        if old_middle > MANY || new_middle > MANY {
+        let moves = old_middle != new_middle;
+        if moves && (old_middle > MANY || new_middle > MANY) {
             self.0.set_vec(rows);
             return;
         }
@@ -54,8 +55,10 @@ impl<T: Clone + PartialEq + 'static> Rows<T> {
     }
 }
 
-/// From this number of different rows on, all of them are replaced at once.
-/// Every single insertion costs a notification.
+/// From this number of different rows on, all of them are replaced at once if
+/// their number changes as well: every single insertion moves all rows behind
+/// it. If only the content changes, for example because pictures have been
+/// decoded, each row costs little and keeps its element.
 const MANY: usize = 200;
 
 #[cfg(test)]
@@ -83,5 +86,8 @@ mod tests {
         let many: Vec<i32> = (0..1000).collect();
         rows.set(many.clone());
         assert_eq!(rows.0.iter().collect::<Vec<_>>(), many);
+        let others: Vec<i32> = many.iter().map(|number| number * number).collect();
+        rows.set(others.clone());
+        assert_eq!(rows.0.iter().collect::<Vec<_>>(), others);
     }
 }
