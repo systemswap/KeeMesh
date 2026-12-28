@@ -10,9 +10,9 @@ use keemesh_core::{
 };
 use keemesh_platform::testing::TestFolder;
 
-use super::*;
+use super::{tests::CancelledAt, *};
 use crate::{
-    JobControl, NextStep, Occasion, SaveReport,
+    AfterFailure, JobControl, NextStep, Occasion, SaveReport, after_failed_save,
     config::Settings,
     next_step,
     storage::{create_new, no_watch},
@@ -366,14 +366,120 @@ fn hidden_changes_are_still_to_be_saved() {
     assert_eq!(step(&settings, Occasion::Quit), NextStep::Ask);
 }
 
+/// Before, during and after the derivation, the changes stay hidden.
 #[test]
 fn revealing_can_be_cancelled() {
     let example = Example::hidden();
-    let control = Arc::new(JobControl::default());
-    control.cancel();
-    let job = example.session.reveal_job(credentials(PASSWORD)).unwrap();
-    let result = thread::spawn(move || job.run(&*control)).join().unwrap();
+    let job = || example.session.reveal_job(credentials(PASSWORD)).unwrap();
     let cancelled = Error::Core(keemesh_core::Error::Cancelled);
-    assert_eq!(result.unwrap_err(), cancelled);
-    example.assert_hidden();
+    let before = JobControl::default();
+    before.cancel();
+    assert_eq!(job().run(&before).unwrap_err(), cancelled);
+    let whole = CancelledAt::new(usize::MAX);
+    job().run(&whole).unwrap();
+    for number in 0..whole.asked() {
+        let error = job().run(&CancelledAt::new(number)).unwrap_err();
+        assert_eq!(error, cancelled, "question {number}");
+        example.assert_hidden();
+    }
+}
+
+/// Whatever the user gives and however the save ends meanwhile, and whichever
+/// result comes first: only the right credentials show the changes, and they
+/// are in the file or still in memory.
+#[test]
+fn a_check_during_a_save_loses_nothing() {
+    use SessionState::{Hidden, Locked, Open};
+    enum Given {
+        Right,
+        Wrong,
+        Cancelled,
+    }
+    for given in [Given::Right, Given::Wrong, Given::Cancelled] {
+        for is_possible in [true, false] {
+            for is_save_first in [true, false] {
+                let mut example = Example::hidden();
+                if is_possible {
+                    example.give_back();
+                }
+                let password = match given {
+                    Given::Wrong => "wrong",
+                    _ => PASSWORD,
+                };
+                let control = JobControl::default();
+                if matches!(given, Given::Cancelled) {
+                    control.cancel();
+                }
+                let check = example.session.reveal_job(credentials(password)).unwrap();
+                let save = example.session.save_job().unwrap().unwrap();
+                let (revealed, saved) = thread::scope(|scope| {
+                    let check = scope.spawn(|| check.run(&control));
+                    let save = scope.spawn(|| save.run());
+                    (check.join().unwrap(), save.join().unwrap())
+                });
+                let is_right = matches!(given, Given::Right);
+                assert_eq!(revealed.is_ok(), is_right);
+                assert_eq!(saved.is_ok(), is_possible);
+                let session = &mut example.session;
+                let (mut revealed, mut saved) = (revealed.ok(), saved.ok());
+                for is_save in [is_save_first, !is_save_first] {
+                    if is_save && let Some(saved) = saved.take() {
+                        session.saved(saved);
+                    } else if !is_save && let Some(revealed) = revealed.take() {
+                        let is_locked = session.state() == Locked;
+                        assert_eq!(session.revealed(revealed), !is_locked);
+                    }
+                }
+                let expected = match (is_right, is_possible) {
+                    (true, true) if is_save_first => Locked,
+                    (true, _) => Open,
+                    (false, true) => Locked,
+                    (false, false) => Hidden,
+                };
+                assert_eq!(session.state(), expected);
+                assert_eq!(session.is_saved(), is_possible);
+                if is_possible {
+                    assert_eq!(titles_in(&example.path), CHANGES);
+                } else {
+                    let content = &session.open.as_ref().unwrap().content;
+                    assert_eq!(titles(&content.database), CHANGES);
+                }
+            }
+        }
+    }
+}
+
+/// The computer is shut down while a database is hidden. Both files are tried
+/// once more; one is enough. If neither can be written, the changes end with
+/// the program, and the file is the complete one from before.
+#[test]
+fn at_the_end_everything_is_tried_once_more() {
+    for is_rescue_possible in [true, false] {
+        let mut example = Example::hidden();
+        let data = example.folder.path().join("data");
+        if !is_rescue_possible {
+            fs::write(&data, "no folder").unwrap();
+        }
+        let paths = AppPaths {
+            config: example.folder.path().join("config"),
+            data,
+        };
+        let step = next_step(Occasion::SessionEnd, &Settings::default(), &example.session);
+        assert_eq!(step, NextStep::Save);
+        assert!(example.session.save_job().unwrap().unwrap().run().is_err());
+        assert_eq!(
+            after_failed_save(Occasion::SessionEnd),
+            AfterFailure::Rescue
+        );
+        let rescued = example.session.rescue_job(&paths).unwrap().run();
+        assert_eq!(rescued.is_ok(), is_rescue_possible);
+        if let Ok(rescued) = rescued {
+            example.session.lock_rescued(&rescued).unwrap();
+            assert_eq!(titles_in(rescued.path()), CHANGES);
+        }
+        let (path, folder) = (example.path.clone(), example.folder.path().to_owned());
+        fs::rename(folder.join("away"), folder.join("drive")).unwrap();
+        drop(example.session);
+        assert!(titles_in(&path).is_empty());
+    }
 }

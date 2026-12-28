@@ -627,20 +627,20 @@ fn the_cost_is_known_before_the_password() {
 /// Cancels when it is asked for the time with this number, counted from the
 /// start of the key derivation. How often a job asks before that depends on how
 /// long it waits for the derivations of other tests.
-struct CancelledAt {
+pub(super) struct CancelledAt {
     number: usize,
     asked: Cell<Option<usize>>,
 }
 
 impl CancelledAt {
-    fn new(number: usize) -> Self {
+    pub(super) fn new(number: usize) -> Self {
         Self {
             number,
             asked: Cell::new(None),
         }
     }
 
-    fn asked(&self) -> usize {
+    pub(super) fn asked(&self) -> usize {
         self.asked.get().expect("a derivation that has started")
     }
 }
