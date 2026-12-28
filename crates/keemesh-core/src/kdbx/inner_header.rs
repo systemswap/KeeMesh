@@ -140,11 +140,16 @@ fn damaged(problem: FieldProblem) -> Error {
 
 /// Reads the inner header up to and including its closing field.
 ///
+/// Attachments that are in memory already can be given as `known`, in the
+/// order of the file. They are compared with those of the file and shared, so
+/// that there is never a second copy of them.
+///
 /// # Errors
 ///
-/// [`Damage::InnerHeader`], [`Error::UnknownInnerStream`] and the errors of
-/// the [`PayloadReader`].
-pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
+/// [`Damage::InnerHeader`], [`Error::UnknownInnerStream`], the errors of
+/// the [`PayloadReader`], and [`Error::SaveNotProven`] if an attachment is as
+/// long as the known one and has another content.
+pub(super) fn read(payload: &mut PayloadReader<'_>, known: &[Attachment]) -> Result<InnerHeader> {
     let mut algorithm = None;
     let mut key = None;
     let mut attachments = Vec::new();
@@ -193,7 +198,16 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
                     return Err(wrong_size);
                 };
                 let flags = value(1)?.expose().first().copied().ok_or(wrong_size)?;
-                let data = Arc::new(value(len)?);
+                let known = known.get(attachments.len()).map(|known| &known.data);
+                let data = match known {
+                    Some(known) if known.len() == len => {
+                        if !payload.is_next(known.expose())? {
+                            return Err(Error::SaveNotProven);
+                        }
+                        Arc::clone(known)
+                    }
+                    _ => Arc::new(value(len)?),
+                };
                 push(&mut attachments, Attachment { flags, data })?;
                 layout.push_attachment()?;
             }

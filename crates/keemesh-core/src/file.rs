@@ -75,8 +75,9 @@ pub fn open_with(
 /// The result is proven before it is handed out: the file is opened again with
 /// the same key and the same limits, and what is read from it gives the same
 /// document and the same attachments once more. This takes about as long as
-/// opening and writing the document, and memory for a second copy of the
-/// database, but not of the attachments.
+/// opening and writing the document. It takes memory for a second copy of the
+/// database without the attachments, and for the new file twice, as it is and
+/// decrypted.
 ///
 /// # Errors
 ///
@@ -142,15 +143,15 @@ fn prove(file: &[u8], expected: &Payload, key: &TransformedKey, limits: &Limits)
 /// Whether a file holds this payload, and whether the payload is a database
 /// that can be read and written again without any change.
 fn holds(file: &[u8], expected: &Payload, key: &TransformedKey, limits: &Limits) -> Result<bool> {
-    let found = LockedFile::read(file, limits)?.open(key)?.payload;
+    let file = LockedFile::read(file, limits)?;
+    let found = file.open_again(key, &expected.attachments)?.payload;
     if found.xml != expected.xml
         || found.attachments != expected.attachments
         || found.inner_key != expected.inner_key
     {
         return Ok(false);
     }
-    // Both are the same. The expected one shares the attachments with the
-    // database of the caller, so the other one does not have to stay.
+    // Both are the same, and one document is enough for the rest.
     drop(found);
     let (database, _) = xml::read(expected, limits)?;
     xml::is_content_of(&database, expected, limits)

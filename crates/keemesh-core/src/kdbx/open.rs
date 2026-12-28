@@ -206,16 +206,38 @@ impl<'a> LockedFile<'a> {
     ///
     /// Those of [`LockedFile::open`], and [`Error::Cancelled`].
     pub fn open_with(&self, key: &TransformedKey, control: &dyn Control) -> Result<UnlockedFile> {
-        leave_no_trace(|| self.unlock_payload(key, control))
+        leave_no_trace(|| self.unlock_payload(key, &[], control))
     }
 
-    fn unlock_payload(&self, key: &TransformedKey, control: &dyn Control) -> Result<UnlockedFile> {
+    /// Like [`LockedFile::open`], for a file that was just written from these
+    /// attachments. They are compared with those of the file while it is
+    /// unpacked, and the result shares them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`LockedFile::open`], and [`Error::SaveNotProven`] if the
+    /// content of an attachment is another one. A different number, size or
+    /// mark is no error here.
+    pub(crate) fn open_again(
+        &self,
+        key: &TransformedKey,
+        attachments: &[Attachment],
+    ) -> Result<UnlockedFile> {
+        leave_no_trace(|| self.unlock_payload(key, attachments, &NoControl))
+    }
+
+    fn unlock_payload(
+        &self,
+        key: &TransformedKey,
+        known: &[Attachment],
+        control: &dyn Control,
+    ) -> Result<UnlockedFile> {
         if !key.fits(self.header.kdf()) {
             return Err(Error::KeyDoesNotFit);
         }
         let (mut file, trailing_data) = match (&self.header.legacy, &self.header_hmac) {
             (Some(legacy), _) => self.open_3(key, legacy, control)?,
-            (None, Some(hmac)) => self.open_4(key, hmac, control)?,
+            (None, Some(hmac)) => self.open_4(key, hmac, known, control)?,
             // `read` always sets one of them.
             (None, None) => return Err(Error::Damaged(Damage::HeaderHash)),
         };
@@ -233,6 +255,7 @@ impl<'a> LockedFile<'a> {
         &self,
         key: &TransformedKey,
         hmac: &[u8; 32],
+        known: &[Attachment],
         control: &dyn Control,
     ) -> Result<(UnlockedFile, bool)> {
         let seed = &self.header.master_seed;
@@ -247,7 +270,7 @@ impl<'a> LockedFile<'a> {
             .decrypt(&payload_key, &self.header.iv, &mut data)?;
 
         let mut payload = self.payload_reader(&data).asking(control);
-        let inner = inner_header::read(&mut payload)?;
+        let inner = inner_header::read(&mut payload, known)?;
         let xml = payload.rest()?;
         let trailing =
             !behind_blocks.is_empty() || inner.has_trailing_data || payload.has_trailing_data();

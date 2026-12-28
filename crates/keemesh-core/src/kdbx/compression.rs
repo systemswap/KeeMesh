@@ -215,6 +215,23 @@ impl<'a> PayloadReader<'a> {
         Ok((out.len() == len).then_some(out))
     }
 
+    /// Whether the next bytes are these. Nothing of them stays in memory. If
+    /// they are others, the reader stands somewhere among them.
+    pub(super) fn is_next(&mut self, mut expected: &[u8]) -> Result<bool> {
+        let mut buffer = SecretBytes::new();
+        buffer.extend_with_zeros(expected.len().min(STEP))?;
+        while !expected.is_empty() {
+            let step = expected.len().min(buffer.len());
+            let (now, later) = expected.split_at(step);
+            let target = buffer.expose_mut().get_mut(..step).unwrap_or_default();
+            if !self.fill(target)? || target != now {
+                return Ok(false);
+            }
+            expected = later;
+        }
+        Ok(true)
+    }
+
     /// Everything up to the end of the payload.
     pub(crate) fn rest(&mut self) -> Result<SecretBytes> {
         // The buffer doubles from here on. Starting with a power of two, it
