@@ -1,0 +1,70 @@
+// What a question about removing icons says: where they are used, and what takes their place
+// (ICON-22).
+
+import { IconGrid } from "../blocks/icon_grid.slint";
+import { Caption, Paragraph } from "../blocks/label.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { Questions } from "../state/dialogs.slint";
+import { IconRemoval, IconTexts } from "../state/icons.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component IconRemovalView inherits VerticalLayout {
+    property <string> uses: IconTexts.uses(IconRemoval.entries, IconRemoval.groups, IconRemoval.earlier-versions);
+
+    spacing: 10px;
+    vertical-stretch: 0;
+
+    Paragraph {
+        text: root.uses == "" ? @tr("It is not used anywhere in the database." | "They are not used anywhere in the database." % Questions.count) : @tr("In use: {}.", root.uses);
+        font-weight: root.uses == "" ? 400 : 600;
+    }
+    if root.uses != "": VerticalLayout {
+        spacing: 5px;
+
+        Caption { text: @tr("They show instead"); }
+        if IconRemoval.searchable: TextField {
+            name: @tr("Search icons");
+            placeholder: @tr("Search icons");
+            has-icon: true;
+            icon: IconName.search;
+            comes-back: false;
+            text <=> IconRemoval.search;
+            edited(text) => { IconRemoval.find(text); }
+            leave-down => { grid.focus(); }
+        }
+        Rectangle {
+            height: min(148px, grid.preferred-height + 12px);
+            border-radius: Metrics.control-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.outline;
+
+            list := ScrollArea {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content-height: grid.preferred-height;
+
+                grid := IconGrid {
+                    y: 0px;
+                    width: list.content-width - 8px;
+                    height: self.preferred-height;
+                    name: @tr("They show instead");
+                    named: true;
+                    count: IconRemoval.replacements.length;
+                    current: IconRemoval.current;
+                    visible-top: -list.content-y;
+                    visible-height: list.height;
+                    item-at(index) => {
+                        return index == 0 ? { icon: IconRemoval.replacements[0].icon, name: @tr("The built-in icon") } : IconRemoval.replacements[index];
+                    }
+                    chosen(index) => { IconRemoval.choose(index); }
+                    reveal(y, height) => { list.reveal(y, height); }
+                }
+            }
+        }
+    }
+    Paragraph { text: @tr("This applies to the whole database at once and cannot be undone."); }
+}

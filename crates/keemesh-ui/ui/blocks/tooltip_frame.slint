@@ -1,0 +1,19 @@
+// The surface of a small text that appears when the mouse rests on something.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component TooltipFrame inherits Rectangle {
+    border-radius: Metrics.control-radius;
+    border-width: Metrics.hairline;
+    border-color: Theme.outline;
+    background: Theme.surface;
+
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 8px;
+
+        @children
+    }
+}

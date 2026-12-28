@@ -1,19 +1,14 @@
 //! From the values of the presenters to the structures of the window.
 
-use std::{cell::RefCell, collections::HashMap, path::Path};
+use std::path::Path;
 
-use keemesh_core::{
-    edit::EntryPart,
-    icon::Picture,
-    model::{Database, Uuid, field_name},
-};
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use keemesh_core::{edit::EntryPart, model::field_name};
 
+use super::pictures::Pictures;
 use crate::{
-    generated::{self, ObjectIcon, PartKind, Strength, StrengthLevel},
+    generated::{self, PartKind, Strength, StrengthLevel},
     presenter::{
         history::Part,
-        icon::IconRef,
         strength::{self, Level},
         tree::{Kind, TreeRow},
     },
@@ -90,15 +85,11 @@ pub(super) fn part_kind(part: &Part) -> (PartKind, &str) {
 }
 
 /// A row of the tree as the window draws it.
-pub(super) fn tree_row(
-    row: &TreeRow,
-    database: &Database,
-    pictures: &Pictures,
-) -> generated::TreeRow {
+pub(super) fn tree_row(row: &TreeRow, pictures: &Pictures) -> generated::TreeRow {
     let common = generated::TreeRow {
         level: int(row.level),
         title: row.title.as_str().into(),
-        icon: pictures.icon(row.icon, database),
+        icon: pictures.icon(row.icon),
         expired: row.is_expired,
         ..generated::TreeRow::default()
     };
@@ -119,43 +110,4 @@ pub(super) fn tree_row(
             ..common
         },
     }
-}
-
-/// The pictures of a database. A picture is decoded once, and only when it is
-/// shown.
-#[derive(Default)]
-pub(super) struct Pictures(RefCell<HashMap<Uuid, Option<Image>>>);
-
-impl Pictures {
-    /// The icon as the window draws it. If the picture cannot be used, that is
-    /// the built-in one.
-    pub(super) fn icon(&self, icon: IconRef, database: &Database) -> ObjectIcon {
-        let picture = icon.custom.and_then(|uuid| self.picture(uuid, database));
-        ObjectIcon {
-            number: i32::try_from(icon.number).unwrap_or(0),
-            has_picture: picture.is_some(),
-            picture: picture.unwrap_or_default(),
-        }
-    }
-
-    fn picture(&self, uuid: Uuid, database: &Database) -> Option<Image> {
-        let mut pictures = self.0.borrow_mut();
-        pictures
-            .entry(uuid)
-            .or_insert_with(|| decode(uuid, database))
-            .clone()
-    }
-}
-
-fn decode(uuid: Uuid, database: &Database) -> Option<Image> {
-    let icon = database.meta.custom_icon(uuid)?;
-    let picture = Picture::decode(icon.data.known()?.expose()).ok()?;
-    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(picture.width(), picture.height());
-    let target = pixels.make_mut_bytes();
-    // Both have four bytes for each pixel.
-    if target.len() != picture.rgba().len() {
-        return None;
-    }
-    target.copy_from_slice(picture.rgba());
-    Some(Image::from_rgba8(pixels))
 }

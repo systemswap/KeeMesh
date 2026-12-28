@@ -54,9 +54,6 @@ export global EntryEditor {
     in property <bool> code-steam;
 
     in property <ObjectIcon> icon;
-    // Icons that are stored in the database.
-    in property <[ObjectIcon]> own-icons;
-    in property <int> own-icon: -1;
 
     // Codes for `ErrorTexts`.
     in property <string> expiry-problem;
@@ -87,9 +84,6 @@ export global EntryEditor {
     callback set-code-settings(digits: int, period: int, algorithm: int, steam: bool);
     callback remove-code();
     callback copy-code();
-
-    callback choose-standard-icon(number: int);
-    callback choose-own-icon(index: int);
 
     callback save();
     callback cancel();

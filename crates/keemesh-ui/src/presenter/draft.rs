@@ -19,6 +19,8 @@ use keemesh_core::{
 use super::{
     date::{self, DateForm, LocalTime},
     details::is_part_of_code,
+    icon::IconRef,
+    icon_choice::{self, IconChoice},
     problem,
 };
 
@@ -43,6 +45,7 @@ pub(crate) struct Draft {
     expires: bool,
     expiry: ExpiryDraft,
     pub(crate) code: CodeDraft,
+    pub(crate) icon: IconChoice,
 }
 
 /// A field that a user has added.
@@ -130,6 +133,7 @@ impl Draft {
                 base: times.and_then(|times| times.expiry.get()),
             },
             code,
+            icon: IconChoice::new(IconRef::of_version(&version)),
             own: Vec::new(),
             version,
         };
@@ -229,19 +233,14 @@ impl Draft {
         is_unusable.then_some(problem::DATE)
     }
 
-    pub(crate) fn icon(&self) -> super::icon::IconRef {
-        super::icon::IconRef::of_version(&self.version)
-    }
-
-    /// Chooses a built-in icon.
-    pub(crate) fn set_icon(&mut self, number: u32) {
-        self.version.icon = Value::Known(number);
-        self.version.custom_icon = Value::Absent;
-    }
-
-    /// Chooses an icon that is stored in the database.
-    pub(crate) fn set_own_icon(&mut self, icon: Uuid) {
-        self.version.custom_icon = Value::Known(icon);
+    /// The database has deleted icons, see [`IconChoice::forget`].
+    pub(crate) fn forget_icons(&mut self, icons: &[Uuid], replacement: Option<Uuid>) {
+        self.icon.forget(icons, replacement);
+        for version in [&mut self.version, &mut self.base] {
+            let mut custom = version.custom_icon();
+            icon_choice::replace(&mut custom, icons, replacement);
+            set_custom_icon(version, custom);
+        }
     }
 
     pub(crate) fn own_fields(&self) -> &[OwnField] {
@@ -302,6 +301,7 @@ impl Draft {
         let is_same = |version: EntryVersion| edit::is_same_content(&version, &self.base);
         self.is_expiry_changed()
             || self.code.is_changed()
+            || self.icon.is_changed()
             || !self.assembled().and_then(is_same).unwrap_or(false)
     }
 
@@ -329,6 +329,11 @@ impl Draft {
         placed.extend(own.map(|own| (own.place, own.field.clone())));
         placed.sort_by_key(|(place, _)| *place);
         version.fields = placed.into_iter().map(|(_, field)| field).collect();
+        let icon = self.icon.chosen();
+        if version.icon() != icon.number {
+            version.icon = Value::Known(icon.number);
+        }
+        set_custom_icon(&mut version, icon.custom);
         Ok(version)
     }
 
@@ -416,6 +421,14 @@ impl Draft {
             self.code.keep_original();
         }
         self.finish(local)
+    }
+}
+
+/// Gives a version another icon. If it has this one, nothing changes, not
+/// even the way in which the file says that there is none.
+pub(crate) fn set_custom_icon(version: &mut EntryVersion, icon: Option<Uuid>) {
+    if version.custom_icon() != icon {
+        version.custom_icon = icon.map_or(Value::Absent, Value::Known);
     }
 }
 

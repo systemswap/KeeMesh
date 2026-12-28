@@ -1,0 +1,71 @@
+// The custom icons of a database (ICON-10): choosing one for an entry or a group, and removing
+// them.
+
+import { ObjectIcon } from "../theme/standard_icons.slint";
+
+export struct NamedIcon {
+    icon: ObjectIcon,
+    // Empty if the icon has no name.
+    name: string,
+}
+
+// What the user should know about files that did not become an icon.
+export struct ImportNote {
+    // The names of the files.
+    files: string,
+    // Why they cannot be used, as a code for `ErrorTexts`. Empty: the picture is there already.
+    problem: string,
+    // The name of the icon that has the same picture.
+    name: string,
+}
+
+// The list in the entry editor and in the dialog of a group (ICON-21a, ICON-31).
+export global IconPicker {
+    in-out property <string> search;
+    // Those that fit the search.
+    in property <[NamedIcon]> own;
+    in property <int> own-current: -1;
+    // The numbers of the built-in icons that fit the search.
+    in property <[int]> built-in;
+    in property <int> built-in-current: -1;
+    // The chosen icon is one of the own ones.
+    in property <bool> removable;
+    in property <bool> importing;
+    in property <[ImportNote]> notes;
+
+    callback find(text: string);
+    callback choose-own(index: int);
+    callback choose-built-in(index: int);
+    callback add();
+    callback remove();
+}
+
+// What the question about removing icons shows (ICON-22).
+export global IconRemoval {
+    // Where they are used.
+    in property <int> entries;
+    in property <int> groups;
+    in property <int> earlier-versions;
+    // The icons that can take their place. The first one stands for the built-in icon.
+    in property <[NamedIcon]> replacements;
+    in property <int> current;
+    // There are so many of them that a search helps.
+    in property <bool> searchable;
+    in-out property <string> search;
+
+    callback find(text: string);
+    callback choose(index: int);
+}
+
+// Where an icon is used, in words.
+export global IconTexts {
+    pure function joined(before: string, more: string) -> string {
+        return before == "" ? more : more == "" ? before : before + ", " + more;
+    }
+
+    public pure function uses(entries: int, groups: int, earlier-versions: int) -> string {
+        return root.joined(
+            root.joined(entries == 0 ? "" : @tr("{n} entry" | "{n} entries" % entries), groups == 0 ? "" : @tr("{n} group" | "{n} groups" % groups)),
+            earlier-versions == 0 ? "" : @tr("{n} earlier version" | "{n} earlier versions" % earlier-versions));
+    }
+}

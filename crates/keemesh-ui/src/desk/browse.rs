@@ -5,7 +5,8 @@ use slint::{ComponentHandle, Model};
 
 use super::{
     Desk, Handle, connect,
-    convert::{Pictures, index, place},
+    convert::{index, place},
+    pictures::Pictures,
     switching::Wish,
     tab::TabId,
     view::{Content, View},
@@ -84,6 +85,11 @@ impl Desk {
     /// Reads tree, list, details and history of a database anew after a
     /// change.
     pub(super) fn refresh(&mut self, id: TabId) {
+        if let Some(tab) = self.tab_mut(id)
+            && let Some(database) = tab.session.database()
+        {
+            tab.pictures.update(database);
+        }
         self.with_view_of(id, View::refresh);
         self.refresh_history(id);
     }
@@ -178,16 +184,16 @@ impl Desk {
         let form = self.date_form();
         let browser = window.global::<Browser>();
         let Some(tab) = self.tab(id) else { return };
-        let Some(database) = tab.session.database() else {
+        if tab.session.database().is_none() {
             return;
-        };
+        }
         let view = &tab.view;
         let revision = view.list_revision;
         // The mark counts the rows, so the rows come first.
         if self.shown.list != revision {
             let local = self.local_time.as_ref();
             let rows = view.entries.iter();
-            let rows = rows.map(|row| entry_row(row, database, &tab.pictures, form, local));
+            let rows = rows.map(|row| entry_row(row, &tab.pictures, form, local));
             self.lists.entries.set(rows.collect());
             self.show_search_text();
         }
@@ -215,7 +221,6 @@ impl Desk {
 
 fn entry_row(
     row: &EntryRow,
-    database: &Database,
     pictures: &Pictures,
     form: DateForm,
     local: &dyn LocalTime,
@@ -229,7 +234,7 @@ fn entry_row(
         address: row.address.as_str().into(),
         path: row.path.as_str().into(),
         modified: modified.unwrap_or_default().into(),
-        icon: pictures.icon(row.icon, database),
+        icon: pictures.icon(row.icon),
         expired: row.is_expired,
         merged: row.is_merged,
     }

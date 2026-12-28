@@ -5,13 +5,14 @@ use std::fmt::Debug;
 
 use keemesh_core::{
     kdbx::Attachment,
-    model::{Database, Time},
+    model::{Database, Time, Value},
     secret::{SecretBytes, SharedText},
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, platform::Key};
 
 use super::{
     bench::{Bench, LONG, TREE, open_filled_on_shelf},
+    icons::{GREEN, RED, add_group_with, add_icon},
     sample,
 };
 #[allow(clippy::wildcard_imports)]
@@ -31,13 +32,19 @@ impl Held for SharedString {
     }
 }
 
+impl Held for ObjectIcon {
+    fn held(&self) -> String {
+        format!("{self:?}")
+    }
+}
+
 impl<T: Debug + 'static> Held for ModelRc<T> {
     fn held(&self) -> String {
         format!("{:?}", self.iter().collect::<Vec<_>>())
     }
 }
 
-/// Lists the texts and lists of globals with their values.
+/// Lists the texts, lists and pictures of globals with their values.
 macro_rules! properties {
     ($window:expr; $($global:ident: $($get:ident)+;)*) => {
         vec![$($((
@@ -47,23 +54,25 @@ macro_rules! properties {
     };
 }
 
-/// Every text and every list that the program gives to the window. Dates are
-/// texts as well.
+/// Every text, every list and every picture that the program gives to the
+/// window. Dates are texts as well.
 fn properties(window: &MainWindow) -> Vec<(String, String)> {
     properties! { window;
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
-            get_created get_modified get_expiry;
+            get_created get_modified get_expiry get_icon;
+        IconPicker: get_search get_own get_built_in get_notes;
+        IconRemoval: get_replacements get_search;
         GroupForm: get_parent get_name get_notes get_expiry get_name_problem
-            get_expiry_problem get_problem;
+            get_expiry_problem get_problem get_icon;
         TargetGroup: get_object get_groups;
         Generator: get_password get_groups get_also_include get_exclude get_problem;
         Questions: get_name get_error get_time get_path get_link get_rescued;
         PathDialog: get_title get_path get_problem;
         EntryEditor: get_group get_name get_title get_user_name get_password get_address
             get_tags get_expiry get_notes get_fields get_attachments get_large_attachment
-            get_code_key get_own_icons get_expiry_problem get_code_problem get_problem;
+            get_code_key get_expiry_problem get_code_problem get_problem get_icon;
         DatePicker: get_days;
         ErrorTexts: get_date_example;
         History: get_title get_versions get_parts get_problem;
@@ -77,7 +86,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
     }
 }
 
-/// The names of the texts and lists in the files of the window.
+/// The names of the texts, lists and pictures in the files of the window.
 fn declared() -> Vec<String> {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/state");
     let mut names = Vec::new();
@@ -92,7 +101,7 @@ fn declared() -> Vec<String> {
             let rest = line.strip_prefix("in property <");
             let rest = rest.or_else(|| line.strip_prefix("in-out property <"));
             if let Some((kind, name)) = rest.and_then(|rest| rest.split_once("> "))
-                && (kind == "string" || kind.starts_with('['))
+                && (["string", "ObjectIcon"].contains(&kind) || kind.starts_with('['))
             {
                 let end = name.find([';', ':']).unwrap();
                 names.push(format!("{global}.{}", name[..end].replace('-', "_")));
@@ -116,8 +125,9 @@ fn every_text_and_list_of_the_window_is_looked_at() {
 
 fn fill(database: &mut Database, now: Time) -> keemesh_core::Result<()> {
     let text = |text: &str| SharedText::copy_of(&format!("{text} {MARK}")).unwrap();
-    let root = database.root.uuid;
-    let group = sample::group(database, root, "Group quokka", 1, now)?;
+    let icon = add_icon(database, "Icon quokka", RED, now);
+    add_icon(database, "Unused quokka", GREEN, now);
+    let group = add_group_with(database, "Group quokka", icon, now)?;
     sample::group(database, group, "Inner quokka", 1, now)?;
     let usual = sample::usual("Title quokka", "User quokka", "https://quokka.example", 0);
     let entry = sample::entry(database, group, &usual, now, |version| {
@@ -126,6 +136,7 @@ fn fill(database: &mut Database, now: Time) -> keemesh_core::Result<()> {
         let content = SecretBytes::from(MARK.as_bytes().to_vec());
         version.set_attachment("quokka.txt", Attachment::new(content, false));
         version.tags = Some(text("tag"));
+        version.custom_icon = Value::Known(icon);
         Ok(())
     })?;
     let mut version = database.entry(entry).unwrap().current.copy()?;
@@ -134,12 +145,13 @@ fn fill(database: &mut Database, now: Time) -> keemesh_core::Result<()> {
     Ok(())
 }
 
-/// Where the mark is still to be found.
+/// Where the mark or a picture of the database is still to be found.
 fn traces(bench: &Bench) -> Vec<String> {
     bench.redraw();
+    let ready = format!("state: {:?}", PictureState::Ready);
     let mut found: Vec<_> = properties(&bench.window)
         .into_iter()
-        .filter(|(_, value)| value.contains(MARK))
+        .filter(|(_, value)| value.contains(MARK) || value.contains(&ready))
         .map(|(name, _)| name)
         .collect();
     let names = bench.names();
@@ -188,9 +200,22 @@ fn the_editor_is_forgotten() {
         for section in ["Fields and files", "One-time code", "Icon", "History"] {
             bench.select_tab(section);
         }
-        for name in ["EntryEditor.password", "Browser.tree"] {
-            assert!(traces(bench).contains(&name.to_owned()));
+        for name in ["EntryEditor.password", "EntryEditor.icon", "Browser.tree"] {
+            assert!(traces(bench).contains(&name.to_owned()), "{name}");
         }
+    });
+}
+
+/// Names and pictures of the icons, wherever they are shown (ICON-20).
+#[test]
+fn icons_are_forgotten() {
+    shows_and_forgets(|bench| {
+        bench.press("Edit");
+        bench.select_tab("Icon");
+        assert!(traces(bench).contains(&"IconPicker.own".to_owned()));
+        bench.press("Remove icon");
+        assert_eq!(bench.question(), Question::RemoveIcons);
+        assert!(traces(bench).contains(&"IconRemoval.replacements".to_owned()));
     });
 }
 

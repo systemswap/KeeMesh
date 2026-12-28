@@ -1,0 +1,134 @@
+// Chooses the icon of an entry or a group: those of the database first, with their names,
+// then the built-in ones (ICON-21a, ICON-31).
+
+import { IconPicker } from "../state/icons.slint";
+import { IconName } from "../theme/icons.slint";
+import { StandardIcons } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Button, ButtonKind, IconButton } from "button.slint";
+import { IconGrid } from "icon_grid.slint";
+import { ImportNotes } from "import_notes.slint";
+import { Caption, Label } from "label.slint";
+import { ScrollArea } from "scroll_area.slint";
+import { TextField } from "text_field.slint";
+
+export component IconPickerView inherits VerticalLayout {
+    // The list has a frame, as in a dialog.
+    in property <bool> framed;
+
+    spacing: 8px;
+
+    HorizontalLayout {
+        spacing: 4px;
+        vertical-stretch: 0;
+
+        TextField {
+            name: @tr("Search icons");
+            placeholder: @tr("Search icons");
+            has-icon: true;
+            icon: IconName.search;
+            text <=> IconPicker.search;
+            edited(text) => {
+                IconPicker.find(text);
+                list.to-top();
+            }
+            leave-down => {
+                if (IconPicker.own.length > 0) {
+                    own.focus();
+                } else {
+                    built-in.focus();
+                }
+            }
+        }
+        Button {
+            text: @tr("Add picture…");
+            kind: ButtonKind.quiet;
+            has-icon: true;
+            icon: IconName.plus;
+            enabled: !IconPicker.importing;
+            clicked => { IconPicker.add(); }
+        }
+        IconButton {
+            name: @tr("Remove icon");
+            icon: IconName.trash;
+            enabled: IconPicker.removable;
+            clicked => { IconPicker.remove(); }
+        }
+    }
+    if IconPicker.importing || IconPicker.notes.length > 0: ImportNotes {
+        importing: IconPicker.importing;
+        notes: IconPicker.notes;
+    }
+    Rectangle {
+        property <length> inset: root.framed ? 6px : 0px;
+
+        vertical-stretch: 1;
+        // On a page it gets what is left there.
+        min-height: root.framed ? 64px : 0px;
+        preferred-height: root.framed ? 158px : 0px;
+        border-radius: Metrics.control-radius;
+        border-width: root.framed ? Metrics.hairline : 0px;
+        border-color: Theme.outline;
+
+        list := ScrollArea {
+            x: parent.inset;
+            y: parent.inset;
+            width: parent.width - 2 * parent.inset;
+            height: parent.height - 2 * parent.inset;
+            content-height: content.preferred-height;
+
+            // Not before the window has its final size. If a built-in icon is chosen, the list
+            // begins with those of the database: nobody would look for them further up.
+            Timer {
+                interval: 1ms;
+                triggered => {
+                    self.running = false;
+                    own.reveal-current();
+                }
+            }
+
+            // Notes above the list have made it smaller.
+            property <length> seen: self.height;
+            changed seen => { own.reveal-current(); }
+
+            content := VerticalLayout {
+                y: 0px;
+                // Beside the scroll bar.
+                width: list.content-width - 10px;
+                height: self.preferred-height;
+                spacing: 6px;
+
+                if IconPicker.own.length > 0: Caption { text: @tr("Icons in this database"); }
+                own := IconGrid {
+                    name: @tr("Icons in this database");
+                    named: true;
+                    count: IconPicker.own.length;
+                    current: IconPicker.own-current;
+                    visible-top: -list.content-y - self.y;
+                    visible-height: list.height;
+                    item-at(index) => { return IconPicker.own[index]; }
+                    chosen(index) => { IconPicker.choose-own(index); }
+                    reveal(y, height) => { list.reveal(self.y + y, height); }
+                    changed current => { self.reveal-current(); }
+                }
+                if IconPicker.own.length > 0 && IconPicker.built-in.length > 0: Caption { text: @tr("Built-in icons"); }
+                built-in := IconGrid {
+                    name: @tr("Built-in icons");
+                    count: IconPicker.built-in.length;
+                    current: IconPicker.built-in-current;
+                    visible-top: -list.content-y - self.y;
+                    visible-height: list.height;
+                    item-at(index) => {
+                        return { icon: { number: IconPicker.built-in[index] }, name: StandardIcons.names[IconPicker.built-in[index]] };
+                    }
+                    chosen(index) => { IconPicker.choose-built-in(index); }
+                    reveal(y, height) => { list.reveal(self.y + y, height); }
+                }
+                if IconPicker.own.length == 0 && IconPicker.built-in.length == 0: Label {
+                    text: @tr("No icon has this name.");
+                    muted: true;
+                }
+            }
+        }
+    }
+}

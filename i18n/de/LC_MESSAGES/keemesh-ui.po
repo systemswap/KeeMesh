@@ -83,6 +83,51 @@ msgstr "(ohne Titel)"
 msgid "Expired"
 msgstr "Abgelaufen"
 
+#: ui/blocks/icon_grid.slint
+msgid "Without a name"
+msgstr "Ohne Namen"
+
+#: ui/blocks/icon_picker.slint
+#: ui/dialogs/icon_removal_view.slint
+msgid "Search icons"
+msgstr "Symbole suchen"
+
+#: ui/blocks/icon_picker.slint
+msgid "Add picture…"
+msgstr "Bild hinzufügen…"
+
+#: ui/blocks/icon_picker.slint
+msgid "Remove icon"
+msgstr "Symbol entfernen"
+
+#: ui/blocks/icon_picker.slint
+msgid "Icons in this database"
+msgstr "Symbole in dieser Datenbank"
+
+#: ui/blocks/icon_picker.slint
+msgid "Built-in icons"
+msgstr "Eingebaute Symbole"
+
+#: ui/blocks/icon_picker.slint
+msgid "No icon has this name."
+msgstr "Kein Symbol heißt so."
+
+#: ui/blocks/import_notes.slint
+msgid "Not added: {0}. {1}"
+msgstr "Nicht hinzugefügt: {0}. {1}"
+
+#: ui/blocks/import_notes.slint
+msgid "“{}” is there already, as an icon without a name."
+msgstr "„{}“ ist schon da, als Symbol ohne Namen."
+
+#: ui/blocks/import_notes.slint
+msgid "“{0}” is there already, as “{1}”."
+msgstr "„{0}“ ist schon da, als „{1}“."
+
+#: ui/blocks/import_notes.slint
+msgid "Reading the pictures…"
+msgstr "Die Bilder werden gelesen …"
+
 #: ui/blocks/password_field.slint
 #: ui/blocks/text_field.slint
 msgid "{n} character"
@@ -165,6 +210,7 @@ msgid "Open another database"
 msgstr "Weitere Datenbank öffnen"
 
 #: ui/blocks/tree_row.slint
+#: ui/state/icons.slint
 msgid "{n} entry"
 msgid_plural "{n} entries"
 msgstr[0] "{n} Eintrag"
@@ -330,6 +376,28 @@ msgstr "Anlegen"
 msgid "Save"
 msgstr "Speichern"
 
+#: ui/dialogs/icon_removal_view.slint
+msgid "It is not used anywhere in the database."
+msgid_plural "They are not used anywhere in the database."
+msgstr[0] "Es wird nirgends in der Datenbank verwendet."
+msgstr[1] "Sie werden nirgends in der Datenbank verwendet."
+
+#: ui/dialogs/icon_removal_view.slint
+msgid "In use: {}."
+msgstr "Verwendet: {}."
+
+#: ui/dialogs/icon_removal_view.slint
+msgid "They show instead"
+msgstr "Stattdessen erscheint"
+
+#: ui/dialogs/icon_removal_view.slint
+msgid "The built-in icon"
+msgstr "Eingebautes Symbol"
+
+#: ui/dialogs/icon_removal_view.slint
+msgid "This applies to the whole database at once and cannot be undone."
+msgstr "Das gilt sofort für die ganze Datenbank und lässt sich nicht rückgängig machen."
+
 #: ui/dialogs/path_dialog.slint
 msgid "This system offers no dialog for choosing files. Enter the path instead."
 msgstr "Dieses System bietet kein Fenster zum Auswählen von Dateien. Geben Sie stattdessen den Pfad ein."
@@ -386,6 +454,18 @@ msgstr "Datei von „{}“ endgültig löschen?"
 #: ui/dialogs/question_dialog.slint
 msgid "Never lock automatically?"
 msgstr "Nie automatisch sperren?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove {} icons?"
+msgstr "{} Symbole entfernen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove this icon?"
+msgstr "Dieses Symbol entfernen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove the icon “{}”?"
+msgstr "Symbol „{}“ entfernen?"
 
 #: ui/dialogs/question_dialog.slint
 msgid "What you have entered is not in the database yet."
@@ -469,6 +549,10 @@ msgstr "Aus der Liste entfernen"
 #: ui/dialogs/question_dialog.slint
 msgid "Never lock"
 msgstr "Nie sperren"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Remove"
+msgstr "Entfernen"
 
 #: ui/dialogs/question_dialog.slint
 msgid "Discard"
@@ -706,18 +790,6 @@ msgstr "„{}“ ist groß. Dadurch dauert jeder Abgleich länger."
 #: ui/editor/further_section.slint
 msgid "Add attachment…"
 msgstr "Anhang hinzufügen…"
-
-#: ui/editor/icon_section.slint
-msgid "Icons in this database"
-msgstr "Symbole in dieser Datenbank"
-
-#: ui/editor/icon_section.slint
-msgid "Icon {}"
-msgstr "Symbol {}"
-
-#: ui/editor/icon_section.slint
-msgid "Built-in icons"
-msgstr "Eingebaute Symbole"
 
 #: ui/history/history_page.slint
 msgid "History of “{}”"
@@ -1401,8 +1473,16 @@ msgid "Save attachment"
 msgstr "Anhang speichern"
 
 #: ui/state/dialogs.slint
+msgid "Add pictures as icons"
+msgstr "Bilder als Symbole hinzufügen"
+
+#: ui/state/dialogs.slint
 msgid "KeePass databases"
 msgstr "KeePass-Datenbanken"
+
+#: ui/state/dialogs.slint
+msgid "Pictures (PNG, JPEG)"
+msgstr "Bilder (PNG, JPEG)"
 
 #: ui/state/dialogs.slint
 msgid "All files"
@@ -1585,6 +1665,26 @@ msgid "This is no longer there."
 msgstr "Das gibt es nicht mehr."
 
 #: ui/state/error_texts.slint
+msgid "The file is larger than 1 MB."
+msgstr "Die Datei ist größer als 1 MB."
+
+#: ui/state/error_texts.slint
+msgid "It is no picture in the format PNG or JPEG."
+msgstr "Das ist kein Bild im Format PNG oder JPEG."
+
+#: ui/state/error_texts.slint
+msgid "The picture is more than 4096 pixels wide or high."
+msgstr "Das Bild ist mehr als 4096 Pixel breit oder hoch."
+
+#: ui/state/error_texts.slint
+msgid "The picture needs too much memory."
+msgstr "Das Bild braucht zu viel Speicher."
+
+#: ui/state/error_texts.slint
+msgid "The file is not a valid picture."
+msgstr "Die Datei ist kein gültiges Bild."
+
+#: ui/state/error_texts.slint
 msgid "The database was locked before the chosen files were read. Add them once more."
 msgstr "Die Datenbank wurde gesperrt, bevor die gewählten Dateien gelesen waren. Fügen Sie sie noch einmal hinzu."
 
@@ -1667,6 +1767,18 @@ msgstr "Die Adresse lässt sich nicht öffnen."
 #: ui/state/error_texts.slint
 msgid "Something went wrong. ({})"
 msgstr "Etwas ist schiefgegangen. ({})"
+
+#: ui/state/icons.slint
+msgid "{n} group"
+msgid_plural "{n} groups"
+msgstr[0] "{n} Gruppe"
+msgstr[1] "{n} Gruppen"
+
+#: ui/state/icons.slint
+msgid "{n} earlier version"
+msgid_plural "{n} earlier versions"
+msgstr[0] "{n} frühere Fassung"
+msgstr[1] "{n} frühere Fassungen"
 
 #: ui/state/parts.slint
 msgid "Attachment {}"

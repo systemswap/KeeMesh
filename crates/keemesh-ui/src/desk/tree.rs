@@ -229,16 +229,16 @@ impl Desk {
     pub(super) fn show_tree(&mut self, window: &MainWindow) {
         let Some(id) = self.current_tab() else { return };
         let Some(tab) = self.tab(id) else { return };
-        let Some(database) = tab.session.database() else {
+        if tab.session.database().is_none() {
             return;
-        };
+        }
         let (view, browser) = (&tab.view, window.global::<Browser>());
         let revision = view.tree_revision;
         let marked = tab.marked_row();
         // The mark counts the rows, so the rows come first.
         if self.shown.tree != revision {
             let rows = view.tree.iter();
-            let rows = rows.map(|row| tree_row(row, database, &tab.pictures));
+            let rows = rows.map(|row| tree_row(row, &tab.pictures));
             self.lists.tree.set(rows.collect());
         }
         browser.set_current_row(index(marked));

@@ -17,8 +17,9 @@ use crate::{
     generated::{
         AttachmentRow, Browser, CalendarDay, CodeRow, ComparedPart, CostRow, DatabaseRow,
         DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow, Generator, History,
-        MainWindow, MenuEntry, Notice, ObjectIcon, Page, Preferences, Question, Shell, StartPage,
-        TabInfo, TargetGroup, Topic, TreeRow, Unlock, Unwatched, VersionRow,
+        IconPicker, IconRemoval, ImportNote, MainWindow, MenuEntry, NamedIcon, Notice, Page,
+        Preferences, Question, Shell, StartPage, TabInfo, TargetGroup, Topic, TreeRow, Unlock,
+        Unwatched, VersionRow,
     },
     rows::Rows,
 };
@@ -44,7 +45,10 @@ pub(super) struct Lists {
     pub(super) codes: Rows<CodeRow>,
     pub(super) edited_fields: Rows<EditedField>,
     pub(super) edited_attachments: Rows<AttachmentRow>,
-    pub(super) own_icons: Rows<ObjectIcon>,
+    pub(super) picked_icons: Rows<NamedIcon>,
+    pub(super) built_in_icons: Rows<i32>,
+    pub(super) picker_notes: Rows<ImportNote>,
+    pub(super) replacements: Rows<NamedIcon>,
     pub(super) versions: Rows<VersionRow>,
     pub(super) compared: Rows<ComparedPart>,
     pub(super) target_groups: Rows<TreeRow>,
@@ -71,7 +75,10 @@ impl Lists {
             codes: Rows::new(),
             edited_fields: Rows::new(),
             edited_attachments: Rows::new(),
-            own_icons: Rows::new(),
+            picked_icons: Rows::new(),
+            built_in_icons: Rows::new(),
+            picker_notes: Rows::new(),
+            replacements: Rows::new(),
             versions: Rows::new(),
             compared: Rows::new(),
             target_groups: Rows::new(),
@@ -102,7 +109,13 @@ impl Lists {
         let editor = window.global::<EntryEditor>();
         editor.set_fields(lists.edited_fields.model());
         editor.set_attachments(lists.edited_attachments.model());
-        editor.set_own_icons(lists.own_icons.model());
+        let picker = window.global::<IconPicker>();
+        picker.set_own(lists.picked_icons.model());
+        picker.set_built_in(lists.built_in_icons.model());
+        picker.set_notes(lists.picker_notes.model());
+        window
+            .global::<IconRemoval>()
+            .set_replacements(lists.replacements.model());
         let history = window.global::<History>();
         history.set_versions(lists.versions.model());
         history.set_parts(lists.compared.model());
@@ -220,6 +233,7 @@ impl Desk {
         self.show_dialogs(&window);
         self.show_questions(&window);
         self.show_calendar(&window);
+        self.load_pictures();
     }
 
     /// Removes what a page has shown. A page that is not shown keeps nothing,

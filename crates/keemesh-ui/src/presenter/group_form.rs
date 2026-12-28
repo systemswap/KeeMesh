@@ -10,6 +10,8 @@ use keemesh_core::{
 
 use super::{
     date::{self, DateForm, LocalTime},
+    icon::IconRef,
+    icon_choice::{self, IconChoice},
     problem,
 };
 
@@ -25,7 +27,9 @@ pub(crate) enum Target {
 pub(crate) struct GroupForm {
     pub(crate) target: Target,
     base: GroupProperties,
+    /// The icon in them is the one from the beginning, see `icon`.
     pub(crate) properties: GroupProperties,
+    pub(crate) icon: IconChoice,
     pub(crate) expiry_text: String,
     base_expiry_text: String,
 }
@@ -64,6 +68,10 @@ impl GroupForm {
     fn start(target: Target, properties: GroupProperties, expiry_text: String) -> Self {
         Self {
             target,
+            icon: IconChoice::new(IconRef {
+                number: properties.icon,
+                custom: properties.custom_icon,
+            }),
             base: properties.clone(),
             properties,
             base_expiry_text: expiry_text.clone(),
@@ -73,12 +81,20 @@ impl GroupForm {
 
     /// Whether anything was entered that closing would lose.
     pub(crate) fn is_changed(&self) -> bool {
-        self.properties != self.base || self.is_expiry_changed()
+        self.properties != self.base || self.is_expiry_changed() || self.icon.is_changed()
     }
 
     fn is_expiry_changed(&self) -> bool {
         self.properties.expires != self.base.expires
             || (self.properties.expires && self.expiry_text != self.base_expiry_text)
+    }
+
+    /// The database has deleted icons, see [`IconChoice::forget`].
+    pub(crate) fn forget_icons(&mut self, icons: &[Uuid], replacement: Option<Uuid>) {
+        self.icon.forget(icons, replacement);
+        for properties in [&mut self.properties, &mut self.base] {
+            icon_choice::replace(&mut properties.custom_icon, icons, replacement);
+        }
     }
 
     pub(crate) fn set_name(&mut self, text: &str) -> Result<()> {
@@ -120,7 +136,12 @@ impl GroupForm {
 
     /// The properties to save.
     pub(crate) fn finish(&self, local: &dyn LocalTime) -> GroupProperties {
-        let mut properties = self.properties.clone();
+        let icon = self.icon.chosen();
+        let mut properties = GroupProperties {
+            icon: icon.number,
+            custom_icon: icon.custom,
+            ..self.properties.clone()
+        };
         if properties.expires {
             properties.expiry = self.expiry(local);
         }

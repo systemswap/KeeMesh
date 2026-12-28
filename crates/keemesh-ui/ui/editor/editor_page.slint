@@ -182,15 +182,10 @@ export component EditorPage inherits Rectangle {
                         height: self.preferred-height;
                     }
                 }
-                if EntryEditor.section == EditorSection.icon: ScrollArea {
-                    content-height: icons.preferred-height + 40px;
-
-                    icons := IconSection {
-                        x: 24px;
-                        y: 18px;
-                        width: root.column;
-                        height: self.preferred-height;
-                    }
+                if EntryEditor.section == EditorSection.icon: IconSection {
+                    x: 24px;
+                    width: root.column;
+                    height: parent.height;
                 }
                 if EntryEditor.section == EditorSection.history: HistoryView { }
             }

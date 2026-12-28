@@ -20,6 +20,14 @@ enum Message<D> {
     Heard(Continuation<D>),
 }
 
+/// Does work that must not take the program with it, such as decoding a
+/// picture of unknown origin. `None` if it has ended with a panic.
+///
+/// This is the only place that catches one.
+pub(crate) fn guarded<T>(work: impl FnOnce() -> T) -> Option<T> {
+    catch_unwind(AssertUnwindSafe(work)).ok()
+}
+
 /// Runs jobs and brings their results back to the thread of the window.
 ///
 /// `D` is what the results are given to. A job does not know it: it computes
@@ -70,7 +78,7 @@ impl<D: 'static> Jobs<D> {
         let started = thread::Builder::new()
             .name("job".to_owned())
             .spawn(move || {
-                deliver(catch_unwind(AssertUnwindSafe(work)).ok());
+                deliver(guarded(work));
             });
         if started.is_err()
             && let Some(then) = then.lock().ok().and_then(|mut then| then.take())

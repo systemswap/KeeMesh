@@ -20,7 +20,7 @@ pub(super) enum OpenDialog {
     None,
     About,
     Generator(GeneratorDialog),
-    Group(GroupDialog),
+    Group(Box<GroupDialog>),
     Target(TargetDialog),
 }
 
@@ -47,12 +47,29 @@ impl Desk {
     /// Asks if the dialog holds something that is not saved. Returns whether
     /// it does.
     pub(super) fn asks_about_the_dialog(&mut self) -> bool {
-        let is_changed =
-            matches!(&self.open_dialog, OpenDialog::Group(dialog) if dialog.form.is_changed());
-        if is_changed {
-            self.ask(Pending::about(Question::LeaveGroupForm, Subject::Program));
+        let question = self.question_about_the_dialog();
+        if let Some(question) = question {
+            self.ask(Pending::about(question, Subject::Program));
         }
-        is_changed
+        question.is_some()
+    }
+
+    /// The question before the dialog is closed, if it holds something that is
+    /// not saved.
+    fn question_about_the_dialog(&self) -> Option<Question> {
+        match &self.open_dialog {
+            OpenDialog::Group(dialog) if dialog.is_changed() => Some(Question::LeaveGroupForm),
+            _ => None,
+        }
+    }
+
+    /// Saves what is in the dialog if that is possible without a question.
+    /// For the lock (SEC-03).
+    pub(super) fn save_dialog_without_asking(&mut self) {
+        match &self.open_dialog {
+            OpenDialog::Group(dialog) if dialog.form.is_changed() => self.save_group_at_once(),
+            _ => {}
+        }
     }
 
     /// Closes the dialog at once. What it holds is gone.

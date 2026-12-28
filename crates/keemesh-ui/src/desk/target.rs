@@ -142,10 +142,7 @@ impl Desk {
             return;
         };
         let page = window.global::<TargetGroup>();
-        let rows = dialog
-            .groups
-            .iter()
-            .map(|row| tree_row(row, database, &tab.pictures));
+        let rows = dialog.groups.iter().map(|row| tree_row(row, &tab.pictures));
         self.lists.target_groups.set(rows.collect());
         page.set_object(self.name_of(dialog.tab, dialog.object).into());
         page.set_current(index(dialog.place()));

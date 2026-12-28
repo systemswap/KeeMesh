@@ -14,12 +14,14 @@ use super::{
     Desk,
     forms::{FormId, Reads},
     history::HistoryView,
+    icon_files::Goal,
+    icon_picker::{IconForm, Picker},
     questions::{Pending, Subject},
     tab::TabId,
 };
 use crate::{
     generated::{EditorSection, EntryEditor, Question},
-    presenter::draft::{Draft, Place, Target},
+    presenter::draft::{Draft, Place, Target, set_custom_icon},
 };
 
 /// An entry that is edited.
@@ -34,6 +36,7 @@ pub(super) struct Editor {
     pub(super) is_tried: bool,
     /// The code of the error of the last action.
     pub(super) problem: &'static str,
+    pub(super) picker: Picker,
     pub(super) reads: Reads,
     /// The section with the history. A new entry has none.
     pub(super) history: Option<HistoryView>,
@@ -44,6 +47,15 @@ impl Editor {
     pub(super) fn id(&self, tab: TabId) -> FormId {
         let number = self.number;
         FormId { tab, number }
+    }
+
+    /// What the list of the icons works on. `tab` is the one of the editor.
+    pub(super) fn icon_form(&mut self, tab: TabId) -> IconForm<'_> {
+        IconForm {
+            goal: Goal::Form(self.id(tab)),
+            choice: &mut self.draft.icon,
+            picker: &mut self.picker,
+        }
     }
 
     /// Whether closing would lose something, be it a file that is still being
@@ -123,6 +135,7 @@ impl Desk {
                 is_password_revealed: false,
                 is_tried: false,
                 problem: "",
+                picker: Picker::default(),
                 reads: Reads::default(),
                 history,
             });
@@ -192,22 +205,23 @@ impl Desk {
         id: TabId,
         version: keemesh_core::Result<EntryVersion>,
     ) -> Result<(), &'static str> {
-        let version = version.map_err(|error| error.code())?;
+        let mut version = version.map_err(|error| error.code())?;
         let editor = self.tab(id).and_then(|tab| tab.editor.as_ref());
-        let Some(target) = editor.map(|editor| editor.draft.target) else {
+        let Some(draft) = editor.map(|editor| &editor.draft) else {
             return Ok(());
         };
-        let entry = match target {
-            Target::New { group } => self.change(id, |database, now| {
-                edit::add_entry(database, group, version, now)
-            })?,
-            Target::Existing { entry } => {
-                self.change(id, |database, now| {
-                    edit::change_entry(database, entry, version, now)
-                })?;
-                entry
+        let (target, new_icons) = (draft.target, draft.icon.new.clone());
+        let entry = self.change_with_icons(id, &new_icons, |database, icons, now| {
+            let icon = version.custom_icon();
+            set_custom_icon(&mut version, icon.map(|icon| icons.in_database(icon)));
+            match target {
+                Target::New { group } => edit::add_entry(database, group, version, now),
+                Target::Existing { entry } => {
+                    edit::change_entry(database, entry, version, now)?;
+                    Ok(entry)
+                }
             }
-        };
+        })?;
         if let Some(tab) = self.tab_mut(id) {
             tab.editor = None;
         }

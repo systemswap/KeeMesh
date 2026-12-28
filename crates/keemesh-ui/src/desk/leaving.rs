@@ -56,7 +56,7 @@ impl Desk {
             // Nobody answers any more, and a dialog can show a password.
             self.questions.clear();
             self.doomed = None;
-            self.save_group_without_asking();
+            self.save_dialog_without_asking();
             self.close_dialogs_without_asking();
             self.is_quitting = false;
         }

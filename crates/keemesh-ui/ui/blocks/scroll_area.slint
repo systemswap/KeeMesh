@@ -14,6 +14,15 @@ export component ScrollArea inherits Rectangle {
         view.content-y = 0px;
     }
 
+    // Moves the content only as far as needed to show this part of it.
+    public function reveal(y: length, height: length) {
+        if (y + root.content-y < 0px) {
+            root.content-y = -y;
+        } else if (y + height + root.content-y > view.height) {
+            root.content-y = view.height - y - height;
+        }
+    }
+
     view := Flickable {
         width: parent.width;
         height: parent.height;

@@ -10,6 +10,7 @@ import { Problem } from "../blocks/problem.slint";
 import { Answer, Question, Questions } from "../state/dialogs.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { Metrics } from "../theme/theme.slint";
+import { IconRemovalView } from "icon_removal_view.slint";
 
 global QuestionTexts {
     pure public function title(question: Question) -> string {
@@ -26,6 +27,8 @@ global QuestionTexts {
         if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move the file of “{}” to the trash?", Questions.name); }
         if (question == Question.delete-file-for-good) { return @tr("Delete the file of “{}” for good?", Questions.name); }
         if (question == Question.never-lock) { return @tr("Never lock automatically?"); }
+        if (question == Question.remove-icons && Questions.count > 1) { return @tr("Remove {} icons?", Questions.count); }
+        if (question == Question.remove-icons) { return Questions.name == "" ? @tr("Remove this icon?") : @tr("Remove the icon “{}”?", Questions.name); }
         return "";
     }
 
@@ -54,6 +57,7 @@ global QuestionTexts {
         if (question == Question.trash-file || question == Question.trash-linked-file) { return @tr("Move to trash"); }
         if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove from the list"); }
         if (question == Question.never-lock) { return @tr("Never lock"); }
+        if (question == Question.remove-icons) { return @tr("Remove"); }
         return @tr("Save");
     }
 
@@ -107,7 +111,8 @@ export component QuestionDialog inherits Card {
         text: ErrorTexts.text(Questions.error);
         font-size: Metrics.font-body;
     }
-    Paragraph { text: QuestionTexts.text(root.open); }
+    if root.open != Question.remove-icons: Paragraph { text: QuestionTexts.text(root.open); }
+    if root.open == Question.remove-icons: IconRemovalView { }
     if QuestionTexts.is-about-a-file(root.open): Paragraph {
         text: @tr("If the folder is kept in sync with other devices, the file disappears there as well.");
     }

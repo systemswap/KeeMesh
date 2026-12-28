@@ -1,0 +1,48 @@
+// What became of pictures that were to be added: which were rejected and why, and which are
+// there already (ICON-11, ICON-13).
+
+import { ErrorTexts } from "../state/error_texts.slint";
+import { ImportNote } from "../state/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Label, Paragraph } from "label.slint";
+import { ScrollArea } from "scroll_area.slint";
+
+export component ImportNotes inherits Rectangle {
+    in property <bool> importing;
+    in property <[ImportNote]> notes;
+
+    pure function text(note: ImportNote) -> string {
+        if (note.problem != "") { return @tr("Not added: {0}. {1}", note.files, ErrorTexts.text(note.problem)); }
+        if (note.name == "") { return @tr("“{}” is there already, as an icon without a name.", note.files); }
+        return @tr("“{0}” is there already, as “{1}”.", note.files, note.name);
+    }
+
+    // Many files can make many notes. The icons below should stay in sight.
+    height: min(72px, content.preferred-height);
+    vertical-stretch: 0;
+
+    area := ScrollArea {
+        content-height: content.preferred-height;
+
+        content := VerticalLayout {
+            y: 0px;
+            // Beside the scroll bar.
+            width: area.content-width - 10px;
+            height: self.preferred-height;
+            padding-bottom: 4px;
+            spacing: 4px;
+
+            if root.importing: Label {
+                text: @tr("Reading the pictures…");
+                muted: true;
+                font-size: Metrics.font-small;
+            }
+            for note in root.notes: Paragraph {
+                text: root.text(note);
+                color: note.problem != "" ? Theme.error : Theme.text-muted;
+                font-size: Metrics.font-small;
+                accessible-live-region: AccessibleLiveness.polite;
+            }
+        }
+    }
+}

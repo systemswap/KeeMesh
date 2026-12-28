@@ -17,7 +17,7 @@ use crate::{
 pub(super) enum Subject {
     /// A database as a whole.
     Tab(TabId),
-    /// A group or an entry in it.
+    /// A group, an entry or an icon in it.
     Object(TabId, Uuid),
     /// A database in the list of the start page.
     Listed(std::path::PathBuf),
@@ -154,6 +154,7 @@ impl Desk {
                 Answer::Back => {}
             },
             (_, _) if answer != Answer::Yes => {}
+            (Question::RemoveIcons, _) => self.remove_icons(),
             (
                 Question::DeleteEntryForGood | Question::DeleteGroupForGood,
                 Subject::Object(id, object),
@@ -177,6 +178,7 @@ impl Desk {
     }
 
     pub(super) fn show_questions(&mut self, window: &MainWindow) {
+        self.show_icon_removal(window);
         let questions = window.global::<Questions>();
         let open = self.questions.front();
         let open = open.map(|pending| (pending.question, pending.subject.clone()));

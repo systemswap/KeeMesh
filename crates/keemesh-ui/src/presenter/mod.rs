@@ -13,6 +13,8 @@ pub(crate) mod entries;
 pub(crate) mod group_form;
 pub(crate) mod history;
 pub(crate) mod icon;
+pub(crate) mod icon_choice;
+pub(crate) mod import;
 pub(crate) mod problem;
 pub(crate) mod size;
 pub(crate) mod strength;

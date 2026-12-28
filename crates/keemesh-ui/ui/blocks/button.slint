@@ -7,6 +7,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { FocusRing } from "focus_ring.slint";
 import { Label } from "label.slint";
+import { TooltipFrame } from "tooltip_frame.slint";
 
 // `quiet` has no frame: for what is of less importance, such as "Add field".
 export enum ButtonKind { normal, primary, danger, quiet }
@@ -135,25 +136,13 @@ export component IconButton inherits ButtonBase {
     }
 
     Tooltip {
-        Rectangle {
-            border-radius: Metrics.control-radius;
-            border-width: Metrics.hairline;
-            border-color: Theme.outline;
-            background: Theme.surface;
-
-            HorizontalLayout {
-                padding: 6px;
-                padding-left: 9px;
-                padding-right: 9px;
-                spacing: 8px;
-
-                Label { text: root.name; font-size: Metrics.font-small; overflow: clip; }
-                if root.shortcut != "": Label {
-                    text: root.shortcut;
-                    muted: true;
-                    font-size: Metrics.font-small;
-                    overflow: clip;
-                }
+        TooltipFrame {
+            Label { text: root.name; font-size: Metrics.font-small; overflow: clip; }
+            if root.shortcut != "": Label {
+                text: root.shortcut;
+                muted: true;
+                font-size: Metrics.font-small;
+                overflow: clip;
             }
         }
     }

@@ -16,7 +16,6 @@ use crate::{
     presenter::{
         date,
         draft::{Draft, OwnField, Place, Target},
-        icon::{self, IconRef},
         path_text, problem,
         strength::Strength,
         tree::path_to,
@@ -87,11 +86,6 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
             window.global::<EntryEditor>().set_code_key("".into());
         });
         on_copy_code => |desk| desk.copy_draft_code();
-
-        on_choose_standard_icon => |desk, number| desk.with_editor(|editor, _| {
-            editor.draft.set_icon(u32::try_from(number).unwrap_or(0));
-        });
-        on_choose_own_icon => |desk, index| desk.choose_own_icon(index);
 
         on_save => |desk| if let Some(id) = desk.usable_tab() {
             desk.save_editor(id);
@@ -227,19 +221,6 @@ impl Desk {
         }
     }
 
-    fn choose_own_icon(&mut self, index: i32) {
-        let tab = self.usable_tab().and_then(|id| self.tab(id));
-        let icons = tab
-            .and_then(|tab| tab.session.database())
-            .map(icon::own_icons);
-        let icon = icons
-            .zip(convert::place(index))
-            .and_then(|(icons, index)| icons.get(index).copied());
-        if let Some(icon) = icon {
-            self.with_editor(|editor, _| editor.draft.set_own_icon(icon));
-        }
-    }
-
     pub(super) fn show_editor(&mut self, window: &MainWindow) {
         let Some(tab) = self.current_tab().and_then(|id| self.tab(id)) else {
             return;
@@ -264,21 +245,9 @@ impl Desk {
         self.show_own_fields(editor);
         self.show_attachments(&page, draft);
         show_code(&page, draft);
-        page.set_icon(tab.pictures.icon(draft.icon(), database));
+        page.set_icon(editor.picker.icon(draft.icon.chosen(), &tab.pictures));
         if editor.section == EditorSection::Icon {
-            let own = icon::own_icons(database);
-            let chosen = own
-                .iter()
-                .position(|icon| Some(*icon) == draft.icon().custom);
-            let pictures = own.iter().map(|icon| {
-                let icon = IconRef {
-                    number: 0,
-                    custom: Some(*icon),
-                };
-                tab.pictures.icon(icon, database)
-            });
-            self.lists.own_icons.set(pictures.collect());
-            page.set_own_icon(convert::index(chosen));
+            self.show_icon_picker(window, tab.id, &draft.icon, &editor.picker);
         }
         self.show_obstacles(&page, editor);
         if editor.section == EditorSection::History {
@@ -362,7 +331,7 @@ impl Desk {
         page.set_icon(ObjectIcon::default());
         self.lists.edited_fields.set(Vec::new());
         self.lists.edited_attachments.set(Vec::new());
-        self.lists.own_icons.set(Vec::new());
+        self.clear_icon_picker(window);
         self.clear_history(window);
         self.shown.editor = 0;
         // What was shown is hidden when the user comes back (SEC-30).

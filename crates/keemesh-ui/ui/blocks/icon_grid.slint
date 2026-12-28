@@ -1,51 +1,172 @@
-// Icons to choose from, as many in a row as fit.
+// Icons to choose from, as many in a row as fit. The names stand beside the icons or appear
+// when the mouse rests on one.
+//
+// A database can have a thousand icons, so only those exist as elements that can be seen: the
+// place where the grid is used says which part that is.
 
-import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
+import { NamedIcon } from "../state/icons.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
-import { ButtonBase } from "button.slint";
+import { Label } from "label.slint";
+import { TooltipFrame } from "tooltip_frame.slint";
 
-export component IconCell inherits ButtonBase {
-    in property <ObjectIcon> icon;
+component IconCell inherits Rectangle {
+    in property <NamedIcon> item;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> named;
+    in property <bool> current;
+    in property <bool> framed;
+    callback chosen();
 
-    checkable: true;
+    property <string> name: root.item.name == "" ? @tr("Without a name") : root.item.name;
+
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.name;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.chosen(); }
 
     Rectangle {
+        width: parent.width - 2px;
+        height: parent.height - 2px;
         border-radius: Metrics.control-radius;
-        border-width: root.checked || root.has-focus ? 1.5px : 0px;
+        border-width: root.current || root.framed ? 1.5px : 0px;
         border-color: Theme.accent;
-        background: root.checked ? Theme.accent-surface : root.hovered ? Theme.hover : Theme.none;
+        background: root.current ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
     }
     ObjectIconView {
-        icon: root.icon;
+        x: root.named ? 9px : (parent.width - self.width) / 2;
+        icon: root.item.icon;
         size: 18px;
-        tint: root.checked ? Theme.accent : Theme.text-muted;
+        tint: root.current ? Theme.accent : Theme.text-muted;
+    }
+    if root.named: Label {
+        x: 35px;
+        width: parent.width - 43px;
+        height: parent.height;
+        text: root.name;
+        muted: root.item.name == "";
+        accessible-role: AccessibleRole.none;
+    }
+    touch := TouchArea {
+        clicked => { root.chosen(); }
+    }
+    if touch.has-hover && !root.named: Tooltip {
+        TooltipFrame {
+            Label { text: root.name; font-size: Metrics.font-small; overflow: clip; }
+        }
     }
 }
 
-export component IconGrid inherits Rectangle {
+export component IconGrid inherits FocusScope {
+    in property <string> name;
     in property <int> count;
     // Place of the chosen icon, or -1.
     in property <int> current: -1;
-    pure callback icon-at(index: int) -> ObjectIcon;
-    pure callback name-at(index: int) -> string;
+    in property <bool> named;
+    // The part of the grid that can be seen.
+    in property <length> visible-top;
+    in property <length> visible-height;
+    pure callback item-at(index: int) -> NamedIcon;
     callback chosen(index: int);
+    // An icon that was chosen with the keyboard should be seen.
+    callback reveal(y: length, height: length);
 
-    property <length> cell: Metrics.compact ? 48px : 36px;
-    property <int> columns: max(1, Math.floor(root.width / root.cell));
+    property <length> cell-height: Metrics.compact ? 48px : root.named ? 32px : 36px;
+    property <int> columns: max(1, Math.floor(root.width / (root.named ? 168px : root.cell-height)));
+    property <length> cell-width: root.named ? root.width / root.columns : root.cell-height;
+    property <int> rows: Math.ceil(root.count / root.columns);
+    property <int> first-row: Math.clamp(Math.floor(root.visible-top / root.cell-height), 0, max(0, root.rows - 1));
+    // One more than fit: the first and the last one are seen in part.
+    property <int> visible-rows: min(root.rows, Math.ceil(root.visible-height / root.cell-height) + 1);
 
-    preferred-height: Math.ceil(root.count / root.columns) * root.cell;
+    public function reveal-current() {
+        if (root.current >= 0) {
+            root.reveal(Math.floor(root.current / root.columns) * root.cell-height, root.cell-height);
+        }
+    }
+
+    function choose(index: int) {
+        if (root.count > 0) {
+            root.chosen(Math.clamp(index, 0, root.count - 1));
+            root.reveal-current();
+        }
+    }
+
+    // To another row, but never to another column at the ends.
+    function step-row(rows: int) {
+        if (root.current < 0) {
+            root.choose(0);
+        } else if (root.current + rows * root.columns >= 0 && root.current + rows * root.columns < root.count) {
+            root.choose(root.current + rows * root.columns);
+        } else if (rows > 0 && Math.floor(root.current / root.columns) < root.rows - 1) {
+            root.choose(root.count - 1);
+        }
+    }
+
+    preferred-height: root.rows * root.cell-height;
     min-height: self.preferred-height;
     vertical-stretch: 0;
     horizontal-stretch: 1;
+    focus-on-click: false;
+    enabled: root.count > 0;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.name;
+    accessible-item-count: root.count;
+    accessible-delegate-focus: root.current;
 
-    for index in root.count: IconCell {
-        x: Math.mod(index, root.columns) * root.cell;
-        y: Math.floor(index / root.columns) * root.cell;
-        width: root.cell - 2px;
-        height: root.cell - 2px;
-        icon: root.icon-at(index);
-        name: root.name-at(index);
-        checked: index == root.current;
-        clicked => { root.chosen(index); }
+    key-pressed(event) => {
+        if (event.modifiers.control || event.modifiers.alt) {
+            return reject;
+        }
+        if (event.text == Key.LeftArrow) {
+            root.choose(root.current - 1);
+            return accept;
+        }
+        if (event.text == Key.RightArrow) {
+            root.choose(root.current + 1);
+            return accept;
+        }
+        if (event.text == Key.UpArrow) {
+            root.step-row(-1);
+            return accept;
+        }
+        if (event.text == Key.DownArrow) {
+            root.step-row(1);
+            return accept;
+        }
+        if (event.text == Key.Home) {
+            root.choose(0);
+            return accept;
+        }
+        if (event.text == Key.End) {
+            root.choose(root.count - 1);
+            return accept;
+        }
+        if (event.text == Key.Space && root.current < 0) {
+            root.choose(0);
+            return accept;
+        }
+        return reject;
+    }
+
+    for place in root.visible-rows * root.columns: IconCell {
+        property <int> own: root.first-row * root.columns + place;
+
+        visible: self.own < root.count;
+        x: Math.mod(place, root.columns) * root.cell-width;
+        y: Math.floor(self.own / root.columns) * root.cell-height;
+        width: root.cell-width;
+        height: root.cell-height;
+        item: self.own < root.count ? root.item-at(self.own) : { };
+        index: self.own;
+        count: root.count;
+        named: root.named;
+        current: self.own == root.current;
+        framed: root.has-focus && self.own == max(0, root.current);
+        chosen => { root.chosen(self.own); }
     }
 }

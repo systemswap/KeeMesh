@@ -7,7 +7,7 @@ use keemesh_core::{
 use keemesh_service::{Occasion, Session, SessionState};
 
 use super::{
-    Desk, convert::Pictures, editor::Editor, history::HistoryView, saving::Saving,
+    Desk, editor::Editor, history::HistoryView, pictures::Pictures, saving::Saving,
     unlock::UnlockForm, view::View,
 };
 use crate::generated::{Notice, Page};

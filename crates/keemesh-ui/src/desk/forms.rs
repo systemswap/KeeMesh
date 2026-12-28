@@ -1,13 +1,13 @@
-//! Files for a form that is open, such as an attachment.
+//! Files for a form that is open: an attachment, pictures for an icon.
 //!
 //! They are read in another thread. What the user has chosen belongs to the
 //! form from that moment on, so saving waits for it.
 
-use super::{Desk, tab::TabId};
+use super::{Desk, dialogs::OpenDialog, tab::TabId};
 use crate::presenter::problem;
 
-/// An editor. Each one has a number of its own, so that a file never gets into
-/// one that was opened later.
+/// An editor or the dialog of a group. Each one has a number of its own, so
+/// that a file never gets into a form that was opened later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct FormId {
     pub(super) tab: TabId,
@@ -53,6 +53,11 @@ impl Reads {
 
 impl Desk {
     fn reads(&mut self, form: FormId) -> Option<&mut Reads> {
+        if let OpenDialog::Group(dialog) = &mut self.open_dialog
+            && dialog.id() == form
+        {
+            return Some(&mut dialog.reads);
+        }
         let tab = self.tabs.iter_mut().find(|tab| tab.id == form.tab)?;
         let editor = tab.editor.as_mut();
         let editor = editor.filter(|editor| editor.number == form.number);
@@ -75,7 +80,10 @@ impl Desk {
     ) -> Result<(), &'static str> {
         let is_open = self.tab(form.tab).is_some_and(super::Tab::has_content);
         match self.reads(form).map(|reads| reads.end(is_usable)) {
-            Some(true) => self.save_editor(form.tab),
+            Some(true) => match &self.open_dialog {
+                OpenDialog::Group(dialog) if dialog.id() == form => self.save_group(),
+                _ => self.save_editor(form.tab),
+            },
             Some(false) => {}
             // The user has closed the form, and the files go with it. The lock
             // has not asked for them.

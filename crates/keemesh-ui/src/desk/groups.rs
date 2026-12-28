@@ -3,7 +3,14 @@
 use keemesh_core::{edit, model::Uuid};
 use slint::ComponentHandle;
 
-use super::{Desk, Handle, connect, dialogs::OpenDialog, tab::TabId};
+use super::{
+    Desk, Handle, connect,
+    dialogs::OpenDialog,
+    forms::{FormId, Reads},
+    icon_files::Goal,
+    icon_picker::{IconForm, Picker},
+    tab::TabId,
+};
 use crate::{
     generated::{self, MainWindow},
     presenter::{
@@ -14,8 +21,12 @@ use crate::{
 
 /// The dialog for a group.
 pub(super) struct GroupDialog {
+    /// Tells it apart from the editors and dialogs before it.
+    number: u64,
     pub(super) tab: TabId,
     pub(super) form: GroupForm,
+    picker: Picker,
+    pub(super) reads: Reads,
     /// Whether the user has tried to save. Only then a name that is missing
     /// is a mistake.
     is_tried: bool,
@@ -23,12 +34,24 @@ pub(super) struct GroupDialog {
 }
 
 impl GroupDialog {
-    fn new(tab: TabId, form: GroupForm) -> Self {
-        Self {
-            tab,
-            form,
-            is_tried: false,
-            problem: "",
+    pub(super) fn id(&self) -> FormId {
+        FormId {
+            tab: self.tab,
+            number: self.number,
+        }
+    }
+
+    /// Whether closing would lose something, be it a file that is still being
+    /// read.
+    pub(super) fn is_changed(&self) -> bool {
+        self.form.is_changed() || self.reads.are_running()
+    }
+
+    pub(super) fn icon_form(&mut self) -> IconForm<'_> {
+        IconForm {
+            goal: Goal::Form(self.id()),
+            choice: &mut self.form.icon,
+            picker: &mut self.picker,
         }
     }
 }
@@ -36,10 +59,6 @@ impl GroupDialog {
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<generated::GroupForm>();
         on_edited => |desk| desk.group_edited();
-        on_choose_icon => |desk, number| desk.with_group(|dialog| {
-            dialog.form.properties.icon = u32::try_from(number).unwrap_or(0);
-            dialog.form.properties.custom_icon = None;
-        });
         on_set_expires => |desk, expires| desk.set_group_expires(expires);
         on_save => |desk| desk.save_group();
         on_cancel => |desk| desk.close_dialog();
@@ -54,7 +73,7 @@ impl Desk {
     }
 
     pub(super) fn open_new_group(&mut self, id: TabId, parent: Uuid) {
-        self.open_group_dialog(GroupDialog::new(id, GroupForm::of_new(parent)));
+        self.open_group_dialog(id, GroupForm::of_new(parent));
     }
 
     pub(super) fn open_group(&mut self, id: TabId, group: Uuid) {
@@ -62,20 +81,29 @@ impl Desk {
         let database = self.tab(id).and_then(|tab| tab.session.database());
         let group = database.and_then(|database| database.group(group));
         match group.map(|group| GroupForm::of_existing(group, form, local)) {
-            Some(Ok(form)) => self.open_group_dialog(GroupDialog::new(id, form)),
+            Some(Ok(form)) => self.open_group_dialog(id, form),
             Some(Err(error)) => self.report_problem(Some(id), error.code()),
             None => {}
         }
     }
 
-    fn open_group_dialog(&mut self, dialog: GroupDialog) {
+    fn open_group_dialog(&mut self, id: TabId, form: GroupForm) {
         let window = self.window();
         let page = window.global::<generated::GroupForm>();
-        let properties = &dialog.form.properties;
+        let properties = &form.properties;
         page.set_name(properties.name.expose().into());
         page.set_notes(properties.notes.expose().into());
-        page.set_expiry(dialog.form.expiry_text.as_str().into());
-        self.open_dialog = OpenDialog::Group(dialog);
+        page.set_expiry(form.expiry_text.as_str().into());
+        self.next_editor += 1;
+        self.open_dialog = OpenDialog::Group(Box::new(GroupDialog {
+            number: self.next_editor,
+            tab: id,
+            form,
+            picker: Picker::default(),
+            reads: Reads::default(),
+            is_tried: false,
+            problem: "",
+        }));
     }
 
     /// Takes over the texts of the dialog.
@@ -117,7 +145,16 @@ impl Desk {
         });
     }
 
+    /// Saves the group as soon as all files for it were read.
     pub(super) fn save_group(&mut self) {
+        let mut has_to_wait = false;
+        self.with_group(|dialog| has_to_wait = dialog.reads.hold_up());
+        if !has_to_wait {
+            self.save_group_at_once();
+        }
+    }
+
+    pub(super) fn save_group_at_once(&mut self) {
         let local = self.local_time.as_ref();
         let OpenDialog::Group(dialog) = &mut self.open_dialog else {
             return;
@@ -133,19 +170,20 @@ impl Desk {
             return;
         }
         let (id, target) = (dialog.tab, dialog.form.target);
-        let properties = dialog.form.finish(local);
-        let result = match target {
-            Target::New { parent } => self
-                .change(id, |database, now| {
-                    edit::add_group(database, parent, &properties, now)
-                })
-                .map(Some),
-            Target::Existing { group } => self
-                .change(id, |database, now| {
-                    edit::change_group(database, group, &properties, now)
-                })
-                .map(|_| None),
-        };
+        let mut properties = dialog.form.finish(local);
+        let new_icons = dialog.form.icon.new.clone();
+        let result = self.change_with_icons(id, &new_icons, |database, icons, now| {
+            let icon = &mut properties.custom_icon;
+            *icon = icon.map(|icon| icons.in_database(icon));
+            match target {
+                Target::New { parent } => {
+                    edit::add_group(database, parent, &properties, now).map(Some)
+                }
+                Target::Existing { group } => {
+                    edit::change_group(database, group, &properties, now).map(|_| None)
+                }
+            }
+        });
         match result {
             Ok(new) => {
                 self.open_dialog = OpenDialog::None;
@@ -157,39 +195,25 @@ impl Desk {
         }
     }
 
-    /// Saves what is in the dialog if that is possible without a question.
-    /// For the lock (SEC-03).
-    pub(super) fn save_group_without_asking(&mut self) {
-        if matches!(&self.open_dialog, OpenDialog::Group(dialog) if dialog.form.is_changed()) {
-            self.save_group();
-        }
-    }
-
     pub(super) fn show_group(&self, window: &MainWindow) {
         let OpenDialog::Group(dialog) = &self.open_dialog else {
             return;
         };
         let page = window.global::<generated::GroupForm>();
-        let Some(tab) = self.tab(dialog.tab) else {
-            return;
-        };
-        let Some(database) = tab.session.database() else {
-            return;
-        };
         let properties = &dialog.form.properties;
         let obstacles = dialog.form.obstacles(self.local_time.as_ref());
-        let (parent, is_topmost) = match dialog.form.target {
-            Target::New { parent } => (self.name_of(dialog.tab, parent), false),
-            Target::Existing { group } => (String::new(), group == database.root.uuid),
+        let parent = match dialog.form.target {
+            Target::New { parent } => self.name_of(dialog.tab, parent),
+            Target::Existing { .. } => String::new(),
         };
         page.set_is_new(matches!(dialog.form.target, Target::New { .. }));
         page.set_parent(parent.into());
-        page.set_is_topmost(is_topmost);
-        let icon = crate::presenter::icon::IconRef {
-            number: properties.icon,
-            custom: properties.custom_icon,
-        };
-        page.set_icon(tab.pictures.icon(icon, database));
+        let icon = &dialog.form.icon;
+        if let Some(tab) = self.tab(dialog.tab) {
+            page.set_icon(dialog.picker.icon(icon.chosen(), &tab.pictures));
+        }
+        self.show_icon_picker(window, dialog.tab, icon, &dialog.picker);
+        page.set_waiting(dialog.reads.are_awaited());
         page.set_expires(properties.expires);
         let after_try = |code: Option<&'static str>| code.filter(|_| dialog.is_tried);
         page.set_name_problem(after_try(obstacles.name).unwrap_or_default().into());
@@ -209,5 +233,6 @@ impl Desk {
         page.set_notes("".into());
         page.set_expiry("".into());
         page.set_icon(generated::ObjectIcon::default());
+        self.clear_icon_picker(window);
     }
 }

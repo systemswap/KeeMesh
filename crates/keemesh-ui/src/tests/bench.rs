@@ -397,6 +397,15 @@ impl Bench {
         self.names().iter().any(|name| name.contains(part))
     }
 
+    /// Selects something that is also in a list below the dialog.
+    #[track_caller]
+    pub(super) fn select_on_top(&self, name: &str) {
+        let item = self.controls(name, &[AccessibleRole::ListItem]).pop();
+        item.expect("an item on top")
+            .invoke_accessible_default_action();
+        self.settle();
+    }
+
     #[track_caller]
     pub(super) fn is_enabled(&self, name: &str) -> bool {
         self.control(name, &[AccessibleRole::Button])

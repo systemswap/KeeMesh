@@ -17,10 +17,10 @@ export global GroupForm {
     in property <string> name-problem;
     in property <string> expiry-problem;
     in property <string> problem;
-    in property <bool> is-topmost;
+    // The user has saved, but a file is still being read.
+    in property <bool> waiting;
 
     callback edited();
-    callback choose-icon(number: int);
     callback set-expires(expires: bool);
     callback save();
     callback cancel();
@@ -95,6 +95,8 @@ export enum Question {
     // There is no trash for the file.
     delete-file-for-good,
     never-lock,
+    // Custom icons are removed from the database, with a choice of what takes their place.
+    remove-icons,
 }
 
 export enum Answer {
@@ -105,6 +107,7 @@ export enum Answer {
     back,
 }
 
+// What takes the place of icons that are removed is in `IconRemoval`.
 export global Questions {
     in property <Question> open;
     // Another number for every question. The next one can be of the same kind, for another
@@ -141,7 +144,7 @@ export global PathDialog {
 }
 
 // Texts for the file dialogs of the system.
-export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment }
+export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons }
 
 export global FileDialogTexts {
     public pure function title(purpose: FilePurpose) -> string {
@@ -150,10 +153,12 @@ export global FileDialogTexts {
         if (purpose == FilePurpose.database-copy) { return @tr("Save a copy of the database"); }
         if (purpose == FilePurpose.key-file) { return @tr("Choose key file"); }
         if (purpose == FilePurpose.attachment) { return @tr("Add attachment"); }
-        // save-attachment
-        return @tr("Save attachment");
+        if (purpose == FilePurpose.save-attachment) { return @tr("Save attachment"); }
+        // icons
+        return @tr("Add pictures as icons");
     }
     out property <string> databases: @tr("KeePass databases");
+    out property <string> pictures: @tr("Pictures (PNG, JPEG)");
     out property <string> all-files: @tr("All files");
     // Suggested file name of a new database without the extension.
     out property <string> new-database: @tr("Passwords");

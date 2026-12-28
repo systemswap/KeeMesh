@@ -11,7 +11,7 @@ use keemesh_platform::{DialogRequest, FileFilter};
 use keemesh_service::{Error, ExportJob};
 use slint::ComponentHandle;
 
-use super::{Desk, Handle, connect, convert::file_name, tab::TabId};
+use super::{Desk, Handle, connect, convert::file_name, icon_files::Goal, tab::TabId};
 use crate::{
     generated::{FileDialogTexts, FilePurpose, MainWindow, Notice, PathDialog, Topic},
     presenter::{
@@ -23,6 +23,10 @@ use crate::{
 /// Larger files are no attachments. The whole database has to fit into the
 /// memory several times when it is saved.
 const LARGEST_ATTACHMENT: u64 = 256 << 20;
+
+/// The pictures that can become icons (ICON-11). For some dialogs, upper case
+/// and lower case are different.
+const PICTURES: [&str; 6] = ["*.png", "*.jpg", "*.jpeg", "*.PNG", "*.JPG", "*.JPEG"];
 
 /// What a file is chosen for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +44,8 @@ pub(super) enum Purpose {
         number: u64,
         name: String,
     },
+    /// Pictures that become icons.
+    Icons(Goal),
 }
 
 /// The place for a path that the user types, because the system has no dialog
@@ -66,7 +72,12 @@ impl Purpose {
             Self::Copy => FilePurpose::DatabaseCopy,
             Self::AddAttachment => FilePurpose::Attachment,
             Self::SaveAttachment { .. } => FilePurpose::SaveAttachment,
+            Self::Icons(_) => FilePurpose::Icons,
         }
+    }
+
+    fn takes_several(&self) -> bool {
+        matches!(self, Self::Icons(_))
     }
 
     /// Whether a new file is written.
@@ -114,7 +125,7 @@ fn read_file(path: &Path, limit: u64) -> io::Result<Option<SecretBytes>> {
 
 /// Reads a file that the user has chosen. `too_large` is the code for one that
 /// has more than `limit` bytes.
-fn read_chosen(
+pub(super) fn read_chosen(
     path: &Path,
     limit: u64,
     too_large: &'static str,
@@ -131,22 +142,27 @@ impl Desk {
     pub(super) fn choose_file(&mut self, purpose: Purpose) {
         let request = self.dialog_request(&purpose);
         let dialog = self.dialog.clone();
-        let is_saving = purpose.is_saving();
-        let tab = self.current_tab();
+        let (is_saving, takes_several) = (purpose.is_saving(), purpose.takes_several());
+        let tab = match &purpose {
+            Purpose::Icons(goal) => Some(goal.tab()),
+            _ => self.current_tab(),
+        };
         self.jobs.run(
             move || {
                 if is_saving {
-                    dialog.save_file(&request)
+                    Ok(Vec::from_iter(dialog.save_file(&request)?))
+                } else if takes_several {
+                    dialog.open_files(&request)
                 } else {
-                    dialog.open_file(&request)
+                    Ok(Vec::from_iter(dialog.open_file(&request)?))
                 }
             },
-            move |desk, result| match result {
-                Some(Ok(Some(path))) => {
+            move |desk, result: Option<io::Result<Vec<PathBuf>>>| match result {
+                Some(Ok(paths)) if paths.is_empty() => desk.not_chosen(&purpose, tab),
+                Some(Ok(paths)) => {
                     // The user may have locked the database in the meantime.
-                    let _ = desk.chosen(&purpose, tab, path);
+                    let _ = desk.chosen(&purpose, tab, paths);
                 }
-                Some(Ok(None)) => desk.not_chosen(&purpose, tab),
                 // There is no dialog: the user types the path.
                 Some(Err(_)) | None => desk.ask_for_path(purpose, tab),
             },
@@ -167,6 +183,13 @@ impl Desk {
                 patterns: vec!["*.kdbx".to_owned()],
             };
             filters.insert(0, databases);
+        }
+        if matches!(purpose, Purpose::Icons(_)) {
+            let pictures = FileFilter {
+                name: texts.get_pictures().into(),
+                patterns: PICTURES.map(str::to_owned).to_vec(),
+            };
+            filters.insert(0, pictures);
         }
         let (folder, file_name) = self.suggested_file(purpose);
         DialogRequest {
@@ -247,29 +270,34 @@ impl Desk {
         }
         let (purpose, tab) = (request.purpose.clone(), request.tab);
         self.path_request = None;
-        let _ = self.chosen(&purpose, tab, path);
+        let _ = self.chosen(&purpose, tab, vec![path]);
     }
 
     /// Does what the file was chosen for. `None` if that is not possible any
     /// more, for example because the database was locked.
-    fn chosen(&mut self, purpose: &Purpose, tab: Option<TabId>, path: PathBuf) -> Option<()> {
+    fn chosen(&mut self, purpose: &Purpose, tab: Option<TabId>, paths: Vec<PathBuf>) -> Option<()> {
+        let mut paths = paths.into_iter();
         match purpose {
-            Purpose::OpenDatabase => self.open_database(path),
-            Purpose::NewDatabase => self.set_new_path(&path.to_string_lossy()),
-            Purpose::KeyFileForNew => self.set_key_file_for_new(path),
-            Purpose::KeyFile => self.tab_mut(tab?)?.unlock.set_key_file(Some(path)),
-            Purpose::Copy => self.write_copy(tab?, path),
-            Purpose::AddAttachment => self.add_attachment(tab?, path),
+            Purpose::OpenDatabase => self.open_database(paths.next()?),
+            Purpose::NewDatabase => self.set_new_path(&paths.next()?.to_string_lossy()),
+            Purpose::KeyFileForNew => self.set_key_file_for_new(paths.next()?),
+            Purpose::KeyFile => {
+                let path = paths.next();
+                self.tab_mut(tab?)?.unlock.set_key_file(path);
+            }
+            Purpose::Copy => self.write_copy(tab?, paths.next()?),
+            Purpose::AddAttachment => self.add_attachment(tab?, paths.next()?),
             Purpose::SaveAttachment { number, .. } => {
                 let content = self
                     .tab_mut(tab?)
                     .and_then(|tab| tab.take_outgoing(*number));
                 match content {
-                    Some(content) => self.write_attachment(tab?, path, content),
+                    Some(content) => self.write_attachment(tab?, paths.next()?, content),
                     // Whoever has chosen a file expects it to be there.
                     None => self.report_problem(tab, Error::Locked.code()),
                 }
             }
+            Purpose::Icons(goal) => self.read_icons(*goal, paths.collect()),
         }
         Some(())
     }
@@ -366,9 +394,9 @@ impl Desk {
         );
     }
 
-    /// The program waits for such a file before it ends. If the file could not
-    /// be written, it goes on instead, so that the user learns of it.
-    fn export_ended(&mut self, is_written: bool) {
+    /// The program waits for such work before it ends. If a file could not be
+    /// written, it goes on instead, so that the user learns of it.
+    pub(super) fn export_ended(&mut self, is_written: bool) {
         self.exports = self.exports.saturating_sub(1);
         if !is_written {
             self.call_off_the_end();

@@ -197,8 +197,9 @@ impl Desk {
     pub(super) fn show_details(&self, window: &MainWindow, id: TabId) {
         let page = window.global::<generated::Details>();
         let Some(tab) = self.tab(id) else { return };
-        let (view, database) = (&tab.view, tab.session.database());
-        let Some((details, database)) = view.details.as_ref().zip(database) else {
+        let view = &tab.view;
+        let details = view.details.as_ref();
+        let Some(details) = details.filter(|_| tab.session.database().is_some()) else {
             self.clear_details(window);
             return;
         };
@@ -248,7 +249,7 @@ impl Desk {
         };
         page.set_title(details.title.as_str().into());
         page.set_path(details.path.as_str().into());
-        page.set_icon(tab.pictures.icon(details.icon, database));
+        page.set_icon(tab.pictures.icon(details.icon));
         page.set_notes(details.notes.as_str().into());
         page.set_created(moment(details.created).into());
         page.set_modified(moment(details.modified).into());

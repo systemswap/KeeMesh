@@ -6,11 +6,22 @@
 import { Icon, IconName, IconPaths, LineIcon } from "icons.slint";
 import { Metrics, Theme } from "theme.slint";
 
+// Whether an icon has a picture of its own, which is stored in the database.
+export enum PictureState {
+    // It is a built-in one.
+    none,
+    // The picture is being decoded.
+    loading,
+    ready,
+    // The picture cannot be shown. A placeholder says that there is one (ICON-14).
+    unusable,
+}
+
 // The icon of an entry or a group as it is to be drawn.
 export struct ObjectIcon {
+    // The built-in icon, shown if there is no picture.
     number: int,
-    // A picture stored in the database takes precedence over the number.
-    has-picture: bool,
+    state: PictureState,
     picture: image,
 }
 
@@ -182,7 +193,7 @@ export component ObjectIconView inherits Rectangle {
     height: root.size;
     accessible-role: AccessibleRole.none;
 
-    if root.icon.has-picture: Image {
+    if root.icon.state == PictureState.ready: Image {
         width: 100%;
         height: 100%;
         source: root.icon.picture;
@@ -190,9 +201,14 @@ export component ObjectIconView inherits Rectangle {
         image-rendering: ImageRendering.smooth;
         accessible-role: AccessibleRole.none;
     }
-    if !root.icon.has-picture: StandardIcon {
+    if root.icon.state == PictureState.none: StandardIcon {
         size: root.size;
         number: root.icon.number;
+        tint: root.tint;
+    }
+    if root.icon.state == PictureState.unusable: Icon {
+        name: IconName.image-broken;
+        size: root.size;
         tint: root.tint;
     }
 }

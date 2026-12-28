@@ -24,7 +24,11 @@ mod forms;
 mod generator;
 mod groups;
 mod history;
+mod icon_files;
+mod icon_picker;
+mod icon_removal;
 mod leaving;
+mod pictures;
 mod preferences;
 mod questions;
 mod removal;
@@ -60,6 +64,7 @@ use self::{
     dialogs::OpenDialog,
     events::Announced,
     files::PathRequest,
+    icon_removal::IconRemoval,
     questions::Pending,
     removal::Doomed,
     secrets::Secrets,
@@ -103,7 +108,8 @@ pub(crate) struct Desk {
     config: Config,
     /// Writes of the configuration that have not ended yet.
     config_jobs: usize,
-    /// Copies and attachments that are being written.
+    /// Copies and attachments that are being written, and pictures that are
+    /// being read for a database.
     exports: usize,
     auto_lock: AutoLock,
     announced: Announced,
@@ -130,6 +136,8 @@ pub(crate) struct Desk {
     questions: VecDeque<Pending>,
     /// The file that the open question is about.
     doomed: Option<Doomed>,
+    /// The icons that the open question is about.
+    icon_removal: Option<IconRemoval>,
     preferences_section: PreferencesSection,
     /// Whether the program ends as soon as every database is settled.
     is_quitting: bool,
@@ -221,6 +229,7 @@ impl Desk {
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
+            icon_removal: None,
             preferences_section: PreferencesSection::General,
             is_quitting: false,
             has_quit: false,
@@ -257,6 +266,8 @@ impl Desk {
         questions::connect(window, &handle);
         files::connect(window, &handle);
         preferences::connect(window, &handle);
+        icon_picker::connect(window, &handle);
+        icon_removal::connect(window, &handle);
         desk
     }
 

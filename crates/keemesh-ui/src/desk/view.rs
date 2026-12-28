@@ -111,6 +111,12 @@ impl View {
         self.read_list(database, icon_names, now);
     }
 
+    /// Lets the window get all rows again: pictures in them have changed.
+    pub(super) fn draw_again(&mut self) {
+        self.tree_revision += 1;
+        self.list_revision += 1;
+    }
+
     /// Reads the rows of the tree anew.
     pub(super) fn read_tree(&mut self, database: &Database, now: Time) {
         let members = Members::All {

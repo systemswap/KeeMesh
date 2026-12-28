@@ -11,7 +11,7 @@ export enum IconName {
     chevron-left, chevron-right, chevron-down, arrow-up, arrow-down,
     lock, unlock, key, key-file, eye, eye-off, dice, timer,
     folder, folder-plus, folder-open, file, database, move, trash, restore,
-    pencil, copy, save, open-link, paperclip, tag, list, image, history, differs, two-devices,
+    pencil, copy, save, open-link, paperclip, tag, list, image, image-broken, history, differs, two-devices,
     clock, calendar, user, globe, note,
     settings, sun, moon, monitor,
 }
@@ -128,6 +128,9 @@ export global IconPaths {
         }
         if (name == IconName.image) {
             return "M2.5 2.5 H12.5 A1 1 0 0 1 13.5 3.5 V11.5 A1 1 0 0 1 12.5 12.5 H2.5 A1 1 0 0 1 1.5 11.5 V3.5 A1 1 0 0 1 2.5 2.5 Z M6 5.8 A1.2 1.2 0 1 1 3.6 5.8 A1.2 1.2 0 1 1 6 5.8 M1.7 11.8 L5.2 8.6 L7.2 10.3 L10.2 7 L13.4 10";
+        }
+        if (name == IconName.image-broken) {
+            return "M2.5 2.5 H12.5 A1 1 0 0 1 13.5 3.5 V11.5 A1 1 0 0 1 12.5 12.5 H2.5 A1 1 0 0 1 1.5 11.5 V3.5 A1 1 0 0 1 2.5 2.5 Z M5.5 5.5 L9.5 9.5 M9.5 5.5 L5.5 9.5";
         }
         if (name == IconName.history) {
             return "M2.5 2.5 V5.5 H5.5 M2.6 5.5 A5.6 5.6 0 1 1 1.9 8.3 M7.5 4.9 V7.7 L9.6 9.1";
