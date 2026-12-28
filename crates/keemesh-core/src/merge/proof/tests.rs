@@ -99,8 +99,9 @@ fn sides() -> (Database, Database) {
     (local, remote)
 }
 
-/// Whether a result is proven after something was done to it.
-fn is_proven(sides: &(Database, Database), falsify: impl FnOnce(&mut Merged)) -> bool {
+/// What the proof makes of the result of a merge after something was done to
+/// it.
+fn proven_after(sides: &(Database, Database), falsify: impl FnOnce(&mut Merged)) -> Result<Merged> {
     let mut merged = merge(&sides.0, &sides.1).unwrap();
     falsify(&mut merged);
     let sides = Both {
@@ -108,20 +109,47 @@ fn is_proven(sides: &(Database, Database), falsify: impl FnOnce(&mut Merged)) ->
         remote: &sides.1,
     };
     let sides = sides.try_map(Index::new).unwrap();
-    let index = Index::new(&merged.database).unwrap();
-    let unchanged = sides.as_ref().try_map(|side| index.same_entries(side));
-    let unchanged = unchanged.unwrap();
     let digester = &mut Digester::default();
-    let proven = prove(&sides, &index, &unchanged, &merged.log, digester);
+    proven(&sides, merged.database, merged.log, digester)
+}
+
+/// Whether a result is proven after something was done to it.
+fn is_proven(sides: &(Database, Database), falsify: impl FnOnce(&mut Merged)) -> bool {
+    let proven = proven_after(sides, falsify);
     assert!(matches!(
         proven,
-        Ok(()) | Err(Error::Merge(MergeProblem::NotProven))
+        Ok(_) | Err(Error::Merge(MergeProblem::NotProven))
     ));
     proven.is_ok()
 }
 
 fn entry_mut(merged: &mut Merged, number: u8) -> &mut Entry {
     merged.database.entry_mut(uuid(number)).unwrap()
+}
+
+/// A merge gets its result from [`proven`] alone, so this holds for every merge:
+/// if anything is missing, there is no result.
+#[test]
+fn there_is_no_result_without_a_proof() {
+    let sides = sides();
+    assert_eq!(proven_after(&sides, |_| {}), merge(&sides.0, &sides.1));
+    type Falsify = fn(&mut Merged);
+    let cases: [(&str, Falsify); 3] = [
+        ("an entry", |merged| {
+            let entries = &mut merged.database.root.entries;
+            entries.retain(|entry| entry.uuid() != uuid(11));
+        }),
+        ("a version", |merged| {
+            entry_mut(merged, 10).history = None;
+        }),
+        ("an icon", |merged| {
+            merged.database.meta.custom_icons = None;
+        }),
+    ];
+    for (what, falsify) in cases {
+        let result = proven_after(&sides, falsify);
+        assert_eq!(result, Err(Error::Merge(MergeProblem::NotProven)), "{what}");
+    }
 }
 
 #[test]

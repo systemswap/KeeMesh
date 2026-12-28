@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 
 use super::{
-    Checksum, Log, MergeProblem,
+    Checksum, Log, MergeProblem, Merged, compare,
     encoding::Digester,
     side::{Both, Index, Side},
     versions::{Versioned, changed},
@@ -18,9 +18,45 @@ use crate::{
     edit::{HistoryLimits, is_same_content, size_with_standard_fields},
     error::{Error, Result},
     memory::{add, push},
-    model::{Entry, EntryVersion, Meta, Time, Times, Uuid, Value},
+    model::{Database, Entry, EntryVersion, Meta, Time, Times, Uuid, Value},
     xml::{CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, PROTECTED, USAGE_COUNT},
 };
+
+/// The result of a merge, if the merged database has everything of both sides.
+/// This is the only way to it, so no merge can forget the proof (SYNC-25a).
+///
+/// # Errors
+///
+/// * [`MergeProblem::NotProven`] if anything is missing in `database` of which
+///   `log` does not say so,
+/// * [`Error::OutOfMemory`].
+pub(super) fn proven(
+    sides: &Both<Index<'_>>,
+    database: Database,
+    log: Log,
+    digester: &mut Digester,
+) -> Result<Merged> {
+    let merged = Index::new(&database)?;
+    // Both of the following have to know that, and it takes most of their time.
+    let unchanged = sides.as_ref();
+    let unchanged = unchanged.try_map(|side| merged.same_entries(side))?;
+    prove(sides, &merged, &unchanged, &log, digester)?;
+    let mut changes = |side| {
+        let unchanged = unchanged.get(side);
+        compare::changes(&merged, sides.get(side), unchanged, digester)
+    };
+    let changes = Both {
+        local: changes(Side::Local)?,
+        remote: changes(Side::Remote)?,
+    };
+    drop(merged);
+    Ok(Merged {
+        database,
+        local: changes.local,
+        remote: changes.remote,
+        log,
+    })
+}
 
 /// Checks what must be true for every merge. `unchanged` are the entries that
 /// each side has exactly as they are in the result.
@@ -40,7 +76,7 @@ use crate::{
 ///
 /// * [`MergeProblem::NotProven`] if any of this is not the case,
 /// * [`Error::OutOfMemory`].
-pub(super) fn prove(
+fn prove(
     sides: &Both<Index<'_>>,
     merged: &Index<'_>,
     unchanged: &Both<HashSet<Uuid>>,

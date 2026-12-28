@@ -85,7 +85,7 @@ use self::{
     icons::Icons,
     meta::Settings,
     objects::{Rules, merge_objects},
-    proof::prove,
+    proof::proven,
     records::unite_records,
     side::{Both, Index, check_kinds},
     unknown::unite,
@@ -97,7 +97,8 @@ use crate::{
     model::Database,
 };
 
-/// Two versions of a database as one.
+/// Two versions of a database as one. [`merge`] gives it only after a proof
+/// that nothing is lost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Merged {
     /// The merged database.
@@ -168,26 +169,7 @@ pub fn merge(local: &Database, remote: &Database) -> Result<Merged> {
     let mut log = Log::default();
 
     let database = unite_databases(&given, digester, &mut log)?;
-    let merged = Index::new(&database)?;
-    // Both of the following have to know that, and it takes most of their time.
-    let unchanged = given.as_ref();
-    let unchanged = unchanged.try_map(|side| merged.same_entries(side))?;
-    prove(&given, &merged, &unchanged, &log, digester)?;
-    let mut changes = |side| {
-        let unchanged = unchanged.get(side);
-        compare::changes(&merged, given.get(side), unchanged, digester)
-    };
-    let changes = Both {
-        local: changes(Side::Local)?,
-        remote: changes(Side::Remote)?,
-    };
-    drop(merged);
-    Ok(Merged {
-        database,
-        local: changes.local,
-        remote: changes.remote,
-        log,
-    })
+    proven(&given, database, log, digester)
 }
 
 fn unite_databases(
