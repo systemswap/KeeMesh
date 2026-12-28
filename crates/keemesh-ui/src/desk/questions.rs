@@ -116,7 +116,7 @@ impl Desk {
             .any(|pending| pending.subject == Subject::Tab(id))
     }
 
-    fn answered(&mut self, answer: Answer) {
+    pub(super) fn answered(&mut self, answer: Answer) {
         let Some(pending) = self.questions.pop_front() else {
             return;
         };

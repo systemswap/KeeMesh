@@ -12,6 +12,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, platform::Key};
 
 use super::{
     bench::{Bench, LONG, TREE, open_filled_on_shelf},
+    fingers::PHONE,
     icons::{GREEN, RED, add_group_with, add_icon},
     sample,
 };
@@ -60,6 +61,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
     properties! { window;
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
+        Compact: get_menu_title get_menu_entries;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;
         IconPicker: get_search get_own get_built_in get_notes;
@@ -289,5 +291,36 @@ fn questions_are_forgotten() {
         bench.select("Title quokka");
         bench.key(Key::Delete);
         assert_eq!(bench.question(), Question::DeleteEntryForGood);
+    });
+}
+
+/// The page of an entry, its menu and the matches (UI-22, UI-23, UI-25).
+#[test]
+fn the_compact_layout_is_forgotten() {
+    let on_a_phone = |act: fn(&Bench)| {
+        shows_and_forgets_in_a_thread(move |bench| {
+            bench.resize(PHONE);
+            assert_eq!(bench.page(), Page::Entry);
+            act(bench);
+        });
+    };
+    on_a_phone(|bench| {
+        bench.press("Show Password");
+        // The bar has the title as well.
+        bench.swipe(-600.0);
+        let shown = traces(bench);
+        assert!(shown.contains(&"Details.fields".to_owned()), "{shown:?}");
+    });
+    on_a_phone(|bench| {
+        assert!(bench.go_back());
+        bench.hold(&bench.row("Title quokka", TREE));
+        assert!(traces(bench).contains(&"Compact.menu_title".to_owned()));
+    });
+    on_a_phone(|bench| {
+        bench.run(Command::Search);
+        bench.type_text(MARK);
+        let shown = traces(bench);
+        assert!(shown.contains(&"Browser.entries".to_owned()), "{shown:?}");
+        assert!(shown.contains(&"Browser.search_text".to_owned()));
     });
 }

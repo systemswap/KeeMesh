@@ -23,8 +23,8 @@ use crate::generated::{
 };
 
 /// One way through the program with pictures on the way.
-struct Tour {
-    bench: Bench,
+pub(super) struct Tour {
+    pub(super) bench: Bench,
     out: PathBuf,
     is_german: bool,
     is_dark: bool,
@@ -32,7 +32,7 @@ struct Tour {
 
 impl Tour {
     /// Starts the program with the database of a family that is open already.
-    fn new(out: &Path, is_german: bool, is_dark: bool, files: &[&str]) -> Self {
+    pub(super) fn new(out: &Path, is_german: bool, is_dark: bool, files: &[&str]) -> Self {
         let folder = Arc::new(TestFolder::new());
         let place = |name: &&str| Some(folder.path().join(name));
         let setup = Setup {
@@ -56,7 +56,7 @@ impl Tour {
         }
     }
 
-    fn picture(&self, name: &str) {
+    pub(super) fn picture(&self, name: &str) {
         let language = if self.is_german { "de" } else { "en" };
         let scheme = if self.is_dark { "dark" } else { "light" };
         let file = format!("{name}-{language}-{scheme}.png");
@@ -98,11 +98,11 @@ impl Tour {
     }
 
     /// A name from the sample, which has its own words in each language.
-    fn name(&self, english: &'static str, german: &'static str) -> &'static str {
+    pub(super) fn name(&self, english: &'static str, german: &'static str) -> &'static str {
         if self.is_german { german } else { english }
     }
 
-    fn open_family(&self) -> PathBuf {
+    pub(super) fn open_family(&self) -> PathBuf {
         let folder = self.bench.folder.path().join("shelf");
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join(self.name("Family.kdbx", "Familie.kdbx"));
@@ -465,9 +465,14 @@ fn trouble(out: &Path, is_german: bool, is_dark: bool) {
 #[test]
 #[ignore = "makes pictures for people to look at"]
 fn pictures() {
+    take(&[beginning, browsing, editing, icons, narrow, trouble]);
+}
+
+/// Goes every way in both languages and both colour schemes, and leaves the
+/// pictures in the folder that the environment names.
+pub(super) fn take(tours: &[fn(&Path, bool, bool)]) {
     let out = PathBuf::from(std::env::var_os("KEEMESH_PICTURES").expect("a folder"));
     std::fs::create_dir_all(&out).unwrap();
-    let tours: [fn(&Path, bool, bool); 6] = [beginning, browsing, editing, icons, narrow, trouble];
     std::thread::scope(|threads| {
         for tour in tours {
             for (is_german, is_dark) in [(false, false), (false, true), (true, false), (true, true)]

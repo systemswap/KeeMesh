@@ -11,6 +11,8 @@ export component Divider inherits FocusScope {
     in property <bool> vertical: true;
     in property <string> name;
     in-out property <length> position;
+    // Where the divider is at the moment, if there is no room for `position`.
+    in property <length> place: root.position;
     in property <length> minimum;
     in property <length> maximum;
     // Length of the line: the height of a vertical and the width of a horizontal divider.
@@ -26,29 +28,29 @@ export component Divider inherits FocusScope {
         root.position = max(root.minimum, min(root.maximum, target));
     }
 
-    x: root.vertical ? root.position - (root.grab - Metrics.hairline) / 2 : 0px;
-    y: root.vertical ? 0px : root.position - (root.grab - Metrics.hairline) / 2;
+    x: root.vertical ? root.place - (root.grab - Metrics.hairline) / 2 : 0px;
+    y: root.vertical ? 0px : root.place - (root.grab - Metrics.hairline) / 2;
     width: root.vertical ? root.grab : root.extent;
     height: root.vertical ? root.extent : root.grab;
     focus-on-click: false;
 
     accessible-role: AccessibleRole.slider;
     accessible-label: root.name;
-    accessible-value: root.position / 1px;
+    accessible-value: root.place / 1px;
     accessible-value-minimum: root.minimum / 1px;
     accessible-value-maximum: root.maximum / 1px;
     accessible-value-step: root.key-step / 1px;
-    accessible-action-increment => { root.move-to(root.position + root.key-step); }
-    accessible-action-decrement => { root.move-to(root.position - root.key-step); }
+    accessible-action-increment => { root.move-to(root.place + root.key-step); }
+    accessible-action-decrement => { root.move-to(root.place - root.key-step); }
 
     key-pressed(event) => {
         if (event.text == (root.vertical ? Key.LeftArrow : Key.UpArrow)) {
-            root.move-to(root.position - root.key-step);
+            root.move-to(root.place - root.key-step);
             root.settled();
             return accept;
         }
         if (event.text == (root.vertical ? Key.RightArrow : Key.DownArrow)) {
-            root.move-to(root.position + root.key-step);
+            root.move-to(root.place + root.key-step);
             root.settled();
             return accept;
         }
@@ -67,7 +69,7 @@ export component Divider inherits FocusScope {
         clicked => { root.settled(); }
         moved => {
             if (self.pressed) {
-                root.move-to(root.position + (root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y));
+                root.move-to(root.place + (root.vertical ? self.mouse-x - self.pressed-x : self.mouse-y - self.pressed-y));
             }
         }
     }

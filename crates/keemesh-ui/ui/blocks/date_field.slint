@@ -2,6 +2,7 @@
 // caret is in the field all the time. A field that is not enabled stays visible, in grey.
 
 import { DateOwner, DatePicker, DayMove } from "../state/date_picker.slint";
+import { Shell } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
 import { TextField } from "text_field.slint";
@@ -59,7 +60,11 @@ export component DateField inherits FocusScope {
             }
             return reject;
         }
-        if (event.text == Key.Escape || (event.modifiers.alt && event.text == Key.UpArrow)) {
+        if (Shell.is-back(event.text)) {
+            Shell.back();
+            return accept;
+        }
+        if (event.modifiers.alt && event.text == Key.UpArrow) {
             DatePicker.close();
             return accept;
         }

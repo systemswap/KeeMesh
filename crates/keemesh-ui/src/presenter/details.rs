@@ -54,6 +54,16 @@ pub(crate) enum OneTimeCode {
     Unusable(&'static str),
 }
 
+impl OneTimeCode {
+    /// What the code is computed from, if that is possible.
+    pub(crate) fn setup(&self) -> Option<&Setup> {
+        match self {
+            Self::Usable(setup) => Some(setup),
+            Self::Unusable(_) => None,
+        }
+    }
+}
+
 impl Details {
     pub(crate) fn of(database: &Database, entry: &Entry, now: Time) -> Result<Self> {
         let version = &entry.current;

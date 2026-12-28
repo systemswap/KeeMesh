@@ -1,0 +1,101 @@
+// The quick filters of the compact layout, below the search (UI-16).
+
+import { Label } from "../blocks/label.slint";
+import { Browser, ListContent } from "../state/browser.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+// One filter. A tap switches it on, the next one off.
+component FilterButton inherits FocusScope {
+    in property <string> text;
+    in property <IconName> icon;
+    in property <color> tint: root.selected ? Theme.accent : Theme.text-muted;
+    // Not shown if 0.
+    in property <int> count;
+    in property <bool> selected;
+    callback activated();
+
+    function switch() {
+        if (root.selected) {
+            Browser.search("");
+        } else {
+            root.activated();
+        }
+    }
+
+    height: Metrics.tap-target;
+    min-width: content.preferred-width;
+    horizontal-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.switch(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.switch();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        height: 32px;
+        border-radius: self.height / 2;
+        border-width: root.has-focus ? 1.5px : Metrics.hairline;
+        border-color: root.selected || root.has-focus ? Theme.accent : Theme.outline;
+        background: root.selected ? Theme.accent-surface : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.surface;
+
+        content := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 14px;
+            spacing: 6px;
+            cross-axis-alignment: center;
+
+            Icon { name: root.icon; size: 14px; tint: root.tint; }
+            Label {
+                text: root.text;
+                font-weight: root.selected ? 500 : 400;
+                overflow: clip;
+                accessible-role: AccessibleRole.none;
+            }
+            if root.count > 0: Label {
+                text: root.count;
+                muted: true;
+                font-size: Metrics.font-small;
+                overflow: clip;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.switch(); }
+    }
+}
+
+export component FilterRow inherits HorizontalLayout {
+    padding-left: Metrics.page-margin;
+    padding-right: Metrics.page-margin;
+    padding-bottom: 4px;
+    spacing: 8px;
+    alignment: start;
+    vertical-stretch: 0;
+
+    FilterButton {
+        text: @tr("Expired");
+        icon: IconName.clock;
+        tint: Browser.expired-count > 0 ? Theme.warning : Theme.text-muted;
+        count: Browser.expired-count;
+        selected: Browser.content == ListContent.expired;
+        activated => { Browser.show-expired(); }
+    }
+    FilterButton {
+        text: @tr("Attachments");
+        icon: IconName.paperclip;
+        count: Browser.attached-count;
+        selected: Browser.content == ListContent.attached;
+        activated => { Browser.show-attached(); }
+    }
+}

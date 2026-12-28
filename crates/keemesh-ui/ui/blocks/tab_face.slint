@@ -1,7 +1,33 @@
-// What all tabs have in common: the name and the line below the selected one.
+// What all tabs have in common: the name and the line below the selected one. And what is
+// told of a database wherever it is listed, in a tab or in a menu (UI-14, UI-27).
 
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Label } from "label.slint";
+
+export struct TabInfo {
+    title: string,
+    locked: bool,
+    // There are changes that the file does not have (DB-08a).
+    unsaved: bool,
+    // The last attempt to save has failed.
+    failed: bool,
+}
+
+export global TabTexts {
+    public pure function state(info: TabInfo) -> string {
+        return info.failed ? @tr("Not saved") : info.unsaved ? @tr("Unsaved changes") : info.locked ? @tr("Locked") : "";
+    }
+}
+
+// Behind the name of what has unsaved changes. It is a shape, not only a colour (UI-43).
+export component UnsavedDot inherits Rectangle {
+    in property <bool> selected: true;
+
+    width: 7px;
+    height: 7px;
+    border-radius: 3.5px;
+    background: root.selected ? Theme.accent : Theme.text-muted;
+}
 
 // Name of a tab. It has the width of the bold name, so nothing moves when another tab is
 // selected.

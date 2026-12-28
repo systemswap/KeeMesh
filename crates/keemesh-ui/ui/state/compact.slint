@@ -1,0 +1,52 @@
+// What only the compact layout has (UI-20 to UI-27): the bar with its search and its menus.
+// Everything else it shows comes from the same places as in the wide layout.
+
+import { MenuEntry } from "commands.slint";
+
+export enum CompactMenu {
+    none,
+    // From the bar: something new, everything else, the open databases.
+    new,
+    more,
+    databases,
+    // From a row that is held (UI-23).
+    entry,
+    group,
+}
+
+export global Compact {
+    // The search takes the place of the bar.
+    in property <bool> searching;
+    // Whether the page has a way back that its bar has to offer.
+    in property <bool> can-go-back;
+
+    // The open menu. It is a layer of the window and no popup of the toolkit, so that a step
+    // back can close it.
+    in property <CompactMenu> menu;
+    // What the menu is about: the name of the group or of the entry.
+    in property <string> menu-title;
+    in property <[MenuEntry]> menu-entries;
+    // Where the row is held.
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+
+    // Where the lists stand. The program keeps it for each database while another page is shown.
+    in-out property <length> tree-y;
+    in-out property <length> matches-y;
+
+    // The keyboard is in the search. The lists do not take it then.
+    in-out property <bool> typing;
+    // The title of the entry has gone below the bar, which shows it now.
+    in-out property <bool> title-is-hidden;
+
+    callback open-menu(menu: CompactMenu);
+    callback close-menu();
+    // Opens the page of an entry of the list of matches.
+    callback open-match(index: int);
+
+    public function open-row-menu(menu: CompactMenu, x: length, y: length) {
+        root.menu-x = x;
+        root.menu-y = y;
+        root.open-menu(menu);
+    }
+}

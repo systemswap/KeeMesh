@@ -1,0 +1,23 @@
+// The note about the clipboard at the lower edge of the compact layout (SEC-10). The bar at the
+// top has no room for it.
+
+import { ClipboardNote } from "../blocks/clipboard_note.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component ClipboardStrip inherits Rectangle {
+    height: Metrics.tap-target;
+    vertical-stretch: 0;
+    background: Theme.surface;
+
+    Rectangle {
+        y: 0px;
+        height: Metrics.hairline;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: Metrics.page-margin;
+        padding-right: 4px;
+
+        ClipboardNote { horizontal-stretch: 1; }
+    }
+}

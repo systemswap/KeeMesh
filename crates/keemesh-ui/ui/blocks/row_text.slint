@@ -1,0 +1,89 @@
+// What the rows of the tree and of the entry list have in common: the name with its marks and,
+// in the compact layout, a second line below it.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Label } from "label.slint";
+
+export global RowMetrics {
+    // Height of a row with two lines (UI-06, UI-20).
+    out property <length> two-lines: 56px;
+}
+
+// Before the name of an entry with attachments (UI-15).
+export component AttachedMark inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+
+    Icon { name: IconName.paperclip; size: 14px; }
+}
+
+// Behind the name of what has expired. Only the icon carries the warning colour: as text it
+// would have too little contrast on the surface of a hovered row (UI-43).
+export component ExpiredMark inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+
+    Icon { name: IconName.clock; size: 14px; tint: Theme.warning; }
+}
+
+// The name, struck through if what it stands for has expired (UI-15).
+export component RowName inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.text;
+    in property <int> weight: 400;
+    in property <bool> expired;
+
+    horizontal-stretch: 1;
+    min-height: name.preferred-height;
+
+    name := Label {
+        x: 0px;
+        width: min(self.preferred-width, parent.width);
+        height: 100%;
+        text: root.text;
+        color: root.tint;
+        font-weight: root.weight;
+        accessible-role: AccessibleRole.none;
+    }
+    if root.expired: Rectangle {
+        x: 0px;
+        width: name.width;
+        height: Metrics.hairline;
+        background: Theme.text-muted;
+    }
+}
+
+// The text of a row of the compact layout.
+export component TwoLines inherits VerticalLayout {
+    in property <string> title;
+    in property <color> tint: Theme.text;
+    in property <int> weight: 400;
+    in property <bool> attached;
+    in property <bool> expired;
+    // No second line if it is empty.
+    in property <string> below;
+
+    padding-right: 18px;
+    alignment: center;
+    spacing: 2px;
+
+    HorizontalLayout {
+        spacing: 6px;
+
+        if root.attached: AttachedMark { }
+        RowName {
+            text: root.title;
+            tint: root.tint;
+            weight: root.weight;
+            expired: root.expired;
+        }
+        if root.expired: ExpiredMark { }
+    }
+    if root.below != "": Label {
+        text: root.below;
+        muted: true;
+        font-size: Metrics.font-small;
+        accessible-role: AccessibleRole.none;
+    }
+}

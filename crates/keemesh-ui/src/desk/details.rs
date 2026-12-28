@@ -120,19 +120,22 @@ impl Desk {
     }
 
     fn copy_code(&mut self, index: i32) {
+        self.copy_code_of(|codes| codes.get(convert::place(index)?)?.setup());
+    }
+
+    /// Copies the first code of the selected entry that there is.
+    pub(super) fn copy_first_code(&mut self) {
+        self.copy_code_of(|codes| codes.iter().find_map(OneTimeCode::setup));
+    }
+
+    fn copy_code_of(&mut self, find: impl FnOnce(&[OneTimeCode]) -> Option<&Setup>) {
         let details = self
             .usable_tab()
             .and_then(|id| self.tab(id)?.view.details.as_ref());
-        let code = details
-            .zip(convert::place(index))
-            .and_then(|(details, index)| {
-                let OneTimeCode::Usable(setup) = details.codes.get(index)? else {
-                    return None;
-                };
-                Some(setup.codes(Time::now()).ok()?.current)
-            });
-        if let Some(code) = code {
-            self.copy(SecretText::expose(&code));
+        let setup = details.and_then(|details| find(&details.codes));
+        let codes = setup.and_then(|setup| setup.codes(Time::now()).ok());
+        if let Some(codes) = codes {
+            self.copy(SecretText::expose(&codes.current));
         }
     }
 
@@ -191,6 +194,13 @@ impl Desk {
         AttachmentRow {
             name: name.into(),
             size: size::text(bytes, point).into(),
+        }
+    }
+
+    /// The page of the selected entry in the compact layout.
+    pub(super) fn show_entry_page(&self, window: &MainWindow) {
+        if let Some(id) = self.current_tab() {
+            self.show_details(window, id);
         }
     }
 

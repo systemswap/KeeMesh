@@ -65,7 +65,8 @@ impl Desk {
         self.turn_to(id, wish);
     }
 
-    /// Opens the editor for an entry of the tree.
+    /// Opens the editor for an entry of the tree, or its page in the compact
+    /// layout.
     fn open_row(&mut self, index: i32) {
         self.select_row(index);
         let Some(tab) = self.usable_tab().and_then(|id| self.tab(id)) else {
@@ -75,15 +76,18 @@ impl Desk {
         // If the user has to decide about another entry first, nothing is open
         // yet.
         if tab.page() == Page::Main && row.is_some_and(|row| Some(row.uuid) == tab.entry()) {
-            self.run(Command::EditEntry);
+            if self.is_compact {
+                self.open_entry_page(tab.id);
+            } else {
+                self.run(Command::EditEntry);
+            }
         }
     }
 
     /// Shows the entries of a group in the list.
     pub(super) fn select_group(&mut self, id: TabId, group: Uuid) {
         self.with_view_of(id, |view, database, names, now| {
-            view.group = group;
-            view.turn_to(Content::Group, database, names, now);
+            view.show_group(group, database, names, now);
         });
     }
 
@@ -94,8 +98,7 @@ impl Desk {
                 return;
             };
             if view.group != group || view.content != Content::Group {
-                view.group = group;
-                view.turn_to(Content::Group, database, names, now);
+                view.show_group(group, database, names, now);
             }
             view.select_entry(Some(entry), database, now);
         });
@@ -146,8 +149,11 @@ impl Desk {
 
     /// Brings the marked row into view.
     pub(super) fn scroll_tree(&self, id: TabId) {
-        if self.current_tab() == Some(id) {
-            let row = self.tab(id).and_then(super::Tab::marked_row);
+        // Behind the matches of the compact layout the tree stays where it is.
+        let has_tree = |tab: &&super::Tab| !self.is_compact || tab.view.content == Content::Group;
+        let tab = self.tab(id).filter(has_tree);
+        if let Some(tab) = tab.filter(|_| self.current_tab() == Some(id)) {
+            let row = tab.marked_row();
             let window = self.window();
             let browser = window.global::<Browser>();
             browser.set_row_to_show(index(row));
@@ -224,8 +230,7 @@ impl Desk {
         self.report(id, result);
     }
 
-    /// The tree and the bar above it. They are there with the list, with the
-    /// editor and with the history.
+    /// The tree.
     pub(super) fn show_tree(&mut self, window: &MainWindow) {
         let Some(id) = self.current_tab() else { return };
         let Some(tab) = self.tab(id) else { return };
@@ -242,6 +247,20 @@ impl Desk {
             self.lists.tree.set(rows.collect());
         }
         browser.set_current_row(index(marked));
+        if self.shown.tree == 0 {
+            self.show_search_text();
+        }
+        self.shown.tree = revision;
+    }
+
+    /// What is around the content of a database, whatever is shown of it: the
+    /// filters and the menus.
+    pub(super) fn show_tools(&self, window: &MainWindow) {
+        let tab = self.current_tab().and_then(|id| self.tab(id));
+        let Some(tab) = tab.filter(|tab| tab.session.database().is_some()) else {
+            return;
+        };
+        let (view, browser) = (&tab.view, window.global::<Browser>());
         browser.set_content(match view.content {
             Content::Group => ListContent::Group,
             Content::Expired => ListContent::Expired,
@@ -251,11 +270,7 @@ impl Desk {
         browser.set_expired_count(int(view.expired.len()));
         browser.set_attached_count(int(view.attached_count));
         browser.set_read_only(tab.session.is_read_only());
-        self.show_menus(id);
-        if self.shown.tree == 0 {
-            self.show_search_text();
-        }
-        self.shown.tree = revision;
+        self.show_menus(tab);
     }
 
     /// The field for the search shows what the list shows.

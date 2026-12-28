@@ -89,6 +89,7 @@ fn full() -> Config {
         settings: Settings {
             language: Language::German,
             theme: Theme::Dark,
+            layout: Layout::Wide,
             lock_after_minutes: None,
             lock_with_screen: false,
             clear_clipboard_after_seconds: 30,
@@ -149,7 +150,7 @@ fn everything_comes_back() {
     assert_eq!(
         content["settings"],
         json!({
-            "language": "de", "theme": "dark", "lock_min": null,
+            "language": "de", "theme": "dark", "layout": "wide", "lock_min": null,
             "lock_with_screen": false, "clear_clipboard_s": 30,
             "save_automatically": false,
         })

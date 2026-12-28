@@ -6,7 +6,7 @@
 import { IconName } from "../theme/icons.slint";
 
 export enum Command {
-    new-entry, edit-entry, history, copy-user-name, copy-password, copy-address, open-address,
+    new-entry, edit-entry, history, copy-user-name, copy-password, copy-code, copy-address, open-address,
     move-entry, delete-entry,
     new-group, edit-group, move-group, delete-group, empty-recycle-bin,
     search, save, lock, lock-all, close-tab, next-tab, previous-tab, start-page,
@@ -30,6 +30,7 @@ export global Commands {
         if (command == Command.history) { return @tr("History"); }
         if (command == Command.copy-user-name) { return @tr("Copy username"); }
         if (command == Command.copy-password) { return @tr("Copy password"); }
+        if (command == Command.copy-code) { return @tr("Copy one-time code"); }
         if (command == Command.copy-address) { return @tr("Copy address"); }
         if (command == Command.open-address) { return @tr("Open address"); }
         if (command == Command.move-entry) { return @tr("Move entry to…"); }
@@ -59,6 +60,7 @@ export global Commands {
         if (command == Command.history) { return IconName.history; }
         if (command == Command.copy-user-name) { return IconName.user; }
         if (command == Command.copy-password) { return IconName.key; }
+        if (command == Command.copy-code) { return IconName.timer; }
         if (command == Command.copy-address) { return IconName.copy; }
         if (command == Command.open-address) { return IconName.open-link; }
         if (command == Command.move-entry || command == Command.move-group) { return IconName.move; }

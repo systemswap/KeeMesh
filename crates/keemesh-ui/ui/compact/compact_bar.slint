@@ -1,0 +1,191 @@
+// The bar at the top of the compact layout (UI-24, UI-27). What it holds depends on the page:
+// the database with the search and "New", the open search, or the way back from an entry.
+
+import { IconButton } from "../blocks/button.slint";
+import { FocusRing } from "../blocks/focus_ring.slint";
+import { Heading, Label } from "../blocks/label.slint";
+import { SearchField } from "../blocks/search_field.slint";
+import { TabInfo, TabTexts, UnsavedDot } from "../blocks/tab_face.slint";
+import { Browser, Details } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Compact, CompactMenu } from "../state/compact.slint";
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Page, Shell } from "../state/shell.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { FilterRow } from "filter_row.slint";
+
+component BarLayout inherits HorizontalLayout {
+    height: Metrics.bar-height;
+    padding-left: 4px;
+    padding-right: 4px;
+    vertical-stretch: 0;
+    cross-axis-alignment: center;
+}
+
+component BackButton inherits IconButton {
+    name: @tr("Back");
+    icon: IconName.arrow-left;
+    clicked => { Shell.back(); }
+}
+
+component MoreButton inherits IconButton {
+    name: @tr("Menu");
+    icon: IconName.more;
+    checked: Compact.menu == CompactMenu.more;
+    clicked => { Compact.open-menu(CompactMenu.more); }
+}
+
+// The name of the database. A tap opens the list of the open ones (UI-27).
+component DatabaseTitle inherits FocusScope {
+    property <TabInfo> info: Shell.tabs[Shell.current-tab];
+
+    function open() {
+        Compact.open-menu(CompactMenu.databases);
+    }
+
+    height: Metrics.tap-target;
+    horizontal-stretch: 1;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.info.title;
+    accessible-description: TabTexts.state(root.info);
+    accessible-action-default => { root.open(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.open();
+            return accept;
+        }
+        return reject;
+    }
+
+    FocusRing { active: root.has-focus; }
+    Rectangle {
+        y: 6px;
+        height: parent.height - 12px;
+        border-radius: Metrics.control-radius;
+        background: touch.pressed ? Theme.pressed : touch.has-hover || Compact.menu == CompactMenu.databases ? Theme.hover : Theme.none;
+        animate background { duration: Metrics.fast; }
+    }
+    touch := TouchArea {
+        clicked => { root.open(); }
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 8px;
+            spacing: 7px;
+            alignment: start;
+            cross-axis-alignment: center;
+
+            if root.info.failed: Icon { name: IconName.warning; size: 16px; tint: Theme.error; }
+            if root.info.locked: Icon { name: IconName.lock; size: 16px; }
+            Heading {
+                text: root.info.title;
+                accessible-role: AccessibleRole.none;
+            }
+            if root.info.unsaved && !root.info.failed: UnsavedDot { }
+            Icon { name: IconName.chevron-down; size: 12px; }
+        }
+    }
+}
+
+component ListBar inherits BarLayout {
+    DatabaseTitle { }
+    IconButton {
+        name: Commands.text(Command.search);
+        shortcut: Commands.shortcut(Command.search);
+        icon: IconName.search;
+        clicked => { Commands.run(Command.search); }
+    }
+    if !Browser.read-only: IconButton {
+        name: @tr("New");
+        icon: IconName.plus;
+        tint: Theme.accent;
+        checked: Compact.menu == CompactMenu.new;
+        clicked => { Compact.open-menu(CompactMenu.new); }
+    }
+    IconButton {
+        name: Commands.text(Command.lock);
+        shortcut: Commands.shortcut(Command.lock);
+        icon: IconName.lock;
+        clicked => { Commands.run(Command.lock); }
+    }
+    MoreButton { }
+}
+
+component SearchBar inherits VerticalLayout {
+    property <int> search-requests: Browser.search-requests;
+
+    // The program has asked for the search, so the keyboard belongs into it. When the user only
+    // comes back to the matches, it stays with them.
+    function answer() {
+        if (Browser.searches-answered != Browser.search-requests && FocusMemory.layers == 0) {
+            field.select-all();
+            Compact.typing = true;
+        }
+        Browser.searches-answered = Browser.search-requests;
+    }
+
+    init => { root.answer(); }
+    changed search-requests => { root.answer(); }
+    vertical-stretch: 0;
+
+    BarLayout {
+        padding-right: 12px;
+
+        BackButton { }
+        field := SearchField {
+            changed has-focus => { Compact.typing = self.has-focus; }
+        }
+    }
+    FilterRow { }
+}
+
+component EntryBar inherits BarLayout {
+    BackButton { }
+    // The title is large on the page, so there is room for the name of the database: several can
+    // be open. When the title is out of sight, the bar repeats it.
+    if !Compact.title-is-hidden: Label {
+        horizontal-stretch: 1;
+        text: Shell.tabs[Shell.current-tab].title;
+        muted: true;
+    }
+    if Compact.title-is-hidden: Heading {
+        horizontal-stretch: 1;
+        text: Details.title == "" ? @tr("(no title)") : Details.title;
+        accessible-role: AccessibleRole.none;
+    }
+    if !Browser.read-only: IconButton {
+        name: Commands.text(Command.edit-entry);
+        shortcut: Commands.shortcut(Command.edit-entry);
+        icon: IconName.pencil;
+        tint: Theme.accent;
+        clicked => { Commands.run(Command.edit-entry); }
+    }
+    MoreButton { }
+}
+
+// For a page without content of a database.
+component PlainBar inherits BarLayout {
+    if Compact.can-go-back: BackButton { }
+    if Shell.current-tab >= 0: DatabaseTitle { }
+    if Shell.current-tab < 0: Rectangle { horizontal-stretch: 1; }
+    MoreButton { }
+}
+
+export component CompactBar inherits Rectangle {
+    vertical-stretch: 0;
+    background: Theme.background;
+
+    VerticalLayout {
+        if Shell.page == Page.main && !Compact.searching: ListBar { }
+        if Shell.page == Page.main && Compact.searching: SearchBar { }
+        if Shell.page == Page.entry: EntryBar { }
+        if Shell.page == Page.start || Shell.page == Page.unlock: PlainBar { }
+        Rectangle {
+            height: Metrics.hairline;
+            background: Theme.line;
+        }
+    }
+}

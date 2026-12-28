@@ -36,12 +36,15 @@ export global Browser {
     // asked for again.
     in property <int> row-to-show: -1;
     in property <int> row-requests;
+    // The request that the tree has followed last. There can be new ones while it is not there.
+    in-out property <int> rows-answered;
     in property <int> entry-to-show: -1;
     in property <int> entry-requests;
     in property <int> search-requests;
+    in-out property <int> searches-answered;
 
     callback select-row(index: int);
-    // Opens the editor for an entry of the tree.
+    // Opens an entry of the tree: its editor, or its page in the compact layout.
     callback open-row(index: int);
     callback toggle-row(index: int);
     callback navigate-tree(move: TreeMove, page: int) -> int;
@@ -51,6 +54,11 @@ export global Browser {
     callback search(text: string);
     callback sort(column: EntryColumn);
     callback sizes-changed();
+
+    // Shown in place of a list without entries.
+    public pure function empty-text(content: ListContent) -> string {
+        return content == ListContent.search ? @tr("Nothing found.") : content == ListContent.expired ? @tr("No entry has expired.") : content == ListContent.attached ? @tr("No entry has an attachment.") : @tr("There are no entries in this group.");
+    }
 
     // Dragging (UI-15). The names are for what follows the mouse.
     callback drag-row(index: int);

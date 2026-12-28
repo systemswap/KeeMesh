@@ -12,7 +12,7 @@ use super::{
     view::{Content, View},
 };
 use crate::{
-    generated::{self, Browser, EntryColumn, MainWindow, StandardIcons},
+    generated::{self, Browser, Compact, EntryColumn, MainWindow, StandardIcons},
     presenter::{
         date::{self, DateForm},
         entries::{Column, EntryRow},
@@ -113,9 +113,14 @@ impl Desk {
     pub(super) fn reveal_entry(&mut self, id: TabId, entry: Uuid) {
         self.with_view_of(id, |view, database, names, now| {
             let is_listed = view.entries.iter().any(|row| row.uuid == entry);
-            if !is_listed && let Some(group) = tree::around(database, entry).pop() {
-                view.group = group;
-                view.turn_to(Content::Group, database, names, now);
+            // The user comes back to the page of the entry, and from there to
+            // the matches.
+            let is_open = view.is_entry_open && view.entry == Some(entry);
+            if !is_listed
+                && !is_open
+                && let Some(group) = tree::around(database, entry).pop()
+            {
+                view.show_group(group, database, names, now);
             }
             view.select_entry(Some(entry), database, now);
         });
@@ -191,6 +196,13 @@ impl Desk {
         if tab.session.database().is_none() {
             return;
         }
+        let has_details = window.global::<generated::Details>().get_has_entry();
+        if !self.has_list(tab) {
+            if self.shown.list != 0 || has_details {
+                self.clear_list(window);
+            }
+            return;
+        }
         let view = &tab.view;
         let revision = view.list_revision;
         // The mark counts the rows, so the rows come first.
@@ -200,6 +212,9 @@ impl Desk {
             let rows = rows.map(|row| entry_row(row, &tab.pictures, form, local));
             self.lists.entries.set(rows.collect());
             self.show_search_text();
+            if self.is_compact && tab.view.are_matches_new {
+                window.global::<Compact>().set_matches_y(0.0);
+            }
         }
         browser.set_current_entry(index(view.entry_place()));
         browser.set_sorted_by(match view.order.column {
@@ -208,13 +223,25 @@ impl Desk {
             Column::Modified => EntryColumn::Modified,
         });
         browser.set_descending(view.order.is_descending);
-        self.show_details(window, id);
         self.shown.list = revision;
+        if let Some(tab) = self.tab_mut(id) {
+            tab.view.are_matches_new = false;
+        }
+        if !self.is_compact {
+            self.show_details(window, id);
+        } else if has_details {
+            self.clear_details(window);
+        }
     }
 
     pub(super) fn clear_list(&mut self, window: &MainWindow) {
         self.lists.entries.set(Vec::new());
         self.shown.list = 0;
+        self.clear_entry_page(window);
+    }
+
+    /// Removes the details and hides again what was shown of them.
+    pub(super) fn clear_entry_page(&mut self, window: &MainWindow) {
         self.clear_details(window);
         // What was shown is hidden when the user comes back (SEC-30).
         for tab in &mut self.tabs {
@@ -240,6 +267,7 @@ fn entry_row(
         modified: modified.unwrap_or_default().into(),
         icon: pictures.icon(row.icon),
         expired: row.is_expired,
+        attached: row.has_attachments,
         merged: row.is_merged,
     }
 }

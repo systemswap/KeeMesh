@@ -2,34 +2,12 @@
 // text, the settings.
 
 import { IconButton } from "../blocks/button.slint";
-import { Label } from "../blocks/label.slint";
-import { RemainingRing } from "../blocks/remaining_ring.slint";
+import { ClipboardNote } from "../blocks/clipboard_note.slint";
 import { TabBar } from "../blocks/tab_bar.slint";
 import { Command, Commands } from "../state/commands.slint";
 import { Page, Shell } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
-
-component ClipboardNote inherits HorizontalLayout {
-    spacing: 7px;
-    cross-axis-alignment: center;
-    horizontal-stretch: 0;
-
-    RemainingRing { left: Shell.clipboard-seconds; total: Shell.clipboard-total; }
-    Label {
-        text: @tr("Clipboard: {} s", Shell.clipboard-seconds);
-        muted: true;
-        font-size: Metrics.font-small;
-        overflow: clip;
-    }
-    IconButton {
-        visible-size: 24px;
-        icon-size: 12px;
-        name: @tr("Clear the clipboard now");
-        icon: IconName.close;
-        clicked => { Shell.clear-clipboard(); }
-    }
-}
 
 export component TopBar inherits Rectangle {
     height: 40px;

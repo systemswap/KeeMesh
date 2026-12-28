@@ -115,7 +115,7 @@ impl Desk {
     }
 
     /// The last settings are remembered, a password never.
-    fn close_generator(&mut self) {
+    pub(super) fn close_generator(&mut self) {
         self.open_dialog = OpenDialog::None;
         self.save_config();
     }

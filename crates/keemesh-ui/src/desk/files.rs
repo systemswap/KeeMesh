@@ -312,7 +312,7 @@ impl Desk {
         }
     }
 
-    fn cancel_path(&mut self) {
+    pub(super) fn cancel_path(&mut self) {
         if let Some(request) = self.path_request.take() {
             self.not_chosen(&request.purpose, request.tab);
         }

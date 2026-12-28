@@ -1,12 +1,14 @@
 // The frame around the pages: tabs, the page that is shown, messages.
 
-import { TabInfo } from "../blocks/tab_bar.slint";
+import { TabInfo } from "../blocks/tab_face.slint";
 
 export enum Page {
     start,
     new-database,
     unlock,
     main,
+    // The page of an entry, which covers the list in the compact layout (UI-22).
+    entry,
     entry-editor,
     history,
     preferences,
@@ -85,4 +87,14 @@ export global Shell {
     // The user is there: the period until the automatic lock starts again (SEC-01).
     callback activity();
     callback tick();
+    // One step back, whatever that is at the moment (UI-22, UI-28). Returns whether there was
+    // one. The program decides it, and only there.
+    callback back() -> bool;
+    // The window has become narrow or wide (UI-02).
+    callback layout-changed(compact: bool);
+
+    // The keys that mean a step back. The second one is that of a phone.
+    public pure function is-back(key: string) -> bool {
+        return key == Key.Escape || key == Key.Back;
+    }
 }

@@ -3,7 +3,7 @@
 import { DropDown } from "../../blocks/drop_down.slint";
 import { Switch } from "../../blocks/switch.slint";
 import { LanguageChoice, Preferences } from "../../state/preferences.slint";
-import { ThemeChoice } from "../../theme/theme.slint";
+import { LayoutChoice, ThemeChoice } from "../../theme/theme.slint";
 import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
 
 export component GeneralSection inherits CardColumn {
@@ -40,6 +40,22 @@ export component GeneralSection inherits CardColumn {
                 current: Preferences.theme == ThemeChoice.light ? 1 : Preferences.theme == ThemeChoice.dark ? 2 : 0;
                 chosen(index) => {
                     Preferences.set-theme(index == 1 ? ThemeChoice.light : index == 2 ? ThemeChoice.dark : ThemeChoice.system);
+                }
+            }
+        }
+        Setting {
+            text: @tr("Layout");
+
+            DropDown {
+                name: @tr("Layout");
+                choices: [
+                    { text: @tr("Automatic") },
+                    { text: @tr("Phone") },
+                    { text: @tr("Desktop") },
+                ];
+                current: Preferences.layout == LayoutChoice.compact ? 1 : Preferences.layout == LayoutChoice.wide ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-layout(index == 1 ? LayoutChoice.compact : index == 2 ? LayoutChoice.wide : LayoutChoice.automatic);
                 }
             }
         }

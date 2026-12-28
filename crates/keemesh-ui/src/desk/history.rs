@@ -153,7 +153,7 @@ impl Desk {
         }
     }
 
-    fn close_history(&mut self, id: TabId) {
+    pub(super) fn close_history(&mut self, id: TabId) {
         if let Some(tab) = self.tab_mut(id) {
             tab.history = None;
         }

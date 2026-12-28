@@ -46,6 +46,8 @@ pub struct Settings {
     pub language: Language,
     /// The colours of the user interface.
     pub theme: Theme,
+    /// The arrangement of the user interface.
+    pub layout: Layout,
     /// Minutes without activity until everything is locked. `None`: never.
     /// The possible values are [`Settings::LOCK_AFTER_MINUTES`].
     pub lock_after_minutes: Option<u32>,
@@ -73,6 +75,7 @@ impl Default for Settings {
         Self {
             language: Language::Automatic,
             theme: Theme::System,
+            layout: Layout::Automatic,
             lock_after_minutes: Some(5),
             lock_with_screen: true,
             clear_clipboard_after_seconds: 12,
@@ -97,6 +100,17 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+/// The arrangement of the user interface (UI-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    /// The size of the window decides.
+    Automatic,
+    /// One page after the other, as on a phone.
+    Compact,
+    /// The tree beside the list, as on a desk, wherever there is room.
+    Wide,
 }
 
 /// The window and the dividers in it (UI-11), in logical pixels. `None`: the

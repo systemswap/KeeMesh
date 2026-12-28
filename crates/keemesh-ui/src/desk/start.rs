@@ -396,7 +396,7 @@ impl Desk {
         });
     }
 
-    fn cancel_new_database(&mut self) {
+    pub(super) fn cancel_new_database(&mut self) {
         // The job deletes nothing if it is too late: the file is on the disk
         // then, and "Open file" finds it.
         if let Some(job) = self.new_database.job.take() {

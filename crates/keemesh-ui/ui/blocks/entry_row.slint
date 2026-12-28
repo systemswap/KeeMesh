@@ -1,10 +1,11 @@
-// One row of the entry list: icon, title with a second line, address or group and date
-// (UI-10).
+// One row of the entry list. In the wide layout: icon, title with a second line, address or
+// group and date (UI-10). In the compact one: icon and two lines (UI-25).
 
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
 import { Label } from "label.slint";
+import { RowMetrics, TwoLines } from "row_text.slint";
 import { RowTouchArea } from "row_touch_area.slint";
 
 export struct EntryRow {
@@ -16,6 +17,8 @@ export struct EntryRow {
     modified: string,
     icon: ObjectIcon,
     expired: bool,
+    // The entry has attachments.
+    attached: bool,
     // The entry was changed on two devices at the same time and merged (SYNC-21a).
     merged: bool,
 }
@@ -27,6 +30,8 @@ export component EntryRowView inherits Rectangle {
     in property <bool> selected;
     in property <bool> list-focused;
     in property <bool> show-path;
+    // The row of the compact layout, for a finger: a tap opens the entry.
+    in property <bool> two-lines;
     callback activated();
     callback opened();
     callback menu(x: length, y: length);
@@ -35,17 +40,28 @@ export component EntryRowView inherits Rectangle {
 
     property <string> title: root.entry.title == "" ? @tr("(no title)") : root.entry.title;
 
-    height: 46px;
+    function tap() {
+        root.activated();
+        root.opened();
+    }
+
+    height: root.two-lines ? RowMetrics.two-lines : 46px;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
-    accessible-description: root.entry.expired ? @tr("Expired") : root.entry.user-name;
+    accessible-description: root.entry.expired ? @tr("Expired") : root.two-lines && root.show-path ? root.entry.path : root.entry.user-name;
     accessible-item-index: root.index;
     accessible-item-count: root.count;
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
-    accessible-action-default => { root.activated(); }
+    accessible-action-default => {
+        if (root.two-lines) {
+            root.tap();
+        } else {
+            root.activated();
+        }
+    }
 
-    if !root.selected: Rectangle {
+    if !root.selected && !root.two-lines: Rectangle {
         x: 50px;
         y: parent.height - self.height;
         width: parent.width - 66px;
@@ -54,22 +70,21 @@ export component EntryRowView inherits Rectangle {
     }
     Rectangle {
         x: 6px;
-        y: 1px;
+        y: root.two-lines ? 2px : 1px;
         width: parent.width - 12px;
-        height: parent.height - 2px;
+        height: parent.height - 2 * self.y;
         border-radius: Metrics.control-radius;
         border-width: root.selected && root.list-focused ? Metrics.hairline : 0px;
         border-color: Theme.accent;
-        background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+        background: root.selected ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
     }
     ObjectIconView {
         x: 20px;
-        y: 15px;
+        y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         icon: root.entry.icon;
-        size: 16px;
         tint: root.selected ? Theme.accent : Theme.text-muted;
     }
-    HorizontalLayout {
+    if !root.two-lines: HorizontalLayout {
         padding-left: 50px;
         padding-right: 22px;
         spacing: 16px;
@@ -127,9 +142,23 @@ export component EntryRowView inherits Rectangle {
             }
         }
     }
+    if root.two-lines: TwoLines {
+        padding-left: 54px;
+        title: root.title;
+        tint: root.entry.expired || root.entry.title == "" ? Theme.text-muted : Theme.text;
+        attached: root.entry.attached;
+        expired: root.entry.expired;
+        below: root.show-path ? root.entry.path : root.entry.user-name;
+    }
     touch := RowTouchArea {
+        for-fingers: root.two-lines;
         activated => { root.activated(); }
-        double-clicked => { root.opened(); }
+        tapped => { root.tap(); }
+        double-clicked => {
+            if (!root.two-lines) {
+                root.opened();
+            }
+        }
         menu(x, y) => { root.menu(x, y); }
         dragged(x, y) => { root.dragged(x, y); }
         dropped => { root.dropped(); }

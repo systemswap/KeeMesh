@@ -30,14 +30,6 @@ export component PreferencesPage inherits Rectangle {
         focus-on-click: false;
         focus-on-tab-navigation: false;
 
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                Preferences.close();
-                return accept;
-            }
-            return reject;
-        }
-
         VerticalLayout {
             padding-top: 20px;
 

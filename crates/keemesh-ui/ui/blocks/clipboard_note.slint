@@ -1,0 +1,30 @@
+// How long the clipboard still has the last copied text (SEC-10).
+
+import { Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
+import { IconButton } from "button.slint";
+import { Label } from "label.slint";
+import { RemainingRing } from "remaining_ring.slint";
+
+export component ClipboardNote inherits HorizontalLayout {
+    spacing: 7px;
+    cross-axis-alignment: center;
+    horizontal-stretch: 0;
+
+    RemainingRing { left: Shell.clipboard-seconds; total: Shell.clipboard-total; }
+    Label {
+        text: @tr("Clipboard: {} s", Shell.clipboard-seconds);
+        muted: true;
+        font-size: Metrics.font-small;
+        overflow: clip;
+        horizontal-stretch: 1;
+    }
+    IconButton {
+        visible-size: 24px;
+        icon-size: 12px;
+        name: @tr("Clear the clipboard now");
+        icon: IconName.close;
+        clicked => { Shell.clear-clipboard(); }
+    }
+}

@@ -9,9 +9,11 @@
 //! Every change to a database goes one way: [`Desk::change`], then the save
 //! that `keemesh-service` asks for (`saving.rs`).
 
+mod back;
 mod browse;
 mod calendar;
 mod commands;
+mod compact;
 mod convert;
 mod details;
 mod dialogs;
@@ -30,6 +32,8 @@ mod icon_name;
 mod icon_picker;
 mod icon_removal;
 mod leaving;
+mod lists;
+mod menus;
 mod pictures;
 mod preferences;
 mod questions;
@@ -68,15 +72,16 @@ use self::{
     files::PathRequest,
     icon_list::IconList,
     icon_removal::IconRemoval,
+    lists::Lists,
     questions::Pending,
     removal::Doomed,
     secrets::Secrets,
-    shell::{Lists, Shown},
+    shell::Shown,
     start::NewDatabase,
     tab::{Tab, TabId},
 };
 use crate::{
-    generated::{MainWindow, Notice, PreferencesSection, Shell},
+    generated::{CompactMenu, MainWindow, Notice, PreferencesSection, Shell},
     jobs::Jobs,
     presenter::date::DateForm,
     system::{LocalTime, System},
@@ -124,6 +129,12 @@ pub(crate) struct Desk {
     place: Place,
     /// Where the settings were opened from.
     place_before: Place,
+    /// The database that was shown before the start page.
+    came_from: Option<TabId>,
+    /// Which of the two layouts is shown (UI-02).
+    is_compact: bool,
+    /// The menu of the compact layout that is open.
+    compact_menu: CompactMenu,
     new_database: NewDatabase,
     /// The listed files that were not there when the start page was opened.
     missing: Vec<PathBuf>,
@@ -224,6 +235,9 @@ impl Desk {
             next_outgoing: 0,
             place: Place::Start,
             place_before: Place::Start,
+            came_from: None,
+            is_compact: false,
+            compact_menu: CompactMenu::None,
             new_database: NewDatabase::default(),
             missing: Vec::new(),
             secrets: Secrets::new(),
@@ -255,6 +269,8 @@ impl Desk {
             on_close_asked => |desk| desk.quit();
         }
         shell::connect(window, &handle);
+        back::connect(window, &handle);
+        compact::connect(window, &handle);
         start::connect(window, &handle);
         secrets::connect(window, &handle);
         unlock::connect(window, &handle);
@@ -275,6 +291,8 @@ impl Desk {
         icon_removal::connect(window, &handle);
         icon_list::connect(window, &handle);
         icon_name::connect(window, &handle);
+        // The window tells of every later change itself.
+        handle.with(|desk| desk.set_layout(window.get_is_compact()));
         desk
     }
 

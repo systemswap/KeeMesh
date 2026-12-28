@@ -1,0 +1,147 @@
+// The menus of the compact layout: those of the bar, the list of the open databases, and that
+// of a row that is held (UI-23, UI-24, UI-27).
+//
+// They lie as a layer above the page. A `PopupWindow` closes itself, so a step back could not
+// tell whether one is open.
+
+import { Label } from "../blocks/label.slint";
+import { MenuKeys, MenuRow, MenuRowFrame } from "../blocks/menu.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { TabInfo, TabTexts, UnsavedDot } from "../blocks/tab_face.slint";
+import { Commands } from "../state/commands.slint";
+import { Compact, CompactMenu } from "../state/compact.slint";
+import { Shell } from "../state/shell.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+// An open database. It shows the same as a tab of the wide layout (UI-14).
+component DatabaseRow inherits MenuRowFrame {
+    in property <TabInfo> info;
+    in property <bool> current;
+
+    property <string> state: TabTexts.state(root.info);
+
+    name: root.info.title;
+    description: root.state;
+
+    Icon {
+        name: root.info.failed ? IconName.warning : root.info.locked ? IconName.lock : IconName.database;
+        size: 16px;
+        tint: root.info.failed ? Theme.error : root.current ? Theme.accent : Theme.text-muted;
+    }
+    Label {
+        text: root.info.title;
+        font-weight: root.current ? 600 : 400;
+        horizontal-stretch: 1;
+        accessible-role: AccessibleRole.none;
+    }
+    if root.info.unsaved && !root.info.failed: UnsavedDot { selected: root.current; }
+    if root.state != "": Label {
+        text: root.state;
+        muted: true;
+        font-size: Metrics.font-small;
+        horizontal-stretch: 0;
+        overflow: clip;
+        accessible-role: AccessibleRole.none;
+    }
+    if root.current: Icon { name: IconName.check; size: 14px; tint: Theme.accent; }
+}
+
+export component MenuLayer inherits Rectangle {
+    property <CompactMenu> menu: Compact.menu;
+    property <bool> is-of-row: root.menu == CompactMenu.entry || root.menu == CompactMenu.group;
+    // The databases come before the commands.
+    property <int> databases: root.menu == CompactMenu.databases ? Shell.tabs.length : 0;
+    property <string> title: root.menu == CompactMenu.new ? @tr("New in “{}”", Compact.menu-title) : root.menu == CompactMenu.databases ? @tr("Open databases") : Compact.menu-title;
+
+    property <length> bar-place: Metrics.bar-height - 4px;
+    // Below the finger, or above it if there is no room.
+    property <length> below: Compact.menu-y + 12px;
+    property <length> above: Compact.menu-y - surface.height - 12px;
+    property <length> row-place: root.below + surface.height + 8px <= root.height || root.above < 8px ? root.below : root.above;
+
+    pure function inside(position: length, size: length, whole: length) -> length {
+        return max(8px, min(position, whole - size - 8px));
+    }
+
+    function choose(index: int) {
+        // A closed menu has no rows any more.
+        let is-database = index < root.databases;
+        let command = Compact.menu-entries[index - root.databases].command;
+        Compact.close-menu();
+        if (is-database) {
+            Shell.select-tab(index);
+        } else {
+            Commands.run(command);
+        }
+    }
+
+    // A tap beside the menu closes it and does nothing else.
+    TouchArea {
+        clicked => { Compact.close-menu(); }
+        scroll-event(event) => { return accept; }
+    }
+
+    surface := Rectangle {
+        width: min(280px, root.width - 16px);
+        height: min(rows.preferred-height, root.height - 16px);
+        x: root.inside(root.is-of-row ? Compact.menu-x - 32px : root.menu == CompactMenu.databases ? 8px : root.width, self.width, root.width);
+        y: root.inside(root.is-of-row ? root.row-place : root.bar-place, self.height, root.height);
+        border-radius: Metrics.card-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.outline;
+        background: Theme.surface;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+
+        keys := MenuKeys {
+            name: root.title == "" ? @tr("Menu") : root.title;
+            count: root.databases + Compact.menu-entries.length;
+            is-enabled(index) => { return index < root.databases || !Compact.menu-entries[index - root.databases].disabled; }
+            chosen(index) => { root.choose(index); }
+            closed => { Shell.back(); }
+            init => { self.focus(); }
+
+            ScrollArea {
+                content-height: rows.preferred-height;
+
+                rows := VerticalLayout {
+                    y: 0px;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+
+                    if root.title != "": HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 14px;
+                        height: 34px;
+
+                        Label {
+                            text: root.title;
+                            muted: true;
+                            font-size: Metrics.font-small;
+                            font-weight: 500;
+                        }
+                    }
+                    for info[index] in root.databases > 0 ? Shell.tabs : []: DatabaseRow {
+                        info: info;
+                        current: index == Shell.current-tab;
+                        highlighted: index == keys.highlighted;
+                        pointed => { keys.highlighted = index; }
+                        chosen => { root.choose(index); }
+                    }
+                    for entry[index] in Compact.menu-entries: MenuRow {
+                        property <int> place: root.databases + index;
+
+                        entry: entry;
+                        highlighted: self.place == keys.highlighted;
+                        pointed => { keys.highlighted = self.place; }
+                        chosen => { root.choose(self.place); }
+                    }
+                }
+            }
+        }
+    }
+}

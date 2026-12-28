@@ -1,18 +1,42 @@
-// Mouse behaviour of the rows of the tree and of the entry list: a press selects, the right
-// button opens the menu, and a press that moves away drags the row (UI-15).
+// Mouse and finger on the rows of the tree and of the entry list.
+//
+// With the mouse a press selects, the right button opens the menu, and a press that moves away
+// drags the row (UI-15). With a finger nothing happens before it is lifted, because the press
+// can become a scroll; if it stays, it opens the menu (UI-23).
 
 export component RowTouchArea inherits TouchArea {
+    in property <bool> for-fingers;
     callback activated();
+    // A finger has touched the row and is gone again. Not sent for the mouse behaviour.
+    callback tapped();
     // Positions are those of the window.
     callback menu(x: length, y: length);
     callback dragged(x: length, y: length);
     callback dropped();
 
     property <bool> dragging;
+    // A finger is down and has not moved. It can still become a tap or a long press.
+    property <bool> waiting;
+
+    function moved-by-more-than(distance: length) -> bool {
+        return abs(self.mouse-x - self.pressed-x) > distance || abs(self.mouse-y - self.pressed-y) > distance;
+    }
+
+    function open-menu() {
+        root.activated();
+        root.menu(root.absolute-position.x + root.mouse-x, root.absolute-position.y + root.mouse-y);
+    }
 
     moved => {
+        if (root.for-fingers) {
+            // A finger is never quite still.
+            if (root.moved-by-more-than(10px)) {
+                root.waiting = false;
+            }
+            return;
+        }
         // A small distance first: a hand that is not quite still must not move anything.
-        if (self.pressed && (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px)) {
+        if (self.pressed && root.moved-by-more-than(6px)) {
             self.dragging = true;
         }
         if (self.dragging) {
@@ -22,13 +46,36 @@ export component RowTouchArea inherits TouchArea {
     pointer-event(event) => {
         if (event.kind == PointerEventKind.down) {
             self.dragging = false;
-            self.activated();
             if (event.button == PointerEventButton.right) {
-                self.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                root.waiting = false;
+                root.open-menu();
+            } else if (root.for-fingers) {
+                root.waiting = true;
+            } else {
+                self.activated();
             }
-        } else if (self.dragging && (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel)) {
-            self.dragging = false;
-            self.dropped();
+        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+            if (self.dragging) {
+                self.dragging = false;
+                self.dropped();
+            }
+            if (root.waiting) {
+                root.waiting = false;
+                if (event.kind == PointerEventKind.up) {
+                    root.tapped();
+                }
+            }
+        }
+    }
+
+    // A little shorter than the time after which the list no longer takes a press for a scroll:
+    // the menu and a scroll never start together.
+    Timer {
+        interval: 400ms;
+        running: root.waiting;
+        triggered => {
+            root.waiting = false;
+            root.open-menu();
         }
     }
 }

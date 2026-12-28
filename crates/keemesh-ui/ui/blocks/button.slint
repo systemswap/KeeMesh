@@ -57,6 +57,8 @@ export component Button inherits ButtonBase {
     in property <ButtonKind> kind: ButtonKind.normal;
     in property <bool> has-icon: false;
     in property <IconName> icon;
+    // As wide as the place it is in.
+    in property <bool> fills-width: false;
 
     property <bool> filled: root.kind == ButtonKind.primary || root.kind == ButtonKind.danger;
     property <bool> quiet: root.kind == ButtonKind.quiet;
@@ -65,10 +67,10 @@ export component Button inherits ButtonBase {
 
     name: root.text;
     height: Metrics.control-height;
-    // As wide as the content, also in a layout with free space.
+    // Otherwise as wide as the content, also in a layout with free space.
     min-width: content.preferred-width;
-    max-width: content.preferred-width;
-    horizontal-stretch: 0;
+    max-width: root.fills-width ? 10000px : content.preferred-width;
+    horizontal-stretch: root.fills-width ? 1 : 0;
     vertical-stretch: 0;
 
     FocusRing { active: root.has-focus; }

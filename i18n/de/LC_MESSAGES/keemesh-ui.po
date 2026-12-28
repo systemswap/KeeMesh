@@ -66,6 +66,7 @@ msgid "Address"
 msgstr "Adresse"
 
 #: ui/blocks/entry_list.slint
+#: ui/compact/entry_page.slint
 #: ui/main/detail_pane.slint
 msgid "Modified"
 msgstr "Geändert"
@@ -76,12 +77,16 @@ msgstr "Einträge"
 
 #: ui/blocks/entry_row.slint
 #: ui/blocks/tree_row.slint
+#: ui/compact/compact_bar.slint
+#: ui/compact/entry_page.slint
 #: ui/main/detail_pane.slint
 msgid "(no title)"
 msgstr "(ohne Titel)"
 
 #: ui/blocks/entry_row.slint
 #: ui/blocks/tree_row.slint
+#: ui/compact/entry_page.slint
+#: ui/compact/filter_row.slint
 #: ui/main/detail_pane.slint
 #: ui/main/main_view.slint
 msgid "Expired"
@@ -203,15 +208,15 @@ msgstr "Passwortstärke"
 msgid "{0} · {1} bits"
 msgstr "{0} · {1} Bit"
 
-#: ui/blocks/tab_bar.slint
+#: ui/blocks/tab_face.slint
 msgid "Not saved"
 msgstr "Nicht gespeichert"
 
-#: ui/blocks/tab_bar.slint
+#: ui/blocks/tab_face.slint
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
 
-#: ui/blocks/tab_bar.slint
+#: ui/blocks/tab_face.slint
 msgid "Locked"
 msgstr "Gesperrt"
 
@@ -230,6 +235,10 @@ msgid "{n} entry"
 msgid_plural "{n} entries"
 msgstr[0] "{n} Eintrag"
 msgstr[1] "{n} Einträge"
+
+#: ui/blocks/tree_row.slint
+msgid "Empty"
+msgstr "Leer"
 
 #: ui/dialogs/about_dialog.slint
 #: ui/state/commands.slint
@@ -362,6 +371,7 @@ msgstr "Name"
 msgid "Icon"
 msgstr "Symbol"
 
+#: ui/compact/entry_page.slint
 #: ui/dialogs/group_dialog.slint
 #: ui/editor/entry_section.slint
 #: ui/main/detail_pane.slint
@@ -373,6 +383,7 @@ msgstr "Läuft ab"
 msgid "Expiry date"
 msgstr "Ablaufdatum"
 
+#: ui/compact/entry_page.slint
 #: ui/dialogs/group_dialog.slint
 #: ui/editor/entry_section.slint
 #: ui/main/detail_pane.slint
@@ -614,6 +625,7 @@ msgstr "Wird der Ordner mit anderen Geräten abgeglichen, verschwindet die Datei
 msgid "There is also a copy with changes that could not be saved in the database. It stays, but KeeMesh will not remind you of it any more:\n{}"
 msgstr "Es gibt außerdem eine Kopie mit Änderungen, die nicht in der Datenbank gespeichert werden konnten. Sie bleibt, aber KeeMesh erinnert Sie nicht mehr daran:\n{}"
 
+#: ui/compact/compact_bar.slint
 #: ui/dialogs/question_dialog.slint
 #: ui/history/history_page.slint
 msgid "Back"
@@ -665,6 +677,7 @@ msgstr "{} s"
 
 #: ui/editor/code_section.slint
 #: ui/main/detail_rows.slint
+#: ui/state/commands.slint
 msgid "Copy one-time code"
 msgstr "Einmalcode kopieren"
 
@@ -758,6 +771,7 @@ msgstr "In einem Jahr"
 msgid "Username"
 msgstr "Benutzername"
 
+#: ui/compact/entry_page.slint
 #: ui/editor/entry_section.slint
 #: ui/main/detail_pane.slint
 #: ui/state/parts.slint
@@ -838,6 +852,8 @@ msgstr "Für alles, was kein eigenes Feld hat, etwa eine Kundennummer. Geschütz
 msgid "Add field"
 msgstr "Feld hinzufügen"
 
+#: ui/compact/entry_page.slint
+#: ui/compact/filter_row.slint
 #: ui/editor/further_section.slint
 #: ui/main/detail_rows.slint
 #: ui/main/main_view.slint
@@ -938,6 +954,7 @@ msgstr "Details"
 msgid "Select an entry to see its details."
 msgstr "Wählen Sie einen Eintrag, um seine Details zu sehen."
 
+#: ui/compact/entry_page.slint
 #: ui/main/detail_pane.slint
 msgid "History ({})"
 msgstr "Historie ({})"
@@ -962,19 +979,19 @@ msgstr "{} öffnen"
 msgid "Copy {}"
 msgstr "{} kopieren"
 
-#: ui/main/list_side.slint
+#: ui/state/browser.slint
 msgid "Nothing found."
 msgstr "Nichts gefunden."
 
-#: ui/main/list_side.slint
+#: ui/state/browser.slint
 msgid "No entry has expired."
 msgstr "Kein Eintrag ist abgelaufen."
 
-#: ui/main/list_side.slint
+#: ui/state/browser.slint
 msgid "No entry has an attachment."
 msgstr "Kein Eintrag hat einen Anhang."
 
-#: ui/main/list_side.slint
+#: ui/state/browser.slint
 msgid "There are no entries in this group."
 msgstr "In dieser Gruppe sind keine Einträge."
 
@@ -982,7 +999,7 @@ msgstr "In dieser Gruppe sind keine Einträge."
 msgid "Height of the entry list"
 msgstr "Höhe der Eintragsliste"
 
-#: ui/main/main_view.slint
+#: ui/main/browser_tree.slint
 msgid "Groups and entries"
 msgstr "Gruppen und Einträge"
 
@@ -990,15 +1007,17 @@ msgstr "Gruppen und Einträge"
 msgid "Width of the group tree"
 msgstr "Breite des Gruppenbaums"
 
-#: ui/main/toolbar.slint
+#: ui/blocks/search_field.slint
 #: ui/state/commands.slint
 msgid "Search"
 msgstr "Suchen"
 
-#: ui/main/toolbar.slint
+#: ui/blocks/search_field.slint
 msgid "Clear search"
 msgstr "Suche leeren"
 
+#: ui/compact/compact_bar.slint
+#: ui/compact/menu_layer.slint
 #: ui/main/toolbar.slint
 msgid "Menu"
 msgstr "Menü"
@@ -1155,6 +1174,22 @@ msgstr "Wie das System"
 #: ui/pages/preferences/general_section.slint
 msgid "Colours"
 msgstr "Farben"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Layout"
+msgstr "Ansicht"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Phone"
+msgstr "Handy"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Desktop"
+msgstr "Desktop"
 
 #: ui/pages/preferences/general_section.slint
 msgid "Light"
@@ -1314,11 +1349,11 @@ msgstr "Wählen Sie eine Datenbank."
 msgid "Open file"
 msgstr "Datei öffnen"
 
-#: ui/pages/top_bar.slint
+#: ui/blocks/clipboard_note.slint
 msgid "Clipboard: {} s"
 msgstr "Zwischenablage: {} s"
 
-#: ui/pages/top_bar.slint
+#: ui/blocks/clipboard_note.slint
 msgid "Clear the clipboard now"
 msgstr "Zwischenablage jetzt leeren"
 
@@ -2303,3 +2338,19 @@ msgstr "Zertifikat"
 msgctxt "Icon"
 msgid "Smartphone"
 msgstr "Smartphone"
+
+#: ui/compact/compact_bar.slint
+msgid "New"
+msgstr "Neu"
+
+#: ui/compact/entry_page.slint
+msgid "Created"
+msgstr "Erstellt"
+
+#: ui/compact/menu_layer.slint
+msgid "New in “{}”"
+msgstr "Neu in „{}“"
+
+#: ui/compact/menu_layer.slint
+msgid "Open databases"
+msgstr "Offene Datenbanken"

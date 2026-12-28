@@ -10,6 +10,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { TreeRow, TreeRowView } from "tree_row.slint";
+import { RowMetrics } from "row_text.slint";
 import { ScrollBar } from "scroll_bar.slint";
 
 export enum TreeMove { up, down, page-up, page-down, home, end, collapse, expand }
@@ -21,7 +22,7 @@ export component TreeList inherits Rectangle {
     in property <bool> two-lines;
     callback activated(index: int);
     callback toggled(index: int);
-    // Double-click on an entry.
+    // Double-click on an entry, or a tap in the compact layout.
     callback opened(index: int);
     callback menu(index: int, x: length, y: length);
     // A key moves the selection. Returns the index of the row to show.
@@ -39,7 +40,7 @@ export component TreeList inherits Rectangle {
     out property <bool> has-focus: keys.has-focus;
     in-out property <length> content-y <=> list.content-y;
 
-    property <length> row-height: root.two-lines ? 56px : 28px;
+    property <length> row-height: root.two-lines ? RowMetrics.two-lines : 28px;
     property <int> target: -1;
     // -1 or 1 while something is held near the upper or lower edge.
     property <int> edge;
@@ -159,6 +160,8 @@ export component TreeList inherits Rectangle {
         list := ListView {
             vertical-scrollbar-policy: ScrollBarPolicy.always-off;
             horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            // In the compact layout a mouse does what a finger does. In the wide one it drags rows.
+            mouse-drag-pan-enabled: root.two-lines;
 
             for row[index] in root.rows: TreeRowView {
                 item: row;

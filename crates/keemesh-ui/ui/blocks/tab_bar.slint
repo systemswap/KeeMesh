@@ -3,16 +3,7 @@
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
-import { TabMark, TabName } from "tab_face.slint";
-
-export struct TabInfo {
-    title: string,
-    locked: bool,
-    // There are changes that the file does not have (DB-08a).
-    unsaved: bool,
-    // The last attempt to save has failed.
-    failed: bool,
-}
+import { TabInfo, TabMark, TabName, TabTexts, UnsavedDot } from "tab_face.slint";
 
 component Tab inherits FocusScope {
     in property <TabInfo> info;
@@ -20,13 +11,11 @@ component Tab inherits FocusScope {
     callback activated();
     callback closed();
 
-    property <string> state: root.info.failed ? @tr("Not saved") : root.info.unsaved ? @tr("Unsaved changes") : root.info.locked ? @tr("Locked") : "";
-
     max-width: 240px;
     focus-on-click: false;
     accessible-role: AccessibleRole.tab;
     accessible-label: root.info.title;
-    accessible-description: root.state;
+    accessible-description: TabTexts.state(root.info);
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
     accessible-action-default => { root.activated(); }
@@ -68,13 +57,7 @@ component Tab inherits FocusScope {
                 selected: root.selected;
                 hovered: touch.has-hover;
             }
-            // The dot has the shape of a mark behind the name, not only a colour (UI-43).
-            if root.info.unsaved && !root.info.failed: Rectangle {
-                width: 7px;
-                height: 7px;
-                border-radius: 3.5px;
-                background: root.selected ? Theme.accent : Theme.text-muted;
-            }
+            if root.info.unsaved && !root.info.failed: UnsavedDot { selected: root.selected; }
             IconButton {
                 visible-size: 22px;
                 icon-size: 12px;

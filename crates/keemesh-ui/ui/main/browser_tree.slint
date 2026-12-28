@@ -1,0 +1,38 @@
+// The tree with the groups and entries of the open database, the same for both layouts (UI-15,
+// UI-20).
+
+import { TreeList } from "../blocks/tree_list.slint";
+import { Browser } from "../state/browser.slint";
+
+export component BrowserTree inherits TreeList {
+    property <int> row-requests: Browser.row-requests;
+
+    // Brings the row into view that the program has asked for.
+    function answer() {
+        root.show-row(Browser.row-to-show);
+        Browser.rows-answered = Browser.row-requests;
+    }
+
+    name: @tr("Groups and entries");
+    rows: Browser.tree;
+    current: Browser.current-row;
+    activated(index) => { Browser.select-row(index); }
+    opened(index) => { Browser.open-row(index); }
+    toggled(index) => { Browser.toggle-row(index); }
+    navigate(move, page) => { return Browser.navigate-tree(move, page); }
+
+    changed row-requests => { root.answer(); }
+
+    // A request from the time when there was no tree. The rows exist only after the tree has
+    // been laid out.
+    Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            if (Browser.rows-answered != Browser.row-requests) {
+                root.answer();
+            }
+        }
+    }
+}

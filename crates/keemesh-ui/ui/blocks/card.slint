@@ -1,6 +1,7 @@
 // Surface of a dialog above the dimmed window.
 
 import { FocusMemory } from "../state/focus_memory.slint";
+import { Shell } from "../state/shell.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
@@ -11,7 +12,8 @@ export component Card inherits Rectangle {
     in property <string> title;
     in property <length> card-width: 440px;
     in property <bool> closable: true;
-    // Esc, the close button, never a click beside the card: what has been typed would be lost.
+    // The close button. The keyboard closes the card with `Shell.back`. A click beside it does
+    // not: what has been typed would be lost.
     callback closed();
 
     // A question above this card has closed: the keyboard is here again.
@@ -39,8 +41,8 @@ export component Card inherits Rectangle {
             if (event.text == Key.Tab || event.text == Key.Backtab) {
                 return reject;
             }
-            if (event.text == Key.Escape) {
-                root.closed();
+            if (Shell.is-back(event.text)) {
+                Shell.back();
             }
             return accept;
         }

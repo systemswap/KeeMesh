@@ -2,7 +2,7 @@
 
 import { Button, ButtonKind, IconButton } from "../blocks/button.slint";
 import { MenuButton } from "../blocks/menu.slint";
-import { TextField } from "../blocks/text_field.slint";
+import { SearchField } from "../blocks/search_field.slint";
 import { Browser } from "../state/browser.slint";
 import { Command, Commands } from "../state/commands.slint";
 import { Page, Shell } from "../state/shell.slint";
@@ -11,7 +11,6 @@ import { Metrics, Theme } from "../theme/theme.slint";
 
 export component Toolbar inherits Rectangle {
     out property <bool> has-focus: search.has-focus;
-    callback to-list();
 
     public function to-search() {
         search.select-all();
@@ -32,29 +31,7 @@ export component Toolbar inherits Rectangle {
         spacing: 8px;
         cross-axis-alignment: center;
 
-        search := TextField {
-            max-width: 380px;
-            name: @tr("Search");
-            placeholder: @tr("Search");
-            has-icon: true;
-            icon: IconName.search;
-            trailing-space: Browser.search-text == "" ? 0px : 20px;
-            text <=> Browser.search-text;
-            // Beside an editor "Back" leads to what was entered there.
-            comes-back: Shell.page == Page.main;
-            edited(text) => { Browser.search(text); }
-            accepted => { root.to-list(); }
-            leave-down => { root.to-list(); }
-
-            if Browser.search-text != "": IconButton {
-                x: parent.width - self.width - 3px;
-                visible-size: 24px;
-                icon-size: 12px;
-                name: @tr("Clear search");
-                icon: IconName.close;
-                clicked => { Browser.search(""); }
-            }
-        }
+        search := SearchField { max-width: 380px; }
         Rectangle { horizontal-stretch: 1; }
         // An editor has its own button, for the entry.
         if Shell.saves-by-hand && Shell.page != Page.entry-editor: Button {

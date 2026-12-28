@@ -59,6 +59,18 @@ pub(super) struct View {
     pub(super) content: Content,
     pub(super) entries: Vec<EntryRow>,
     pub(super) entry: Option<Uuid>,
+    /// The page of the selected entry covers the list. Only in the compact
+    /// layout (UI-22).
+    pub(super) is_entry_open: bool,
+    /// The bar is the field for the search, perhaps without a text yet. Only
+    /// in the compact layout.
+    pub(super) is_search_open: bool,
+    /// Where the tree and the matches of the compact layout stand while they
+    /// are not shown.
+    pub(super) tree_y: f32,
+    pub(super) matches_y: f32,
+    /// The matches are other ones, so the list begins at the top.
+    pub(super) are_matches_new: bool,
     pub(super) order: Order,
     pub(super) details: Option<Details>,
     pub(super) revealed: details::Revealed,
@@ -89,6 +101,11 @@ impl Default for View {
             content: Content::default(),
             entries: Vec::new(),
             entry: None,
+            is_entry_open: false,
+            is_search_open: false,
+            tree_y: 0.0,
+            matches_y: 0.0,
+            are_matches_new: false,
             order: Order::default(),
             details: None,
             revealed: details::Revealed::new(),
@@ -134,6 +151,15 @@ impl View {
 
     /// Reads the list and the details anew.
     pub(super) fn read_list(&mut self, database: &Database, icon_names: &[&str], now: Time) {
+        // An open page keeps its entry as long as there is one, also if it is
+        // moved or if the filter no longer finds it. The group goes with it.
+        let on_page = self.entry.filter(|_| self.is_entry_open);
+        let on_page = on_page.filter(|entry| database.entry(*entry).is_some());
+        if self.content == Content::Group
+            && let Some(group) = on_page.and_then(|entry| tree::around(database, entry).pop())
+        {
+            self.group = group;
+        }
         let (expired, order) = (&self.expired, self.order);
         let rows = match &self.content {
             Content::Group => {
@@ -149,13 +175,14 @@ impl View {
         // An error is a lack of memory or a search that cannot be used. The
         // list is empty then, and the next change reads it again.
         self.entries = rows.unwrap_or_default();
-        if self.entry_place().is_none() {
+        if self.entry_place().is_none() && on_page.is_none() {
             // The neighbour of an entry that has gone, so that the keyboard
             // can go on from there.
             let last = self.entries.len().checked_sub(1);
             let near = before.zip(last).map(|(before, last)| before.min(last));
             let near = near.and_then(|near| self.entries.get(near));
             self.entry = near.map(|row| row.uuid);
+            self.is_entry_open = false;
             self.revealed.clear();
         }
         self.read_details(database, now);
@@ -172,6 +199,7 @@ impl View {
     pub(super) fn select_entry(&mut self, entry: Option<Uuid>, database: &Database, now: Time) {
         if self.entry != entry {
             self.entry = entry;
+            self.is_entry_open = false;
             // What was shown is hidden again (SEC-30).
             self.revealed.clear();
             self.read_details(database, now);
@@ -188,8 +216,26 @@ impl View {
     ) {
         self.content = content;
         self.entry = None;
+        self.is_entry_open = false;
+        self.matches_y = 0.0;
+        self.are_matches_new = true;
         self.revealed.clear();
         self.read_list(database, icon_names, now);
+    }
+
+    /// Lets the list show a group. A search or a filter ends with it.
+    pub(super) fn show_group(
+        &mut self,
+        group: Uuid,
+        database: &Database,
+        icon_names: &[&str],
+        now: Time,
+    ) {
+        if self.content != Content::Group {
+            self.is_search_open = false;
+        }
+        self.group = group;
+        self.turn_to(Content::Group, database, icon_names, now);
     }
 
     pub(super) fn entry_place(&self) -> Option<usize> {

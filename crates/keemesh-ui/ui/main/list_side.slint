@@ -4,6 +4,7 @@ import { Divider } from "../blocks/divider.slint";
 import { EntryList } from "../blocks/entry_list.slint";
 import { Browser, ListContent } from "../state/browser.slint";
 import { Command, Commands } from "../state/commands.slint";
+import { FocusMemory } from "../state/focus_memory.slint";
 import { Shell } from "../state/shell.slint";
 import { Metrics } from "../theme/theme.slint";
 import { DetailPane } from "detail_pane.slint";
@@ -25,7 +26,8 @@ export component ListSide inherits Rectangle {
     forward-focus: list;
 
     init => {
-        if (!root.keyboard-is-elsewhere) {
+        // A dialog can lie above it when the layout has changed.
+        if (!root.keyboard-is-elsewhere && FocusMemory.layers == 0) {
             list.focus();
         }
     }
@@ -48,7 +50,7 @@ export component ListSide inherits Rectangle {
         show-path: Browser.content != ListContent.group;
         sorted-by: Browser.sorted-by;
         descending: Browser.descending;
-        empty-text: Browser.content == ListContent.search ? @tr("Nothing found.") : Browser.content == ListContent.expired ? @tr("No entry has expired.") : Browser.content == ListContent.attached ? @tr("No entry has an attachment.") : @tr("There are no entries in this group.");
+        empty-text: Browser.empty-text(Browser.content);
         activated(index) => { Browser.select-entry(index); }
         opened(index) => { Commands.run(Command.edit-entry); }
         sort(column) => { Browser.sort(column); }

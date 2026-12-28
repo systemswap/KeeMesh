@@ -209,9 +209,11 @@ export component UnlockPage inherits PageFrame {
         }
     }
     if !Unlock.busy && Unlock.costs.length == 0: HorizontalLayout {
-        alignment: end;
+        alignment: Metrics.compact ? stretch : end;
 
         Button {
+            // On a phone as wide as the field above it, for the thumb of either hand.
+            fills-width: Metrics.compact;
             text: @tr("Unlock");
             kind: primary;
             has-icon: true;

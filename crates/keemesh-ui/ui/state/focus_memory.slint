@@ -4,12 +4,13 @@
 // user goes on typing, so the field gets it back. Fields register here, and the window
 // calls the field back when a dialog has closed.
 
+import { Compact, CompactMenu } from "compact.slint";
 import { PathDialog, Question, Questions } from "dialogs.slint";
 import { Dialog, Shell } from "shell.slint";
 
 export global FocusMemory {
-    // How many dialogs lie above the page.
-    out property <int> layers: (Shell.dialog != Dialog.none ? 1 : 0) + (PathDialog.open ? 1 : 0) + (Questions.open != Question.none ? 1 : 0);
+    // How many dialogs and menus lie above the page.
+    out property <int> layers: (Compact.menu != CompactMenu.none ? 1 : 0) + (Shell.dialog != Dialog.none ? 1 : 0) + (PathDialog.open ? 1 : 0) + (Questions.open != Question.none ? 1 : 0);
     // Counts the calls. A field compares its turn with `is-next` at each one.
     in-out property <int> calls;
 

@@ -8,43 +8,17 @@ use keemesh_service::Occasion;
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, Place, connect,
+    Desk, Handle, connect,
     dialogs::OpenDialog,
     questions::{Pending, Subject},
     switching::Wish,
     tab::TabId,
 };
-use crate::generated::{
-    Browser, Command, Commands, FileDialogTexts, IconList, MainWindow, MenuEntry, Page, Question,
-};
+use crate::generated::{Command, Commands, FileDialogTexts, IconList, MainWindow, Page, Question};
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<Commands>();
         on_run => |desk, command| desk.run(command);
-    }
-}
-
-fn row(command: Command) -> MenuEntry {
-    MenuEntry {
-        command,
-        disabled: false,
-        separated: false,
-    }
-}
-
-impl MenuEntry {
-    fn separated(self) -> Self {
-        Self {
-            separated: true,
-            ..self
-        }
-    }
-
-    fn enabled_if(self, is_enabled: bool) -> Self {
-        Self {
-            disabled: !is_enabled,
-            ..self
-        }
     }
 }
 
@@ -61,7 +35,7 @@ impl Desk {
             }
             Command::NextTab => self.step_tab(true),
             Command::PreviousTab => self.step_tab(false),
-            Command::StartPage => self.go_to(Place::Start),
+            Command::StartPage => self.go_to_start(),
             Command::Generator => self.open_generator(None),
             Command::Preferences => self.open_preferences(),
             Command::About => self.open_dialog = OpenDialog::About,
@@ -81,11 +55,9 @@ impl Desk {
         let Some(id) = self.usable_tab() else { return };
         let Some(tab) = self.tab(id) else { return };
         match command {
-            Command::Search => {
-                let window = self.window();
-                let browser = window.global::<Browser>();
-                browser.set_search_requests(browser.get_search_requests().wrapping_add(1));
-            }
+            // Beside an editor the field is there already.
+            Command::Search if !self.is_compact => self.open_search(id),
+            Command::Search => self.turn_to(id, Wish::Run(command)),
             _ if tab.page() == Page::Main => self.run_in_browser(id, command),
             Command::NewEntry | Command::NewGroup if !tab.session.is_read_only() => {
                 self.turn_to(id, Wish::Run(command));
@@ -101,8 +73,10 @@ impl Desk {
         let for_new = tab.group_for_new();
         let is_read_only = tab.session.is_read_only();
         match command {
+            Command::Search => self.open_search(id),
             Command::CopyUserName => self.copy_field(field_name::USER_NAME),
             Command::CopyPassword => self.copy_field(field_name::PASSWORD),
+            Command::CopyCode => self.copy_first_code(),
             Command::CopyAddress => self.copy_field(field_name::URL),
             Command::OpenAddress => self.open_entry_address(),
             Command::History => {
@@ -166,14 +140,21 @@ impl Desk {
     fn delete(&mut self, id: TabId, object: Uuid, question: Question) {
         let name = self.name_of(id, object);
         let bin = self.window().global::<FileDialogTexts>().get_recycle_bin();
+        // The page of an entry must not follow it into the recycle bin.
+        let has_page = self.tab(id).is_some_and(|tab| tab.view.is_entry_open);
+        self.close_entry_page(id);
         match self.change(id, |database, now| {
             edit::delete(database, object, &bin, now)
         }) {
             Ok(Deletion::Recycled) => {}
             Ok(Deletion::WouldBePermanent(_)) => {
                 self.ask(Pending::about(question, Subject::Object(id, object)).named(name));
+                self.reopen_entry_page(id, has_page);
             }
-            Err(code) => self.report_problem(Some(id), code),
+            Err(code) => {
+                self.report_problem(Some(id), code);
+                self.reopen_entry_page(id, has_page);
+            }
         }
     }
 
@@ -199,65 +180,5 @@ impl Desk {
             open.extend(&group.groups);
         }
         self.ask(Pending::about(Question::EmptyRecycleBin, Subject::Tab(id)).with_count(count));
-    }
-
-    /// The menus of the main view, for what is selected.
-    pub(super) fn show_menus(&self, id: TabId) {
-        let Some(tab) = self.tab(id) else { return };
-        let Some(database) = tab.session.database() else {
-            return;
-        };
-        let can_change = !tab.session.is_read_only();
-        let details = tab.view.details.as_ref();
-        let has = |name: &str| {
-            details.is_some_and(|details| {
-                details
-                    .fields
-                    .iter()
-                    .any(|field| field.name.expose() == name)
-            })
-        };
-        let has_entry = details.is_some();
-        let has_history = details.is_some_and(|details| details.earlier_versions > 0);
-        self.lists.entry_menu.set(vec![
-            row(Command::EditEntry).enabled_if(has_entry && can_change),
-            row(Command::History).enabled_if(has_history),
-            row(Command::CopyUserName)
-                .separated()
-                .enabled_if(has(field_name::USER_NAME)),
-            row(Command::CopyPassword).enabled_if(has(field_name::PASSWORD)),
-            row(Command::CopyAddress).enabled_if(has(field_name::URL)),
-            row(Command::OpenAddress).enabled_if(has(field_name::URL)),
-            row(Command::MoveEntry)
-                .separated()
-                .enabled_if(has_entry && can_change),
-            row(Command::DeleteEntry).enabled_if(has_entry && can_change),
-        ]);
-
-        let is_topmost = tab.view.group == database.root.uuid;
-        let bin = edit::recycle_bin(database);
-        let is_bin = bin.is_some_and(|bin| bin.uuid == tab.view.group);
-        let mut group_menu = vec![
-            row(Command::NewEntry).enabled_if(can_change),
-            row(Command::NewGroup).enabled_if(can_change),
-            row(Command::EditGroup).separated().enabled_if(can_change),
-            row(Command::MoveGroup).enabled_if(can_change && !is_topmost),
-            row(Command::DeleteGroup).enabled_if(can_change && !is_topmost),
-        ];
-        if is_bin {
-            let is_empty = bin.is_none_or(|bin| bin.entries.is_empty() && bin.groups.is_empty());
-            let empty = row(Command::EmptyRecycleBin).separated();
-            group_menu.push(empty.enabled_if(can_change && !is_empty));
-        }
-        self.lists.group_menu.set(group_menu);
-
-        self.lists.main_menu.set(vec![
-            row(Command::NewGroup).enabled_if(can_change),
-            row(Command::Generator),
-            row(Command::LockAll).separated(),
-            row(Command::CloseTab),
-            row(Command::Preferences).separated(),
-            row(Command::About),
-        ]);
     }
 }

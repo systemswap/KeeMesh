@@ -4,6 +4,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
 import { Label } from "label.slint";
+import { AttachedMark, ExpiredMark, RowMetrics, RowName, TwoLines } from "row_text.slint";
 import { RowTouchArea } from "row_touch_area.slint";
 
 export struct TreeRow {
@@ -37,6 +38,8 @@ export component TreeRowView inherits Rectangle {
     in property <int> count;
     in property <bool> selected;
     in property <bool> tree-focused;
+    // The row of the compact layout, for a finger: a tap opens a group in place or the page of an
+    // entry (UI-21, UI-22).
     in property <bool> two-lines;
     // The row a dragged object would fall on.
     in property <bool> target;
@@ -55,7 +58,16 @@ export component TreeRowView inherits Rectangle {
     property <color> title-color: root.item.expired || root.item.title == "" ? Theme.text-muted : root.item.entry ? Theme.text : Theme.group;
     property <int> title-weight: root.item.entry ? 400 : 700;
 
-    height: root.two-lines ? 56px : 28px;
+    function tap() {
+        root.activated();
+        if (root.item.entry) {
+            root.opened();
+        } else if (root.item.expandable) {
+            root.toggled();
+        }
+    }
+
+    height: root.two-lines ? RowMetrics.two-lines : 28px;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
     accessible-description: !root.item.attached ? root.state : root.state == "" ? @tr("With attachments") : root.state + ", " + @tr("With attachments");
@@ -65,7 +77,13 @@ export component TreeRowView inherits Rectangle {
     accessible-item-selected: root.selected;
     accessible-expandable: root.item.expandable;
     accessible-expanded: root.item.expanded;
-    accessible-action-default => { root.activated(); }
+    accessible-action-default => {
+        if (root.two-lines) {
+            root.tap();
+        } else {
+            root.activated();
+        }
+    }
     accessible-action-expand => { root.toggled(); }
 
     Rectangle {
@@ -76,22 +94,21 @@ export component TreeRowView inherits Rectangle {
         border-radius: Metrics.control-radius;
         border-width: root.target ? 1.5px : root.selected && root.tree-focused ? Metrics.hairline : 0px;
         border-color: Theme.accent;
-        background: root.selected || root.target ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+        background: root.selected || root.target ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
     }
 
     touch := RowTouchArea {
+        for-fingers: root.two-lines;
         activated => { root.activated(); }
+        tapped => { root.tap(); }
         menu(x, y) => { root.menu(x, y); }
         dragged(x, y) => { root.dragged(x, y); }
         dropped => { root.dropped(); }
-        clicked => {
-            // A finger expands with a single tap (UI-21), the mouse with a double-click.
-            if (root.two-lines && root.item.expandable) {
-                root.toggled();
-            }
-        }
         double-clicked => {
-            if (!root.two-lines && root.item.expandable) {
+            if (root.two-lines) {
+                return;
+            }
+            if (root.item.expandable) {
                 root.toggled();
             } else if (root.item.entry) {
                 root.opened();
@@ -126,32 +143,13 @@ export component TreeRowView inherits Rectangle {
         spacing: 8px;
 
         if root.item.attached: AttachedMark { }
-        Rectangle {
-            horizontal-stretch: 1;
-
-            name := Label {
-                x: 0px;
-                width: min(self.preferred-width, parent.width);
-                height: 100%;
-                text: root.title;
-                color: root.title-color;
-                font-weight: root.title-weight;
-                accessible-role: AccessibleRole.none;
-            }
-            // Struck through, together with the clock (UI-15).
-            if root.item.expired: Rectangle {
-                x: 0px;
-                width: name.width;
-                height: Metrics.hairline;
-                background: Theme.text-muted;
-            }
+        RowName {
+            text: root.title;
+            tint: root.title-color;
+            weight: root.title-weight;
+            expired: root.item.expired;
         }
-        if root.item.expired: VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-
-            Icon { name: IconName.clock; size: 14px; tint: Theme.warning; }
-        }
+        if root.item.expired: ExpiredMark { }
         if root.item.count > 0: Label {
             text: root.item.count;
             muted: true;
@@ -161,29 +159,16 @@ export component TreeRowView inherits Rectangle {
         }
     }
 
-    if root.two-lines: VerticalLayout {
+    if root.two-lines: TwoLines {
+        // A group that only holds other groups shows them instead of a number.
+        property <string> count: root.item.count > 0 ? @tr("{n} entry" | "{n} entries" % root.item.count) : root.item.expandable ? "" : @tr("Empty");
+
         padding-left: root.indent + 68px;
-        padding-right: 18px;
-        alignment: center;
-        spacing: 2px;
-
-        HorizontalLayout {
-            spacing: 6px;
-
-            if root.item.attached: AttachedMark { }
-            Label {
-                text: root.title;
-                color: root.title-color;
-                font-weight: root.title-weight;
-                horizontal-stretch: 1;
-                accessible-role: AccessibleRole.none;
-            }
-        }
-        Label {
-            text: root.item.entry ? root.item.subtitle : @tr("{n} entry" | "{n} entries" % root.item.count);
-            muted: true;
-            font-size: Metrics.font-small;
-            accessible-role: AccessibleRole.none;
-        }
+        title: root.title;
+        tint: root.title-color;
+        weight: root.title-weight;
+        attached: root.item.attached;
+        expired: root.item.expired;
+        below: root.item.entry ? root.item.subtitle : self.count;
     }
 }

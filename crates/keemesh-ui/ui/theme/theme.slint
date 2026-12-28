@@ -56,9 +56,24 @@ export global Theme {
     out property <color> flag-frame: dark ? #FFFFFF2E : #00000029;
 }
 
+// Which layout the user wants (UI-02).
+export enum LayoutChoice { automatic, compact, wide }
+
 export global Metrics {
-    // Compact layout (UI-02): larger rows and tap areas, the drawn elements stay slim.
+    in property <LayoutChoice> layout;
+    // Compact layout (UI-02): larger rows and tap areas, the drawn elements stay slim. The
+    // program sets it, see `MainWindow.is-compact`.
     in-out property <bool> compact;
+    // From this width on there is room for the tree beside the list.
+    out property <length> wide-from: 600px;
+
+    // Whether a window of this size gets the compact layout. A device that is held in the hand
+    // keeps it when it is turned, unless the user wants the wide one. Where that has no room, it
+    // stays the compact one all the same: otherwise the way back to the settings could be out of
+    // reach. A window without a size is not shown yet.
+    public pure function is-narrow(width: length, height: length, handheld: bool) -> bool {
+        return root.layout == LayoutChoice.compact || (width > 0px && (handheld && root.layout != LayoutChoice.wide ? min(width, height) : width) < root.wide-from);
+    }
 
     out property <length> font-body: compact ? 14px : 13px;
     out property <length> font-small: 12px;
@@ -80,5 +95,9 @@ export global Metrics {
     // beyond the drawn control where the control is lower.
     out property <length> tap-target: compact ? 48px : 0px;
     out property <length> menu-row: max(30px, tap-target);
+    // The bar at the top of the compact layout (UI-24).
+    out property <length> bar-height: 56px;
+    // Space at both sides of a page of the compact layout.
+    out property <length> page-margin: 16px;
     out property <duration> fast: 120ms;
 }

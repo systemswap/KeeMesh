@@ -1,10 +1,12 @@
-// Entry list of the wide layout (UI-10).
+// Entry list: with columns in the wide layout (UI-10), with two lines for each entry in the
+// compact one (UI-25).
 
 import { ListView } from "std-widgets.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { EntryRow, EntryRowView } from "entry_row.slint";
 import { Label } from "label.slint";
+import { RowMetrics } from "row_text.slint";
 import { ScrollBar } from "scroll_bar.slint";
 
 export enum EntryColumn { title, address, modified }
@@ -53,7 +55,9 @@ export component EntryList inherits Rectangle {
     in property <bool> descending;
     // Shown if there are no entries.
     in property <string> empty-text;
+    in property <bool> two-lines;
     callback activated(index: int);
+    // Double-click, or a tap in the compact layout.
     callback opened(index: int);
     callback menu(index: int, x: length, y: length);
     callback sort(column: EntryColumn);
@@ -62,7 +66,9 @@ export component EntryList inherits Rectangle {
 
     out property <bool> has-focus: keys.has-focus;
 
-    property <int> page: Math.max(1, Math.floor(list.visible-height / 46px) - 1);
+    in-out property <length> content-y <=> list.content-y;
+
+    property <int> page: Math.max(1, Math.floor(list.visible-height / (root.two-lines ? RowMetrics.two-lines : 46px)) - 1);
 
     public function show-row(index: int) {
         if (index >= 0) {
@@ -78,11 +84,11 @@ export component EntryList inherits Rectangle {
     }
 
     clip: true;
-    background: Theme.surface;
+    background: root.two-lines ? Theme.none : Theme.surface;
     forward-focus: keys;
 
     VerticalLayout {
-        Rectangle {
+        if !root.two-lines: Rectangle {
             height: 32px;
             vertical-stretch: 0;
 
@@ -174,6 +180,8 @@ export component EntryList inherits Rectangle {
             list := ListView {
                 vertical-scrollbar-policy: ScrollBarPolicy.always-off;
                 horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                // In the compact layout a mouse does what a finger does. In the wide one it drags rows.
+                mouse-drag-pan-enabled: root.two-lines;
 
                 for entry[index] in root.entries: EntryRowView {
                     entry: entry;
@@ -182,6 +190,7 @@ export component EntryList inherits Rectangle {
                     selected: index == root.current;
                     list-focused: keys.has-focus;
                     show-path: root.show-path;
+                    two-lines: root.two-lines;
                     activated => {
                         keys.focus();
                         root.activated(index);

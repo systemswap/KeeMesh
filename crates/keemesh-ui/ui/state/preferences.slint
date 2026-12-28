@@ -1,6 +1,6 @@
 // Settings of the program (concept: "App (per device)").
 
-import { ThemeChoice } from "../theme/theme.slint";
+import { LayoutChoice, ThemeChoice } from "../theme/theme.slint";
 
 export enum LanguageChoice { automatic, german, english }
 
@@ -13,6 +13,7 @@ export global Preferences {
     in property <PreferencesSection> section;
     in property <LanguageChoice> language;
     in property <ThemeChoice> theme;
+    in property <LayoutChoice> layout;
     in property <bool> save-automatically: true;
     in property <bool> locks-automatically: true;
     in property <int> lock-after-minutes: 5;
@@ -25,6 +26,7 @@ export global Preferences {
     callback choose-section(section: PreferencesSection);
     callback set-language(language: LanguageChoice);
     callback set-theme(theme: ThemeChoice);
+    callback set-layout(layout: LayoutChoice);
     callback set-save-automatically(on: bool);
     callback set-locks-automatically(on: bool);
     callback set-lock-after-minutes(minutes: int);

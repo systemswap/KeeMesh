@@ -4,7 +4,11 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use slint::{CloseRequestResponse, ComponentHandle, PlatformError};
 
-use crate::{desk::Desk, generated::MainWindow, system::System};
+use crate::{
+    desk::Desk,
+    generated::{MainWindow, Shell},
+    system::System,
+};
 
 /// The window with everything behind it.
 pub struct App {
@@ -42,6 +46,16 @@ impl App {
     /// Opens a database that was named when the program was started.
     pub fn open(&self, path: PathBuf) {
         self.desk.borrow_mut().open_at_start(path);
+    }
+
+    /// Goes one step back, as Escape does: closes what lies on top, or leaves
+    /// the page. For the gesture or the button of a phone.
+    ///
+    /// Returns whether there was a step. If not, the user wants to leave the
+    /// program.
+    #[must_use = "without a step the system has to act"]
+    pub fn go_back(&self) -> bool {
+        self.window.global::<Shell>().invoke_back()
     }
 
     /// Shows the window until the user closes it.

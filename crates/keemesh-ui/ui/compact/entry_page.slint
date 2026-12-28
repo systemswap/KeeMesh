@@ -1,0 +1,217 @@
+// The page of an entry in the compact layout (UI-22). It only shows: "Edit" in the bar leads to
+// the editor.
+
+import { Chip } from "../blocks/chip.slint";
+import { Caption, Heading, Label, Paragraph } from "../blocks/label.slint";
+import { ScrollArea } from "../blocks/scroll_area.slint";
+import { AttachmentRowView, CodeRowView, DetailRow, FieldRow, TextRow, ValueCell } from "../main/detail_rows.slint";
+import { Details } from "../state/browser.slint";
+import { Command, Commands } from "../state/commands.slint";
+import { Compact } from "../state/compact.slint";
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Shell } from "../state/shell.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+// Rows that belong together.
+component RowCard inherits Rectangle {
+    // Above the rows, or empty.
+    in property <string> title;
+    in property <bool> warning;
+
+    vertical-stretch: 0;
+    border-radius: Metrics.card-radius;
+    border-width: Metrics.hairline;
+    border-color: Theme.line;
+    background: root.warning ? Theme.warning-surface : Theme.surface;
+
+    VerticalLayout {
+        if root.title != "": HorizontalLayout {
+            padding-left: Metrics.page-margin;
+            padding-right: Metrics.page-margin;
+            height: 32px;
+
+            Caption { text: root.title; }
+        }
+        @children
+    }
+}
+
+// Leads to another page.
+component LinkRow inherits DetailRow {
+    in property <IconName> icon;
+    callback clicked();
+
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.name;
+    accessible-action-default => { root.clicked(); }
+
+    // Around the content, not beside it: the row is a layout, in which it would be a cell of its
+    // own that takes a part of the width.
+    TouchArea {
+        horizontal-stretch: 1;
+        clicked => { root.clicked(); }
+
+        ValueCell {
+            HorizontalLayout {
+                spacing: 10px;
+                cross-axis-alignment: center;
+
+                Icon { name: root.icon; size: 16px; }
+                Label { text: root.name; horizontal-stretch: 1; accessible-role: AccessibleRole.none; }
+                Icon { name: IconName.chevron-right; size: 12px; }
+            }
+        }
+    }
+}
+
+export component EntryPage inherits Rectangle {
+    property <int> focus-requests: Shell.focus-requests;
+    property <bool> title-is-hidden: -area.content-y > header.y + header.height - 24px;
+
+    background: Theme.background;
+    forward-focus: keys;
+
+    changed focus-requests => { keys.focus(); }
+    changed title-is-hidden => { Compact.title-is-hidden = root.title-is-hidden; }
+    init => {
+        Compact.title-is-hidden = false;
+        if (FocusMemory.layers == 0) {
+            keys.focus();
+        }
+    }
+
+    // The keyboard is somewhere on the page, so that the shortcuts of the window work.
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        area := ScrollArea {
+            content-height: column.preferred-height;
+
+            column := VerticalLayout {
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                padding: Metrics.page-margin;
+                padding-top: 12px;
+                spacing: 12px;
+
+                header := HorizontalLayout {
+                    padding-left: 4px;
+                    padding-bottom: 4px;
+                    spacing: 14px;
+                    vertical-stretch: 0;
+                    cross-axis-alignment: center;
+
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: Metrics.card-radius;
+                        background: Theme.accent-surface;
+
+                        ObjectIconView {
+                            icon: Details.icon;
+                            size: 24px;
+                            tint: Theme.accent;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+
+                        Heading {
+                            text: Details.title == "" ? @tr("(no title)") : Details.title;
+                            font-size: Metrics.font-title;
+                            wrap: word-wrap;
+                            overflow: clip;
+                        }
+                        Paragraph {
+                            text: Details.path;
+                            muted: true;
+                            font-size: Metrics.font-small;
+                        }
+                    }
+                }
+
+                if Details.expired: RowCard {
+                    warning: true;
+
+                    TextRow {
+                        name: @tr("Expired");
+                        text: Details.expiry;
+                        warning: true;
+                    }
+                }
+                if Details.fields.length + Details.codes.length > 0: RowCard {
+                    for field[index] in Details.fields: FieldRow {
+                        field: field;
+                        separated: index > 0;
+                        reveal => { Details.reveal(index); }
+                        copy => { Details.copy(index); }
+                        open => { Details.open(index); }
+                    }
+                    for code[index] in Details.codes: CodeRowView {
+                        code: code;
+                        separated: index + Details.fields.length > 0;
+                        copy => { Details.copy-code(index); }
+                    }
+                }
+                if Details.notes != "": RowCard {
+                    TextRow {
+                        name: @tr("Notes");
+                        text: Details.notes;
+                    }
+                }
+                if Details.attachments.length > 0: RowCard {
+                    title: @tr("Attachments");
+
+                    for attachment[index] in Details.attachments: AttachmentRowView {
+                        attachment: attachment;
+                        separated: true;
+                        save => { Details.save-attachment(index); }
+                    }
+                }
+                if Details.tags.length > 0: RowCard {
+                    DetailRow {
+                        ValueCell {
+                            name: @tr("Tags");
+                            spacing: 6px;
+
+                            FlexboxLayout {
+                                spacing: 6px;
+
+                                for tag in Details.tags: Chip { text: tag; }
+                            }
+                        }
+                    }
+                }
+                RowCard {
+                    // One tap leads to the history (UI-54).
+                    if Details.earlier-versions > 0: LinkRow {
+                        name: @tr("History ({})", Details.earlier-versions);
+                        icon: Details.merged ? IconName.two-devices : IconName.history;
+                        clicked => { Commands.run(Command.history); }
+                    }
+                    if Details.expiry != "" && !Details.expired: TextRow {
+                        name: @tr("Expires");
+                        text: Details.expiry;
+                        separated: Details.earlier-versions > 0;
+                    }
+                    TextRow {
+                        name: @tr("Modified");
+                        text: Details.modified;
+                        separated: Details.earlier-versions > 0 || (Details.expiry != "" && !Details.expired);
+                    }
+                    if Details.created != "": TextRow {
+                        name: @tr("Created");
+                        text: Details.created;
+                        separated: true;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,11 @@
 // The window: tabs, messages, the page that is shown, dialogs above it.
 
 import { CalendarLayer } from "blocks/calendar.slint";
+import { ClipboardStrip } from "compact/clipboard_strip.slint";
+import { CompactBar } from "compact/compact_bar.slint";
+import { EntryPage } from "compact/entry_page.slint";
+import { ListPage } from "compact/list_page.slint";
+import { MenuLayer } from "compact/menu_layer.slint";
 import { AboutDialog } from "dialogs/about_dialog.slint";
 import { GeneratorDialog } from "dialogs/generator_dialog.slint";
 import { GroupDialog } from "dialogs/group_dialog.slint";
@@ -8,6 +13,8 @@ import { PathDialogView } from "dialogs/path_dialog.slint";
 import { IconNameDialog } from "dialogs/icon_name_dialog.slint";
 import { QuestionDialog } from "dialogs/question_dialog.slint";
 import { TargetDialog } from "dialogs/target_dialog.slint";
+import { EditorPage } from "editor/editor_page.slint";
+import { HistoryPage } from "history/history_page.slint";
 import { MainView } from "main/main_view.slint";
 import { NewDatabasePage } from "pages/new_database_page.slint";
 import { Notices } from "pages/notices.slint";
@@ -17,6 +24,7 @@ import { TopBar } from "pages/top_bar.slint";
 import { UnlockPage } from "pages/unlock_page.slint";
 import { Browser, Details } from "state/browser.slint";
 import { Command, Commands } from "state/commands.slint";
+import { Compact, CompactMenu } from "state/compact.slint";
 import { DateOwner, DatePicker } from "state/date_picker.slint";
 import { FileDialogTexts, Generator, GroupForm, IconRenaming, PathDialog, Question, Questions, TargetGroup } from "state/dialogs.slint";
 import { EntryEditor } from "state/editor.slint";
@@ -30,10 +38,10 @@ import { SecretFields } from "state/secret_fields.slint";
 import { Dialog, Page, Shell } from "state/shell.slint";
 import { NewDatabase, StartPage, Unlock } from "state/start.slint";
 import { StandardIcons } from "theme/standard_icons.slint";
-import { Metrics, Theme } from "theme/theme.slint";
+import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
 
 export {
-    Browser, Commands, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
+    Browser, Commands, Compact, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
     IconList, IconPicker, IconRemoval, IconRenaming, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
     StandardIcons, StartPage, TargetGroup, Theme, Unlock
 }
@@ -43,16 +51,28 @@ export component MainWindow inherits Window {
     icon: @image-url("../../../assets/icon/keemesh.svg");
     background: Theme.background;
     default-font-size: Metrics.font-body;
-    min-width: 760px;
+    // On a desk the wide layout is always there for those who want it: the window does not get
+    // too narrow for it.
+    min-width: Metrics.layout == LayoutChoice.wide ? Metrics.wide-from : 320px;
     min-height: 480px;
     preferred-width: 1100px;
     preferred-height: 720px;
     forward-focus: scope;
 
+    // Which layout the size of the window asks for (UI-02). The program takes it over into
+    // `Metrics.compact` together with the page that belongs to it.
+    out property <bool> is-compact: Metrics.is-narrow(root.width, root.height, Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios);
+    changed is-compact => { Shell.layout-changed(root.is-compact); }
+
     // The user wants to close the window. Returns whether that is possible at once.
     callback close-asked() -> bool;
     // Work in another thread has ended; its result waits.
     callback job-ended();
+
+    // The page shows the content of a database.
+    property <bool> is-inside: Shell.page == Page.main || Shell.page == Page.entry || Shell.page == Page.entry-editor || Shell.page == Page.history;
+    // The other pages of the compact layout have their buttons at the top themselves.
+    property <bool> has-bar: Metrics.compact && (Shell.page == Page.start || Shell.page == Page.unlock || Shell.page == Page.main || Shell.page == Page.entry);
 
     // Forgets what was typed into the content of a database (SEC-03). For the input method of the
     // system, Slint keeps the text of the field that had the keyboard last, also when this field
@@ -103,6 +123,7 @@ export component MainWindow inherits Window {
                 if (event.text == "g") { Commands.run(Command.generator); return accept; }
                 return reject;
             }
+            if (Shell.is-back(event.text)) { return Shell.back() ? accept : reject; }
             if (event.text == Key.F2) { Commands.run(Command.edit-entry); return accept; }
             if (event.text == Key.Delete) { Commands.run(Command.delete-entry); return accept; }
             return reject;
@@ -114,7 +135,8 @@ export component MainWindow inherits Window {
             changed mouse-y => { Shell.activity(); }
 
             VerticalLayout {
-                TopBar { }
+                if !Metrics.compact: TopBar { }
+                if root.has-bar: CompactBar { }
                 Notices { }
                 Rectangle {
                     vertical-stretch: 1;
@@ -124,14 +146,21 @@ export component MainWindow inherits Window {
                     if Shell.page == Page.start: StartPageView { }
                     if Shell.page == Page.new-database: NewDatabasePage { }
                     if Shell.page == Page.unlock: UnlockPage { }
-                    // An editor and a history are part of the main view (UI-12).
-                    if Shell.page == Page.main || Shell.page == Page.entry-editor || Shell.page == Page.history: MainView { }
                     if Shell.page == Page.preferences: PreferencesPage { }
+                    // The wide layout has the tree at the left, also beside an editor and a
+                    // history (UI-12). In the compact one each of them is a page (UI-22, UI-28).
+                    if !Metrics.compact && root.is-inside: MainView { }
+                    if Metrics.compact && Shell.page == Page.main: ListPage { }
+                    if Metrics.compact && Shell.page == Page.entry: EntryPage { }
+                    if Metrics.compact && Shell.page == Page.entry-editor: EditorPage { }
+                    if Metrics.compact && Shell.page == Page.history: HistoryPage { }
                 }
+                if Metrics.compact && Shell.clipboard-seconds > 0: ClipboardStrip { }
             }
         }
     }
 
+    if Compact.menu != CompactMenu.none: MenuLayer { }
     // Above the page: a dialog, on top of it the path for a file, on top of all a question.
     if Shell.dialog == Dialog.about: AboutDialog { }
     if Shell.dialog == Dialog.generator: GeneratorDialog { }
@@ -146,12 +175,17 @@ export component MainWindow inherits Window {
     // field in which the user was typing gets it, if there was one.
     property <int> layers: FocusMemory.layers;
     property <int> layers-before;
+    property <Page> page-below;
     changed layers => {
         if (root.layers < root.layers-before) {
-            if (root.layers == 0) {
+            // In the compact layout another page is always a new one, which has taken the
+            // keyboard already: a request would take it away from its first field.
+            if (root.layers == 0 && !(Metrics.compact && Shell.page != root.page-below)) {
                 Shell.focus-requests += 1;
             }
             call-back.running = true;
+        } else {
+            root.page-below = Shell.page;
         }
         root.layers-before = root.layers;
     }

@@ -4,7 +4,7 @@ use keemesh_core::model::Time;
 use keemesh_platform::SystemEvent;
 use keemesh_service::{
     Occasion,
-    config::{Language, Settings, Theme},
+    config::{Language, Layout, Settings, Theme},
 };
 use slint::ComponentHandle;
 
@@ -14,8 +14,8 @@ use super::{
 };
 use crate::{
     generated::{
-        self, Browser, ErrorTexts, LanguageChoice, MainWindow, Preferences, Question, ThemeChoice,
-        Unwatched,
+        self, Browser, ErrorTexts, LanguageChoice, LayoutChoice, MainWindow, Preferences, Question,
+        ThemeChoice, Unwatched,
     },
     presenter::date,
 };
@@ -40,6 +40,13 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
                 ThemeChoice::Dark => Theme::Dark,
             };
         });
+        on_set_layout => |desk, layout| desk.change_settings(|settings| {
+            settings.layout = match layout {
+                LayoutChoice::Automatic => Layout::Automatic,
+                LayoutChoice::Compact => Layout::Compact,
+                LayoutChoice::Wide => Layout::Wide,
+            };
+        });
         on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
         on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
         on_set_lock_after_minutes => |desk, minutes| desk.set_lock_minutes(minutes);
@@ -50,7 +57,15 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
             let range = Settings::CLEAR_CLIPBOARD_AFTER_SECONDS;
             settings.clear_clipboard_after_seconds = in_range(seconds, &range);
         });
-        on_close => |desk| desk.place = desk.place_before;
+        on_close => |desk| desk.close_preferences();
+    }
+}
+
+fn layout_choice(layout: Layout) -> LayoutChoice {
+    match layout {
+        Layout::Automatic => LayoutChoice::Automatic,
+        Layout::Compact => LayoutChoice::Compact,
+        Layout::Wide => LayoutChoice::Wide,
     }
 }
 
@@ -89,6 +104,11 @@ impl Desk {
         }
     }
 
+    /// Goes back to where the settings were opened from.
+    pub(super) fn close_preferences(&mut self) {
+        self.place = self.place_before;
+    }
+
     fn change_settings(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.config.settings);
         self.apply_preferences();
@@ -105,6 +125,10 @@ impl Desk {
                 Theme::Light => ThemeChoice::Light,
                 Theme::Dark => ThemeChoice::Dark,
             });
+        // The window then tells which layout that means, see `MainWindow`.
+        window
+            .global::<generated::Metrics>()
+            .set_layout(layout_choice(self.config.settings.layout));
         // English is the language of the source.
         let language = if self.is_german() { "de" } else { "" };
         // It is unknown only if the translation is not part of the program.
@@ -201,6 +225,7 @@ impl Desk {
             Theme::Light => ThemeChoice::Light,
             Theme::Dark => ThemeChoice::Dark,
         });
+        page.set_layout(layout_choice(settings.layout));
         page.set_save_automatically(settings.save_automatically);
         page.set_locks_automatically(settings.lock_after_minutes.is_some());
         let minutes = settings.lock_after_minutes.unwrap_or(USUAL_MINUTES);

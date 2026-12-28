@@ -1,0 +1,39 @@
+// The search in a database (UI-16, UI-25).
+
+import { Browser } from "../state/browser.slint";
+import { Page, Shell } from "../state/shell.slint";
+import { IconName } from "../theme/icons.slint";
+import { IconButton } from "button.slint";
+import { TextField } from "text_field.slint";
+
+export component SearchField inherits TextField {
+    // The first match can be used at once.
+    function to-list() {
+        Shell.focus-requests += 1;
+        if (Browser.current-entry < 0 && Browser.entries.length > 0) {
+            Browser.select-entry(0);
+        }
+    }
+
+    name: @tr("Search");
+    placeholder: @tr("Search");
+    has-icon: true;
+    icon: IconName.search;
+    trailing-space: Browser.search-text == "" ? 0px : 20px;
+    text <=> Browser.search-text;
+    // Beside an editor "Back" leads to what was entered there.
+    comes-back: Shell.page == Page.main;
+    edited(text) => { Browser.search(text); }
+    accepted => { root.to-list(); }
+    leave-down => { root.to-list(); }
+
+    if Browser.search-text != "": IconButton {
+        // The visible part has a small distance to the edge, whatever the tap area is.
+        x: parent.width - (self.width + self.visible-size) / 2 - 3px;
+        visible-size: 24px;
+        icon-size: 12px;
+        name: @tr("Clear search");
+        icon: IconName.close;
+        clicked => { Browser.search(""); }
+    }
+}

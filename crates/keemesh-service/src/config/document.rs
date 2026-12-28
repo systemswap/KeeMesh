@@ -19,7 +19,8 @@ use keemesh_core::{
 use serde_json::{Map, Value};
 
 use super::{
-    Config, Language, Notes, Registered, RescueCopy, Settings, Theme, Window, target_document,
+    Config, Language, Layout, Notes, Registered, RescueCopy, Settings, Theme, Window,
+    target_document,
 };
 
 /// The version of the document that this program writes. It grows when an
@@ -193,6 +194,7 @@ fn read_settings(object: &Object) -> Settings {
     Settings {
         language: get(object, "language", default.language),
         theme: get(object, "theme", default.theme),
+        layout: get(object, "layout", default.layout),
         lock_after_minutes: minutes.map(|minutes| within(minutes, Settings::LOCK_AFTER_MINUTES)),
         lock_with_screen: get(object, "lock_with_screen", default.lock_with_screen),
         clear_clipboard_after_seconds: within(seconds, Settings::CLEAR_CLIPBOARD_AFTER_SECONDS),
@@ -209,6 +211,7 @@ fn write_settings(object: &mut Object, settings: &Settings) {
     let default = Settings::default();
     set(object, "language", &settings.language, default.language);
     set(object, "theme", &settings.theme, default.theme);
+    set(object, "layout", &settings.layout, default.layout);
     let minutes = settings.lock_after_minutes;
     set(object, "lock_min", &minutes, default.lock_after_minutes);
     let with_screen = settings.lock_with_screen;
@@ -410,6 +413,26 @@ impl Field for Theme {
             Self::System => "system",
             Self::Light => "light",
             Self::Dark => "dark",
+        }
+        .into()
+    }
+}
+
+impl Field for Layout {
+    fn read(value: &Value) -> Option<Self> {
+        match value.as_str()? {
+            "auto" => Some(Self::Automatic),
+            "compact" => Some(Self::Compact),
+            "wide" => Some(Self::Wide),
+            _ => None,
+        }
+    }
+
+    fn write(&self) -> Value {
+        match self {
+            Self::Automatic => "auto",
+            Self::Compact => "compact",
+            Self::Wide => "wide",
         }
         .into()
     }

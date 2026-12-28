@@ -5,9 +5,11 @@ import { Button } from "../blocks/button.slint";
 import { Heading, Label } from "../blocks/label.slint";
 import { ScrollArea } from "../blocks/scroll_area.slint";
 import { SectionTab, SectionTabs } from "../blocks/section_tabs.slint";
+import { UnsavedDot } from "../blocks/tab_face.slint";
 import { HistoryView } from "../history/history_view.slint";
 import { EditorSection, EntryEditor } from "../state/editor.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
+import { FocusMemory } from "../state/focus_memory.slint";
 import { Shell } from "../state/shell.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
@@ -50,11 +52,7 @@ component Header inherits Rectangle {
             accessible-label: self.long;
         }
         // The dot has the same meaning as on a tab.
-        if EntryEditor.changed && root.narrow: Rectangle {
-            width: 7px;
-            height: 7px;
-            border-radius: 3.5px;
-            background: Theme.accent;
+        if EntryEditor.changed && root.narrow: UnsavedDot {
             accessible-role: AccessibleRole.image;
             accessible-label: @tr("Not saved yet");
         }
@@ -94,19 +92,18 @@ export component EditorPage inherits Rectangle {
     background: Theme.background;
     forward-focus: keys;
 
+    // After the page the section takes the keyboard, if it has a field for it. A dialog above
+    // keeps it: the page is made anew when the layout changes.
+    init => {
+        if (FocusMemory.layers == 0) {
+            keys.focus();
+        }
+    }
     changed focus-requests => { keys.focus(); }
 
     keys := FocusScope {
         focus-on-click: false;
         focus-on-tab-navigation: false;
-
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                EntryEditor.cancel();
-                return accept;
-            }
-            return reject;
-        }
 
         VerticalLayout {
             Header { narrow: root.narrow; }
@@ -150,7 +147,7 @@ export component EditorPage inherits Rectangle {
                     content-height: entry.preferred-height + 40px;
 
                     init => {
-                        if (!tabs.has-focus) {
+                        if (!tabs.has-focus && FocusMemory.layers == 0) {
                             entry.take-focus();
                         }
                     }

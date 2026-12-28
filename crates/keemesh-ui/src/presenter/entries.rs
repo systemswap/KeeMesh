@@ -23,6 +23,7 @@ pub(crate) struct EntryRow {
     pub(crate) modified: Option<Time>,
     pub(crate) icon: IconRef,
     pub(crate) is_expired: bool,
+    pub(crate) has_attachments: bool,
     /// The entry was changed on two devices at the same time and merged
     /// (SYNC-21a). No merge exists yet that could say so.
     pub(crate) is_merged: bool,
@@ -169,6 +170,7 @@ fn row<'a>(
             .and_then(|times| times.last_modified.get()),
         icon: IconRef::of_version(version),
         is_expired: expired.contains(&entry.uuid()),
+        has_attachments: !version.attachments.is_empty(),
         is_merged: false,
     })
 }

@@ -1,23 +1,28 @@
 //! The program from the outside: a test uses the window as a person with a
 //! screen reader does, and looks at the files on the disk.
 
+mod back;
 mod bench;
 mod beside;
 mod catalogue;
+mod compact;
 mod contrast;
 mod daily;
 mod dates;
 mod events;
+mod fingers;
 mod first_way;
 mod forgetting;
 mod hidden;
 mod icon_list;
 mod icons;
+mod layouts;
 mod leaving;
 mod meanwhile;
 mod names;
 mod pictograms;
 mod pictures;
+mod pictures_compact;
 mod reading;
 mod removal;
 mod sample;

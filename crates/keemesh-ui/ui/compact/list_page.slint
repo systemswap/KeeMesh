@@ -1,0 +1,63 @@
+// The list of the compact layout: groups and entries in one tree that opens in place (UI-20,
+// UI-21), or the matches of a search or a filter (UI-16, UI-25).
+
+import { EntryList } from "../blocks/entry_list.slint";
+import { BrowserTree } from "../main/browser_tree.slint";
+import { Browser, ListContent } from "../state/browser.slint";
+import { Compact, CompactMenu } from "../state/compact.slint";
+import { FocusMemory } from "../state/focus_memory.slint";
+import { Shell } from "../state/shell.slint";
+import { Theme } from "../theme/theme.slint";
+
+component Tree inherits BrowserTree {
+    property <int> focus-requests: Shell.focus-requests;
+
+    changed focus-requests => { root.focus(); }
+    init => {
+        if (FocusMemory.layers == 0 && !Compact.typing) {
+            root.focus();
+        }
+    }
+
+    two-lines: true;
+    content-y <=> Compact.tree-y;
+    accepted => {
+        if (Browser.tree[Browser.current-row].entry) {
+            Browser.open-row(Browser.current-row);
+        } else {
+            Browser.toggle-row(Browser.current-row);
+        }
+    }
+    menu(index, x, y) => {
+        Compact.open-row-menu(Browser.tree[index].entry ? CompactMenu.entry : CompactMenu.group, x, y);
+    }
+}
+
+component Matches inherits EntryList {
+    property <int> focus-requests: Shell.focus-requests;
+
+    changed focus-requests => { root.focus(); }
+    init => {
+        if (FocusMemory.layers == 0 && !Compact.typing) {
+            root.focus();
+        }
+    }
+
+    two-lines: true;
+    show-path: true;
+    entries: Browser.entries;
+    current: Browser.current-entry;
+    empty-text: Browser.empty-text(Browser.content);
+    content-y <=> Compact.matches-y;
+    activated(index) => { Browser.select-entry(index); }
+    opened(index) => { Compact.open-match(index); }
+    menu(index, x, y) => { Compact.open-row-menu(CompactMenu.entry, x, y); }
+}
+
+export component ListPage inherits Rectangle {
+    background: Theme.background;
+
+    // Only one of them exists, so the other one holds nothing.
+    if Browser.content == ListContent.group: Tree { }
+    if Browser.content != ListContent.group: Matches { }
+}

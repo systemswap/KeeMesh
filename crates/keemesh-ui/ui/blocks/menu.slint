@@ -1,31 +1,35 @@
 // Small menus: `MenuButton` opens one from an icon button, `ContextMenu` opens it where the
-// mouse is.
+// mouse is. The menus of the compact layout are made of the same rows, see `compact/menu_layer`.
 
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { Command, Commands, MenuEntry } from "../state/commands.slint";
+import { Shell } from "../state/shell.slint";
 import { IconButton } from "button.slint";
 import { Label } from "label.slint";
 
-component MenuRow inherits Rectangle {
-    in property <MenuEntry> entry;
+// The surface and the behaviour of a row, for whatever it shows.
+export component MenuRowFrame inherits Rectangle {
+    in property <string> name;
+    in property <string> description;
+    in property <bool> enabled: true;
+    in property <bool> separated;
     in property <bool> highlighted;
     callback pointed();
     callback chosen();
 
-    property <color> content: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text;
-
     height: Metrics.menu-row;
     accessible-role: AccessibleRole.button;
-    accessible-label: Commands.text(root.entry.command);
-    accessible-enabled: !root.entry.disabled;
+    accessible-label: root.name;
+    accessible-description: root.description;
+    accessible-enabled: root.enabled;
     accessible-action-default => {
-        if (!root.entry.disabled) {
+        if (root.enabled) {
             root.chosen();
         }
     }
 
-    if root.entry.separated: Rectangle {
+    if root.separated: Rectangle {
         y: 0px;
         height: Metrics.hairline;
         background: Theme.line;
@@ -36,36 +40,19 @@ component MenuRow inherits Rectangle {
         width: parent.width - 8px;
         height: parent.height - 2px;
         border-radius: Metrics.control-radius - 2px;
-        background: root.highlighted && !root.entry.disabled ? Theme.accent-surface : Theme.none;
+        background: root.highlighted && root.enabled ? Theme.accent-surface : Theme.none;
     }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 14px;
         spacing: 10px;
         cross-axis-alignment: center;
-        opacity: root.entry.disabled ? 0.45 : 1;
+        opacity: root.enabled ? 1 : 0.45;
 
-        Icon {
-            name: Commands.icon(root.entry.command);
-            size: 16px;
-            tint: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text-muted;
-        }
-        Label {
-            text: Commands.text(root.entry.command);
-            color: root.content;
-            horizontal-stretch: 1;
-            accessible-role: AccessibleRole.none;
-        }
-        Label {
-            text: Commands.shortcut(root.entry.command);
-            muted: true;
-            font-size: Metrics.font-small;
-            horizontal-stretch: 0;
-            accessible-role: AccessibleRole.none;
-        }
+        @children
     }
     TouchArea {
-        enabled: !root.entry.disabled;
+        enabled: root.enabled;
         moved => { root.pointed(); }
         changed has-hover => {
             if (self.has-hover) {
@@ -76,16 +63,48 @@ component MenuRow inherits Rectangle {
     }
 }
 
-// The content of the popup.
-component MenuPanel inherits Rectangle {
+export component MenuRow inherits MenuRowFrame {
+    in property <MenuEntry> entry;
+
+    property <color> content: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text;
+
+    name: Commands.text(root.entry.command);
+    enabled: !root.entry.disabled;
+    separated: root.entry.separated;
+
+    Icon {
+        name: Commands.icon(root.entry.command);
+        size: 16px;
+        tint: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text-muted;
+    }
+    Label {
+        text: Commands.text(root.entry.command);
+        color: root.content;
+        horizontal-stretch: 1;
+        accessible-role: AccessibleRole.none;
+    }
+    // A phone has no such keys.
+    Label {
+        text: Metrics.compact ? "" : Commands.shortcut(root.entry.command);
+        muted: true;
+        font-size: Metrics.font-small;
+        horizontal-stretch: 0;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+// The keyboard of a menu: the arrow keys move the highlight, Enter takes the row.
+export component MenuKeys inherits FocusScope {
     in property <string> name;
-    in property <[MenuEntry]> entries;
+    in property <int> count;
+    in-out property <int> highlighted: -1;
+    // Whether the row can be chosen.
+    pure callback is-enabled(index: int) -> bool;
+    callback chosen(index: int);
     callback closed();
 
-    property <int> highlighted: -1;
-
     pure function usable(index: int) -> bool {
-        return index >= 0 && index < root.entries.length && !root.entries[index].disabled;
+        return index >= 0 && index < root.count && root.is-enabled(index);
     }
 
     // Passes over disabled rows. No menu has more than two of them in a row; at the end the
@@ -100,6 +119,33 @@ component MenuPanel inherits Rectangle {
         }
     }
 
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.name;
+
+    key-pressed(event) => {
+        if (event.text == Key.UpArrow) {
+            root.step(-1);
+        } else if (event.text == Key.DownArrow) {
+            root.step(1);
+        } else if (event.text == Key.Return || event.text == Key.Space) {
+            if (root.highlighted >= 0) {
+                root.chosen(root.highlighted);
+            }
+        } else if (Shell.is-back(event.text) || event.text == Key.Tab) {
+            root.closed();
+        }
+        return accept;
+    }
+
+    @children
+}
+
+// The content of the popup.
+component MenuPanel inherits Rectangle {
+    in property <string> name;
+    in property <[MenuEntry]> entries;
+    callback closed();
+
     function choose(index: int) {
         root.closed();
         Commands.run(root.entries[index].command);
@@ -111,24 +157,12 @@ component MenuPanel inherits Rectangle {
     border-color: Theme.outline;
     background: Theme.surface;
 
-    keys := FocusScope {
-        accessible-role: AccessibleRole.list;
-        accessible-label: root.name;
-
-        key-pressed(event) => {
-            if (event.text == Key.UpArrow) {
-                root.step(-1);
-            } else if (event.text == Key.DownArrow) {
-                root.step(1);
-            } else if (event.text == Key.Return || event.text == Key.Space) {
-                if (root.highlighted >= 0) {
-                    root.choose(root.highlighted);
-                }
-            } else if (event.text == Key.Escape || event.text == Key.Tab) {
-                root.closed();
-            }
-            return accept;
-        }
+    keys := MenuKeys {
+        name: root.name;
+        count: root.entries.length;
+        is-enabled(index) => { return !root.entries[index].disabled; }
+        chosen(index) => { root.choose(index); }
+        closed => { root.closed(); }
 
         VerticalLayout {
             padding-top: 4px;
@@ -136,8 +170,8 @@ component MenuPanel inherits Rectangle {
 
             for entry[index] in root.entries: MenuRow {
                 entry: entry;
-                highlighted: index == root.highlighted;
-                pointed => { root.highlighted = index; }
+                highlighted: index == keys.highlighted;
+                pointed => { keys.highlighted = index; }
                 chosen => { root.choose(index); }
             }
         }
