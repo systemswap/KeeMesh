@@ -40,8 +40,9 @@ The dependencies are checked with `cargo deny check` (licences, sources) and
 `./publish.sh linux` builds the release program and puts it into
 `published/linux-x64/`, together with its icon, the licence texts and two
 scripts. `einrichten.sh` adds KeeMesh to the application menu of the user
-and offers it under "Open with ..." for `.kdbx` files, without root rights
-and not as the default program. `entfernen.sh` removes both again.
+and makes it the default program for `.kdbx` files, without root rights;
+other programs stay available under "Open with ...". `entfernen.sh` removes
+all of it again.
 
 ## Structure
 

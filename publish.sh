@@ -51,9 +51,10 @@ install -m 644 assets/icon/keemesh.svg LICENSE "$OUT/"
 if [ -f THIRD-PARTY-NOTICES.md ]; then install -m 644 THIRD-PARTY-NOTICES.md "$OUT/"; fi
 if [ -d licenses ]; then cp -r licenses "$OUT/licenses"; fi
 
-# An existing menu entry is brought up to date; a new one is only made by the user.
+# An existing menu entry is brought up to date; a new one is only made by the user. The
+# default program for the files stays the one the user has chosen.
 if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/$PROGRAM.desktop" ]; then
-  "$OUT/einrichten.sh"
+  "$OUT/einrichten.sh" --menu-only
 fi
 
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
