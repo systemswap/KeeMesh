@@ -17,7 +17,7 @@ use keemesh_core::{
 };
 
 use crate::{
-    doc::{ENTRY, INNER, OTHER, TOP, content, read_with, write_with},
+    doc::{ENTRY, INNER, OTHER, TOP, content, only_entry, read_with, with_entry, write_with},
     example::at,
 };
 
@@ -266,4 +266,42 @@ fn settings_and_icons(kept: &mut Kept, icon: Uuid, group: Uuid) {
     kept.change("a deleted icon", |d, now| {
         delete_icons(d, &[added], None, now).unwrap()
     });
+}
+
+/// A history inside an earlier version means nothing and is kept. In the
+/// current version the same element would be a second history of the entry, and
+/// the file could not be saved any more.
+#[test]
+fn a_history_in_an_earlier_version_does_not_come_back_with_it() {
+    for inner in [
+        "<History></History>",
+        "a<History><Entry><Binary><Key>x</Key><Value Ref=\"0\"></Value></Binary></Entry></History>b",
+    ] {
+        let document = with_entry(&format!(
+            "<History><Entry><UUID>{ENTRY}</UUID><IconID>7</IconID>{inner}</Entry></History>"
+        ));
+        let contents = [content("x", false)];
+        let (before, _) = read_with(&document, &contents).unwrap();
+        let entry = only_entry(&before).uuid();
+        let earlier = only_entry(&before).earlier_versions()[0].clone();
+
+        let mut restored = before.clone();
+        assert_eq!(restore_version(&mut restored, entry, 0, at(9)), Ok(true));
+        assert!(only_entry(&restored).earlier_versions()[0] == earlier);
+        let mut changed = before.clone();
+        let mut version = earlier.clone();
+        version.set_tags(&["new"]);
+        assert_eq!(change_entry(&mut changed, entry, version, at(9)), Ok(true));
+        let mut copied = before.clone();
+        let mut version = earlier.clone();
+        version.uuid = Uuid::new_random().unwrap();
+        add_entry(&mut copied, before.root.uuid, version, at(9)).unwrap();
+
+        for database in [restored, changed, copied] {
+            let (written, attachments) = write_with(&database);
+            let (again, found) = read_with(&written, &attachments).unwrap();
+            assert_eq!(found.repeated_elements, 0, "{written}");
+            assert_eq!(write_with(&again), (written, attachments));
+        }
+    }
 }

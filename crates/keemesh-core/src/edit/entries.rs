@@ -93,6 +93,7 @@ pub fn add_entry(
     let times = version.times.take().unwrap_or_default();
     version.times = Some(new_times_with(now, times));
     version.previous_parent = Value::Absent;
+    forget_inner_history(&mut version)?;
     forget_absent_values(&mut version);
     let uuid = version.uuid;
     let entry = Entry {
@@ -214,6 +215,7 @@ fn replace(
     let icon = before.custom_icon();
     drop_missing_icon(&database.meta, &mut version.custom_icon, icon);
     take_over_identity(&mut version, before);
+    forget_inner_history(&mut version)?;
     forget_absent_values(&mut version);
     if is_same_content(before, &version) {
         return Ok(false);
@@ -230,6 +232,17 @@ fn replace(
     history.versions.push(before);
     limits.apply_to_change(history);
     Ok(true)
+}
+
+/// Removes a history from an earlier version that becomes the current one.
+///
+/// Inside an earlier version a history means nothing. Some file may have one
+/// there all the same, and it is kept as unknown content. In the current version
+/// the same element is the history of the entry: the next file would have two of
+/// them, the reader would put them together, and the proof of every save would
+/// fail. The earlier version stays in the history as it is, so nothing is lost.
+fn forget_inner_history(version: &mut EntryVersion) -> Result<()> {
+    version.unknown.remove_elements("History")
 }
 
 /// Gives a new version what it cannot change itself.

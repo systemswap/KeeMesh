@@ -237,6 +237,40 @@ impl Unknown {
         push(&mut self.parts().content, part)
     }
 
+    /// Removes the elements with this name that are directly in the object, with
+    /// everything in them. References to attachments are never among them.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub(crate) fn remove_elements(&mut self, name: &str) -> Result<()> {
+        let Some(parts) = &mut self.0 else {
+            return Ok(());
+        };
+        // Number of open elements, and whether the outermost one goes.
+        let (mut depth, mut is_gone) = (0u64, false);
+        parts.content.retain(|part| {
+            let own = match part {
+                Part::Open { name, .. } | Part::Protected { name, .. } => name.expose(),
+                Part::Reference { .. } | Part::Text(_) | Part::Close => "",
+            };
+            if depth == 0 {
+                is_gone = own == name;
+            }
+            match part {
+                Part::Open { .. } | Part::Reference { .. } => depth = depth.saturating_add(1),
+                Part::Close => depth = depth.saturating_sub(1),
+                Part::Text(_) | Part::Protected { .. } => {}
+            }
+            !is_gone
+        });
+        join_texts(&mut parts.content)?;
+        if **parts == Parts::default() {
+            self.0 = None;
+        }
+        Ok(())
+    }
+
     /// Brings everything that was added into the form in which it is found
     /// again in the next file: every attribute of the object once, and one
     /// text in place of several beside each other. Returns how many attributes

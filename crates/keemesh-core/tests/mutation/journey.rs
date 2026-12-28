@@ -25,7 +25,6 @@ use crate::{
     parts::Case,
     rules,
     support::PASSWORD,
-    xml::{self, Node},
 };
 
 /// The limits of the program, except that a key derivation must be cheap:
@@ -81,7 +80,7 @@ pub(crate) fn go(case: &Case, dice: &mut Maker) -> &'static str {
     change(&mut database, dice);
     if let Some(saved) = save(&database, &again.settings, &key) {
         let last = reopen(&saved, &key);
-        assert_same_after_saving(&database, &last, &key);
+        assert_same_after_saving(&database, &last);
     }
     "opened"
 }
@@ -148,42 +147,11 @@ fn assert_nothing_lost(before: &Facts, after: &Facts, remarks: &Remarks) {
 }
 
 /// The file has the database that was saved.
-///
-/// An earlier version of a damaged document can have a history of its own,
-/// which is unknown content there. If it becomes the current version again,
-/// the entry has two histories in the file. Every program reads them as one.
-/// Another database is the right one then, but it has the same content.
-fn assert_same_after_saving(database: &Database, file: &UnlockedFile, key: &TransformedKey) {
+fn assert_same_after_saving(database: &Database, file: &UnlockedFile) {
     let (saved, _) = product::read(&file.payload, &LIMITS).unwrap();
     let mut expected = as_saved(database);
     drop_what_has_no_place(&mut expected, &saved);
-    if saved == expected {
-        return;
-    }
-    let document = xml::parse(file.payload.xml.expose());
-    assert!(
-        has_two_histories(&document),
-        "another database after saving"
-    );
-    let again = save(&saved, &file.settings, key).unwrap();
-    let (before, after) = (inventory::of(file), inventory::of(&reopen(&again, key)));
-    let (lost, new) = (
-        inventory::lost(&before, &after),
-        inventory::lost(&after, &before),
-    );
-    assert!(
-        lost.is_empty() && new.is_empty(),
-        "lost: {lost:#?}, new: {new:#?}"
-    );
-}
-
-/// Whether an entry, not an earlier version of one, has two histories.
-fn has_two_histories(node: &Node) -> bool {
-    node.children.iter().any(|child| {
-        let histories = child.children.iter().filter(|part| part.name == "History");
-        let is_entry = node.name == "Group" && child.name == "Entry";
-        is_entry && histories.count() > 1 || has_two_histories(child)
-    })
+    assert!(saved == expected, "another database after saving");
 }
 
 /// Brings a database into the form of the file where a value is not there. An
