@@ -1,6 +1,6 @@
 //! What is searched for.
 
-use super::fold::fold_into;
+use super::{fold::fold_into, scan::Scan};
 use crate::{
     error::Result,
     memory::push,
@@ -68,6 +68,19 @@ impl Query {
         }
     }
 
+    /// Whether a single text has what the query asks for, for lists that are no
+    /// part of a search in the database. Every text has it if the query is
+    /// empty.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub fn fits(&self, text: &str) -> Result<bool> {
+        let mut scan = Scan::new(self);
+        scan.add(text)?;
+        Ok(scan.is_match())
+    }
+
     /// Whether there is nothing to search for.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -83,7 +96,6 @@ impl Query {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::Scan;
 
     fn terms(text: &str) -> (Vec<String>, Vec<String>) {
         let query = Query::parse(text).unwrap();
@@ -133,11 +145,11 @@ mod tests {
             ("-two", "one", true),
             ("\"one two\"", "one two", true),
             ("\"one two\"", "one  two", false),
+            ("STRASSE", "Hauptstraße", true),
+            ("", "anything", true),
         ] {
             let terms = Query::parse(query).unwrap();
-            let mut scan = Scan::new(&terms);
-            scan.add(text).unwrap();
-            assert_eq!(scan.is_match(), expected, "{query} {text}");
+            assert_eq!(terms.fits(text), Ok(expected), "{query} {text}");
         }
     }
 

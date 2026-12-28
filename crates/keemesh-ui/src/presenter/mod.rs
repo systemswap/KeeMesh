@@ -24,6 +24,8 @@ use keemesh_core::{
     Result,
     model::{Entry, Group, field_name},
     refs::{self, References},
+    search,
+    secret::SecretBytes,
 };
 
 /// The text of a field as it is meant: references to other entries are
@@ -55,10 +57,10 @@ pub(crate) fn path_text(groups: &[&Group]) -> String {
     names.join(" / ")
 }
 
-/// The order in which texts are listed: upper case and lower case are the
-/// same.
-pub(crate) fn sort_key(text: &str) -> String {
-    text.to_lowercase()
+/// The order in which texts are listed: upper case, lower case and accents are
+/// the same, as for the search. Without memory for it, a text comes first.
+pub(crate) fn sort_key(text: &str) -> SecretBytes {
+    search::fold(text).unwrap_or_default()
 }
 
 /// The standard fields in the order in which people know them.

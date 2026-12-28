@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 
 pub use address::{Host, by_address};
 pub use expired::expired;
+pub use fold::fold;
 pub use found::{Found, Match, Object};
 pub use query::Query;
 

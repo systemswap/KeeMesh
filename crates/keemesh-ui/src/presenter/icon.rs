@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use keemesh_core::{
     model::{Database, EntryVersion, Group, Uuid},
-    secret::SharedText,
+    search::Query,
+    secret::{SecretBytes, SharedText},
 };
 
 use super::sort_key;
@@ -68,25 +69,22 @@ pub(crate) fn own_icons(database: &Database) -> Vec<OwnIcon> {
 }
 
 /// By what icons are sorted.
-pub(crate) fn place_of(name: &str) -> (bool, String) {
+pub(crate) fn place_of(name: &str) -> (bool, SecretBytes) {
     (name.is_empty(), sort_key(name))
 }
 
-/// What the user looks for among the names of the icons (ICON-31).
-pub(crate) struct NameSearch(Vec<String>);
+/// What the user looks for among the names of the icons (ICON-31), by the rules
+/// of the search for entries. Without memory for it, all of them are shown.
+pub(crate) struct NameSearch(Option<Query>);
 
 impl NameSearch {
     pub(crate) fn new(text: &str) -> Self {
-        Self(text.split_whitespace().map(sort_key).collect())
+        Self(Query::parse(text).ok())
     }
 
-    /// Whether every word is part of the name. Without words, every name fits.
     pub(crate) fn finds(&self, name: &str) -> bool {
-        if self.0.is_empty() {
-            return true;
-        }
-        let name = sort_key(name);
-        self.0.iter().all(|word| name.contains(word))
+        let query = self.0.as_ref();
+        query.is_none_or(|query| query.fits(name).unwrap_or(true))
     }
 }
 
@@ -134,11 +132,13 @@ mod tests {
     }
 
     #[test]
-    fn every_word_has_to_be_in_the_name() {
+    fn a_name_is_found_as_an_entry_is() {
         let finds = |text, name| NameSearch::new(text).finds(name);
         assert!(finds("", "") && finds("  ", "Bank"));
         assert!(finds("bank", "My Bank") && finds("BÜCH", "Bücherei"));
         assert!(finds("bank my", "My Bank") && !finds("bank your", "My Bank"));
         assert!(!finds("bank", ""));
+        assert!(finds("strassen", "Straßenbahn") && finds("cafe", "Café"));
+        assert!(!finds("bank -my", "My Bank"));
     }
 }

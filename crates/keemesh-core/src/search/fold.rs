@@ -22,6 +22,18 @@ use unicode_normalization::char::{canonical_combining_class, decompose_compatibl
 
 use crate::{error::Result, secret::SecretBytes};
 
+/// The folded form of a text, for lists in which `Ä` comes beside `a` and not
+/// after `z`.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub fn fold(text: &str) -> Result<SecretBytes> {
+    let mut folded = SecretBytes::new();
+    fold_into(&mut folded, text)?;
+    Ok(folded)
+}
+
 /// Appends the folded form of a text.
 pub(super) fn fold_into(folded: &mut SecretBytes, text: &str) -> Result<()> {
     let mut rest = text;
@@ -103,12 +115,8 @@ fn is_ignored(part: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     fn fold(text: &str) -> String {
-        let mut folded = SecretBytes::new();
-        fold_into(&mut folded, text).unwrap();
-        String::from_utf8(folded.expose().to_vec()).unwrap()
+        String::from_utf8(super::fold(text).unwrap().expose().to_vec()).unwrap()
     }
 
     #[test]

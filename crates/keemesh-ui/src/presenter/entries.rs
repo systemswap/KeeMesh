@@ -208,17 +208,26 @@ mod tests {
     }
 
     #[test]
-    fn upper_and_lower_case_do_not_matter_for_the_order() {
-        let database = database(&["pear", "Apple", "melon", "Quince"]);
+    fn case_and_accents_do_not_matter_for_the_order() {
+        let database = database(&["pear", "Äpple", "melon", "Quince", "bread"]);
         let none = BTreeSet::new();
         let rows = |order| of_group(&database, &database.root, &none, order).unwrap();
         let order = Order::default();
-        assert_eq!(titles(&rows(order)), ["Apple", "melon", "pear", "Quince"]);
+        assert_eq!(
+            titles(&rows(order)),
+            ["Äpple", "bread", "melon", "pear", "Quince"]
+        );
         let order = order.after_click(Column::Title);
-        assert_eq!(titles(&rows(order)), ["Quince", "pear", "melon", "Apple"]);
+        assert_eq!(
+            titles(&rows(order)),
+            ["Quince", "pear", "melon", "bread", "Äpple"]
+        );
         // Added one after the other, each with an earlier time.
         let order = order.after_click(Column::Modified);
-        assert_eq!(titles(&rows(order)), ["pear", "Apple", "melon", "Quince"]);
+        assert_eq!(
+            titles(&rows(order)),
+            ["pear", "Äpple", "melon", "Quince", "bread"]
+        );
     }
 
     #[test]
