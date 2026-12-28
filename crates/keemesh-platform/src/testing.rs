@@ -3,7 +3,8 @@
 
 use std::{
     collections::VecDeque,
-    fs, io,
+    fs::{self, File},
+    io,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
@@ -13,7 +14,7 @@ use std::{
 
 use keemesh_core::secret::SecretText;
 
-use crate::{Clipboard, DialogRequest, FileDialog};
+use crate::{Clipboard, DialogRequest, FileDialog, Trash};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -118,6 +119,27 @@ impl FileDialog for AnswerDialog {
 
     fn save_file(&self, request: &DialogRequest) -> io::Result<Option<PathBuf>> {
         self.answer(request)
+    }
+}
+
+/// A trash that is a folder, or one that takes nothing.
+#[derive(Debug, Default)]
+pub struct FolderTrash(Option<PathBuf>);
+
+impl FolderTrash {
+    /// A trash in this folder. [`FolderTrash::default`] takes nothing.
+    #[must_use]
+    pub fn new(folder: PathBuf) -> Self {
+        Self(Some(folder))
+    }
+}
+
+impl Trash for FolderTrash {
+    fn take(&self, path: &Path, _: &File) -> io::Result<()> {
+        let (Some(folder), Some(name)) = (&self.0, path.file_name()) else {
+            return Err(io::ErrorKind::Unsupported.into());
+        };
+        fs::rename(path, folder.join(name))
     }
 }
 

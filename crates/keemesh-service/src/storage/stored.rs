@@ -12,7 +12,7 @@ use keemesh_platform::files::{FileRights, FileStamp, check_writable, device_of, 
 
 use super::{
     Step, Watch,
-    compare::{Digest, FileState, Found, compare, open_file},
+    compare::{Digest, FileState, Found, compare, open_file, open_only_file},
     names::{beside_name, folder_of, follow_links, free_name},
     temporary::Temporary,
 };
@@ -71,14 +71,7 @@ impl StoredFile {
         let mut round = 0;
         loop {
             round += 1;
-            let Some(file) = open_file(&target)? else {
-                let is_folder = fs::metadata(&target)?.is_dir();
-                return Err(if is_folder {
-                    io::ErrorKind::IsADirectory.into()
-                } else {
-                    io::ErrorKind::InvalidInput.into()
-                });
-            };
+            let file = open_only_file(&target)?;
             let metadata = file.metadata()?;
             let expected = metadata.len().min(limit.saturating_add(1));
             let mut content = Vec::new();
@@ -120,6 +113,11 @@ impl StoredFile {
     /// The name of the file. It changes with [`Written::Beside`].
     pub(crate) fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Whether the file has this name and was last seen with this content.
+    pub(super) fn is_known(&self, name: &Path, digest: &Digest) -> bool {
+        self.path == name && self.digest == *digest
     }
 
     /// From now on, the folder seems to be on another device.

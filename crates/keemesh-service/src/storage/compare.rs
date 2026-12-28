@@ -22,7 +22,7 @@ impl Digest {
         Self(Sha256::digest(content).into())
     }
 
-    fn of_file(mut file: &File) -> io::Result<Self> {
+    pub(super) fn of_file(mut file: &File) -> io::Result<Self> {
         let mut hash = Sha256::new();
         let mut piece = vec![0; PIECE];
         loop {
@@ -66,8 +66,21 @@ impl Present {
     pub(super) fn is_still(&self, path: &Path) -> bool {
         // A network file system asks the server when a file is opened, but may
         // answer from memory when only its properties are asked for.
-        let stamp = File::open(path).and_then(|file| Ok(FileStamp::of(&file.metadata()?)));
-        stamp.is_ok_and(|stamp| stamp == self.0)
+        File::open(path).is_ok_and(|file| self.is(&file))
+    }
+
+    /// Whether this open file is the one, and nobody has touched it since.
+    pub(super) fn is(&self, file: &File) -> bool {
+        let metadata = file.metadata();
+        metadata.is_ok_and(|metadata| FileStamp::of(&metadata) == self.0)
+    }
+
+    /// Whether the name stands for this file, whatever has happened to it. If
+    /// the platform does not tell, any file with this name counts.
+    pub(super) fn has_name(&self, path: &Path) -> bool {
+        let metadata = fs::metadata(path);
+        let is_same = |metadata| self.0.is_same_file(&FileStamp::of(&metadata));
+        metadata.is_ok_and(|metadata| is_same(metadata) != Some(false))
     }
 }
 
@@ -105,4 +118,22 @@ pub(super) fn open_file(path: &Path) -> io::Result<Option<File>> {
     } else {
         Ok(None)
     }
+}
+
+/// Like [`open_file`] for a file that has to be there.
+///
+/// # Errors
+///
+/// The errors of the system, [`io::ErrorKind::IsADirectory`] or
+/// [`io::ErrorKind::InvalidInput`] if there is something else.
+pub(super) fn open_only_file(path: &Path) -> io::Result<File> {
+    if let Some(file) = open_file(path)? {
+        return Ok(file);
+    }
+    let is_folder = fs::metadata(path)?.is_dir();
+    Err(if is_folder {
+        io::ErrorKind::IsADirectory.into()
+    } else {
+        io::ErrorKind::InvalidInput.into()
+    })
 }

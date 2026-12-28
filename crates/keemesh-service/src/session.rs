@@ -19,6 +19,7 @@ use crate::{
         Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
         UnlockJob,
     },
+    removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
     reveal::{Pass, RevealJob, Revealed},
     storage::{Latest, Leftover, StoredFile},
 };
@@ -395,6 +396,52 @@ impl Session {
             self.is_hidden = false;
         }
         is_valid
+    }
+
+    /// Looks at the file that the user wants to delete together with the entry
+    /// in the list (DB-10). The database can be open or locked.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotSaved`] if there are changes that the file does not have.
+    pub fn removal_job(&self) -> Result<RemovalJob> {
+        if !self.is_saved() {
+            return Err(Error::NotSaved);
+        }
+        Ok(RemovalJob {
+            path: self.path.clone(),
+            known: self.open.as_ref().map(|open| Arc::clone(&open.file)),
+        })
+    }
+
+    /// Moves the file to the trash after the user has agreed. The database is
+    /// locked from now on, so that there can be no changes any more, and stays
+    /// so if the job fails.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotSaved`] if there are changes by now, and [`Error::Changed`]
+    /// if the user was asked for another file.
+    pub fn trash_job(&mut self, file: RemovableFile) -> Result<TrashJob> {
+        if !file.belongs_to(&self.path) {
+            return Err(Error::Changed);
+        }
+        self.lock()?;
+        Ok(TrashJob(file))
+    }
+
+    /// Deletes the file for ever after the user has agreed to that as well. The
+    /// database is locked, as with [`Session::trash_job`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Session::trash_job`].
+    pub fn delete_job(&mut self, file: WithoutTrash) -> Result<DeleteJob> {
+        if !file.belongs_to(&self.path) {
+            return Err(Error::Changed);
+        }
+        self.lock()?;
+        Ok(DeleteJob(file))
     }
 
     /// Forgets the key and the content, whether they are saved or not.

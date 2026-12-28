@@ -25,6 +25,11 @@ pub enum Error {
     /// * [`io::ErrorKind::InvalidData`]: the medium did not give back what
     ///   was written.
     Write(io::ErrorKind),
+    /// A file cannot be deleted. It is where it was.
+    Delete(io::ErrorKind),
+    /// Another program has changed the file in the meantime, so nothing was
+    /// done with it.
+    Changed,
     /// The database is locked.
     Locked,
     /// There are changes that are not saved yet.
@@ -64,6 +69,13 @@ impl Error {
                 io::ErrorKind::InvalidData => "write-not-proven",
                 _ => "write-failed",
             },
+            Self::Delete(kind) => match kind {
+                io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+                    "delete-not-allowed"
+                }
+                _ => "delete-failed",
+            },
+            Self::Changed => "file-changed",
             Self::Locked => "locked",
             Self::NotSaved => "not-saved",
             Self::Discarded => "discarded",

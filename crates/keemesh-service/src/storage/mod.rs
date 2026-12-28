@@ -1,6 +1,6 @@
 //! Writing files so that nothing is lost (DB-07 to DB-09, CFG-05).
 //!
-//! This is the only module that writes. A file is never changed in place: a
+//! This is the only module that writes and deletes. A file is never changed in place: a
 //! complete new one is written beside it and takes over its name. Whatever
 //! happens in between, the name always stands for a complete file.
 //!
@@ -35,6 +35,7 @@
 //! that.
 
 mod compare;
+mod deletion;
 mod latest;
 mod names;
 mod single;
@@ -46,6 +47,7 @@ pub(crate) mod tests;
 use std::io;
 
 pub use compare::FileState;
+pub(crate) use deletion::{Candidate, NotDeleted, delete_for_ever};
 pub(crate) use latest::Latest;
 pub use names::Leftover;
 pub(crate) use names::leftovers;
