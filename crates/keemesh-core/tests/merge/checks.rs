@@ -1,6 +1,7 @@
 //! Merges two versions and checks what has to hold for every pair (SYNC-23).
 
 use keemesh_core::{
+    edit::{GroupProperties, change_group},
     merge::{Merged, merge},
     model::{Database, Entry, EntryVersion, Group, Time, Times, Uuid, Value},
 };
@@ -22,6 +23,13 @@ pub(crate) fn times_mut(database: &mut Database, number: u8) -> &mut Times {
         &mut database.group_mut(uuid(number)).unwrap().times
     };
     times.as_mut().unwrap()
+}
+
+pub(crate) fn rename(database: &mut Database, group: u8, name: &str, now: i64) {
+    let mut properties = GroupProperties::of(database.group(uuid(group)).unwrap()).unwrap();
+    properties.name = name.into();
+    let changed = change_group(database, uuid(group), &properties, at(now));
+    assert_eq!(changed, Ok(true));
 }
 
 /// The titles of the versions of an entry with the times of their last change

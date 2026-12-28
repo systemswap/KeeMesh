@@ -11,7 +11,7 @@ use keemesh_core::{
 };
 
 use crate::{
-    checks::{changed, merged, seconds, times_mut, with},
+    checks::{changed, merged, rename, seconds, times_mut, with},
     example::{at, current, database, entries_of, group, groups_of, records, times, uuid, uuids},
 };
 
@@ -97,41 +97,70 @@ fn a_move_after_the_deletion_keeps_the_object() {
     assert_eq!(records(&merged.database), []);
 }
 
-/// One device deletes the group 2 for good, with the entries 20 and 21, the
-/// group 3 in it and the entry 30 in that one. Another device moves the group
-/// at `moved`.
-fn deleted_and_moved(moved: i64) -> (Database, Database) {
-    let moved = with(|own| {
-        let moved = move_to(own, uuid(2), uuid(5), None, at(moved));
-        assert_eq!(moved, Ok(true));
-    });
-    (without(2, 10), moved)
+/// What somebody does with the group 2 while another device deletes it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Touch {
+    Move,
+    Rename,
 }
 
-fn assert_all_in_group_2(database: &Database) {
-    assert_eq!(groups_of(database, 5), uuids([2]));
-    assert_eq!(entries_of(database, 2), uuids([20, 21]));
-    assert_eq!(groups_of(database, 2), uuids([3]));
-    assert_eq!(entries_of(database, 3), uuids([30]));
-    assert_eq!(records(database), []);
-}
+impl Touch {
+    const ALL: [Self; 2] = [Self::Move, Self::Rename];
 
-/// What is in a group moves with it. None of it has a new time, whatever the
-/// depth, but none of it is lost.
-#[test]
-fn a_group_that_moves_after_its_deletion_keeps_everything_in_it() {
-    for (time, is_kept) in [(9, false), (10, true), (20, true)] {
-        let (deleted, moved) = deleted_and_moved(time);
-        let merged = merged(&deleted, &moved).database;
-        if !is_kept {
-            assert!(merged == deleted);
-            continue;
+    fn at(self, database: &mut Database, now: i64) {
+        match self {
+            Self::Move => {
+                let moved = move_to(database, uuid(2), uuid(5), None, at(now));
+                assert_eq!(moved, Ok(true));
+            }
+            Self::Rename => rename(database, 2, "new", now),
         }
-        assert_all_in_group_2(&merged);
-        // Otherwise other programs would delete it all with their records.
-        for object in [2, 3, 20, 21, 30] {
-            let changed = times(&merged, object).last_modified.get();
-            assert_eq!(changed.map(seconds), Some(11), "{object}");
+    }
+
+    /// The database with the group touched at this time.
+    fn alone(self, now: i64) -> Database {
+        with(|own| self.at(own, now))
+    }
+
+    /// Checks that the group is where it belongs, with everything in it.
+    fn assert_all_there(self, database: &Database) {
+        let (parent, groups) = match self {
+            Self::Move => (5, uuids([2])),
+            Self::Rename => (1, uuids([2, 4, 5])),
+        };
+        assert_eq!(groups_of(database, parent), groups, "{self:?}");
+        let name = database.group(uuid(2)).unwrap().name();
+        assert_eq!(name == "new", self == Self::Rename);
+        assert_eq!(entries_of(database, 2), uuids([20, 21]), "{self:?}");
+        assert_eq!(groups_of(database, 2), uuids([3]), "{self:?}");
+        assert_eq!(entries_of(database, 3), uuids([30]), "{self:?}");
+        assert_eq!(records(database), [], "{self:?}");
+    }
+}
+
+/// One device deletes the group 2 for good, with the entries 20 and 21, the
+/// group 3 in it and the entry 30 in that one. Another device moves the group or
+/// gives it another name. What is in it has no new time then, whatever the
+/// depth, but none of it is lost: the group stays, and nobody expects an empty
+/// one.
+#[test]
+fn a_group_that_was_touched_after_its_deletion_keeps_everything_in_it() {
+    for touch in Touch::ALL {
+        for (time, is_kept) in [(9, false), (10, true), (20, true)] {
+            let deleted = without(2, 10);
+            let merged = merged(&deleted, &touch.alone(time)).database;
+            if !is_kept {
+                assert!(merged == deleted, "{touch:?}");
+                continue;
+            }
+            touch.assert_all_there(&merged);
+            // Otherwise other programs would delete it all with their records.
+            for object in [2, 3, 20, 21, 30] {
+                let changed = times(&merged, object).last_modified.get();
+                let is_renamed = object == 2 && touch == Touch::Rename;
+                let expected = if is_renamed { time.max(11) } else { 11 };
+                assert_eq!(changed.map(seconds), Some(expected), "{touch:?} {object}");
+            }
         }
     }
 }
@@ -140,41 +169,97 @@ fn a_group_that_moves_after_its_deletion_keeps_everything_in_it() {
 /// any more, a new deletion does.
 #[test]
 fn the_records_of_a_third_device_delete_nothing_again() {
-    let (deleted, moved) = deleted_and_moved(20);
-    let first = merged(&deleted, &moved).database;
-    let mut third = deleted.clone();
-    let mut version = current(&third, 10).clone();
-    version.set_field("Password", "changed".into(), true);
-    change_entry(&mut third, uuid(10), version, at(30)).unwrap();
-    for third in [&deleted, &third] {
-        let merged = merged(&first, third);
-        assert_all_in_group_2(&merged.database);
-        assert_eq!(merged.local.count(ObjectKind::Entry, Change::Deleted), 0);
-        assert_eq!(merged.remote.count(ObjectKind::Entry, Change::New), 3);
+    for touch in Touch::ALL {
+        let deleted = without(2, 10);
+        let first = merged(&deleted, &touch.alone(20)).database;
+        let mut third = deleted.clone();
+        let mut version = current(&third, 10).clone();
+        version.set_field("Password", "changed".into(), true);
+        change_entry(&mut third, uuid(10), version, at(30)).unwrap();
+        for third in [&deleted, &third] {
+            let merged = merged(&first, third);
+            touch.assert_all_there(&merged.database);
+            assert_eq!(merged.local.count(ObjectKind::Entry, Change::Deleted), 0);
+            assert_eq!(merged.remote.count(ObjectKind::Entry, Change::New), 3);
+        }
+        // One that knows neither the deletion nor the change gets both.
+        let merged = merged(&first, &database());
+        touch.assert_all_there(&merged.database);
+        assert!(merged.local.is_empty());
+        let mut later = first.clone();
+        delete_permanently(&mut later, uuid(2), at(40)).unwrap();
+        let gone = self::merged(&later, &first).database;
+        assert!(gone.group(uuid(2)).is_none() && gone.entry(uuid(30)).is_none());
     }
-    let mut later = first.clone();
-    delete_permanently(&mut later, uuid(2), at(40)).unwrap();
-    let gone = merged(&later, &first).database;
-    assert!(gone.group(uuid(2)).is_none() && gone.entry(uuid(30)).is_none());
 }
 
-/// Moving a group rescues only what was deleted together with it.
+/// The merge gives a group that stays a time after its deletion. The next merge
+/// must not take that for a later change and keep more than the first one: here
+/// what was deleted a second after the group.
+#[test]
+fn a_rescued_group_rescues_as_much_the_next_time() {
+    for (deleted, is_kept) in [(10, true), (11, true), (12, false)] {
+        let mut other = without(2, 10);
+        let records = &mut other.deleted_objects.as_mut().unwrap().objects;
+        for record in records.iter_mut() {
+            if [3, 30].map(uuid).contains(&record.uuid) {
+                record.deleted = at(deleted).into();
+            }
+        }
+        for touch in Touch::ALL {
+            let mut own = touch.alone(10);
+            let mut new = new_entry(&own).unwrap();
+            new.uuid = uuid(99);
+            add_entry(&mut own, uuid(3), new, at(5)).unwrap();
+            // Merges twice and compares the results.
+            let merged = merged(&other, &own);
+            let expected: &[u8] = if is_kept { &[30, 99] } else { &[99] };
+            let expected: Vec<_> = expected.iter().copied().map(uuid).collect();
+            assert_eq!(entries_of(&merged.database, 3), expected, "{deleted}");
+        }
+    }
+}
+
+/// A group inside the deleted one was touched. The groups around it stay for its
+/// sake, but what else was in them is gone.
+#[test]
+fn a_group_inside_a_deleted_one_keeps_only_its_own_content() {
+    let renamed = with(|own| rename(own, 3, "new", 20));
+    let merged = merged(&without(2, 10), &renamed);
+    let database = &merged.database;
+    assert_eq!(groups_of(database, 2), uuids([3]));
+    assert_eq!(entries_of(database, 3), uuids([30]));
+    assert_eq!(entries_of(database, 2), []);
+    let mut gone = records(database);
+    gone.sort_unstable();
+    assert_eq!(gone, [20, 21].map(|number| (uuid(number), Some(at(10)))));
+}
+
+/// Touching a group rescues only what was deleted together with it.
 #[test]
 fn an_entry_that_was_deleted_alone_stays_deleted() {
-    let moved = with(|own| {
-        let moved = move_to(own, uuid(2), uuid(5), None, at(20));
-        assert_eq!(moved, Ok(true));
-    });
-    let merged = merged(&without(20, 10), &moved);
-    assert_eq!(entries_of(&merged.database, 2), uuids([21]));
-    // The entry left the group before the group was deleted.
+    for touch in Touch::ALL {
+        let touched = touch.alone(20);
+        let merged = merged(&without(20, 10), &touched);
+        assert_eq!(entries_of(&merged.database, 2), uuids([21]));
+        // The entry left the group before the group was deleted.
+        let mut deleted = database();
+        move_to(&mut deleted, uuid(20), uuid(4), None, at(5)).unwrap();
+        delete_permanently(&mut deleted, uuid(2), at(10)).unwrap();
+        delete_permanently(&mut deleted, uuid(20), at(30)).unwrap();
+        let merged = self::merged(&deleted, &touched);
+        assert_eq!(entries_of(&merged.database, 2), uuids([21]));
+        assert_eq!(entries_of(&merged.database, 3), uuids([30]));
+    }
+    // The same with the group 3, which the other side still has.
     let mut deleted = database();
-    move_to(&mut deleted, uuid(20), uuid(4), None, at(5)).unwrap();
+    move_to(&mut deleted, uuid(3), uuid(5), None, at(5)).unwrap();
     delete_permanently(&mut deleted, uuid(2), at(10)).unwrap();
-    delete_permanently(&mut deleted, uuid(20), at(30)).unwrap();
-    let merged = self::merged(&deleted, &moved);
-    assert_eq!(entries_of(&merged.database, 2), uuids([21]));
-    assert_eq!(entries_of(&merged.database, 3), uuids([30]));
+    delete_permanently(&mut deleted, uuid(30), at(15)).unwrap();
+    let merged = merged(&deleted, &Touch::Rename.alone(20));
+    assert_eq!(groups_of(&merged.database, 5), uuids([3]));
+    assert_eq!(entries_of(&merged.database, 3), []);
+    assert_eq!(entries_of(&merged.database, 2), uuids([20, 21]));
     // The other side does not know the group, so it has not deleted it.
     let moved = with(|own| {
         let mut new = group(90, &[], Vec::new());
@@ -182,6 +267,7 @@ fn an_entry_that_was_deleted_alone_stays_deleted() {
         own.root.groups.push(new);
         move_to(own, uuid(10), uuid(90), None, at(5)).unwrap();
         move_to(own, uuid(90), uuid(2), None, at(40)).unwrap();
+        rename(own, 90, "new", 40);
     });
     let merged = self::merged(&without(10, 30), &moved);
     assert_eq!(entries_of(&merged.database, 90), []);
@@ -199,6 +285,18 @@ fn an_object_without_times_is_kept() {
         assert_eq!(changed(current(&merged.database, 10)), Some(11));
         assert_eq!(records(&merged.database), []);
     }
+}
+
+/// A group without times is in doubt and stays. So does what is in it.
+#[test]
+fn a_group_without_times_keeps_everything_in_it() {
+    let undated = with(|own| own.group_mut(uuid(2)).unwrap().times = None);
+    let merged = merged(&without(2, 10), &undated);
+    let database = &merged.database;
+    assert_eq!(entries_of(database, 2), uuids([20, 21]));
+    assert_eq!(groups_of(database, 2), uuids([3]));
+    assert_eq!(entries_of(database, 3), uuids([30]));
+    assert_eq!(records(database), []);
 }
 
 /// Nobody knows whether it was changed after the deletion, also if the group

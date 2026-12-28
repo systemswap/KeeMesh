@@ -23,8 +23,9 @@
 //!   solved in `tree`.
 //! * **Deleted objects** (SYNC-18): an object is gone if its record is later
 //!   than its last change and its last move. If it was changed or moved after
-//!   that, it stays and the record goes (SYNC-18a). A group that was *moved*
-//!   after its deletion keeps everything that was deleted together with it.
+//!   that, it stays and the record goes (SYNC-18a). Such a group keeps everything
+//!   that was deleted together with it. An object that was deleted alone, from a
+//!   group that is still there, stays deleted.
 //! * **Custom icons** (SYNC-19): the later one of two with the same identifier.
 //!   An icon whose deletion the other device does not know yet is gone if no
 //!   version refers to it that was changed after the deletion (SYNC-19a).

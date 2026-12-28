@@ -42,6 +42,13 @@ impl<T> Both<T> {
         }
     }
 
+    pub(super) fn get_mut(&mut self, side: Side) -> &mut T {
+        match side {
+            Side::Local => &mut self.local,
+            Side::Remote => &mut self.remote,
+        }
+    }
+
     pub(super) fn as_ref(&self) -> Both<&T> {
         Both {
             local: &self.local,

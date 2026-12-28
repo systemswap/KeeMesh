@@ -2,13 +2,13 @@
 //! SYNC-17a, SYNC-17b).
 
 use keemesh_core::{
-    edit::{GroupProperties, add_entry, change_group, move_to, new_entry},
+    edit::{add_entry, move_to, new_entry},
     merge::{Change, Conflict, DiscardedMove, ObjectChange, ObjectKind, Side, Subject},
     model::{Database, Group, Uuid},
 };
 
 use crate::{
-    checks::{merged, seconds, times_mut, with},
+    checks::{merged, rename, seconds, times_mut, with},
     example::{at, database, entries_of, group, groups_of, times, uuid, uuids},
 };
 
@@ -88,13 +88,6 @@ fn a_change_and_a_move_of_the_same_group() {
     assert_eq!(group.name(), "new");
     assert_eq!(parent_of(&merged.database, 4), uuid(5));
     assert_eq!(merged.log, Default::default());
-}
-
-fn rename(database: &mut Database, number: u8, name: &str, now: i64) {
-    let mut properties = GroupProperties::of(database.group(uuid(number)).unwrap()).unwrap();
-    properties.name = name.into();
-    let changed = change_group(database, uuid(number), &properties, at(now));
-    assert_eq!(changed, Ok(true));
 }
 
 #[test]

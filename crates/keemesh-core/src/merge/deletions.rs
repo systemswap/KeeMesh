@@ -8,7 +8,7 @@ use crate::{
     edit::second_after,
     error::Result,
     memory::{insert, push},
-    model::{DeletedObject, Group, Time, Uuid, Value},
+    model::{DeletedObject, Group, Time, Times, Uuid, Value},
 };
 
 /// What happens to an object that at least one side has.
@@ -67,15 +67,22 @@ pub(super) fn judge(
     }
 }
 
-/// When groups were moved after the other side had deleted them.
+/// The groups that stay although the other side has deleted them, and since when
+/// they count as changed.
 ///
 /// Somebody takes a group out of the recycle bin while another device empties
 /// the bin. Only the group has a new time then, but what is in it was moved as
-/// well and must not be deleted. An object that was deleted alone, from a group
-/// that is still there, stays deleted, whatever happens to the group.
+/// well and must not be deleted. The same is true for a group that somebody has
+/// renamed: it stays, and an empty shell is not what they expect. An object that
+/// was deleted alone, from a group that is still there, stays deleted, whatever
+/// happens to the groups around it.
 pub(super) struct Rescues(Both<HashMap<Uuid, Time>>);
 
 impl Rescues {
+    /// The time of a rescue is the one that the group has after the merge, not
+    /// the one that it has now. Otherwise the next merge would find a later time
+    /// and rescue more than this one, and two merges would never agree.
+    ///
     /// # Errors
     ///
     /// [`crate::Error::OutOfMemory`].
@@ -89,19 +96,26 @@ impl Rescues {
             let mut open: Vec<(&Group, Option<Time>)> = Vec::new();
             push(&mut open, (&own.database.root, None))?;
             while let Some((group, around)) = open.pop() {
-                let times = group.times.as_ref();
-                let moved = times.and_then(|times| times.location_changed.get());
-                let deleted = other.records.get(&group.uuid);
-                let deleted = deleted.and_then(|record| record.deleted.get());
-                let is_rescued = deleted.is_some()
-                    && moved >= deleted
-                    && !other.groups.contains_key(&group.uuid);
-                let moved = around.max(moved.filter(|_| is_rescued));
-                if let Some(moved) = moved {
-                    insert(&mut rescues, group.uuid, moved)?;
+                let since = if other.groups.contains_key(&group.uuid) {
+                    None
+                } else {
+                    let changed = last_change(group.times.as_ref(), around);
+                    let mut changes = Both::default();
+                    *changes.get_mut(side) = Some(changed);
+                    let records = sides.as_ref();
+                    let records = records.map(|side| side.records.get(&group.uuid).copied());
+                    match judge(&changes, &records) {
+                        Verdict::Kept(Some(deleted)) => {
+                            around.max(changed).max(Some(second_after(deleted)))
+                        }
+                        Verdict::Kept(None) | Verdict::Deleted(_) | Verdict::Untouched => around,
+                    }
+                };
+                if let Some(since) = since {
+                    insert(&mut rescues, group.uuid, since)?;
                 }
                 for inner in &group.groups {
-                    push(&mut open, (inner, moved))?;
+                    push(&mut open, (inner, since))?;
                 }
             }
             Ok(rescues)
@@ -112,11 +126,28 @@ impl Rescues {
         }))
     }
 
-    /// When what is in this group of a side was moved together with a group
-    /// around it.
-    pub(super) fn around(&self, side: Side, group: Option<Uuid>) -> Option<Time> {
-        self.0.get(side).get(&group?).copied()
+    /// When an object of a side was changed or moved the last time, by itself or
+    /// with a rescued group around it. `None` if its own times do not say: then
+    /// it is in doubt, and so it stays.
+    pub(super) fn last_change(
+        &self,
+        side: Side,
+        times: Option<&Times>,
+        parent: Option<Uuid>,
+    ) -> Option<Time> {
+        let around = parent.and_then(|parent| self.0.get(side).get(&parent));
+        last_change(times, around.copied())
     }
+}
+
+/// `around` is the time of a rescued group around the object.
+fn last_change(times: Option<&Times>, around: Option<Time>) -> Option<Time> {
+    let times = times?;
+    let own = times
+        .last_modified
+        .get()
+        .max(times.location_changed.get())?;
+    Some(around.map_or(own, |around| own.max(around)))
 }
 
 /// Makes an object count as changed after the time of a deletion that did not

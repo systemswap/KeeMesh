@@ -100,6 +100,42 @@ fn touched(times: Option<&keemesh_core::model::Times>) -> Option<Time> {
     times.last_modified.get().max(times.location_changed.get())
 }
 
+/// For everything in the groups of `side` that `other` has deleted, but that
+/// were changed or moved after that: the time of this change. Nothing in such a
+/// group goes with a record that is not newer, unless it is in another group
+/// that `other` still has.
+fn rescued(side: &Database, other: &Database) -> BTreeMap<Uuid, Time> {
+    fn look(
+        group: &Group,
+        around: Option<Time>,
+        is_there: &impl Fn(&Group) -> bool,
+        is_rescued: &impl Fn(&Group) -> bool,
+        found: &mut BTreeMap<Uuid, Time>,
+    ) {
+        let own = touched(group.times.as_ref()).filter(|_| is_rescued(group));
+        let since = around.max(own).filter(|_| !is_there(group));
+        let entries = group.entries.iter().map(Entry::uuid);
+        let groups = group.groups.iter().map(|group| group.uuid);
+        found.extend(
+            entries
+                .chain(groups)
+                .filter_map(|uuid| Some((uuid, since?))),
+        );
+        for group in &group.groups {
+            look(group, since, is_there, is_rescued, found);
+        }
+    }
+    let deleted = records(other);
+    let is_there = |group: &Group| other.group(group.uuid).is_some();
+    let is_rescued = |group: &Group| {
+        let time = deleted.get(&group.uuid);
+        time.is_some_and(|time| touched(group.times.as_ref()) >= Some(*time))
+    };
+    let mut found = BTreeMap::new();
+    look(&side.root, None, &is_there, &is_rescued, &mut found);
+    found
+}
+
 fn is_there(entry: &Entry, version: &EntryVersion) -> bool {
     let wanted = (changed(version), content(version));
     entry.versions().any(|own| (changed(own), content(own)) == wanted)
@@ -135,8 +171,10 @@ pub(crate) fn assert_nothing_is_lost(merged: &Merged, sides: [&Database; 2]) {
     let kept = records(database);
     for (side, other) in [(sides[0], sides[1]), (sides[1], sides[0])] {
         let deleted = records(other);
+        let rescued = rescued(side, other);
         let assert_deleted = |uuid: Uuid, touched: Option<Time>, what: &str| {
             let time = deleted.get(&uuid);
+            let touched = touched.max(rescued.get(&uuid).copied());
             assert!(
                 time.is_some_and(|time| Some(*time) > touched),
                 "{what} {uuid:?} is lost"

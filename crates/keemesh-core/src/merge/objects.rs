@@ -79,18 +79,8 @@ fn verdict<T>(
     times: impl Fn(&T) -> Option<&Times>,
 ) -> Verdict {
     let change = |side: Side| {
-        object.get(side).map(|placed| {
-            let own = times(placed.object).and_then(|times| {
-                let moved = times.location_changed.get();
-                times.last_modified.get().max(moved)
-            });
-            // Without a time of its own it is in doubt, and so it stays.
-            own.map(|own| {
-                rescues
-                    .around(side, placed.parent)
-                    .map_or(own, |moved| own.max(moved))
-            })
-        })
+        let placed = object.get(side).as_ref()?;
+        Some(rescues.last_change(side, times(placed.object), placed.parent))
     };
     let changes = Both {
         local: change(Side::Local),
