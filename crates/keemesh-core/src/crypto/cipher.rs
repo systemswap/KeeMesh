@@ -11,8 +11,10 @@ use aes::{
     },
 };
 use chacha20::ChaCha20;
+use rayon::prelude::*;
 use twofish::Twofish;
 
+use super::threads;
 use crate::{
     error::{Damage, Error, Result},
     secret::{SecretBytes, SecretKey},
@@ -20,6 +22,9 @@ use crate::{
 
 /// Block size of AES and Twofish in bytes.
 const BLOCK: usize = 16;
+
+/// What one thread decrypts in one go when several of them share the work.
+const PART: usize = 1 << 16;
 
 /// A cipher for the payload of a file (KDBX-03).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +89,7 @@ impl Cipher {
     ) -> Result<()> {
         match self {
             Cipher::Aes256 => decrypt_cbc::<Aes256>(key, iv, data),
-            Cipher::Twofish => decrypt_cbc::<Twofish>(key, iv, data),
+            Cipher::Twofish => decrypt_cbc_in_parts::<Twofish>(key, iv, data),
             Cipher::ChaCha20 => apply_chacha20(key, iv, data.expose_mut()),
         }
     }
@@ -147,6 +152,43 @@ where
         .len();
     data.truncate(len);
     Ok(())
+}
+
+/// Decrypts with several threads. In CBC mode a block needs only the encrypted
+/// block before it, so the data can be cut anywhere between two blocks.
+///
+/// This is for Twofish: its library computes without tables and manages less
+/// than 3 MiB per second. Encrypting has to go one block after the other.
+fn decrypt_cbc_in_parts<C>(key: &SecretKey<32>, iv: &[u8], data: &mut SecretBytes) -> Result<()>
+where
+    C: BlockCipherDecrypt<BlockSize = U16> + KeyInit,
+{
+    // The last part, which is never empty, is left to the library: it has the
+    // padding.
+    let front = data.len().saturating_sub(1) / PART * PART;
+    if front == 0 {
+        return decrypt_cbc::<C>(key, iv, data);
+    }
+    // What stands before each part is needed after it has been overwritten.
+    let (parts, _) = data.expose().as_chunks::<PART>();
+    let ends = parts.iter().filter_map(|part| part.last_chunk::<BLOCK>());
+    let before: Vec<Vec<u8>> = [iv.to_vec()]
+        .into_iter()
+        .chain(ends.map(|end| end.to_vec()))
+        .collect();
+    let last_before = before
+        .get(front / PART)
+        .ok_or(Error::Damaged(Damage::Padding))?;
+    let mut last = SecretBytes::copy_of(data.expose().get(front..).unwrap_or_default())?;
+    decrypt_cbc::<C>(key, last_before, &mut last)?;
+
+    let parts = data.expose_mut().get_mut(..front).unwrap_or_default();
+    threads::share(front / PART, || {
+        let parts = parts.par_chunks_mut(PART).zip(&before);
+        parts.try_for_each(|(part, before)| decrypt_blocks::<C>(key, before, part))
+    })??;
+    data.truncate(front);
+    data.extend(last.expose())
 }
 
 fn decrypt_blocks<C>(key: &SecretKey<32>, iv: &[u8], data: &mut [u8]) -> Result<()>
@@ -333,6 +375,36 @@ mod tests {
                 cipher.decrypt(&key, &iv, &mut data).unwrap();
                 assert_eq!(data.expose(), plain);
             }
+        }
+    }
+
+    /// Several threads give the same as one, and find the same problems.
+    #[test]
+    fn decrypting_in_parts() {
+        let key = key("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+        let iv = [9; 16];
+        for len in [
+            PART - 1,
+            PART,
+            PART + 1,
+            2 * PART - 16,
+            2 * PART,
+            5 * PART + 7,
+        ] {
+            let plain: Vec<u8> = (0..len).map(|i| (i * i / 7) as u8).collect();
+            let secret = encrypt(Cipher::Twofish, &key, &iv, &plain);
+            let mut data = SecretBytes::from(secret.clone());
+            Cipher::Twofish.decrypt(&key, &iv, &mut data).unwrap();
+            assert!(data.expose() == plain, "{len}");
+
+            let damaged = Err(Error::Damaged(Damage::Padding));
+            for wrong in [&secret[..secret.len() - 1], &secret[..secret.len() - 16]] {
+                let mut data = SecretBytes::from(wrong.to_vec());
+                assert_eq!(Cipher::Twofish.decrypt(&key, &iv, &mut data), damaged);
+            }
+            let mut data = SecretBytes::from(secret);
+            let result = Cipher::Twofish.decrypt(&key, &[9; 15], &mut data);
+            assert_eq!(result, damaged);
         }
     }
 

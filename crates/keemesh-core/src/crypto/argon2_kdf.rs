@@ -2,21 +2,15 @@
 //!
 //! Lanes and threads are different things. The number of lanes comes from the
 //! file and is part of the result. The number of threads that share the lanes
-//! is decided here and changes only the speed. The library hands the lanes as
-//! tasks to the thread pool of `rayon` in which it is called. Without a pool
-//! of our own that would be the global one, which starts a thread for every
-//! core even for a single lane, takes its size from an environment variable
-//! and ends the program with a panic if the threads cannot be started.
+//! is decided in [`super::threads`] and changes only the speed.
 
 use argon2::{Algorithm, AssociatedData, Block, ParamsBuilder, Version};
-use rayon::{ThreadPool, ThreadPoolBuilder};
 use zeroize::Zeroize;
 
-use super::{Argon2, Argon2Variant, Argon2Version};
+use super::{Argon2, Argon2Variant, Argon2Version, threads};
 use crate::{
     error::{Error, KdfParameter, ParameterProblem, Result},
     secret::SecretKey,
-    stack,
 };
 
 /// The most associated data the library takes.
@@ -45,23 +39,6 @@ impl Drop for Memory {
     fn drop(&mut self) {
         self.0.iter_mut().for_each(Zeroize::zeroize);
     }
-}
-
-/// Number of threads for a number of lanes: one each, but never more than the
-/// machine has cores. A value from a file must not start hundreds of threads.
-fn threads_for(lanes: u32, cores: usize) -> usize {
-    usize::try_from(lanes)
-        .unwrap_or(usize::MAX)
-        .clamp(1, cores.max(1))
-}
-
-/// A thread pool that lives as long as one derivation.
-fn thread_pool(lanes: u32) -> Result<ThreadPool> {
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    ThreadPoolBuilder::new()
-        .num_threads(threads_for(lanes, cores))
-        .build()
-        .map_err(|_| Error::OutOfMemory)
 }
 
 /// Derives a key of 32 bytes. The caller has checked the ranges.
@@ -107,14 +84,13 @@ fn hash(params: &Argon2, password: &[u8], out: &mut [u8]) -> Result<()> {
         .map_err(|_| out_of_range(KdfParameter::SecretKey))?;
 
     let mut memory = Memory::new(blocks)?;
-    let pool = thread_pool(params.parallelism)?;
-    let result = pool.install(|| {
+    // The last blocks and the derived key also pass through the stacks of the
+    // threads.
+    let lanes = usize::try_from(params.parallelism).unwrap_or(usize::MAX);
+    let result = threads::share(lanes, || {
         let memory = memory.0.as_mut_slice();
         argon2.hash_password_into_with_memory(password, &params.salt, out, memory)
-    });
-    // The library leaves the derived key and the last blocks on the stacks of
-    // the threads, and the system keeps these stacks after the threads end.
-    pool.broadcast(|_| stack::overwrite());
+    })?;
     result.map_err(|_| out_of_range(KdfParameter::Salt))
 }
 
@@ -164,17 +140,6 @@ mod tests {
             hash(&params, &[1; 32], &mut out).unwrap();
             assert_eq!(out.to_vec(), unhex(tag), "{variant:?} {version:?}");
         }
-    }
-
-    #[test]
-    fn threads_never_outnumber_the_cores() {
-        assert_eq!(threads_for(1, 8), 1);
-        assert_eq!(threads_for(4, 8), 4);
-        assert_eq!(threads_for(8, 8), 8);
-        assert_eq!(threads_for(1024, 8), 8);
-        assert_eq!(threads_for(u32::MAX, 1), 1);
-        assert_eq!(threads_for(2, 0), 1);
-        assert_eq!(thread_pool(2).unwrap().current_num_threads(), 2);
     }
 
     #[test]

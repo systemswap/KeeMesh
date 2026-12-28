@@ -12,6 +12,7 @@ mod hash;
 mod inner_stream;
 mod kdf;
 mod random;
+mod threads;
 
 pub use cipher::Cipher;
 pub use inner_stream::{InnerKey, InnerStream, InnerStreamAlgorithm, NewInnerKey};
