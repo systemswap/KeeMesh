@@ -858,6 +858,7 @@ dependencies = [
  "arboard",
  "keemesh-core",
  "rustix",
+ "x11rb",
  "zbus",
 ]
 

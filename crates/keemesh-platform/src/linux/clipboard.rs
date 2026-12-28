@@ -90,3 +90,6 @@ fn error(error: arboard::Error) -> io::Error {
         _ => io::ErrorKind::Other.into(),
     }
 }
+
+#[cfg(test)]
+mod tests;

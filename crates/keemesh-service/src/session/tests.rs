@@ -367,6 +367,31 @@ fn discarding_does_not_wait_for_a_running_save() {
     assert!(titles_in(&path).is_empty());
 }
 
+/// Nothing may hold the content or the key any longer: with the last holder
+/// they are overwritten (SEC-03).
+#[test]
+fn locking_releases_the_key_and_the_content() {
+    let (_folder, _, mut session) = example();
+    for is_discarded in [false, true] {
+        add(&mut session, "Mail");
+        // The results of jobs are still on their way.
+        let saved = job(&session).run().unwrap();
+        let looked = session.look_job().unwrap();
+        let content = &session.open.as_ref().unwrap().content;
+        let database = Arc::downgrade(&content.database);
+        let key = Arc::downgrade(&content.key);
+        if is_discarded {
+            session.discard();
+        } else {
+            session.saved(saved);
+            session.lock().unwrap();
+        }
+        assert!(database.upgrade().is_none() && key.upgrade().is_none());
+        looked.run().unwrap();
+        assert!(session.unlocked(unlock(&session)));
+    }
+}
+
 /// Closing a tab without a decision about the changes is no decision to lose
 /// them.
 #[test]

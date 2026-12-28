@@ -22,5 +22,9 @@ rustix = { version = "1.1.7", features = ["fs", "time"] }
 # The desktop answers over D-Bus: file dialog and opening of addresses.
 zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# Plays the other programs at the clipboard. It is part of arboard anyway.
+x11rb = { version = "0.13.2", default-features = false }
+
 [lints]
 workspace = true
