@@ -37,6 +37,7 @@ mod support;
 mod xml;
 
 mod addresses;
+mod copying;
 mod editing;
 mod header;
 mod header_hash;

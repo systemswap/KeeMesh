@@ -59,6 +59,51 @@ fn random_databases_come_back_as_they_were() {
     assert_valid(&documents);
 }
 
+/// Every place that can hold something unknown has some of it here.
+fn with_unknown(database: &Database) -> Database {
+    let document = xml::write(database, &Limits::DESKTOP).unwrap();
+    let mut text = String::from_utf8(document.xml.expose().to_vec()).unwrap();
+    for (number, place) in [
+        "KeePassFile",
+        "Meta",
+        "MemoryProtection",
+        "CustomIcons",
+        "Icon",
+        "CustomData",
+        "Item",
+        "Root",
+        "Group",
+        "Times",
+        "Entry",
+        "String",
+        "Binary",
+        "AutoType",
+        "Association",
+        "History",
+        "DeletedObjects",
+        "DeletedObject",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let start = format!("<{place}>");
+        text = text.replace(&start, &format!("{start}<Other a=\"{number}\">x</Other>"));
+    }
+    let file = unlocked_bytes(text.as_bytes(), &document.attachments, document.inner_key);
+    xml::read(&file.payload, &Limits::DESKTOP).unwrap().0
+}
+
+#[test]
+fn a_copy_has_everything() {
+    for seed in 0..200 {
+        let database = Maker::new(seed, true).database();
+        assert!(database.copy().unwrap() == database, "{seed}");
+        let unusual = with_unknown(&database);
+        assert!(unusual != expected(&database), "{seed}");
+        assert!(unusual.copy().unwrap() == unusual, "{seed}");
+    }
+}
+
 /// The smallest limit for the content with which something succeeds.
 fn smallest_limit(succeeds: impl Fn(&Limits) -> bool) -> u64 {
     let with = |content| Limits {

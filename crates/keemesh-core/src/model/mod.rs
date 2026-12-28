@@ -22,6 +22,7 @@
 //! attachments and icons.
 
 mod colour;
+mod copying;
 mod custom_data;
 mod entry;
 mod group;

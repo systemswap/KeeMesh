@@ -187,7 +187,8 @@ impl Session {
     /// [`Session::save_job`] (DB-08).
     ///
     /// The change works on a copy, which shares all texts and attachments with
-    /// the original. For ten thousand entries with three earlier versions each,
+    /// the original. If there is no memory for it, that is an error and not the
+    /// end of the program (KDBX-07). For ten thousand entries with three earlier versions each,
     /// this takes less than 50 milliseconds.
     ///
     /// # Errors
@@ -204,7 +205,7 @@ impl Session {
             return Err(Error::Locked);
         }
         let content = &mut self.open.as_mut().ok_or(Error::Locked)?.content;
-        let mut changed = Database::clone(&content.database);
+        let mut changed = content.database.copy()?;
         let result = change(&mut changed, Time::now())?;
         if changed != *content.database {
             content.database = Arc::new(changed);
@@ -479,5 +480,7 @@ impl Session {
 
 #[cfg(test)]
 mod hidden_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod memory_tests;
 #[cfg(test)]
 mod tests;
