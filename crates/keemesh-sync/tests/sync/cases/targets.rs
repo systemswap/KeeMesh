@@ -177,10 +177,23 @@ fn an_older_file_that_must_not_be_replaced_is_never_in_sync() {
 }
 
 /// The second login after a refused one could lock the device out (NET-24). A
-/// server that offers no protection is not asked again either (NET-20).
+/// server that offers no protection is not asked again either (NET-20), nor one
+/// that is not there: every attempt would take as long as the first one.
 #[test]
 fn nobody_knocks_again_after_a_refused_login() {
-    for refused in [TargetError::SignInRefused, TargetError::Unprotected] {
+    let failed = |error| Status::Failed(Problem::Target(error));
+    for (error, status) in [
+        (
+            TargetError::SignInRefused,
+            failed(TargetError::SignInRefused),
+        ),
+        (TargetError::Unprotected, failed(TargetError::Unprotected)),
+        (
+            TargetError::Certificate,
+            Status::Confirm(Question::Certificate),
+        ),
+        (TargetError::NotReachable, Status::NotReachable),
+    ] {
         for call in [
             Call::LookDatabase,
             Call::Load,
@@ -190,9 +203,8 @@ fn nobody_knocks_again_after_a_refused_login() {
         ] {
             let scene = Scene::in_sync(SHARE);
             scene.enter(0, "from device 0");
-            scene.script([trouble(call, Trouble::Fails(refused))]);
-            let status = Status::Failed(Problem::Target(refused));
-            assert_eq!(scene.sync(0), [status]);
+            scene.script([trouble(call, Trouble::Fails(error))]);
+            assert_eq!(scene.sync(0), std::slice::from_ref(&status));
             assert_eq!(scene.calls().last(), Some(&call), "{}", scene.trace());
         }
     }

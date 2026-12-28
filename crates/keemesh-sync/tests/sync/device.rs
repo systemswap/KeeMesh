@@ -25,6 +25,7 @@ use crate::{
     connection::{self, Connection, Link},
     contents::Ledger,
     format::{Content, Format},
+    network,
     server::moment,
     stage::{Holding, START, Stage, World},
     support::rng::Rng,
@@ -86,6 +87,8 @@ pub(crate) struct Device {
     pub(crate) is_full: Cell<bool>,
     /// Whether it may only read at its targets at present.
     pub(crate) is_read_only: Cell<bool>,
+    /// Whether it reaches the servers with WebDAV through real connections.
+    pub(crate) uses_http: Cell<bool>,
     files: Cell<u64>,
 }
 
@@ -143,6 +146,7 @@ impl Device {
             has_looked: Cell::new(false),
             is_full: Cell::new(false),
             is_read_only: Cell::new(false),
+            uses_http: Cell::new(network::is_asked_for()),
             files: Cell::new(files),
         }
     }

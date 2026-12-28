@@ -18,6 +18,7 @@ mod contents;
 mod device;
 mod format;
 mod judge;
+mod network;
 mod random;
 mod server;
 mod stage;

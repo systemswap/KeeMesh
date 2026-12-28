@@ -113,9 +113,10 @@ impl Server {
         self.files.get(DATABASE)
     }
 
-    /// The version as servers often make it: from size and time.
+    /// The version as servers often make it: from size and time. The quotation
+    /// marks belong to it.
     pub(crate) fn version(file: &File) -> String {
-        format!("{:x}-{:x}", file.content.len(), file.modified)
+        format!("\"{:x}-{:x}\"", file.content.len(), file.modified)
     }
 
     pub(crate) fn is_weak(&self, file: &File, now: i64) -> bool {

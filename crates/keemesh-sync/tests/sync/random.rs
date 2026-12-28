@@ -90,7 +90,8 @@ impl Play {
                 ])
             },
             has_clock: is_crowded || rng.below(8) > 0,
-            is_ahead_by: 0,
+            // What a server says about its time can be older than its answer.
+            is_ahead_by: rng.one_of(&[0, 0, 0, -16, -400, -3000, -20_000]),
             is_writable: true,
             overwrites_directly: !is_strict && rng.below(6) == 0,
         };
@@ -362,7 +363,10 @@ fn live(device: &Device, is_strict: bool, is_crowded: bool) {
 }
 
 fn play(seed: u64, format: Arc<dyn Format>) -> Ended {
-    let mut play = Play::new(seed, format);
+    play_with(Play::new(seed, format))
+}
+
+fn play_with(mut play: Play) -> Ended {
     play.run();
     let result = catch_unwind(AssertUnwindSafe(|| play.come_to_rest()));
     let result = result.unwrap_or_else(|_| Err("a panic at the end".to_owned()));
@@ -383,4 +387,18 @@ fn nothing_gets_lost() {
 fn nothing_gets_lost_with_real_files() {
     let seeds = seeds("KEEMESH_REAL_SEEDS", 12);
     play_all(seeds, |seed| play(seed, Arc::new(Kdbx)));
+}
+
+/// The same through real connections: every request to a server with WebDAV goes
+/// through the network of this computer, and what happens there decides about
+/// the play. The test server is made for this. How real servers behave is not
+/// shown here.
+#[test]
+fn nothing_gets_lost_over_http() {
+    let seeds = seeds("KEEMESH_HTTP_SEEDS", 30);
+    play_all(seeds, |seed| {
+        let play = Play::new(seed, Arc::new(Shelf::default()));
+        play.devices.iter().for_each(|it| it.uses_http.set(true));
+        play_with(play)
+    });
 }

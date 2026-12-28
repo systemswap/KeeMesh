@@ -196,6 +196,48 @@ fn a_server_with_two_clocks_gets_its_file() {
     }
 }
 
+/// A clock that is behind, or none at all, makes the procedure wait a little longer
+/// and load a file once more. It never waits for ever, and it takes nothing for a
+/// proof that is none (SYNC-10).
+#[test]
+fn a_clock_that_is_behind_costs_a_few_seconds() {
+    let agreed = Agreed {
+        other_clock: true,
+        ..NOTHING
+    };
+    for link in [WEBDAV, PLAIN, SHARE] {
+        for clock in [
+            Some(0),
+            Some(-16),
+            Some(-400),
+            Some(-1000),
+            Some(-20_000),
+            Some(-3_600_000),
+            None,
+        ] {
+            let link = Link {
+                has_clock: clock.is_some(),
+                is_ahead_by: clock.unwrap_or_default(),
+                ..link
+            };
+            let scene = Scene::new(&[&[link], &[link]]);
+            assert_eq!(scene.sync_with(0, agreed), [Status::Synced]);
+            for (device, text) in [(0, "one"), (1, "two"), (0, "three")] {
+                scene.enter(device, text);
+                let start = scene.stage.world().now;
+                assert_eq!(scene.sync_with(device, agreed), [Status::Synced]);
+                let waited = scene.stage.world().now - start;
+                assert!(waited < 3100, "{clock:?} {waited}");
+                assert!(scene.has_target(0, text));
+            }
+            assert_eq!(scene.sync_with(1, agreed), [Status::Synced]);
+            for text in ["one", "two", "three"] {
+                assert!(scene.has_device(0, text) && scene.has_device(1, text));
+            }
+        }
+    }
+}
+
 /// The user cancels in the middle. The target is as before, or it has the whole
 /// new file, and the next sync finds out.
 #[test]

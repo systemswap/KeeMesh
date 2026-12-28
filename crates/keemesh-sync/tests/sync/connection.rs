@@ -1,14 +1,17 @@
 //! The way of a device to a target, with everything that can go wrong on it.
 
+mod target;
+
 use std::{sync::Arc, time::Duration};
 
-use keemesh_sync::target::{
-    Attributes, Capabilities, Condition, Control, Existing, Folder, Listed, Listing, Look, Place,
-    Result, Target, TargetError, Version,
+use keemesh_sync::{
+    target::{Attributes, Listed, Listing, Look, Result, TargetError, Version},
+    webdav::WebDav,
 };
 
 use crate::{
     device::Device,
+    network::{Outcome, Wire},
     server::{self, DATABASE, File, Late, Request, Sender, moment},
     stage::{World, name_of},
 };
@@ -88,7 +91,7 @@ pub(crate) enum Call {
 }
 
 impl Call {
-    fn changes_something(self) -> bool {
+    pub(crate) fn changes_something(self) -> bool {
         use Call::{Delete, Rename, WriteBeside, WriteDatabase};
         matches!(self, WriteDatabase | WriteBeside | Rename | Delete)
     }
@@ -120,14 +123,19 @@ pub(crate) struct Connection<'d> {
     /// however late.
     vague: Option<Attributes>,
     written_beside: u64,
+    /// The way through the network, if the play uses the real one.
+    wire: Option<Wire>,
 }
 
 impl<'d> Connection<'d> {
     pub(crate) fn new(device: &'d Device, number: usize) -> Self {
+        let link = device.links[number];
+        let is_http = device.uses_http.get() && link.protocol != Protocol::Share;
         Self {
             device,
             number,
-            link: device.links[number],
+            link,
+            wire: is_http.then(|| Wire::new(&mut device.rng.borrow_mut(), link.protocol)),
             last_look: 0,
             vague: None,
             written_beside: 0,
@@ -186,47 +194,155 @@ impl<'d> Connection<'d> {
         result.unwrap_or(Err(TargetError::Cancelled))
     }
 
-    /// Sends a request that changes something.
-    fn send(&mut self, call: Call, request: Request) -> Result<()> {
+    /// One call: through the network if there is one, and otherwise directly.
+    fn call<R: Outcome + Send>(
+        &mut self,
+        call: Call,
+        over_http: impl FnOnce(&mut WebDav) -> Result<R> + Send,
+        directly: impl FnOnce(&mut Self, &mut World, Option<Trouble>) -> Result<R>,
+    ) -> Result<R> {
         self.step(call, |this, world, trouble| {
-            let server = this.link.server;
-            let sender = this.sender(world.step);
-            let halved = |request: Request| match request {
-                Request::Write {
-                    name,
-                    content,
-                    condition,
-                } => Request::Write {
-                    name,
-                    content: Arc::new(content[..content.len() / 2].to_vec()),
-                    condition,
-                },
-                other => other,
+            let Some(mut wire) = this.wire.take() else {
+                return directly(this, world, trouble);
             };
-            match trouble {
-                Some(Trouble::Fails(error)) => return Err(error),
-                Some(Trouble::Lost) => {}
-                Some(Trouble::NoAnswer) => {
-                    let _ = world.request(server, request, sender);
-                }
-                Some(Trouble::Late(milliseconds)) => {
-                    let due = world.now + milliseconds;
-                    world.note(|| format!("  {} will be late", name_of(&request)));
-                    world.servers[server].late.push(Late {
-                        due,
-                        request,
-                        sender,
-                    });
-                }
-                Some(Trouble::Half) => {
-                    let _ = world.request(server, halved(request), sender);
-                }
-                Some(Trouble::HalfUnnoticed) => {
-                    return world.request(server, halved(request), sender);
-                }
-                _ => return world.request(server, request, sender),
+            let result = wire.call(this, world, trouble, over_http);
+            this.wire = Some(wire);
+            result
+        })
+    }
+
+    /// Sends a request that changes something.
+    pub(crate) fn send(
+        &mut self,
+        world: &mut World,
+        request: Request,
+        trouble: Option<Trouble>,
+    ) -> Result<()> {
+        let server = self.link.server;
+        let sender = self.sender(world.step);
+        let halved = |request: Request| match request {
+            Request::Write {
+                name,
+                content,
+                condition,
+            } => Request::Write {
+                name,
+                content: Arc::new(content[..content.len() / 2].to_vec()),
+                condition,
+            },
+            other => other,
+        };
+        match trouble {
+            Some(Trouble::Fails(error)) => return Err(error),
+            Some(Trouble::Lost) => {}
+            Some(Trouble::NoAnswer) => {
+                let _ = world.request(server, request, sender);
             }
-            Err(TargetError::Unknown)
+            Some(Trouble::Late(milliseconds)) => {
+                let due = world.now + milliseconds;
+                world.note(|| format!("  {} will be late", name_of(&request)));
+                world.servers[server].late.push(Late {
+                    due,
+                    request,
+                    sender,
+                });
+            }
+            Some(Trouble::Half) => {
+                let _ = world.request(server, halved(request), sender);
+            }
+            Some(Trouble::HalfUnnoticed) => {
+                return world.request(server, halved(request), sender);
+            }
+            _ => return world.request(server, request, sender),
+        }
+        Err(TargetError::Unknown)
+    }
+
+    /// How a file looks from outside.
+    pub(crate) fn look_at(
+        &mut self,
+        world: &mut World,
+        name: &str,
+        trouble: Option<Trouble>,
+    ) -> Result<Option<Look>> {
+        if let Some(Trouble::Fails(error)) = trouble {
+            return Err(error);
+        }
+        let server = &world.servers[self.link.server];
+        let clock = self.clock(world);
+        let look = |file: &File| Look {
+            attributes: self.attributes(world, file),
+            clock,
+        };
+        let file = server.files.get(name);
+        if trouble == Some(Trouble::Stale)
+            && name == DATABASE
+            && let Some(past) = server.past.last()
+        {
+            let look = look(&past.file);
+            world.is_lied_to[self.device.number] = true;
+            return Ok(Some(look));
+        }
+        let mut look = file.map(look);
+        if trouble == Some(Trouble::Nonsense)
+            && let Some(look) = &mut look
+        {
+            look.attributes.size = Some(7);
+            look.attributes.modified = None;
+            world.is_lied_to[self.device.number] = true;
+        } else if name == DATABASE && self.can_tell(world, file) {
+            let seen = look.as_ref().map(|look| &look.attributes);
+            let is_vague = self.vague.as_ref().zip(seen);
+            if !is_vague.is_some_and(|(loaded, seen)| loaded.is_same(seen)) {
+                self.last_look = world.step;
+            }
+        }
+        Ok(look)
+    }
+
+    /// The content of a file.
+    pub(crate) fn load_from(
+        &mut self,
+        world: &mut World,
+        name: &str,
+        trouble: Option<Trouble>,
+    ) -> Result<Vec<u8>> {
+        if let Some(Trouble::Fails(error)) = trouble {
+            return Err(error);
+        }
+        let file = world.servers[self.link.server].files.get(name);
+        let is_clear = self.can_tell(world, file);
+        let file = file.ok_or(TargetError::Missing)?;
+        self.vague = (!is_clear).then(|| self.attributes(world, file));
+        let mut content = file.content.to_vec();
+        let server = &mut world.servers[self.link.server];
+        server.loads += u64::from(name == DATABASE);
+        self.last_look = world.step;
+        if trouble == Some(Trouble::Damaged) && !content.is_empty() {
+            // Never twice in the same way, or nobody could tell it from a file
+            // that is damaged at the target.
+            world.damages += 1;
+            content.truncate(content.len() / 2);
+            content.extend(world.damages.to_le_bytes());
+        }
+        Ok(content)
+    }
+
+    /// Everything in the folder.
+    pub(crate) fn list_all(&self, world: &World, trouble: Option<Trouble>) -> Result<Listing> {
+        if let Some(Trouble::Fails(error)) = trouble {
+            return Err(error);
+        }
+        let files = world.servers[self.link.server].files.iter();
+        let items = files.map(|(name, file)| Listed {
+            name: name.clone(),
+            is_folder: false,
+            size: Some(file.content.len().try_into().unwrap()),
+            modified: Some(moment(file.modified)),
+        });
+        Ok(Listing {
+            items: items.collect(),
+            clock: self.clock(world),
         })
     }
 
@@ -341,169 +457,6 @@ impl World {
 fn pop_first_if<T>(items: &mut Vec<T>, condition: impl FnOnce(&mut T) -> bool) -> Option<T> {
     let is_next = items.first_mut().is_some_and(condition);
     is_next.then(|| items.remove(0))
-}
-
-fn name_at(place: Place<'_>) -> &str {
-    match place {
-        Place::Database => DATABASE,
-        Place::Beside(name) => name,
-    }
-}
-
-impl Target for Connection<'_> {
-    fn name(&self) -> &str {
-        DATABASE
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        Capabilities {
-            checks_versions: self.link.protocol == Protocol::WebDav,
-            is_writable: self.link.is_writable && !self.device.is_read_only.get(),
-            needs_extension: self.link.protocol == Protocol::WebDav,
-        }
-    }
-
-    fn look(&mut self, place: Place<'_>, _: &dyn Control) -> Result<Option<Look>> {
-        let call = match place {
-            Place::Database => Call::LookDatabase,
-            Place::Beside(_) => Call::LookBeside,
-        };
-        self.step(call, |this, world, trouble| {
-            if let Some(Trouble::Fails(error)) = trouble {
-                return Err(error);
-            }
-            let server = &world.servers[this.link.server];
-            let clock = this.clock(world);
-            let look = |file: &File| Look {
-                attributes: this.attributes(world, file),
-                clock,
-            };
-            let file = server.files.get(name_at(place));
-            if trouble == Some(Trouble::Stale)
-                && place == Place::Database
-                && let Some(past) = server.past.last()
-            {
-                let look = look(&past.file);
-                world.is_lied_to[this.device.number] = true;
-                return Ok(Some(look));
-            }
-            let mut look = file.map(look);
-            if trouble == Some(Trouble::Nonsense)
-                && let Some(look) = &mut look
-            {
-                look.attributes.size = Some(7);
-                look.attributes.modified = None;
-                world.is_lied_to[this.device.number] = true;
-            } else if place == Place::Database && this.can_tell(world, file) {
-                let seen = look.as_ref().map(|look| &look.attributes);
-                let is_vague = this.vague.as_ref().zip(seen);
-                if !is_vague.is_some_and(|(loaded, seen)| loaded.is_same(seen)) {
-                    this.last_look = world.step;
-                }
-            }
-            Ok(look)
-        })
-    }
-
-    fn load(&mut self, place: Place<'_>, limit: u64, _: &dyn Control) -> Result<Vec<u8>> {
-        self.step(Call::Load, |this, world, trouble| {
-            if let Some(Trouble::Fails(error)) = trouble {
-                return Err(error);
-            }
-            let file = world.servers[this.link.server].files.get(name_at(place));
-            let is_clear = this.can_tell(world, file);
-            let file = file.ok_or(TargetError::Missing)?;
-            this.vague = (!is_clear).then(|| this.attributes(world, file));
-            let mut content = file.content.to_vec();
-            let server = &mut world.servers[this.link.server];
-            server.loads += u64::from(place == Place::Database);
-            this.last_look = world.step;
-            if u64::try_from(content.len()).unwrap() > limit {
-                return Err(TargetError::TooLarge);
-            }
-            if trouble == Some(Trouble::Damaged) && !content.is_empty() {
-                // Never twice in the same way, or nobody could tell it from a
-                // file that is damaged at the target.
-                world.damages += 1;
-                content.truncate(content.len() / 2);
-                content.extend(world.damages.to_le_bytes());
-            }
-            Ok(content)
-        })
-    }
-
-    fn write(
-        &mut self,
-        place: Place<'_>,
-        content: &[u8],
-        condition: Condition<'_>,
-        _: &dyn Control,
-    ) -> Result<()> {
-        let call = match place {
-            Place::Database => Call::WriteDatabase,
-            Place::Beside(_) => Call::WriteBeside,
-        };
-        let condition = match condition {
-            Condition::IfMissing => server::Condition::IfMissing,
-            Condition::IfVersion(version) => {
-                assert!(self.capabilities().checks_versions);
-                server::Condition::IfVersion(version.value.clone())
-            }
-            Condition::OverwriteUnseen => {
-                assert!(self.link.overwrites_directly);
-                server::Condition::Overwrite
-            }
-        };
-        let request = Request::Write {
-            name: name_at(place).to_owned(),
-            content: Arc::new(content.to_vec()),
-            condition,
-        };
-        self.send(call, request)
-    }
-
-    fn rename(
-        &mut self,
-        from: Place<'_>,
-        to: Place<'_>,
-        existing: Existing,
-        _: &dyn Control,
-    ) -> Result<()> {
-        assert!(!self.link.overwrites_directly || from == Place::Database);
-        let request = Request::Rename {
-            from: name_at(from).to_owned(),
-            to: name_at(to).to_owned(),
-            replaces: existing == Existing::Replace,
-        };
-        self.send(Call::Rename, request)
-    }
-
-    fn delete(&mut self, place: Place<'_>, _: &dyn Control) -> Result<()> {
-        assert_ne!(place, Place::Database, "the database is never deleted");
-        let request = Request::Delete {
-            name: name_at(place).to_owned(),
-        };
-        self.send(Call::Delete, request)
-    }
-
-    fn list(&mut self, _: Folder, _: &dyn Control) -> Result<Listing> {
-        self.step(Call::List, |this, world, trouble| {
-            if let Some(Trouble::Fails(error)) = trouble {
-                return Err(error);
-            }
-            let files = world.servers[this.link.server].files.iter();
-            let items = files.map(|(name, file)| Listed {
-                name: name.clone(),
-                is_folder: false,
-                size: Some(file.content.len().try_into().unwrap()),
-                modified: Some(moment(file.modified)),
-            });
-            Ok(Listing {
-                items: items.collect(),
-                clock: this.clock(world),
-            })
-        })
-    }
 }
 
 /// Lets the time of the world pass while a device waits.
