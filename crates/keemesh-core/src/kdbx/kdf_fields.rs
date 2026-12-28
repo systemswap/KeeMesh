@@ -4,6 +4,7 @@ use super::dictionary::{VariantDictionary, VariantValue};
 use crate::{
     crypto::{AesKdf, Argon2, Argon2Variant, Argon2Version, KdfParams},
     error::{Error, KdfParameter, ParameterProblem, Result},
+    memory::copy_of,
 };
 
 const AES_KDF: [u8; 16] = *b"\xC9\xD9\xF3\x9A\x62\x8A\x44\x60\xBF\x74\x0D\x08\xC1\x8A\x4F\xEA";
@@ -101,7 +102,7 @@ impl<'a> Fields<'a> {
     fn optional_bytes(&mut self, name: &str, parameter: KdfParameter) -> Result<Option<Vec<u8>>> {
         match self.take(name) {
             None => Ok(None),
-            Some(VariantValue::Bytes(bytes)) => Ok(Some(bytes.clone())),
+            Some(VariantValue::Bytes(bytes)) => copy_of(bytes).map(Some),
             Some(_) => wrong(parameter, ParameterProblem::WrongType),
         }
     }
@@ -128,7 +129,7 @@ impl<'a> Fields<'a> {
         Ok(Argon2 {
             variant,
             version,
-            salt: self.bytes(SALT, KdfParameter::Salt)?.to_vec(),
+            salt: copy_of(self.bytes(SALT, KdfParameter::Salt)?)?,
             memory: self.u64(MEMORY, KdfParameter::Memory)?,
             iterations: self.u64(ITERATIONS, KdfParameter::Iterations)?,
             parallelism: self.u32(PARALLELISM, KdfParameter::Parallelism)?,
@@ -154,7 +155,11 @@ fn named(name: &str) -> KdfParameter {
 }
 
 /// The dictionary for the header.
-pub(super) fn write(params: &KdfParams) -> VariantDictionary {
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(super) fn write(params: &KdfParams) -> Result<VariantDictionary> {
     let mut out = VariantDictionary::new();
     match params {
         KdfParams::Aes(params) => {
@@ -169,19 +174,19 @@ pub(super) fn write(params: &KdfParams) -> VariantDictionary {
             };
             out.set(IDENTIFIER, VariantValue::Bytes(identifier.to_vec()));
             out.set(VERSION, VariantValue::UInt32(params.version.number()));
-            out.set(SALT, VariantValue::Bytes(params.salt.clone()));
+            out.set(SALT, VariantValue::Bytes(copy_of(&params.salt)?));
             out.set(ITERATIONS, VariantValue::UInt64(params.iterations));
             out.set(MEMORY, VariantValue::UInt64(params.memory));
             out.set(PARALLELISM, VariantValue::UInt32(params.parallelism));
             if let Some(key) = &params.secret_key {
-                out.set(SECRET_KEY, VariantValue::Bytes(key.clone()));
+                out.set(SECRET_KEY, VariantValue::Bytes(copy_of(key)?));
             }
             if let Some(data) = &params.associated_data {
-                out.set(ASSOCIATED_DATA, VariantValue::Bytes(data.clone()));
+                out.set(ASSOCIATED_DATA, VariantValue::Bytes(copy_of(data)?));
             }
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -231,7 +236,7 @@ mod tests {
         );
         for dictionary in [argon2(), aes(), full] {
             let params = parse(&dictionary).unwrap();
-            let written = write(&params);
+            let written = write(&params).unwrap();
             assert_eq!(parse(&written).unwrap(), params);
             for (name, value) in dictionary.iter() {
                 assert_eq!(written.get(name), Some(value), "{name}");
@@ -244,7 +249,7 @@ mod tests {
     fn both_identifiers_of_aes_kdf_are_read() {
         let other = with(&aes(), "$UUID", Bytes(AES_KDF_ALIAS.to_vec()));
         assert_eq!(parse(&other), parse(&aes()));
-        let written = write(&parse(&other).unwrap());
+        let written = write(&parse(&other).unwrap()).unwrap();
         assert_eq!(written.get("$UUID"), Some(&Bytes(AES_KDF.to_vec())));
     }
 
@@ -296,7 +301,7 @@ mod tests {
     #[test]
     fn duplicates_are_refused() {
         // `set` cannot make one, a file can.
-        let mut data = argon2().write().unwrap();
+        let mut data = argon2().write().unwrap().unwrap();
         data.pop();
         data.extend([0x04, 1, 0, 0, 0, b'P', 4, 0, 0, 0, 1, 0, 0, 0, 0]);
         let twice = VariantDictionary::parse(&data).unwrap();

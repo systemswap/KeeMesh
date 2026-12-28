@@ -20,6 +20,41 @@ pub(crate) fn push<T>(list: &mut Vec<T>, item: T) -> Result<()> {
     Ok(())
 }
 
+/// Adds bytes at the end of a list.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn extend(list: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
+    list.try_reserve(bytes.len()).map_err(out_of_memory)?;
+    list.extend_from_slice(bytes);
+    Ok(())
+}
+
+/// A copy of bytes from a file.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn copy_of(bytes: &[u8]) -> Result<Vec<u8>> {
+    let mut copy = Vec::new();
+    copy.try_reserve_exact(bytes.len()).map_err(out_of_memory)?;
+    copy.extend_from_slice(bytes);
+    Ok(copy)
+}
+
+/// A copy of a text from a file.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn copy_of_text(text: &str) -> Result<String> {
+    let mut copy = String::new();
+    copy.try_reserve_exact(text.len()).map_err(out_of_memory)?;
+    copy.push_str(text);
+    Ok(copy)
+}
+
 /// Gives back the memory that a list does not need after it got new items.
 /// `before` is how many it had.
 ///

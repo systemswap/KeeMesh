@@ -100,6 +100,29 @@ impl Settings {
         key.fits(&self.kdf) && self.own_key.as_ref() == Some(&key.mark())
     }
 
+    /// The same settings for another version of the format.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`]: fields of the header can have hundreds of
+    /// MiB.
+    pub(crate) fn for_version(&self, version: FormatVersion) -> Result<Self> {
+        let public_custom_data = self.public_custom_data.as_ref();
+        Ok(Self {
+            version,
+            cipher: self.cipher,
+            compression: self.compression,
+            kdf: self.kdf.copy()?,
+            public_custom_data: public_custom_data
+                .map(VariantDictionary::copy)
+                .transpose()?,
+            layout: self.layout.copy()?,
+            inner_layout: self.inner_layout.clone(),
+            is_header_proven: self.is_header_proven,
+            own_key: self.own_key.clone(),
+        })
+    }
+
     /// Draws a new salt and derives the key for it.
     ///
     /// This is needed when the master password, the key file or the

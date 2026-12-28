@@ -1,7 +1,14 @@
 //! Variant dictionaries: lists of names with typed values in the outer
 //! header.
 
+use std::borrow::Cow;
+
+use self::Problem::Malformed;
 use super::reader::{ByteReader, stored_size};
+use crate::{
+    error::Error,
+    memory::{copy_of, copy_of_text, extend, push},
+};
 
 /// Most items that are accepted. An item takes nine bytes in the file but far
 /// more in memory; without this limit a file that is only just small enough
@@ -53,9 +60,20 @@ impl Default for VariantDictionary {
     }
 }
 
-/// The dictionary cannot be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Malformed;
+/// Why a dictionary cannot be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Problem {
+    /// It does not have the form of the format.
+    Malformed,
+    /// [`Error::OutOfMemory`]: a value can have hundreds of MiB.
+    Other(Error),
+}
+
+impl From<Error> for Problem {
+    fn from(error: Error) -> Self {
+        Self::Other(error)
+    }
+}
 
 impl VariantDictionary {
     /// An empty dictionary.
@@ -102,7 +120,7 @@ impl VariantDictionary {
             .any(|(_, value)| matches!(value, VariantValue::Unknown { .. }))
     }
 
-    pub(super) fn parse(data: &[u8]) -> Result<Self, Malformed> {
+    pub(super) fn parse(data: &[u8]) -> Result<Self, Problem> {
         let mut reader = ByteReader::new(data);
         let version = reader.u16().ok_or(Malformed)?;
         // The high byte is critical. The low byte only announces additions.
@@ -121,7 +139,8 @@ impl VariantDictionary {
             let name = reader.sized_bytes().ok_or(Malformed)?;
             let name = core::str::from_utf8(name).map_err(|_| Malformed)?;
             let value = reader.sized_bytes().ok_or(Malformed)?;
-            items.push((name.to_owned(), VariantValue::parse(kind, value)?));
+            let item = (copy_of_text(name)?, VariantValue::parse(kind, value)?);
+            push(&mut items, item)?;
         }
         if reader.rest().is_empty() {
             Ok(Self { version, items })
@@ -132,24 +151,46 @@ impl VariantDictionary {
 
     /// The form in the file, or `None` if a name or value is larger than the
     /// format allows.
-    pub(super) fn write(&self) -> Option<Vec<u8>> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(super) fn write(&self) -> Result<Option<Vec<u8>>, Error> {
         let mut out = self.version.to_le_bytes().to_vec();
         for (name, value) in &self.items {
             let (kind, value) = value.write();
-            out.push(kind);
-            out.extend(stored_size(name.as_bytes())?);
-            out.extend(name.as_bytes());
-            out.extend(stored_size(&value)?);
-            out.extend(value);
+            let name = name.as_bytes();
+            let (Some(name_size), Some(size)) = (stored_size(name), stored_size(&value)) else {
+                return Ok(None);
+            };
+            for part in [&[kind][..], &name_size, name, &size, &value] {
+                extend(&mut out, part)?;
+            }
         }
-        out.push(0);
-        Some(out)
+        push(&mut out, 0)?;
+        Ok(Some(out))
+    }
+
+    /// A copy.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(super) fn copy(&self) -> Result<Self, Error> {
+        let mut items = Vec::new();
+        for (name, value) in &self.items {
+            push(&mut items, (copy_of_text(name)?, value.copy()?))?;
+        }
+        Ok(Self {
+            version: self.version,
+            items,
+        })
     }
 }
 
 impl VariantValue {
-    fn parse(kind: u8, data: &[u8]) -> Result<Self, Malformed> {
-        fn number<const N: usize>(data: &[u8]) -> Result<[u8; N], Malformed> {
+    fn parse(kind: u8, data: &[u8]) -> Result<Self, Problem> {
+        fn number<const N: usize>(data: &[u8]) -> Result<[u8; N], Problem> {
             data.try_into().map_err(|_| Malformed)
         }
         Ok(match kind {
@@ -164,26 +205,39 @@ impl VariantValue {
             0x0D => VariantValue::Int64(i64::from_le_bytes(number(data)?)),
             0x18 => {
                 let text = core::str::from_utf8(data).map_err(|_| Malformed)?;
-                VariantValue::String(text.to_owned())
+                VariantValue::String(copy_of_text(text)?)
             }
-            0x42 => VariantValue::Bytes(data.to_vec()),
+            0x42 => VariantValue::Bytes(copy_of(data)?),
             kind => VariantValue::Unknown {
                 kind,
-                data: data.to_vec(),
+                data: copy_of(data)?,
             },
         })
     }
 
-    fn write(&self) -> (u8, Vec<u8>) {
+    fn copy(&self) -> Result<Self, Error> {
+        Ok(match self {
+            VariantValue::String(text) => VariantValue::String(copy_of_text(text)?),
+            VariantValue::Bytes(bytes) => VariantValue::Bytes(copy_of(bytes)?),
+            VariantValue::Unknown { kind, data } => VariantValue::Unknown {
+                kind: *kind,
+                data: copy_of(data)?,
+            },
+            // The others have no memory of their own.
+            number => number.clone(),
+        })
+    }
+
+    fn write(&self) -> (u8, Cow<'_, [u8]>) {
         match self {
-            VariantValue::UInt32(value) => (0x04, value.to_le_bytes().to_vec()),
-            VariantValue::UInt64(value) => (0x05, value.to_le_bytes().to_vec()),
-            VariantValue::Bool(value) => (0x08, vec![u8::from(*value)]),
-            VariantValue::Int32(value) => (0x0C, value.to_le_bytes().to_vec()),
-            VariantValue::Int64(value) => (0x0D, value.to_le_bytes().to_vec()),
-            VariantValue::String(value) => (0x18, value.as_bytes().to_vec()),
-            VariantValue::Bytes(value) => (0x42, value.clone()),
-            VariantValue::Unknown { kind, data } => (*kind, data.clone()),
+            VariantValue::UInt32(value) => (0x04, value.to_le_bytes().to_vec().into()),
+            VariantValue::UInt64(value) => (0x05, value.to_le_bytes().to_vec().into()),
+            VariantValue::Bool(value) => (0x08, vec![u8::from(*value)].into()),
+            VariantValue::Int32(value) => (0x0C, value.to_le_bytes().to_vec().into()),
+            VariantValue::Int64(value) => (0x0D, value.to_le_bytes().to_vec().into()),
+            VariantValue::String(value) => (0x18, value.as_bytes().into()),
+            VariantValue::Bytes(value) => (0x42, value.into()),
+            VariantValue::Unknown { kind, data } => (*kind, data.into()),
         }
     }
 }
@@ -240,17 +294,17 @@ mod tests {
         ];
         assert!(parsed.iter().eq(expected.iter().map(|(n, v)| (*n, v))));
         assert!(parsed.has_unknown_types());
-        assert_eq!(parsed.write().unwrap(), data);
+        assert_eq!(parsed.write().unwrap().unwrap(), data);
     }
 
     #[test]
     fn empty_and_newer_minor_version() {
         let empty = VariantDictionary::parse(&[0, 1, 0]).unwrap();
         assert!(empty.is_empty());
-        assert_eq!(empty.write().unwrap(), [0, 1, 0]);
+        assert_eq!(empty.write().unwrap().unwrap(), [0, 1, 0]);
         let newer = VariantDictionary::parse(&[7, 1, 0]).unwrap();
         assert!(newer.is_empty());
-        assert_eq!(newer.write().unwrap(), [7, 1, 0]);
+        assert_eq!(newer.write().unwrap().unwrap(), [7, 1, 0]);
     }
 
     #[test]

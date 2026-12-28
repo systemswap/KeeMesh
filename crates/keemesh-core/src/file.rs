@@ -104,8 +104,7 @@ pub fn save(
             minor: version.minor,
         });
     }
-    let mut settings = settings.clone();
-    settings.version = xml::version_for(database, version);
+    let settings = settings.for_version(xml::version_for(database, version))?;
     let document = xml::write(database, limits)?;
     let inner_key = document.inner_key.inner().copy()?;
     let content = Content {

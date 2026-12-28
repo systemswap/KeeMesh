@@ -43,7 +43,7 @@ impl TransformedKey {
             derive_key(kdf, &composite, control)
         })?;
         Ok(Self {
-            kdf: kdf.clone(),
+            kdf: kdf.copy()?,
             key,
         })
     }

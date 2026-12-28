@@ -5,6 +5,7 @@ use core::fmt;
 use super::{aes_kdf, argon2_kdf, random_bytes};
 use crate::{
     error::{Error, KdfParameter, ParameterProblem, Result},
+    memory::copy_of,
     secret::SecretKey,
 };
 
@@ -161,14 +162,33 @@ impl KdfParams {
         }
     }
 
+    /// A copy. The salt and the optional values can have hundreds of MiB.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(crate) fn copy(&self) -> Result<Self> {
+        let optional = |data: &Option<Vec<u8>>| data.as_deref().map(copy_of).transpose();
+        Ok(match self {
+            KdfParams::Aes(params) => KdfParams::Aes(params.clone()),
+            KdfParams::Argon2(params) => KdfParams::Argon2(Argon2 {
+                salt: copy_of(&params.salt)?,
+                secret_key: optional(&params.secret_key)?,
+                associated_data: optional(&params.associated_data)?,
+                ..*params
+            }),
+        })
+    }
+
     /// The same key derivation with a new random salt.
     ///
     /// # Errors
     ///
-    /// [`Error::NoRandomNumbers`] if the operating system gives none.
+    /// [`Error::NoRandomNumbers`] if the operating system gives none, and
+    /// [`Error::OutOfMemory`].
     pub fn with_new_salt(&self) -> Result<Self> {
         let salt = random_bytes::<SALT_LEN>()?;
-        let mut params = self.clone();
+        let mut params = self.copy()?;
         match &mut params {
             KdfParams::Aes(params) => params.salt = salt,
             KdfParams::Argon2(params) => params.salt = salt.to_vec(),

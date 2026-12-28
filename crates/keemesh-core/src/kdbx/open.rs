@@ -248,7 +248,7 @@ impl<'a> LockedFile<'a> {
         let inner = inner_header::read(&mut payload)?;
         let xml = payload.rest()?;
         let trailing = !behind_blocks.is_empty() || payload.has_trailing_data();
-        let mut settings = self.header.settings();
+        let mut settings = self.header.settings()?;
         let remarks = Remarks {
             unknown_parts: inner.layout.has_unknown(),
             ..Remarks::default()
@@ -289,7 +289,7 @@ impl<'a> LockedFile<'a> {
         let xml = payload.rest()?;
         let trailing = behind_blocks || payload.has_trailing_data();
         let has_hash = header_hash::matches(xml.expose(), self.header_bytes)?;
-        let mut settings = self.header.settings();
+        let mut settings = self.header.settings()?;
         settings.is_header_proven = has_hash;
         let inner_key = &legacy.inner_key;
         let file = UnlockedFile {

@@ -37,6 +37,7 @@ mod support;
 mod xml;
 
 mod addresses;
+mod header;
 mod header_hash;
 mod icons;
 mod reading;

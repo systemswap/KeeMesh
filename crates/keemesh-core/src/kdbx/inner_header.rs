@@ -10,6 +10,7 @@ use super::{
 use crate::{
     crypto::{InnerKey, InnerStreamAlgorithm},
     error::{Damage, Error, FieldProblem, Result},
+    memory::push,
     secret::SecretBytes,
 };
 
@@ -112,12 +113,13 @@ impl InnerLayout {
             .any(|slot| matches!(slot, Slot::Unknown { .. }))
     }
 
-    fn push_attachment(&mut self) {
+    fn push_attachment(&mut self) -> Result<()> {
         if let Some(Slot::Attachments(count)) = self.0.last_mut() {
             *count = count.saturating_add(1);
         } else {
-            self.0.push(Slot::Attachments(1));
+            push(&mut self.0, Slot::Attachments(1))?;
         }
+        Ok(())
     }
 }
 
@@ -171,7 +173,7 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
                 if algorithm.replace(number).is_some() {
                     return Err(duplicate);
                 }
-                layout.0.push(Slot::Algorithm);
+                push(&mut layout.0, Slot::Algorithm)?;
             }
             id::KEY => {
                 if size == 0 {
@@ -180,23 +182,21 @@ pub(super) fn read(payload: &mut PayloadReader<'_>) -> Result<InnerHeader> {
                 if key.replace(value(size)?).is_some() {
                     return Err(duplicate);
                 }
-                layout.0.push(Slot::Key);
+                push(&mut layout.0, Slot::Key)?;
             }
             id::ATTACHMENT => {
                 let Some(len) = size.checked_sub(1) else {
                     return Err(wrong_size);
                 };
                 let flags = value(1)?.expose().first().copied().ok_or(wrong_size)?;
-                attachments.push(Attachment {
-                    flags,
-                    data: Arc::new(value(len)?),
-                });
-                layout.push_attachment();
+                let data = Arc::new(value(len)?);
+                push(&mut attachments, Attachment { flags, data })?;
+                layout.push_attachment()?;
             }
-            id => layout.0.push(Slot::Unknown {
-                id,
-                data: Arc::new(value(size)?),
-            }),
+            id => {
+                let data = Arc::new(value(size)?);
+                push(&mut layout.0, Slot::Unknown { id, data })?;
+            }
         }
     }
     let algorithm = algorithm.ok_or(damaged(FieldProblem::Missing(id::ALGORITHM)))?;

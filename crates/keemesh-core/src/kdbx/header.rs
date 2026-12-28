@@ -2,7 +2,7 @@
 
 use super::{
     compression::{Compression, as_u64},
-    dictionary::VariantDictionary,
+    dictionary::{self, VariantDictionary},
     kdf_fields,
     limits::{LimitKind, check},
     reader::{ByteReader, stored_size},
@@ -11,6 +11,7 @@ use super::{
 use crate::{
     crypto::{AesKdf, Cipher, InnerKey, InnerStreamAlgorithm, KdfParams},
     error::{Damage, Error, FieldProblem, Result},
+    memory::{copy_of, extend, push},
     secret::{SecretBytes, SecretKey},
     signature,
 };
@@ -174,22 +175,29 @@ impl FileHeader {
     }
 
     /// The settings for writing the file again.
-    pub(super) fn settings(&self) -> Settings {
-        Settings {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`]: a header can have hundreds of MiB.
+    pub(super) fn settings(&self) -> Result<Settings> {
+        let public_custom_data = self.public_custom_data.as_ref();
+        Ok(Settings {
             version: self.version,
             cipher: self.cipher,
             compression: self.compression,
-            kdf: self.kdf.clone(),
-            public_custom_data: self.public_custom_data.clone(),
+            kdf: self.kdf.copy()?,
+            public_custom_data: public_custom_data
+                .map(VariantDictionary::copy)
+                .transpose()?,
             layout: if self.version.major == 3 {
-                self.layout.converted_from_3()
+                self.layout.converted_from_3()?
             } else {
-                self.layout.clone()
+                self.layout.copy()?
             },
             inner_layout: super::inner_header::InnerLayout::default(),
             is_header_proven: true,
             own_key: None,
-        }
+        })
     }
 }
 
@@ -202,6 +210,18 @@ pub(super) struct Layout(Vec<Slot>);
 enum Slot {
     Known(u8),
     Unknown { id: u8, data: Vec<u8> },
+}
+
+impl Slot {
+    fn copy(&self) -> Result<Self> {
+        Ok(match self {
+            Slot::Known(id) => Slot::Known(*id),
+            Slot::Unknown { id, data } => Slot::Unknown {
+                id: *id,
+                data: copy_of(data)?,
+            },
+        })
+    }
 }
 
 impl Default for Layout {
@@ -223,15 +243,26 @@ impl Layout {
     ///
     /// Unknown fields stay, except those whose number has a meaning in
     /// KDBX 4: they would be read as something they are not.
-    fn converted_from_3(&self) -> Self {
-        let slots = self.0.iter().filter_map(|slot| match slot {
-            Slot::Known(id::KDF_SALT) => Some(Slot::Known(id::KDF)),
-            Slot::Known(id) if KNOWN_4.contains(id) => Some(Slot::Known(*id)),
-            Slot::Known(_) => None,
-            Slot::Unknown { id, .. } if KNOWN_4.contains(id) => None,
-            Slot::Unknown { .. } => Some(slot.clone()),
-        });
-        Self(slots.collect())
+    fn converted_from_3(&self) -> Result<Self> {
+        let mut slots = Vec::new();
+        for slot in &self.0 {
+            let slot = match slot {
+                Slot::Known(id::KDF_SALT) => Slot::Known(id::KDF),
+                Slot::Known(id) if KNOWN_4.contains(id) => Slot::Known(*id),
+                Slot::Unknown { id, .. } if !KNOWN_4.contains(id) => slot.copy()?,
+                _ => continue,
+            };
+            push(&mut slots, slot)?;
+        }
+        Ok(Self(slots))
+    }
+
+    pub(super) fn copy(&self) -> Result<Self> {
+        let mut slots = Vec::new();
+        for slot in &self.0 {
+            push(&mut slots, slot.copy()?)?;
+        }
+        Ok(Self(slots))
     }
 }
 
@@ -287,7 +318,7 @@ impl<'a> RawHeader<'a> {
             if id == id::END {
                 break;
             }
-            fields.push((id, value));
+            push(&mut fields, (id, value))?;
             check(
                 LimitKind::HeaderItems,
                 as_u64(fields.len()),
@@ -353,7 +384,7 @@ impl<'a> RawHeader<'a> {
             public_custom_data,
             layout,
             master_seed: self.array(id::MASTER_SEED)?,
-            iv: iv.to_vec(),
+            iv: copy_of(iv)?,
             legacy: is_3.then(|| self.legacy()).transpose()?,
         })
     }
@@ -391,12 +422,12 @@ impl<'a> RawHeader<'a> {
     }
 
     fn layout(&self, known: &[u8]) -> Result<Layout> {
-        let mut slots = Vec::with_capacity(self.fields.len());
+        let mut slots = Vec::new();
         for (id, value) in &self.fields {
             let slot = if !known.contains(id) {
                 Slot::Unknown {
                     id: *id,
-                    data: value.to_vec(),
+                    data: copy_of(value)?,
                 }
             } else if slots.contains(&Slot::Known(*id)) {
                 // Two programs could take different ones of them.
@@ -404,14 +435,17 @@ impl<'a> RawHeader<'a> {
             } else {
                 Slot::Known(*id)
             };
-            slots.push(slot);
+            push(&mut slots, slot)?;
         }
         Ok(Layout(slots))
     }
 }
 
 fn dictionary(id: u8, data: &[u8]) -> Result<VariantDictionary> {
-    VariantDictionary::parse(data).map_err(|_| damaged(FieldProblem::Dictionary(id)))
+    VariantDictionary::parse(data).map_err(|problem| match problem {
+        dictionary::Problem::Malformed => damaged(FieldProblem::Dictionary(id)),
+        dictionary::Problem::Other(error) => error,
+    })
 }
 
 fn check_signature(data: &[u8]) -> Result<()> {
@@ -437,14 +471,14 @@ fn check_signature(data: &[u8]) -> Result<()> {
 ///
 /// [`Error::VersionNotWritable`] for every major version other than 4,
 /// [`Error::LimitExceeded`] if there are too many fields or one is larger than
-/// the format allows, and [`Damage::Header`] if the public custom data could
-/// not be read again.
+/// the format allows, [`Damage::Header`] if the public custom data could not be
+/// read again, and [`Error::OutOfMemory`].
 pub(super) fn write(settings: &Settings, master_seed: &[u8; 32], iv: &[u8]) -> Result<Vec<u8>> {
     let FormatVersion { major, minor } = settings.version;
     if major != 4 {
         return Err(Error::VersionNotWritable { major, minor });
     }
-    let kdf = kdf_fields::write(&settings.kdf);
+    let kdf = kdf_fields::write(&settings.kdf)?;
     let values = [
         (id::CIPHER, Some(settings.cipher.id().to_vec())),
         (
@@ -453,11 +487,11 @@ pub(super) fn write(settings: &Settings, master_seed: &[u8; 32], iv: &[u8]) -> R
         ),
         (id::MASTER_SEED, Some(master_seed.to_vec())),
         (id::IV, Some(iv.to_vec())),
-        (id::KDF, Some(kdf.write().ok_or(FIELD_TOO_LARGE)?)),
+        (id::KDF, Some(kdf.write()?.ok_or(FIELD_TOO_LARGE)?)),
         (
             id::PUBLIC_CUSTOM_DATA,
             match &settings.public_custom_data {
-                Some(data) => Some(data.write().ok_or(FIELD_TOO_LARGE)?),
+                Some(data) => Some(data.write()?.ok_or(FIELD_TOO_LARGE)?),
                 None => None,
             },
         ),
@@ -469,10 +503,9 @@ pub(super) fn write(settings: &Settings, master_seed: &[u8; 32], iv: &[u8]) -> R
     out.extend(minor.to_le_bytes());
     out.extend(major.to_le_bytes());
     let mut field = |id: u8, value: &[u8]| {
-        out.push(id);
-        out.extend(stored_size(value).ok_or(FIELD_TOO_LARGE)?);
-        out.extend(value);
-        Ok(())
+        push(&mut out, id)?;
+        extend(&mut out, &stored_size(value).ok_or(FIELD_TOO_LARGE)?)?;
+        extend(&mut out, value)
     };
     let slots = &settings.layout.0;
     // Public custom data that was added later has no place yet.
