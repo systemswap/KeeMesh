@@ -202,6 +202,28 @@ impl Config {
         self.notes.remove(path);
     }
 
+    /// The file of a database lies at another place now, see
+    /// [`crate::Session::relocated`]. Its place in the list and everything that
+    /// was remembered of it stay, above all its sync targets.
+    ///
+    /// An entry for the new place is one for a file that was missing there, and
+    /// it goes. Rescued states of that file are not forgotten.
+    pub fn relocate(&mut self, from: &Path, to: &Path) {
+        if from == to {
+            return;
+        }
+        if self.find(from).is_some() {
+            self.databases.retain(|database| database.path != to);
+        }
+        if let Some(database) = self.find(from) {
+            to.clone_into(&mut database.path);
+        }
+        let gone = self.notes.remove(to).unwrap_or_default();
+        let mut notes = self.notes.remove(from).unwrap_or_default();
+        notes.rescued.extend(gone.rescued);
+        self.notes.insert(to.to_owned(), notes);
+    }
+
     /// The groups that the user has expanded in the tree on this device
     /// (UI-15). `None` if the database was never open here: then the state
     /// from the file is the first one.

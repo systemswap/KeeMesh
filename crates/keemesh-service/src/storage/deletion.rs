@@ -86,6 +86,11 @@ impl Candidate {
         known.is_known(&self.name, self.checksum)
     }
 
+    /// Whether this is the state with this content.
+    pub(crate) fn has(&self, content: Checksum) -> bool {
+        self.checksum == content
+    }
+
     /// Lets `delete` delete the file, if it is unchanged. It gets the name of
     /// the file and the file itself, open for reading and writing. A link that
     /// leads to it stays: it works again if the user brings the file back.

@@ -46,6 +46,16 @@ impl Journal {
         })))
     }
 
+    /// A journal that begins with everything that is in this one. From now on,
+    /// each of them has notes of its own.
+    pub(super) fn fork(&self) -> Self {
+        let states = self.lock();
+        Self(Arc::new(Mutex::new(States {
+            present: states.present,
+            replacements: states.replacements.clone(),
+        })))
+    }
+
     /// The content that was read or written last.
     pub(crate) fn present(&self) -> Checksum {
         self.lock().present

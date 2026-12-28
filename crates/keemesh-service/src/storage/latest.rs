@@ -31,6 +31,13 @@ impl<T> Latest<T> {
         }
     }
 
+    /// A target that has the state with this number.
+    pub(crate) fn with(target: T, number: u64) -> Self {
+        let latest = Self::new(target);
+        latest.lock().written = number;
+        latest
+    }
+
     /// Says that nobody wants the states any more that are not written yet.
     /// This never waits. Whoever writes asks before every step whether it
     /// still makes sense.

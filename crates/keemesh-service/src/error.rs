@@ -46,6 +46,9 @@ pub enum Error {
     /// The place that was chosen for a sync target is the working copy itself,
     /// also over a link (NET-30).
     IsWorkingCopy,
+    /// The place that was chosen for the working copy is a sync target. A file
+    /// that is missing there is never created without asking (SYNC-32a).
+    IsSyncTarget,
     /// The configuration comes from a newer version of the program, which
     /// would lose settings if this one wrote it.
     NewerConfig,
@@ -89,6 +92,7 @@ impl Error {
             Self::OldFormat => "old-format",
             // The same text as for a target that has turned out to be it.
             Self::IsWorkingCopy => crate::sync::TargetState::IsWorkingCopy.code(),
+            Self::IsSyncTarget => "is-sync-target",
             Self::NewerConfig => "newer-config",
         }
     }

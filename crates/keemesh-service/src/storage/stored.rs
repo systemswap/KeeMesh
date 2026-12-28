@@ -95,13 +95,30 @@ impl StoredFile {
 
     /// The file that was just created with this content.
     pub(crate) fn created(path: &Path, content: &[u8]) -> Self {
+        Self::with_content(path, Checksum::of(content))
+    }
+
+    /// A file that was seen with this content.
+    pub(crate) fn with_content(path: &Path, content: Checksum) -> Self {
         let folder = fs::metadata(folder_of(path));
         Self {
             path: path.to_owned(),
-            journal: Journal::new(Checksum::of(content)),
+            journal: Journal::new(content),
             rights: None,
             device: folder.ok().and_then(|folder| device_of(&folder)),
         }
+    }
+
+    /// The file goes on in `copy`, which has the same content. What this file has
+    /// replaced counts for the copy as well: it has everything that was in it.
+    ///
+    /// `None` if the contents are not the same.
+    pub(crate) fn go_on_in(&self, copy: Self) -> Option<Self> {
+        let is_same = self.journal.present() == copy.journal.present();
+        is_same.then(|| Self {
+            journal: self.journal.fork(),
+            ..copy
+        })
     }
 
     /// The name of the file. It changes with [`Written::Beside`].
@@ -112,6 +129,11 @@ impl StoredFile {
     /// Whether the file has this name and was last seen with this content.
     pub(super) fn is_known(&self, name: &Path, checksum: Checksum) -> bool {
         self.path == name && self.journal.present() == checksum
+    }
+
+    /// The content that was read or written last.
+    pub(crate) fn content(&self) -> Checksum {
+        self.journal.present()
     }
 
     /// What this file has replaced.

@@ -501,6 +501,7 @@ impl Session {
     }
 }
 
+mod relocation;
 mod sync;
 
 #[cfg(test)]

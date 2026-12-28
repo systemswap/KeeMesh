@@ -16,6 +16,7 @@ mod jobs;
 mod keys;
 mod load;
 mod local_path;
+mod relocation;
 mod removal;
 mod reveal;
 mod saving;
@@ -35,6 +36,7 @@ pub use jobs::{
     Saved, UnlockJob,
 };
 pub use load::{LoadJob, LookAtCentralJob};
+pub use relocation::{Former, RelocateJob, Relocated};
 pub use removal::{
     DeleteJob, LinkedFile, RemovableFile, Removal, RemovalJob, Removed, TrashJob, WithoutTrash,
 };

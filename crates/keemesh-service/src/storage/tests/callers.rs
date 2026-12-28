@@ -42,7 +42,7 @@ const CALLS: [&str; 28] = [
 ];
 
 /// Every file with such calls, and how many there are.
-const KNOWN: [(&str, &[(&str, usize)]); 12] = [
+const KNOWN: [(&str, &[(&str, usize)]); 13] = [
     // The configuration, its backup, and a damaged one.
     (
         "config/store",
@@ -73,6 +73,10 @@ const KNOWN: [(&str, &[(&str, usize)]); 12] = [
             ("shared::write_new(", 1),
         ],
     ),
+    // The copy in which the database goes on. A session has it only after this,
+    // with the notes of the file that was copied.
+    // What it deletes is a copy of its own that is of no use.
+    ("relocation", &[("create_new(", 1), ("file.delete(", 1)]),
     // The user deletes the database.
     ("removal", &[("file.delete(", 1)]),
     (

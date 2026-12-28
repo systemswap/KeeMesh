@@ -121,6 +121,17 @@ impl Config {
         self.notes.get(database).map_or(&[], |notes| &notes.targets)
     }
 
+    /// The files at the sync targets of all databases that a path of this device
+    /// leads to.
+    pub(crate) fn local_targets(&self) -> Vec<PathBuf> {
+        let targets = self.notes.values().flat_map(|notes| &notes.targets);
+        let paths = targets.map(|target| {
+            let TargetPlace::LocalPath(path) = &target.place;
+            path.clone()
+        });
+        paths.collect()
+    }
+
     /// Adds a target. Its file need not exist yet (SYNC-32). Nothing is done with
     /// it before the next sync.
     ///

@@ -4,6 +4,7 @@
 //! The functions say what a file system can do and fall back to what every
 //! one can. The procedure that uses them is part of the application logic.
 
+mod kept_in_sync;
 mod medium;
 mod rename;
 mod rights;
@@ -15,6 +16,7 @@ use std::{
     time::SystemTime,
 };
 
+pub use kept_in_sync::is_kept_in_sync;
 pub use medium::{Medium, is_same_file, medium_of, mount_point_of};
 pub use rename::rename_new;
 pub use rights::{FileRights, check_writable};
