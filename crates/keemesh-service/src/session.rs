@@ -19,6 +19,7 @@ use crate::{
         Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
         UnlockJob,
     },
+    reveal::{Pass, RevealJob, Revealed},
     storage::{Latest, Leftover, StoredFile},
 };
 
@@ -29,10 +30,27 @@ pub struct Session {
     /// See [`Session::original_path`].
     original: Option<PathBuf>,
     open: Option<Unlocked>,
+    /// See [`Session::hide`]. Only with changes that are not saved.
+    is_hidden: bool,
+    /// Counts how often the database was hidden, so that a proof for an
+    /// earlier time does not show it.
+    hidings: u64,
     /// Counts the changes since the database was opened. The file has the
     /// state with the number `saved`.
     revision: u64,
     saved: u64,
+}
+
+/// Who can see a database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionState {
+    /// Nobody: the key and the content are not in memory.
+    Locked,
+    /// Everybody at the computer.
+    Open,
+    /// Nobody, but the key and the content are still in memory, because there
+    /// are changes that could not be saved. See [`Session::hide`].
+    Hidden,
 }
 
 /// The content of an open database with everything that is needed to save it.
@@ -56,6 +74,8 @@ impl Session {
             path,
             original: None,
             open: None,
+            is_hidden: false,
+            hidings: 0,
             revision: 0,
             saved: 0,
         }
@@ -78,23 +98,40 @@ impl Session {
         self.original.as_deref()
     }
 
-    /// The content, or `None` if the database is locked.
+    /// Whether the database can be seen.
+    #[must_use]
+    pub fn state(&self) -> SessionState {
+        match self.open {
+            None => SessionState::Locked,
+            Some(_) if self.is_hidden => SessionState::Hidden,
+            Some(_) => SessionState::Open,
+        }
+    }
+
+    /// The open database for everything that shows or changes it. A hidden one
+    /// is like a locked one there, and only the jobs that save it ask for
+    /// `open` directly.
+    fn visible(&self) -> Option<&Unlocked> {
+        self.open.as_ref().filter(|_| !self.is_hidden)
+    }
+
+    /// The content, or `None` if the database is locked or hidden.
     #[must_use]
     pub fn database(&self) -> Option<&Database> {
-        self.open.as_ref().map(|open| &*open.content.database)
+        self.visible().map(|open| &*open.content.database)
     }
 
     /// What the user should know about the file, if it is open.
     #[must_use]
     pub fn remarks(&self) -> Option<&Remarks> {
-        self.open.as_ref().map(|open| &open.remarks)
+        self.visible().map(|open| &open.remarks)
     }
 
     /// Files that an interrupted save has left beside the database, if it is
     /// open. They can hold changes that the database does not have.
     #[must_use]
     pub fn leftovers(&self) -> &[Leftover] {
-        self.open.as_ref().map_or(&[], |open| &open.leftovers)
+        self.visible().map_or(&[], |open| &open.leftovers)
     }
 
     /// Whether the database is open but can only be looked at.
@@ -104,7 +141,7 @@ impl Session {
     /// wrong now, and a save would make that permanent.
     #[must_use]
     pub fn is_read_only(&self) -> bool {
-        let open = self.open.as_ref();
+        let open = self.visible();
         open.is_some_and(|open| !open.content.settings.is_header_proven())
     }
 
@@ -131,7 +168,8 @@ impl Session {
     /// [`crate::CreateJob::run`].
     ///
     /// Returns `false` if the database is open already and has changes that
-    /// are not saved. It stays as it is then, and the result is dropped.
+    /// are not saved. It stays as it is then, and the result is dropped. A
+    /// hidden database is always such a one: [`Session::reveal_job`] shows it.
     pub fn unlocked(&mut self, content: Unlocked) -> bool {
         if !self.is_saved() {
             return false;
@@ -161,6 +199,9 @@ impl Session {
         if self.is_read_only() {
             return Err(Error::ReadOnly);
         }
+        if self.is_hidden {
+            return Err(Error::Locked);
+        }
         let content = &mut self.open.as_mut().ok_or(Error::Locked)?.content;
         let mut changed = Database::clone(&content.database);
         let result = change(&mut changed, Time::now())?;
@@ -177,7 +218,8 @@ impl Session {
         self.revision == self.saved
     }
 
-    /// Saves the present state, or `None` if there is nothing to save.
+    /// Saves the present state, or `None` if there is nothing to save. A hidden
+    /// database can be saved like an open one.
     ///
     /// Several jobs may run at the same time and end in any order: an older
     /// state never replaces a newer one.
@@ -199,7 +241,8 @@ impl Session {
     }
 
     /// Takes over the result of [`SaveJob::run`]. Changes that were made in
-    /// the meantime still have to be saved, see [`Session::is_saved`].
+    /// the meantime still have to be saved, see [`Session::is_saved`]. A hidden
+    /// database is locked now: nothing keeps it in memory any longer.
     pub fn saved(&mut self, result: Saved) -> SaveReport {
         // The result of another session or of an earlier opening says nothing
         // about these changes.
@@ -209,6 +252,9 @@ impl Session {
             self.saved = self.saved.max(result.revision);
             if is_newest && self.path != result.path {
                 self.original = Some(std::mem::replace(&mut self.path, result.path));
+            }
+            if self.is_hidden && self.is_saved() {
+                self.close();
             }
         }
         result.report
@@ -220,9 +266,9 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`Error::Locked`].
+    /// [`Error::Locked`], also if the database is hidden.
     pub fn copy_job(&self, path: PathBuf) -> Result<CopyJob> {
-        let open = self.open.as_ref().ok_or(Error::Locked)?;
+        let open = self.visible().ok_or(Error::Locked)?;
         Ok(CopyJob {
             content: open.content.clone(),
             path,
@@ -254,7 +300,7 @@ impl Session {
     /// # Errors
     ///
     /// [`Error::NotSaved`] if there are changes that the rescued file does not
-    /// have. The database stays open then.
+    /// have. The database stays open or hidden then.
     pub fn lock_rescued(&mut self, rescued: &Rescued) -> Result<()> {
         if self.open.is_none() {
             return Ok(());
@@ -268,10 +314,10 @@ impl Session {
 
     /// Looks whether another program has changed the file (DB-09), for example
     /// when the window comes to the foreground. `None` if the database is
-    /// locked.
+    /// locked or hidden.
     #[must_use]
     pub fn look_job(&self) -> Option<LookJob> {
-        let open = self.open.as_ref()?;
+        let open = self.visible()?;
         Some(LookJob {
             file: Arc::clone(&open.file),
         })
@@ -285,17 +331,79 @@ impl Session {
     /// # Errors
     ///
     /// [`Error::NotSaved`] if there are changes that the file does not have.
-    /// The database stays open then.
+    /// The database stays open or hidden then.
     pub fn lock(&mut self) -> Result<()> {
         if !self.is_saved() {
             return Err(Error::NotSaved);
         }
-        self.open = None;
+        self.close();
         Ok(())
+    }
+
+    /// Hides the database if it cannot be locked without a loss, and locks it
+    /// otherwise. For a lock that must not wait: nobody is there, and the
+    /// changes can neither be saved nor rescued (SEC-01, SEC-03).
+    ///
+    /// The key and the changes stay in memory. Whoever wants to see or to
+    /// change anything has to give the credentials again, see
+    /// [`Session::reveal_job`]. Until then the session behaves as if it were
+    /// locked, except that [`Session::save_job`] and [`Session::rescue_job`] go
+    /// on. It is locked by [`Session::saved`] or [`Session::lock_rescued`] when
+    /// one of them has every change.
+    ///
+    /// A proof that somebody has given before counts no longer: they have left
+    /// since then.
+    pub fn hide(&mut self) {
+        if self.lock().is_err() {
+            self.is_hidden = true;
+            self.hidings += 1;
+        }
+    }
+
+    /// Checks the credentials of somebody who wants to see a hidden database.
+    /// `None` if it is not hidden. Then [`Session::unlock_job`] opens it, or it
+    /// is open already.
+    #[must_use]
+    pub fn reveal_job(&self, credentials: Credentials) -> Option<RevealJob> {
+        let open = self.open.as_ref().filter(|_| self.is_hidden)?;
+        Some(RevealJob {
+            credentials,
+            settings: Arc::clone(&open.content.settings),
+            key: Arc::clone(&open.content.key),
+            pass: Pass {
+                file: Arc::clone(&open.file),
+                hiding: self.hidings,
+            },
+        })
+    }
+
+    /// Takes over the result of [`RevealJob::run`]: the database is open again
+    /// and has every change.
+    ///
+    /// Returns `false` if that is not possible any more. The changes were saved
+    /// in the meantime, and the database is locked, or it was hidden once more.
+    /// The user has to give the credentials again.
+    pub fn revealed(&mut self, result: Revealed) -> bool {
+        let Revealed(pass) = result;
+        let is_valid = self.is_hidden && self.is_own(&pass.file) && pass.hiding == self.hidings;
+        if is_valid {
+            self.is_hidden = false;
+        }
+        is_valid
+    }
+
+    /// Forgets the key and the content, whether they are saved or not.
+    fn close(&mut self) {
+        self.open = None;
+        self.is_hidden = false;
     }
 
     /// Locks and throws away the changes that the file does not have. Only for
     /// the user who has decided so.
+    ///
+    /// A hidden database can be discarded as well. Whoever does that has not
+    /// shown that it is theirs, so the user interface asks a question of its
+    /// own that says what will be lost.
     ///
     /// A [`SaveJob`] that is still running stops and leaves the file as it is;
     /// its result is [`Error::Discarded`]. If it is just renaming the new file,
@@ -307,7 +415,7 @@ impl Session {
         if let Some(open) = &self.open {
             open.file.give_up();
         }
-        self.open = None;
+        self.close();
         self.revision = self.saved;
     }
 
@@ -317,5 +425,7 @@ impl Session {
     }
 }
 
+#[cfg(test)]
+mod hidden_tests;
 #[cfg(test)]
 mod tests;

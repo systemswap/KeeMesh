@@ -33,11 +33,19 @@ use crate::{
 };
 
 /// Everything that makes a file. A copy shares the memory with the original.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct Content {
     pub(crate) database: Arc<Database>,
     pub(crate) settings: Arc<Settings>,
     pub(crate) key: Arc<TransformedKey>,
+}
+
+/// Leaves out everything: titles and names are nobody's business either, and
+/// the state of a session or a job says nothing about whether they may be seen.
+impl core::fmt::Debug for Content {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Content(..)")
+    }
 }
 
 impl Content {

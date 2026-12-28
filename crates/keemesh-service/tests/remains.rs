@@ -83,6 +83,7 @@ fn received(input: &mut File) -> SecretText {
 /// Opens, changes, saves and ends the session.
 fn use_session(task: &str, path: PathBuf, password: SecretText, new_password: &SecretText) {
     let mut session = Session::new(path);
+    let again = (task == "hide").then(|| SecretText::from(password.expose().to_owned()));
     let job = session.unlock_job(credentials(password), Confirmed::nothing());
     let opened = thread::spawn(move || job.run(&JobControl::default()));
     let Ok(opened) = opened.join().unwrap() else {
@@ -106,6 +107,13 @@ fn use_session(task: &str, path: PathBuf, password: SecretText, new_password: &S
     session.change(change).unwrap();
     if task == "discard" {
         return session.discard();
+    }
+    if let Some(password) = again {
+        session.hide();
+        let job = session.reveal_job(credentials(password)).unwrap();
+        let revealed = thread::spawn(move || job.run(&JobControl::default()));
+        assert!(session.revealed(revealed.join().unwrap().unwrap()));
+        session.hide();
     }
     let job = session.save_job().unwrap().unwrap();
     let saved = thread::spawn(move || job.run()).join().unwrap().unwrap();
@@ -233,6 +241,7 @@ fn remains_after_locking() {
     for (task, password) in [
         ("lock", PASSWORD),
         ("discard", PASSWORD),
+        ("hide", PASSWORD),
         ("wrong password", &PASSWORD[..PASSWORD.len() - 1]),
     ] {
         let found = run(task, password);

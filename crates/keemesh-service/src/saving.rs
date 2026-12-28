@@ -89,8 +89,9 @@ pub enum AfterFailure {
     /// ([`Session::discard`]).
     Tell,
     /// Nobody is there. Run a [`Session::rescue_job`] and lock with
-    /// [`Session::lock_rescued`]. If that fails as well, the database stays
-    /// open: a loss is worse than a late lock. Try both again after
+    /// [`Session::lock_rescued`]. If that fails as well, the changes stay in
+    /// memory, because nothing is worse than losing them, and
+    /// [`Session::hide`] makes sure that nobody sees them. Try both again after
     /// [`RETRY_AFTER`], and show the state all the time.
     Rescue,
 }

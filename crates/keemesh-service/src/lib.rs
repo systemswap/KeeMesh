@@ -12,6 +12,7 @@ mod credentials;
 mod derivation;
 mod error;
 mod jobs;
+mod reveal;
 mod saving;
 mod secret_clipboard;
 mod session;
@@ -26,9 +27,10 @@ pub use error::{Error, Result};
 pub use jobs::{
     CopyJob, CostJob, CreateJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved, UnlockJob,
 };
+pub use reveal::{RevealJob, Revealed};
 pub use saving::{AfterFailure, NextStep, Occasion, RETRY_AFTER, after_failed_save, next_step};
 pub use secret_clipboard::SecretClipboard;
-pub use session::{Session, Unlocked};
+pub use session::{Session, SessionState, Unlocked};
 pub use storage::{FileState, Leftover};
 
 /// The interfaces to the operating system that the application logic uses.
