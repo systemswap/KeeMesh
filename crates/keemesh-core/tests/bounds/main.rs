@@ -26,6 +26,9 @@ mod doc;
 #[path = "../file_layer/forge.rs"]
 #[allow(dead_code)]
 mod forge;
+#[path = "../icon/png.rs"]
+#[allow(dead_code)]
+mod png;
 #[path = "../file_layer/support.rs"]
 #[allow(dead_code)]
 mod support;
@@ -33,6 +36,7 @@ mod support;
 #[allow(dead_code)]
 mod xml;
 
+mod icons;
 mod references;
 mod searching;
 mod tags;

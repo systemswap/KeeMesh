@@ -39,6 +39,13 @@ pub const MAX_DIMENSION: u32 = 128;
 /// decoder keeps while it works.
 pub const MAX_MEMORY: u64 = 64 << 20;
 
+/// Pixels that a comparison with the icons of a database decodes at most: 8,000
+/// icons of the largest size, or eight pictures of the largest size.
+const MAX_COMPARED: u64 = 128 << 20;
+
+/// What the beginning of every decoding costs, in pixels.
+const DECODER_COST: u64 = 1 << 12;
+
 /// Why a picture cannot be used as an icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -80,7 +87,11 @@ pub struct Picture {
 
 /// A checksum of the pixels of an icon, see [`Picture::fingerprint`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Fingerprint([u8; 32]);
+pub struct Fingerprint {
+    width: u32,
+    height: u32,
+    checksum: [u8; 32],
+}
 
 /// A picture that can be added to a database.
 #[derive(Debug)]
@@ -192,7 +203,11 @@ impl Picture {
         };
         let pixels: Vec<u8> = pixels.iter().flat_map(seen).collect();
         let (width, height) = (self.width.to_be_bytes(), self.height.to_be_bytes());
-        Fingerprint(sha256(&[&width, &height, &pixels]))
+        Fingerprint {
+            width: self.width,
+            height: self.height,
+            checksum: sha256(&[&width, &height, &pixels]),
+        }
     }
 
     /// The picture as a PNG file with nothing in it but the pixels.
@@ -221,13 +236,42 @@ impl Picture {
 /// The icon of a database that shows the same picture (ICON-13). Icons that
 /// cannot be shown are passed over.
 ///
-/// Every icon is decoded for that. Whoever compares several pictures should
-/// keep the fingerprints.
+/// Every icon that would be shown in the same size is decoded for that. Whoever
+/// compares several pictures should keep the fingerprints.
+///
+/// A file of 2 KiB can hold a picture of the largest size, and a database
+/// thousands of them. After 128 million pixels, which is a matter of seconds,
+/// the other icons are passed over as well. A picture is then stored a second
+/// time at worst.
 #[must_use]
 pub fn find_same<'a>(icons: &'a CustomIcons, wanted: &Fingerprint) -> Option<&'a CustomIcon> {
+    let mut left = MAX_COMPARED;
     icons.icons.iter().find(|icon| {
-        let data = icon.data.known().map(|data| data.expose());
-        let picture = data.and_then(|data| Picture::decode(data).ok());
-        picture.is_some_and(|picture| picture.fingerprint() == *wanted)
+        let data = icon.data.known();
+        data.is_some_and(|data| shows(data.expose(), wanted, &mut left))
     })
+}
+
+/// Whether an icon shows the wanted picture. `left` are the pixels that may
+/// still be decoded for the comparison.
+fn shows(file: &[u8], wanted: &Fingerprint, left: &mut u64) -> bool {
+    if check_file_size(file.len().try_into().unwrap_or(u64::MAX)).is_err() {
+        return false;
+    }
+    let Ok(header) = header::read(file) else {
+        return false;
+    };
+    // The orientation of a JPEG can exchange the sides.
+    let (width, height) = pixels::target_size(header.width, header.height);
+    let size = (wanted.width, wanted.height);
+    if (width, height) != size && (height, width) != size {
+        return false;
+    }
+    let pixels = u64::from(header.width).saturating_mul(header.height.into());
+    let Some(rest) = left.checked_sub(pixels.saturating_add(DECODER_COST)) else {
+        return false;
+    };
+    *left = rest;
+    let picture = pixels::decode(file, &header);
+    picture.is_ok_and(|picture| picture.fingerprint() == *wanted)
 }
