@@ -6,7 +6,11 @@
 //! that the object in memory is the one that comes back from the file: a merge
 //! compares both.
 
-use super::{can_hold, write::is_marked};
+use super::{
+    can_hold,
+    names::{CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, USAGE_COUNT},
+    write::is_marked,
+};
 use crate::{
     model::{Colour, CustomData, EntryVersion, Group, Times, Unknown},
     secret::SharedText,
@@ -84,13 +88,13 @@ pub(crate) fn lossy_texts_of_group(group: &Group) -> impl Iterator<Item = &str> 
 pub(crate) fn forget_absent_values(version: &mut EntryVersion) {
     let absent = [
         ("IconID", version.icon.is_absent()),
-        ("CustomIconUUID", version.custom_icon.is_absent()),
+        (CUSTOM_ICON, version.custom_icon.is_absent()),
         ("ForegroundColor", version.foreground.is_none()),
         ("BackgroundColor", version.background.is_none()),
         ("OverrideURL", version.override_url.is_none()),
         ("QualityCheck", version.quality_check.is_absent()),
         ("Tags", version.tags.is_none()),
-        ("PreviousParentGroup", version.previous_parent.is_absent()),
+        (PREVIOUS_PARENT, version.previous_parent.is_absent()),
     ];
     forget(&mut version.unknown, &absent);
     forget_times(version.times.as_mut());
@@ -119,7 +123,7 @@ pub(crate) fn forget_absent_values_of_group(group: &mut Group) {
         ("Name", group.name.is_none()),
         ("Notes", group.notes.is_none()),
         ("IconID", group.icon.is_absent()),
-        ("CustomIconUUID", group.custom_icon.is_absent()),
+        (CUSTOM_ICON, group.custom_icon.is_absent()),
         ("IsExpanded", group.expanded.is_absent()),
         ("DefaultAutoTypeSequence", sequence),
         ("EnableAutoType", group.auto_type_enabled.is_absent()),
@@ -128,7 +132,7 @@ pub(crate) fn forget_absent_values_of_group(group: &mut Group) {
             "LastTopVisibleEntry",
             group.last_top_visible_entry.is_absent(),
         ),
-        ("PreviousParentGroup", group.previous_parent.is_absent()),
+        (PREVIOUS_PARENT, group.previous_parent.is_absent()),
         ("Tags", group.tags.is_none()),
     ];
     forget(&mut group.unknown, &absent);
@@ -141,11 +145,11 @@ fn forget_times(times: Option<&mut Times>) {
     let absent = [
         ("CreationTime", times.created.is_absent()),
         ("LastModificationTime", times.last_modified.is_absent()),
-        ("LastAccessTime", times.last_accessed.is_absent()),
+        (LAST_ACCESSED, times.last_accessed.is_absent()),
         ("ExpiryTime", times.expiry.is_absent()),
         ("Expires", times.expires.is_absent()),
-        ("UsageCount", times.usage_count.is_absent()),
-        ("LocationChanged", times.location_changed.is_absent()),
+        (USAGE_COUNT, times.usage_count.is_absent()),
+        (LOCATION_CHANGED, times.location_changed.is_absent()),
     ];
     forget(&mut times.unknown, &absent);
 }

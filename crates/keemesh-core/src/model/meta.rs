@@ -8,7 +8,7 @@ use crate::secret::{SecretBytes, SharedText};
 /// Everything a database says about itself.
 ///
 /// Text and lists are `None` if the file does not contain them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Meta {
     /// The program that has written the file. A save puts the name of this
     /// program here.
@@ -68,7 +68,7 @@ pub struct Meta {
 }
 
 /// Which of the standard fields are protected.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MemoryProtection {
     /// The title. The default is no.
     pub title: Value<bool>,
@@ -85,7 +85,7 @@ pub struct MemoryProtection {
 }
 
 /// The icons that are part of the database.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CustomIcons {
     /// The icons in the order of the file.
     pub icons: Vec<CustomIcon>,
@@ -94,7 +94,7 @@ pub struct CustomIcons {
 }
 
 /// An icon that is part of the database.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CustomIcon {
     /// What groups and entries refer to. `None` if the file has an icon
     /// without it; nothing can refer to such an icon, but it is kept.

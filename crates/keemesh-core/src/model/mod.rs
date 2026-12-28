@@ -76,7 +76,7 @@ pub struct DeletedObjects {
 }
 
 /// An object that was deleted for good.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DeletedObject {
     /// The identifier of the object.
     pub uuid: Uuid,

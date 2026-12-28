@@ -28,7 +28,7 @@ pub mod field_name {
 }
 
 /// An entry with its history.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Entry {
     /// The entry as it is now.
     pub current: EntryVersion,
@@ -37,7 +37,7 @@ pub struct Entry {
 }
 
 /// The earlier versions of an entry.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct History {
     /// The versions in the order of the file, usually the oldest first.
     pub versions: Vec<EntryVersion>,
@@ -49,7 +49,7 @@ pub struct History {
 ///
 /// Texts are `None` if the file does not contain them. The accessors give the
 /// default values of the original for everything that is absent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EntryVersion {
     /// What the entry is recognised by. It never changes and is the same in
     /// all versions.
@@ -85,7 +85,7 @@ pub struct EntryVersion {
 }
 
 /// A field of an entry.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Field {
     /// The name.
     pub name: SharedText,
@@ -99,7 +99,7 @@ pub struct Field {
 }
 
 /// An attachment of an entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AttachedFile {
     /// The name.
     pub name: SharedText,
@@ -110,7 +110,7 @@ pub struct AttachedFile {
 }
 
 /// How an entry is typed into other programs.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AutoType {
     /// See [`AutoType::is_enabled`].
     pub enabled: Value<bool>,
@@ -125,7 +125,7 @@ pub struct AutoType {
 }
 
 /// A sequence for certain windows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Association {
     /// Which windows are meant.
     pub window: Option<SharedText>,
@@ -221,10 +221,16 @@ impl EntryVersion {
     ///
     /// [`crate::Error::OutOfMemory`].
     pub fn copy(&self) -> Result<Self> {
-        let mut fields = copy_each(&self.fields, Field::copy)?;
-        fields.try_reserve(ROOM).map_err(out_of_memory)?;
-        let mut attachments = copy_each(&self.attachments, AttachedFile::copy)?;
-        attachments.try_reserve(ROOM).map_err(out_of_memory)?;
+        let mut copy = self.copy_to_keep()?;
+        copy.fields.try_reserve(ROOM).map_err(out_of_memory)?;
+        copy.attachments.try_reserve(ROOM).map_err(out_of_memory)?;
+        Ok(copy)
+    }
+
+    /// A copy as [`EntryVersion::copy`] makes it, but without the room for
+    /// more. A database can have hundreds of thousands of versions, and the
+    /// room would take more memory than what is in them.
+    pub(crate) fn copy_to_keep(&self) -> Result<Self> {
         Ok(Self {
             uuid: self.uuid,
             icon: self.icon.clone(),
@@ -236,8 +242,8 @@ impl EntryVersion {
             tags: self.tags.clone(),
             previous_parent: self.previous_parent.clone(),
             times: self.times.as_ref().map(Times::copy).transpose()?,
-            fields,
-            attachments,
+            fields: copy_each(&self.fields, Field::copy)?,
+            attachments: copy_each(&self.attachments, AttachedFile::copy)?,
             auto_type: self.auto_type.as_ref().map(AutoType::copy).transpose()?,
             custom_data: self
                 .custom_data

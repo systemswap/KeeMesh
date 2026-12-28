@@ -10,7 +10,10 @@ use crate::{
     },
     xml::{
         MAX_GROUP_DEPTH, is_marked_in_file,
-        names::{REFERENCE, VALUE},
+        names::{
+            CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, REFERENCE, USAGE_COUNT,
+            VALUE,
+        },
         weight,
     },
 };
@@ -68,7 +71,7 @@ impl<'d> Writer<'d> {
             &group.last_top_visible_entry,
             unknown,
         )?;
-        self.value("PreviousParentGroup", &group.previous_parent, unknown)?;
+        self.value(PREVIOUS_PARENT, &group.previous_parent, unknown)?;
         self.text("Tags", group.tags.as_ref(), unknown)?;
         self.custom_data(group.custom_data.as_ref())?;
         for entry in &group.entries {
@@ -100,7 +103,7 @@ impl<'d> Writer<'d> {
         self.text("OverrideURL", version.override_url.as_ref(), unknown)?;
         self.value("QualityCheck", &version.quality_check, unknown)?;
         self.text("Tags", version.tags.as_ref(), unknown)?;
-        self.value("PreviousParentGroup", &version.previous_parent, unknown)?;
+        self.value(PREVIOUS_PARENT, &version.previous_parent, unknown)?;
         self.times(version.times.as_ref())?;
         for field in &version.fields {
             self.field(field, meta)?;
@@ -125,11 +128,10 @@ impl<'d> Writer<'d> {
 
     /// The reference of zeros means the same as none.
     fn icon_reference(&mut self, icon: &Value<Uuid>, unknown: &Unknown) -> Result<()> {
-        const NAME: &str = "CustomIconUUID";
-        if icon.get() == Some(Uuid::ZERO) && unknown.value_attributes(NAME).is_empty() {
+        if icon.get() == Some(Uuid::ZERO) && unknown.value_attributes(CUSTOM_ICON).is_empty() {
             return Ok(());
         }
-        self.value(NAME, icon, unknown)
+        self.value(CUSTOM_ICON, icon, unknown)
     }
 
     fn times(&mut self, times: Option<&'d Times>) -> Result<()> {
@@ -138,11 +140,11 @@ impl<'d> Writer<'d> {
         self.open("Times", unknown)?;
         self.value("CreationTime", &times.created, unknown)?;
         self.value("LastModificationTime", &times.last_modified, unknown)?;
-        self.value("LastAccessTime", &times.last_accessed, unknown)?;
+        self.value(LAST_ACCESSED, &times.last_accessed, unknown)?;
         self.value("ExpiryTime", &times.expiry, unknown)?;
         self.value("Expires", &times.expires, unknown)?;
-        self.value("UsageCount", &times.usage_count, unknown)?;
-        self.value("LocationChanged", &times.location_changed, unknown)?;
+        self.value(USAGE_COUNT, &times.usage_count, unknown)?;
+        self.value(LOCATION_CHANGED, &times.location_changed, unknown)?;
         self.close("Times", unknown)
     }
 

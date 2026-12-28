@@ -10,7 +10,7 @@ const DEFAULT_ICON: u32 = 48;
 ///
 /// Texts are `None` if the file does not contain them. The accessors give the
 /// default values of the original for everything that is absent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Group {
     /// What the group is recognised by. It never changes.
     pub uuid: Uuid,
@@ -49,7 +49,7 @@ pub struct Group {
 }
 
 /// A setting that a group can take over from the group above it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Inheritable {
     /// As in the group above. In the topmost group this means yes.
     #[default]

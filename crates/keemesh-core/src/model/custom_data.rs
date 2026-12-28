@@ -4,7 +4,7 @@ use super::{Time, Unknown, Value};
 use crate::{error::Result, memory::copy_each, secret::SharedText};
 
 /// The custom data of the database, a group or an entry.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CustomData {
     /// The items in the order of the file.
     pub items: Vec<CustomDataItem>,
@@ -13,7 +13,7 @@ pub struct CustomData {
 }
 
 /// An item of custom data.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CustomDataItem {
     /// The name. `None` if the file has an item without one, which means
     /// nothing to any program but is kept.
@@ -77,7 +77,8 @@ impl CustomData {
 }
 
 impl CustomDataItem {
-    fn copy(&self) -> Result<Self> {
+    /// A copy that reports a lack of memory, unlike [`Clone::clone`].
+    pub(crate) fn copy(&self) -> Result<Self> {
         Ok(Self {
             key: self.key.clone(),
             value: self.value.clone(),

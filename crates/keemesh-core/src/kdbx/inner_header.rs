@@ -1,7 +1,7 @@
 //! The inner header of KDBX 4: the key of the protected values and the
 //! attachments, in front of the XML document.
 
-use core::fmt;
+use core::{cmp::Ordering, fmt};
 use std::sync::{Arc, OnceLock};
 
 use super::{
@@ -127,6 +127,25 @@ impl PartialEq for Attachment {
 }
 
 impl Eq for Attachment {}
+
+/// The order says nothing about what the content means, see [`SecretBytes`].
+impl Ord for Attachment {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.flags.cmp(&other.flags).then_with(|| {
+            if self.has_same_content(other) {
+                Ordering::Equal
+            } else {
+                self.data().cmp(other.data())
+            }
+        })
+    }
+}
+
+impl PartialOrd for Attachment {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 /// The order of the fields and the content of those that this program does
 /// not know (KDBX-04).
@@ -353,8 +372,11 @@ mod tests {
             attachment(b"", false),
         ] {
             assert_ne!(one, other);
+            assert_eq!(one.cmp(&other), other.cmp(&one).reverse());
+            assert_ne!(one.cmp(&other), Ordering::Equal);
         }
-        assert_eq!(attachment(b"", false), attachment(b"", false));
+        let empty = attachment(b"", false);
+        assert_eq!(empty.cmp(&attachment(b"", false)), Ordering::Equal);
     }
 
     #[test]

@@ -10,7 +10,12 @@ use crate::{
         EntryVersion, Field, Group, History, Times, Unknown, Uuid, Value,
     },
     secret::SharedText,
-    xml::{MAX_GROUP_DEPTH, tokens::Tag, weight},
+    xml::{
+        MAX_GROUP_DEPTH,
+        names::{CUSTOM_ICON, LAST_ACCESSED, LOCATION_CHANGED, PREVIOUS_PARENT, USAGE_COUNT},
+        tokens::Tag,
+        weight,
+    },
 };
 
 /// A group whose end has not been read yet.
@@ -108,7 +113,7 @@ impl<'a> Reader<'a> {
             "Name" => self.value(tag, &mut group.name, unknown),
             "Notes" => self.value(tag, &mut group.notes, unknown),
             "IconID" => self.value(tag, &mut group.icon, unknown),
-            "CustomIconUUID" => self.icon_reference(tag, &mut group.custom_icon, unknown),
+            CUSTOM_ICON => self.icon_reference(tag, &mut group.custom_icon, unknown),
             "Times" => {
                 self.note_repeated(group.times.is_some());
                 self.times(tag, group.times.get_or_insert_default())
@@ -120,7 +125,7 @@ impl<'a> Reader<'a> {
             "EnableAutoType" => self.value(tag, &mut group.auto_type_enabled, unknown),
             "EnableSearching" => self.value(tag, &mut group.searching_enabled, unknown),
             "LastTopVisibleEntry" => self.value(tag, &mut group.last_top_visible_entry, unknown),
-            "PreviousParentGroup" => self.value(tag, &mut group.previous_parent, unknown),
+            PREVIOUS_PARENT => self.value(tag, &mut group.previous_parent, unknown),
             "Tags" => self.value(tag, &mut group.tags, unknown),
             "CustomData" => {
                 self.note_repeated(group.custom_data.is_some());
@@ -162,7 +167,7 @@ impl<'a> Reader<'a> {
             match child.name {
                 "UUID" => self.uuid(tag, &mut uuid, other)?,
                 "IconID" => self.value(tag, &mut version.icon, other)?,
-                "CustomIconUUID" => {
+                CUSTOM_ICON => {
                     self.icon_reference(tag, &mut version.custom_icon, other)?;
                 }
                 "ForegroundColor" => self.value(tag, &mut version.foreground, other)?,
@@ -170,7 +175,7 @@ impl<'a> Reader<'a> {
                 "OverrideURL" => self.value(tag, &mut version.override_url, other)?,
                 "QualityCheck" => self.value(tag, &mut version.quality_check, other)?,
                 "Tags" => self.value(tag, &mut version.tags, other)?,
-                "PreviousParentGroup" => {
+                PREVIOUS_PARENT => {
                     self.value(tag, &mut version.previous_parent, other)?;
                 }
                 "Times" => {
@@ -250,11 +255,11 @@ impl<'a> Reader<'a> {
             match child.name {
                 "CreationTime" => self.value(tag, &mut times.created, unknown)?,
                 "LastModificationTime" => self.value(tag, &mut times.last_modified, unknown)?,
-                "LastAccessTime" => self.value(tag, &mut times.last_accessed, unknown)?,
+                LAST_ACCESSED => self.value(tag, &mut times.last_accessed, unknown)?,
                 "ExpiryTime" => self.value(tag, &mut times.expiry, unknown)?,
                 "Expires" => self.value(tag, &mut times.expires, unknown)?,
-                "UsageCount" => self.value(tag, &mut times.usage_count, unknown)?,
-                "LocationChanged" => self.value(tag, &mut times.location_changed, unknown)?,
+                USAGE_COUNT => self.value(tag, &mut times.usage_count, unknown)?,
+                LOCATION_CHANGED => self.value(tag, &mut times.location_changed, unknown)?,
                 _ => self.keep(child, unknown)?,
             }
         }

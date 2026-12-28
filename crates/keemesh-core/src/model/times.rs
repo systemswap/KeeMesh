@@ -7,7 +7,7 @@ use crate::error::Result;
 ///
 /// A time that is absent or unreadable is shown as such. It is never replaced
 /// by the current time, because a merge would take that for a change.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Times {
     /// When the object was created.
     pub created: Value<Time>,

@@ -291,7 +291,7 @@ pub(super) fn drop_missing_icon(meta: &Meta, icon: &mut Value<Uuid>, before: Opt
 impl Database {
     /// Calls `change` for every reference to a custom icon. It says whether it
     /// has changed the reference.
-    fn change_icon_references(&mut self, change: impl Fn(&mut Value<Uuid>) -> bool) {
+    pub(crate) fn change_icon_references(&mut self, change: impl Fn(&mut Value<Uuid>) -> bool) {
         self.change_versions(|version: &mut EntryVersion| {
             if change(&mut version.custom_icon) {
                 forget_absent_values(version);

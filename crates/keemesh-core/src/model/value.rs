@@ -13,7 +13,7 @@ use crate::secret::SharedText;
 ///
 /// The accessors of the model give the default. Setting a value replaces an
 /// unreadable one for good.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Value<T> {
     /// The database does not contain the value.
     #[default]

@@ -32,6 +32,7 @@ pub mod generator;
 pub mod icon;
 pub mod kdbx;
 pub mod key;
+pub mod merge;
 pub mod model;
 pub mod names;
 pub mod refs;

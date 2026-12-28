@@ -15,7 +15,7 @@
 //! * Memory that is not available is an error, not the end of the program
 //!   (KDBX-07).
 
-use core::fmt;
+use core::{cmp::Ordering, fmt};
 use std::{io, sync::Arc};
 
 use zeroize::Zeroize;
@@ -171,6 +171,21 @@ impl PartialEq for SecretBytes {
 }
 
 impl Eq for SecretBytes {}
+
+/// Compares the content, byte by byte. The order says nothing about what the
+/// bytes mean. A merge uses it to take the same one of two forms on every
+/// device.
+impl Ord for SecretBytes {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.cmp(&other.0)
+    }
+}
+
+impl PartialOrd for SecretBytes {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl fmt::Debug for SecretBytes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -329,6 +344,19 @@ impl PartialEq for SharedText {
 }
 
 impl Eq for SharedText {}
+
+/// Compares the content, see [`SecretBytes`].
+impl Ord for SharedText {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.expose().cmp(other.expose())
+    }
+}
+
+impl PartialOrd for SharedText {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl fmt::Debug for SharedText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

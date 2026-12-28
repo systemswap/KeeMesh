@@ -5,7 +5,8 @@
 //! error like any other, so that the user keeps what is open already
 //! (KDBX-07).
 
-use std::collections::TryReserveError;
+use core::hash::Hash;
+use std::collections::{HashMap, HashSet, TryReserveError};
 
 use crate::error::{Error, Result};
 
@@ -18,6 +19,30 @@ pub(crate) fn push<T>(list: &mut Vec<T>, item: T) -> Result<()> {
     list.try_reserve(1).map_err(out_of_memory)?;
     list.push(item);
     Ok(())
+}
+
+/// Puts a value into a map. Returns the one that had the key before.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn insert<K: Eq + Hash, V>(
+    map: &mut HashMap<K, V>,
+    key: K,
+    value: V,
+) -> Result<Option<V>> {
+    map.try_reserve(1).map_err(out_of_memory)?;
+    Ok(map.insert(key, value))
+}
+
+/// Puts a value into a set. Returns whether it is new.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`].
+pub(crate) fn add<K: Eq + Hash>(set: &mut HashSet<K>, value: K) -> Result<bool> {
+    set.try_reserve(1).map_err(out_of_memory)?;
+    Ok(set.insert(value))
 }
 
 /// Adds bytes at the end of a list.
@@ -37,9 +62,21 @@ pub(crate) fn extend(list: &mut Vec<u8>, bytes: &[u8]) -> Result<()> {
 ///
 /// [`Error::OutOfMemory`].
 pub(crate) fn collect<T>(items: impl IntoIterator<Item = T>) -> Result<Vec<T>> {
+    try_collect(items.into_iter().map(Ok))
+}
+
+/// A list of everything that an iterator gives, up to its first error.
+///
+/// # Errors
+///
+/// [`Error::OutOfMemory`] and those of the items.
+pub(crate) fn try_collect<T>(items: impl IntoIterator<Item = Result<T>>) -> Result<Vec<T>> {
+    let items = items.into_iter();
     let mut list = Vec::new();
+    let least = items.size_hint().0;
+    list.try_reserve_exact(least).map_err(out_of_memory)?;
     for item in items {
-        push(&mut list, item)?;
+        push(&mut list, item?)?;
     }
     Ok(list)
 }
@@ -50,14 +87,7 @@ pub(crate) fn collect<T>(items: impl IntoIterator<Item = T>) -> Result<Vec<T>> {
 ///
 /// [`Error::OutOfMemory`] and those of `copy`.
 pub(crate) fn copy_each<T>(items: &[T], copy: impl Fn(&T) -> Result<T>) -> Result<Vec<T>> {
-    let mut copies = Vec::new();
-    copies
-        .try_reserve_exact(items.len())
-        .map_err(out_of_memory)?;
-    for item in items {
-        copies.push(copy(item)?);
-    }
-    Ok(copies)
+    try_collect(items.iter().map(copy))
 }
 
 /// A copy of bytes from a file.

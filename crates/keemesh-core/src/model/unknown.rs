@@ -17,10 +17,10 @@ use crate::{
 /// It stays with the object at which it was found and is written back when
 /// the database is saved (KDBX-04, KDBX-05). It may contain anything, also
 /// secrets, so the debug output shows only how much there is.
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Unknown(Option<Box<Parts>>);
 
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Parts {
     /// Attributes of the object itself.
     attributes: Attributes,
@@ -33,7 +33,7 @@ struct Parts {
 }
 
 /// An attribute with its value.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Attribute {
     pub(crate) name: SharedText,
     pub(crate) value: SharedText,
@@ -50,7 +50,7 @@ impl Attribute {
 /// XML gives the order of attributes no meaning, and it forbids to repeat one.
 /// With a fixed order two files that say the same are equal, and what is
 /// written from the list is always XML.
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Attributes(Vec<Attribute>);
 
 impl Attributes {
@@ -123,7 +123,7 @@ impl Attributes {
 /// The pieces of nested elements follow each other in one list. A tree would
 /// need recursion to be copied, compared and released, and its depth comes
 /// from the file.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Part {
     /// An element begins. It ends at the [`Part::Close`] that belongs to it.
     Open {
@@ -153,7 +153,7 @@ pub(crate) enum Part {
 
 impl Part {
     /// A copy that reports a lack of memory.
-    fn copy(&self) -> Result<Self> {
+    pub(crate) fn copy(&self) -> Result<Self> {
         Ok(match self {
             Self::Open { name, attributes } => Self::Open {
                 name: name.clone(),
@@ -224,6 +224,15 @@ impl Unknown {
         let mut all = all.iter();
         all.find(|(value, _)| value.expose() == name)
             .map_or(&[], |(_, attributes)| attributes.as_slice())
+    }
+
+    /// The attributes of all values that have any, in the order of the names
+    /// of the values.
+    pub(crate) fn all_value_attributes(
+        &self,
+    ) -> impl Iterator<Item = (&SharedText, &[Attribute])> + Clone {
+        let all = self.0.iter().flat_map(|parts| &parts.value_attributes);
+        all.map(|(value, attributes)| (value, attributes.as_slice()))
     }
 
     pub(crate) fn content(&self) -> &[Part] {

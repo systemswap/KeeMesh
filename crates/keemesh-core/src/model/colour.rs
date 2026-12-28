@@ -7,7 +7,7 @@ use crate::secret::SharedText;
 /// The format asks for the form `#RRGGBB`, and an empty text means that the
 /// program chooses. Other programs may write a name instead. The text is
 /// therefore kept as it is, and [`Colour::rgb`] reads it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Colour(SharedText);
 
 /// The names of the sixteen colours of HTML 4.01, section 6.5.
