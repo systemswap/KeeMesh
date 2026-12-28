@@ -67,9 +67,11 @@ fn after(status: &Status) -> FollowUp {
         Status::Locked | Status::Missing | Status::Confirm(_) => FollowUp::User,
         Status::Failed(problem) => match problem {
             Problem::Target(error) => match error {
-                TargetError::SignInRefused | TargetError::Certificate | TargetError::TooLarge => {
-                    FollowUp::User
-                }
+                TargetError::SignInRefused
+                | TargetError::Certificate
+                | TargetError::Unprotected
+                | TargetError::CannotRename
+                | TargetError::TooLarge => FollowUp::User,
                 TargetError::NotReachable
                 | TargetError::NotAllowed
                 | TargetError::Full
@@ -183,6 +185,8 @@ mod tests {
             Status::Confirm(Question::Conversion),
             Status::Failed(Problem::Target(TargetError::SignInRefused)),
             Status::Failed(Problem::Target(TargetError::Certificate)),
+            Status::Failed(Problem::Target(TargetError::Unprotected)),
+            Status::Failed(Problem::Target(TargetError::CannotRename)),
             Status::Failed(Problem::Unreadable(keemesh_core::Error::WrongKey)),
             Status::Failed(Problem::OtherDatabase),
         ];

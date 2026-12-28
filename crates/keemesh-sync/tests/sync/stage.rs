@@ -14,8 +14,8 @@ use crate::{
     connection::{Call, Rates, Scripted},
     contents::Ledger,
     format::{Content, Format},
-    rng::Rng,
     server::{DATABASE, Late, Request, Sender, Server},
+    support::rng::Rng,
 };
 
 /// The time at which everything begins, in milliseconds since 1970.

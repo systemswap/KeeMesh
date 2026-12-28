@@ -19,6 +19,10 @@ pub enum TargetError {
     /// The certificate of the server is not the one that the user has
     /// confirmed, or it cannot be checked (NET-13b, NET-14).
     Certificate,
+    /// The server offers only a connection with less protection than the user has
+    /// allowed: an old version of the protocol, or messages that are not signed
+    /// (NET-20, NET-21).
+    Unprotected,
     /// The target does not allow this to the user.
     NotAllowed,
     /// There is no space left.
@@ -30,6 +34,10 @@ pub enum TargetError {
     /// The condition of a write or a renaming does not hold: another device was
     /// faster. Nothing was written.
     Changed,
+    /// The target does not rename files, or not to a name that another file has.
+    /// Both files are as before. What remains is to overwrite the database directly,
+    /// if the user agrees (SYNC-26b).
+    CannotRename,
     /// The file is larger than allowed (KDBX-07).
     TooLarge,
     /// The user has cancelled, and nothing was sent that changes something.
@@ -44,15 +52,17 @@ pub enum TargetError {
 
 impl TargetError {
     /// Every value.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::NotReachable,
         Self::SignInRefused,
         Self::Certificate,
+        Self::Unprotected,
         Self::NotAllowed,
         Self::Full,
         Self::Missing,
         Self::NoFolder,
         Self::Changed,
+        Self::CannotRename,
         Self::TooLarge,
         Self::Cancelled,
         Self::Unknown,
@@ -67,11 +77,13 @@ impl TargetError {
             Self::NotReachable => "target-not-reachable",
             Self::SignInRefused => "target-sign-in-refused",
             Self::Certificate => "target-certificate",
+            Self::Unprotected => "target-unprotected",
             Self::NotAllowed => "target-not-allowed",
             Self::Full => "target-full",
             Self::Missing => "target-missing",
             Self::NoFolder => "target-no-folder",
             Self::Changed => "target-changed",
+            Self::CannotRename => "target-cannot-rename",
             Self::TooLarge => "target-too-large",
             Self::Cancelled => "cancelled",
             Self::Unknown => "target-unknown-result",

@@ -56,6 +56,7 @@ hand: change the dependencies and run the script again.
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/bytemuck | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/bytemuck-1.25.2/LICENSE-APACHE`<br>`licenses/bytemuck-1.25.2/LICENSE-MIT`<br>`licenses/bytemuck-1.25.2/LICENSE-ZLIB` |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/bytemuck | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/bytemuck-1.25.2/LICENSE-APACHE`<br>`licenses/bytemuck-1.25.2/LICENSE-MIT`<br>`licenses/bytemuck-1.25.2/LICENSE-ZLIB` |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | https://github.com/image-rs/byteorder-lite | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/byteorder-lite-0.1.0/LICENSE-MIT`<br>`licenses/byteorder-lite-0.1.0/UNLICENSE` |
+| bytes | 1.12.2 | MIT | https://github.com/tokio-rs/bytes | indirectly by `keemesh-app`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/bytes-1.12.2/LICENSE` |
 | calloop | 0.13.0 | MIT | https://github.com/Smithay/calloop | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/calloop-0.13.0/LICENSE.txt` |
 | calloop | 0.14.5 | MIT | https://github.com/Smithay/calloop | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/calloop-0.13.0/LICENSE.txt` |
 | calloop-wayland-source | 0.3.0 | MIT | https://github.com/smithay/calloop-wayland-source | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/calloop-wayland-source-0.3.0/LICENSE.txt` |
@@ -207,6 +208,7 @@ hand: change the dependencies and run the script again.
 | memoffset | 0.9.1 | MIT | https://github.com/Gilnaa/memoffset | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/memoffset-0.9.1/LICENSE` |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/miniz_oxide-0.8.9/LICENSE`<br>`licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/miniz_oxide-0.8.9/LICENSE-MIT.md`<br>`licenses/miniz_oxide-0.8.9/LICENSE-ZLIB.md` |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/miniz_oxide-0.8.9/LICENSE`<br>`licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/miniz_oxide-0.8.9/LICENSE-MIT.md`<br>`licenses/miniz_oxide-0.8.9/LICENSE-ZLIB.md` |
+| mio | 1.2.6 | MIT | https://github.com/tokio-rs/mio | indirectly by `keemesh-app`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/mio-1.2.6/LICENSE` |
 | moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/moxcms.git | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/moxcms-0.8.2/LICENSE-APACHE.md`<br>`licenses/moxcms-0.8.2/LICENSE.md` |
 | muda | 0.21.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/muda-0.21.2/LICENSE-MIT`<br>`licenses/muda-0.21.2/LICENSE.spdx` |
 | natord | 1.0.9 | MIT | https://github.com/lifthrasiir/rust-natord | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/natord-1.0.9/LICENSE.txt` |
@@ -235,7 +237,7 @@ hand: change the dependencies and run the script again.
 | pico-args | 0.5.0 | MIT | https://github.com/RazrFalcon/pico-args | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/pico-args-0.5.0/LICENSE` |
 | pin-project | 1.2.0 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
 | pin-project-internal | 1.2.0 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
-| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
 | pin-utils | 0.1.1 | MIT OR Apache-2.0 | https://github.com/rust-lang/pin-utils | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/pin-utils-0.1.1/LICENSE-APACHE`<br>`licenses/pin-utils-0.1.1/LICENSE-MIT` |
 | pin-weak | 1.1.0 | MIT | https://github.com/sixtyfpsui/pin-weak | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/pin-weak-1.1.0/LICENSE` |
 | piper | 0.2.5 | MIT OR Apache-2.0 | https://github.com/smol-rs/piper | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
@@ -301,6 +303,7 @@ hand: change the dependencies and run the script again.
 | smol_str | 0.3.7 | MIT OR Apache-2.0 | https://github.com/rust-lang/rust-analyzer/tree/master/lib/smol_str | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
 | snafu | 0.8.9 | MIT OR Apache-2.0 | https://github.com/shepmaster/snafu | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/snafu-0.8.9/LICENSE-APACHE`<br>`licenses/snafu-0.8.9/LICENSE-MIT` |
 | snafu-derive | 0.8.9 | MIT OR Apache-2.0 | https://github.com/shepmaster/snafu | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/snafu-0.8.9/LICENSE-APACHE`<br>`licenses/snafu-0.8.9/LICENSE-MIT` |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 | https://github.com/rust-lang/socket2 | indirectly by `keemesh-app`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/cc-1.16.0/LICENSE-MIT` |
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 | https://github.com/rust-windowing/softbuffer | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/glutin-0.32.3/LICENSE`<br>`licenses/softbuffer-0.4.8/LICENSE-MIT` |
 | spin_on | 0.1.1 | Apache-2.0 OR MIT | https://crates.io/crates/spin_on/0.1.1 | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/accesskit-0.25.2/LICENSE-MIT` |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | https://github.com/storyyeller/stable_deref_trait | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/stable_deref_trait-1.2.1/LICENSE-MIT` |
@@ -327,6 +330,7 @@ hand: change the dependencies and run the script again.
 | tiny-xlib | 0.2.5 | MIT OR Apache-2.0 OR Zlib | https://github.com/rust-windowing/tiny-xlib | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/arboard-3.7.0/LICENSE-APACHE.txt`<br>`licenses/tiny-xlib-0.2.5/LICENSE-MIT.md`<br>`licenses/tiny-xlib-0.2.5/LICENSE-ZLIB.md` |
 | tinystr | 0.8.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/fixed_decimal-0.7.3/LICENSE` |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/tinyvec | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/as-raw-xcb-connection-1.0.1/LICENSE-APACHE`<br>`licenses/ctor-0.10.1/LICENSE-MIT`<br>`licenses/bytemuck-1.25.2/LICENSE-ZLIB` |
+| tokio | 1.55.1 | MIT | https://github.com/tokio-rs/tokio | directly by `keemesh-sync` | `licenses/tokio-1.55.1/LICENSE` |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/annotate-snippets-0.12.18/LICENSE-APACHE`<br>`licenses/annotate-snippets-0.12.18/LICENSE-MIT` |
 | toml_edit | 0.25.22+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/annotate-snippets-0.12.18/LICENSE-APACHE`<br>`licenses/annotate-snippets-0.12.18/LICENSE-MIT` |
 | toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/annotate-snippets-0.12.18/LICENSE-APACHE`<br>`licenses/annotate-snippets-0.12.18/LICENSE-MIT` |
@@ -376,12 +380,13 @@ hand: change the dependencies and run the script again.
 | windows-future | 0.3.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-implement | 0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-interface | 0.59.3 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
-| windows-link | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/windows-0.62.2/license-apache-2.0`<br>`licenses/windows-0.62.2/license-mit` |
@@ -438,7 +443,6 @@ hand: change the dependencies and run the script again.
 | blake2b_simd | 1.0.5 | MIT | https://github.com/oconnor663/blake2_simd |
 | borsh | 1.9.0 | MIT OR Apache-2.0 | https://github.com/near/borsh-rs |
 | byteorder | 1.5.1 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder |
-| bytes | 1.12.2 | MIT | https://github.com/tokio-rs/bytes |
 | cexpr | 0.6.0 | Apache-2.0/MIT | https://github.com/jethrogb/rust-cexpr |
 | clang-sys | 1.9.1 | Apache-2.0 | https://github.com/KyleMayes/clang-sys |
 | codespan-reporting | 0.13.1 | Apache-2.0 | https://github.com/brendanzab/codespan |
@@ -508,7 +512,6 @@ hand: change the dependencies and run the script again.
 | wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | https://github.com/gfx-rs/wgpu |
 | wgpu-types | 30.0.2 | MIT OR Apache-2.0 | https://github.com/gfx-rs/wgpu |
 | windows-link | 0.100.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
-| windows-link | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |

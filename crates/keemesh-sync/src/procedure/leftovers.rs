@@ -44,7 +44,7 @@ mod tests {
     fn only_old_files_of_our_own_are_deleted() {
         const DAY: i64 = 24 * 60 * 60;
         let at = Moment::from_seconds;
-        for name in ["temporary", "database", "other"] {
+        for name in ["temporary", "with extension", "database", "other"] {
             for is_folder in [false, true] {
                 for clock in [None, Some(at(10 * DAY))] {
                     for modified in [
@@ -57,6 +57,7 @@ mod tests {
                         let item = Listed {
                             name: match name {
                                 "temporary" => ".a.kdbx.keemesh-tmp-0123456789abcdef".into(),
+                                "with extension" => ".a-keemesh-tmp-0123456789abcdef.kdbx".into(),
                                 "database" => "a.kdbx".into(),
                                 _ => "a.kdbx.keemesh-tmp-0123456789abcdef".into(),
                             },
@@ -64,7 +65,7 @@ mod tests {
                             size: Some(1),
                             modified,
                         };
-                        let expected = name == "temporary"
+                        let expected = matches!(name, "temporary" | "with extension")
                             && !is_folder
                             && clock.is_some()
                             && modified == Some(at(9 * DAY - 1));

@@ -63,6 +63,7 @@ fn all_capabilities() -> Vec<Capabilities> {
         BOTH.map(|is_writable| Capabilities {
             checks_versions,
             is_writable,
+            needs_extension: false,
         })
     });
     all.collect()

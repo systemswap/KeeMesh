@@ -188,17 +188,19 @@ fn stopped(error: TargetError) -> AfterCall {
 fn after_every_answer() {
     use AfterCall::{Again, ReadBack};
     use TargetError::{
-        Cancelled, Certificate, Changed, Full, Missing, NoFolder, NotAllowed, NotReachable,
-        Refused, SignInRefused, TooLarge, Unknown,
+        Cancelled, CannotRename, Certificate, Changed, Full, Missing, NoFolder, NotAllowed,
+        NotReachable, Refused, SignInRefused, TooLarge, Unknown, Unprotected,
     };
     type Follows = Option<AfterCall>;
-    let table: [(TargetError, Follows, Follows, Follows); 12] = [
+    let table: [(TargetError, Follows, Follows, Follows); 14] = [
         (NotReachable, None, None, None),
         (SignInRefused, None, None, None),
         (Certificate, None, None, None),
+        (Unprotected, None, None, None),
         (NotAllowed, None, None, None),
         (Full, None, None, None),
         (NoFolder, None, None, None),
+        (CannotRename, None, None, None),
         (TooLarge, None, None, None),
         (Cancelled, None, None, None),
         (Refused, None, None, None),

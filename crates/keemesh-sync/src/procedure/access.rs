@@ -79,7 +79,8 @@ impl<'a> Access<'a> {
         if let Err(
             error @ (TargetError::NotReachable
             | TargetError::SignInRefused
-            | TargetError::Certificate),
+            | TargetError::Certificate
+            | TargetError::Unprotected),
         ) = &result
         {
             self.closed = Some(*error);

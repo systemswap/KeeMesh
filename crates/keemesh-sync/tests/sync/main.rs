@@ -18,8 +18,8 @@ mod contents;
 mod device;
 mod format;
 mod judge;
-mod plays;
 mod random;
-mod rng;
 mod server;
 mod stage;
+#[path = "../support/mod.rs"]
+mod support;

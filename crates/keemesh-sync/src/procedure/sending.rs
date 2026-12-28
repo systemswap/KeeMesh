@@ -74,7 +74,7 @@ impl Sending<'_> {
     /// complete until the new one is. Returns the same as
     /// [`Sending::write_directly`].
     fn write_beside_and_rename(self, access: &mut Access<'_>, basis: Option<&Basis>) -> Step<Halt> {
-        let name = names::temporary(&access.name());
+        let name = names::temporary(&access.name(), access.capabilities().needs_extension);
         let name = name.map_err(|error| Halt::Stop(because_of(&error)))?;
         let temporary = Place::Beside(&name);
         let existing = match basis {

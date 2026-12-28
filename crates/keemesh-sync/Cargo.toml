@@ -13,6 +13,10 @@ keemesh-core = { path = "../keemesh-core" }
 # Recognises the content of a file again.
 sha2 = { version = "0.11.3", default-features = false }
 
+# The connections to all servers. Only the modules for the targets in a network know
+# Tokio.
+tokio = { version = "1.55.0", default-features = false, features = ["io-util", "net", "rt", "sync", "time"] }
+
 [lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"

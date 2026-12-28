@@ -20,8 +20,8 @@ use keemesh_sync::{
 use crate::{
     contents::{Entered, Ledger, Removed},
     device::{Device, State},
-    rng::Rng,
     server::{Condition, DATABASE, Request},
+    support::rng::Rng,
 };
 
 fn uuid(rng: &mut Rng) -> Uuid {

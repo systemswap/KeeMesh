@@ -306,9 +306,11 @@ pub fn after_error(error: TargetError) -> AfterCall {
         TargetError::Certificate => Status::Confirm(Question::Certificate),
         TargetError::Cancelled => Status::Cancelled,
         TargetError::SignInRefused
+        | TargetError::Unprotected
         | TargetError::NotAllowed
         | TargetError::Full
         | TargetError::NoFolder
+        | TargetError::CannotRename
         | TargetError::TooLarge
         | TargetError::Unknown
         | TargetError::Refused => Status::Failed(Problem::Target(error)),

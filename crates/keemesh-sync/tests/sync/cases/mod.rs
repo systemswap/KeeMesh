@@ -20,9 +20,9 @@ use crate::{
     contents::texts,
     device::Device,
     format::{Content, Format, Shelf, settings},
-    rng::Rng,
     server::{Condition, DATABASE, File, Request, Server},
     stage::{START, Stage, World},
+    support::rng::Rng,
 };
 
 /// Nothing that needs a permission may happen.

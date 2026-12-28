@@ -308,7 +308,7 @@ impl Direct {
             return None;
         }
         let name = self.facts.name.as_deref().unwrap_or_default();
-        let name = temporary_name(name).ok();
+        let name = temporary_name(name, false).ok();
         let time = name.and_then(|name| shared::time_of_new_file(&self.folder().join(name)).ok());
         let time = time.map(Moment::from);
         // The moment after the answer, or the time would be reckoned too late.

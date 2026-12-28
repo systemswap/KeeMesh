@@ -359,6 +359,7 @@ impl Target for Connection<'_> {
         Capabilities {
             checks_versions: self.link.protocol == Protocol::WebDav,
             is_writable: self.link.is_writable && !self.device.is_read_only.get(),
+            needs_extension: self.link.protocol == Protocol::WebDav,
         }
     }
 

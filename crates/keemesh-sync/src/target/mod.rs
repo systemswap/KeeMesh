@@ -7,8 +7,9 @@
 //!
 //! # What an implementation has to guarantee
 //!
-//! * Every call blocks until its result is known, until nothing has arrived for
-//!   30 seconds (SYNC-05), or until [`Control::is_cancelled`] says so.
+//! * Every call blocks until its result is known, until nothing has moved for as
+//!   long as the target allows (SYNC-05), or until [`Control::is_cancelled`] says
+//!   so.
 //! * **Before or after sending.** Every error but [`TargetError::Unknown`] means
 //!   that the target is as before and stays so. If a request that changes
 //!   something was sent and no answer to it came, the error is
@@ -107,6 +108,10 @@ pub struct Capabilities {
     pub checks_versions: bool,
     /// Whether it can be written at all, as far as this is known beforehand.
     pub is_writable: bool,
+    /// Whether every file beside the database has to have the same extension. Some
+    /// servers allow no other ones, and some answer for a file with an extension
+    /// that they do not know with another one of a similar name.
+    pub needs_extension: bool,
 }
 
 /// The files and folders in a folder.
@@ -189,6 +194,7 @@ pub trait Target {
     /// * [`TargetError::Missing`] if there is no such file,
     /// * [`TargetError::Changed`] if there is a file with the new name and it is
     ///   to be kept,
+    /// * [`TargetError::CannotRename`],
     /// * [`TargetError::NotAllowed`],
     /// * [`TargetError::Unknown`] and the errors of the connection.
     fn rename(

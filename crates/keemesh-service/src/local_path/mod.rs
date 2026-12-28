@@ -131,6 +131,7 @@ impl Target for LocalPath {
         Capabilities {
             checks_versions: false,
             is_writable: !self.facts.is_read_only,
+            needs_extension: false,
         }
     }
 

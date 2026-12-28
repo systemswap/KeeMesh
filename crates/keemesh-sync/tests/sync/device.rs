@@ -25,9 +25,9 @@ use crate::{
     connection::{self, Connection, Link},
     contents::Ledger,
     format::{Content, Format},
-    rng::Rng,
     server::moment,
     stage::{Holding, START, Stage, World},
+    support::rng::Rng,
 };
 
 /// The largest file that is loaded.

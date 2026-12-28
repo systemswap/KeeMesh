@@ -103,7 +103,7 @@ impl Example {
     /// Writes a new content the way that the procedure does.
     fn send(&self, target: &mut LocalPath, content: &[u8], existing: Existing) -> Result<()> {
         let control = &self.control;
-        let name = temporary_name(target.name()).unwrap();
+        let name = temporary_name(target.name(), false).unwrap();
         let temporary = Place::Beside(&name);
         target.write(temporary, content, Condition::IfMissing, control)?;
         let look = target.look(temporary, control)?.unwrap();
