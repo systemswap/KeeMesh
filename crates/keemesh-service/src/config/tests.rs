@@ -87,6 +87,7 @@ fn full() -> Config {
             language: Language::German,
             theme: Theme::Dark,
             lock_after_minutes: None,
+            lock_with_screen: false,
             clear_clipboard_after_seconds: 30,
             save_automatically: false,
         },
@@ -127,7 +128,7 @@ fn the_first_start_writes_nothing() {
     let (_, config, notice) = place.open();
     assert_eq!(notice, ConfigNotice::Fine);
     assert_eq!(config, Config::default());
-    assert!(config.settings.save_automatically);
+    assert!(config.settings.save_automatically && config.settings.lock_with_screen);
     assert!(!place.paths.config.exists());
 }
 
@@ -146,7 +147,8 @@ fn everything_comes_back() {
         content["settings"],
         json!({
             "language": "de", "theme": "dark", "lock_min": null,
-            "clear_clipboard_s": 30, "save_automatically": false,
+            "lock_with_screen": false, "clear_clipboard_s": 30,
+            "save_automatically": false,
         })
     );
     let two = &content["databases"][1];
@@ -191,7 +193,7 @@ fn what_is_unknown_stays() {
     assert_eq!(config.settings.language, Language::Automatic);
     assert_eq!(config.settings.lock_after_minutes, Some(7));
     // A field that is missing has its default.
-    assert!(config.settings.save_automatically);
+    assert!(config.settings.save_automatically && config.settings.lock_with_screen);
     assert_eq!(config.databases.len(), 2);
 
     config.settings.theme = Theme::Light;
@@ -224,7 +226,7 @@ fn what_is_unknown_stays() {
 fn one_wrong_value_takes_nothing_else_with_it() {
     let place = Place::with(
         r#"{ "schema": 1, "window": 7,
-             "settings": { "language": 3, "theme": "dark", "lock_min": "x",
+             "settings": { "language": 3, "theme": "dark", "lock_min": "x", "lock_with_screen": 0,
                            "clear_clipboard_s": -1, "save_automatically": "no" },
              "generator": { "length": 100000, "digits": 1, "exclude": "abc" },
              "databases": [ null, 5, { "name": "no file" }, { "working_copy": "" },

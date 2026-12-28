@@ -46,6 +46,10 @@ pub struct Settings {
     /// Minutes without activity until everything is locked. `None`: never.
     /// The possible values are [`Settings::LOCK_AFTER_MINUTES`].
     pub lock_after_minutes: Option<u32>,
+    /// Whether everything is locked at once when the screen is locked, before
+    /// standby and when another user comes to the screen (SEC-02), see
+    /// [`crate::Occasion::of`].
+    pub lock_with_screen: bool,
     /// Seconds until a copied text disappears from the clipboard. The possible
     /// values are [`Settings::CLEAR_CLIPBOARD_AFTER_SECONDS`].
     pub clear_clipboard_after_seconds: u32,
@@ -67,6 +71,7 @@ impl Default for Settings {
             language: Language::Automatic,
             theme: Theme::System,
             lock_after_minutes: Some(5),
+            lock_with_screen: true,
             clear_clipboard_after_seconds: 12,
             save_automatically: true,
         }

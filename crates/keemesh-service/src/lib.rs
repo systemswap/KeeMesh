@@ -34,4 +34,4 @@ pub use session::{Session, SessionState, Unlocked};
 pub use storage::{FileState, Leftover};
 
 /// The interfaces to the operating system that the application logic uses.
-pub use keemesh_platform::{AppPaths, Clipboard, Moment};
+pub use keemesh_platform::{AppPaths, Clipboard, Moment, SystemEvent};

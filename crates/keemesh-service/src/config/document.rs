@@ -188,6 +188,7 @@ fn read_settings(object: &Object) -> Settings {
         language: get(object, "language", default.language),
         theme: get(object, "theme", default.theme),
         lock_after_minutes: minutes.map(|minutes| within(minutes, Settings::LOCK_AFTER_MINUTES)),
+        lock_with_screen: get(object, "lock_with_screen", default.lock_with_screen),
         clear_clipboard_after_seconds: within(seconds, Settings::CLEAR_CLIPBOARD_AFTER_SECONDS),
         save_automatically: get(object, "save_automatically", default.save_automatically),
     }
@@ -204,6 +205,13 @@ fn write_settings(object: &mut Object, settings: &Settings) {
     set(object, "theme", &settings.theme, default.theme);
     let minutes = settings.lock_after_minutes;
     set(object, "lock_min", &minutes, default.lock_after_minutes);
+    let with_screen = settings.lock_with_screen;
+    set(
+        object,
+        "lock_with_screen",
+        &with_screen,
+        default.lock_with_screen,
+    );
     let seconds = settings.clear_clipboard_after_seconds;
     set(
         object,

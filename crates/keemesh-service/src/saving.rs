@@ -7,6 +7,8 @@
 
 use std::time::Duration;
 
+use keemesh_platform::SystemEvent;
+
 use crate::{Session, config::Settings};
 
 /// What has happened.
@@ -24,9 +26,10 @@ pub enum Occasion {
     Quit,
     /// The time without activity is over (SEC-01).
     AutoLock,
-    /// The screen was locked or the computer goes to standby (SEC-02).
+    /// The screen was locked, the computer goes to standby, or another user
+    /// comes to the screen (SEC-02).
     ScreenLock,
-    /// The session of the user at the computer ends.
+    /// The user signs out, or the computer is shut down.
     SessionEnd,
 }
 
@@ -42,6 +45,21 @@ impl Occasion {
         Self::ScreenLock,
         Self::SessionEnd,
     ];
+
+    /// What an event of the system means for all databases, or `None` if the
+    /// user does not want to lock then.
+    ///
+    /// The end of the session always counts: the program ends with it, and
+    /// changes that are not saved before that are lost.
+    #[must_use]
+    pub fn of(event: SystemEvent, settings: &Settings) -> Option<Self> {
+        match event {
+            SystemEvent::SessionEnding => Some(Self::SessionEnd),
+            SystemEvent::ScreenLocked | SystemEvent::GoingToSleep | SystemEvent::UserSwitched => {
+                settings.lock_with_screen.then_some(Self::ScreenLock)
+            }
+        }
+    }
 
     /// Whether the user has caused it themselves and can answer a question.
     #[must_use]
@@ -139,6 +157,36 @@ mod tests {
         ] {
             assert_eq!(decide(occasion, true, false), automatic, "{occasion:?}");
             assert_eq!(decide(occasion, false, false), by_hand, "{occasion:?}");
+        }
+    }
+
+    /// Nobody can answer a question at a screen that is locked, and nobody
+    /// comes back to a session that has ended.
+    #[test]
+    fn what_the_system_announces_is_saved_without_a_question() {
+        for lock_with_screen in [true, false] {
+            for save_automatically in [true, false] {
+                let settings = Settings {
+                    lock_with_screen,
+                    save_automatically,
+                    ..Settings::default()
+                };
+                for event in SystemEvent::ALL {
+                    let occasion = Occasion::of(event, &settings);
+                    let expected = match event {
+                        SystemEvent::SessionEnding => Some(Occasion::SessionEnd),
+                        _ if lock_with_screen => Some(Occasion::ScreenLock),
+                        _ => None,
+                    };
+                    assert_eq!(occasion, expected, "{event:?}");
+                    if let Some(occasion) = occasion {
+                        assert!(!occasion.is_attended());
+                        let step = decide(occasion, save_automatically, false);
+                        assert_eq!(step, NextStep::Save, "{event:?}");
+                        assert_eq!(after_failed_save(occasion), AfterFailure::Rescue);
+                    }
+                }
+            }
         }
     }
 
