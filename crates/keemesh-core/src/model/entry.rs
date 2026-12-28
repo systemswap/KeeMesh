@@ -278,9 +278,17 @@ impl EntryVersion {
     }
 
     /// The tags, each one once.
-    #[must_use]
-    pub fn tags(&self) -> Vec<&str> {
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`]: a file can hold millions of them.
+    pub fn tags(&self) -> Result<Vec<&str>> {
         tags::split(self.tags.as_ref())
+    }
+
+    /// The tags, repeated ones as well, without a list of them.
+    pub(crate) fn tag_texts(&self) -> impl Iterator<Item = &str> {
+        tags::each(self.tags.as_ref())
     }
 
     /// Sets the tags, see [`super::Group::set_tags`].
@@ -331,7 +339,7 @@ mod tests {
         assert_eq!(version.custom_icon(), None);
         assert!(version.is_quality_checked());
         assert_eq!(version.previous_parent(), None);
-        assert!(version.tags().is_empty());
+        assert!(version.tags().unwrap().is_empty());
         let auto_type = AutoType::default();
         assert!(auto_type.is_enabled());
         assert_eq!(auto_type.obfuscation(), 0);

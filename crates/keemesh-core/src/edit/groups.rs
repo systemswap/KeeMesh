@@ -47,14 +47,24 @@ pub struct GroupProperties {
 impl Default for GroupProperties {
     /// The properties of a new group without a name.
     fn default() -> Self {
-        Self::of(&Group::with_uuid(Uuid::ZERO))
+        Self::without_tags(&Group::with_uuid(Uuid::ZERO))
     }
 }
 
 impl GroupProperties {
     /// The properties that a group has.
-    #[must_use]
-    pub fn of(group: &Group) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`]: a file can hold millions of tags.
+    pub fn of(group: &Group) -> Result<Self> {
+        Ok(Self {
+            tags: sorted_tags(group.tags.as_ref())?,
+            ..Self::without_tags(group)
+        })
+    }
+
+    fn without_tags(group: &Group) -> Self {
         let times = group.times.as_ref();
         let text = |text: &Option<SharedText>| text.clone().unwrap_or_default();
         Self {
@@ -67,7 +77,7 @@ impl GroupProperties {
             default_auto_type_sequence: text(&group.default_auto_type_sequence),
             auto_type_enabled: group.auto_type_enabled.get_or(Inheritable::Inherit),
             searching_enabled: group.searching_enabled.get_or(Inheritable::Inherit),
-            tags: sorted_tags(group.tags.as_ref()),
+            tags: Vec::new(),
         }
     }
 
@@ -80,7 +90,7 @@ impl GroupProperties {
         let mut changed = Group::with_uuid(group.uuid);
         // It says which texts were encrypted and are encrypted again.
         changed.unknown = group.unknown.clone();
-        self.give_to(&mut changed);
+        self.give_to(&mut changed)?;
         refuse_lossy(lossy_texts_of_group(&changed), || {
             lossy_texts_of_group(group)
         })
@@ -88,14 +98,14 @@ impl GroupProperties {
 
     /// Changes a group to these properties. What a program would show in the
     /// same way before and after stays in the form in which the file has it.
-    /// Returns whether anything differed.
-    fn give_to(&self, group: &mut Group) -> bool {
+    /// Returns whether anything differed. After an error nothing is changed.
+    fn give_to(&self, group: &mut Group) -> Result<bool> {
         let tags = as_stored(&self.tags);
         let mut wanted = self.clone();
-        wanted.tags = sorted_tags(tags.as_ref());
-        let before = Self::of(group);
+        wanted.tags = sorted_tags(tags.as_ref())?;
+        let before = Self::of(group)?;
         if wanted == before {
-            return false;
+            return Ok(false);
         }
         if wanted.name != before.name {
             group.name = Some(wanted.name);
@@ -128,7 +138,7 @@ impl GroupProperties {
             group.tags = tags;
         }
         forget_absent_values_of_group(group);
-        true
+        Ok(true)
     }
 }
 
@@ -144,19 +154,23 @@ fn as_stored(tags: &[SharedText]) -> Option<SharedText> {
     group.tags
 }
 
-fn sorted_tags(text: Option<&SharedText>) -> Vec<SharedText> {
+fn sorted_tags(text: Option<&SharedText>) -> Result<Vec<SharedText>> {
     let mut group = Group::with_uuid(Uuid::ZERO);
     group.tags = text.cloned();
-    let mut tags = group.tags();
+    let mut tags = group.tags()?;
     tags.sort_unstable();
-    tags.into_iter().map(SharedText::from).collect()
+    let mut copies = Vec::new();
+    for tag in tags {
+        push(&mut copies, SharedText::copy_of(tag)?)?;
+    }
+    Ok(copies)
 }
 
 /// A new group. Everything that the original always writes is there.
 ///
 /// # Errors
 ///
-/// [`crate::Error::NoRandomNumbers`].
+/// [`crate::Error::NoRandomNumbers`] and [`crate::Error::OutOfMemory`].
 pub(super) fn new_group(properties: &GroupProperties, now: Time) -> Result<Group> {
     let mut group = Group::with_uuid(Uuid::new_random()?);
     group.name = Some(SharedText::new());
@@ -172,7 +186,7 @@ pub(super) fn new_group(properties: &GroupProperties, now: Time) -> Result<Group
         expiry: properties.expiry.or(Some(now)),
         ..properties.clone()
     };
-    properties.give_to(&mut group);
+    properties.give_to(&mut group)?;
     Ok(group)
 }
 
@@ -225,7 +239,8 @@ pub fn add_group(
 /// * [`crate::error::EditProblem::UnknownObject`] and
 ///   [`crate::error::EditProblem::RepeatedIdentifier`],
 /// * [`crate::error::EditProblem::Characters`] if a new text has characters
-///   that the format cannot hold, see [`crate::xml::can_hold`].
+///   that the format cannot hold, see [`crate::xml::can_hold`],
+/// * [`crate::Error::OutOfMemory`].
 pub fn change_group(
     database: &mut Database,
     group: Uuid,
@@ -243,7 +258,7 @@ pub fn change_group(
         ..properties.clone()
     };
     let group = group_at_mut(&mut database.root, &way)?;
-    let is_changed = properties.give_to(group);
+    let is_changed = properties.give_to(group)?;
     if is_changed {
         note_change(group.times.get_or_insert_default(), now);
     }

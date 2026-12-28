@@ -106,7 +106,7 @@ impl Tags {
         tags: &mut Scan<'_>,
     ) -> Result<Self> {
         tags.clear();
-        for tag in group.tags() {
+        for tag in group.tag_texts() {
             text.add(tag)?;
             tags.add(tag)?;
         }

@@ -259,7 +259,9 @@ impl Maker {
     fn change_content(&mut self, database: &mut Database, now: Time) -> Step {
         if self.once_in(5) {
             let group = self.a_group(database);
-            let before = database.group(group).map(GroupProperties::of);
+            let before = database
+                .group(group)
+                .map(|group| GroupProperties::of(group).unwrap());
             let properties = self.properties(before.unwrap_or_default(), database);
             return Step {
                 name: "change group",

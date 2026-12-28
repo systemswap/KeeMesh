@@ -44,7 +44,9 @@ pub fn estimated_size(version: &EntryVersion) -> u64 {
         });
         associations.chain([optional(auto_type.default_sequence.as_ref())])
     });
-    let tags = version.tags();
+    // Without memory for the list the tags count nothing. The estimate decides
+    // what leaves a history, so it must rather be too small than too large.
+    let tags = version.tags().unwrap_or_default();
     let tags = tags.iter().map(|tag| TAG.saturating_add(size_of(tag)));
     let data = version.custom_data.iter().flat_map(|data| &data.items);
     let data = data.map(|item| {

@@ -119,7 +119,7 @@ impl EntryPart {
                 let all = differing_attachments(&left.attachments, &right.attachments);
                 !all.into_iter().any(|file| file.name == *name)
             }
-            Self::Tags => are_same_tags(left.tags(), right.tags()),
+            Self::Tags => are_same_tags(left, right),
             Self::Icon => left.icon() == right.icon() && left.custom_icon() == right.custom_icon(),
             Self::Foreground => is_same_colour(left.foreground.as_ref(), right.foreground.as_ref()),
             Self::Background => is_same_colour(left.background.as_ref(), right.background.as_ref()),
@@ -164,7 +164,16 @@ pub(super) fn is_same_text(left: Option<&SharedText>, right: Option<&SharedText>
 }
 
 /// The original sorts the tags, so their order says nothing.
-pub(super) fn are_same_tags(mut left: Vec<&str>, mut right: Vec<&str>) -> bool {
+///
+/// Without memory for the lists they count as different: one version too many
+/// in a history does no harm, a change that is not noticed is lost.
+fn are_same_tags(left: &EntryVersion, right: &EntryVersion) -> bool {
+    if left.tags == right.tags {
+        return true;
+    }
+    let (Ok(mut left), Ok(mut right)) = (left.tags(), right.tags()) else {
+        return false;
+    };
     left.sort_unstable();
     right.sort_unstable();
     left == right

@@ -34,6 +34,7 @@ mod support;
 mod xml;
 
 mod searching;
+mod tags;
 mod unpacking;
 
 use std::process::Command;

@@ -344,7 +344,7 @@ fn values_without_a_meaning_today_stay() {
         Some([0xFF, 0, 0])
     );
     assert_eq!(values.background.as_ref().unwrap().rgb(), None);
-    assert_eq!(values.tags(), ["b", "a"]);
+    assert_eq!(values.tags().unwrap(), ["b", "a"]);
     assert_eq!(values.auto_type.as_ref().unwrap().obfuscation(), 7);
     assert_eq!(entry_of(&write(&database)), entry);
 }

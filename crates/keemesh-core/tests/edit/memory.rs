@@ -166,7 +166,7 @@ fn a_secret_text_keeps_its_characters_only_at_its_place() {
     let document = with_group("<Name Protected=\"True\">[[a\u{1}b]]</Name>");
     let (mut database, _) = read(&document).unwrap();
     let group = database.root.groups[0].uuid;
-    let properties = GroupProperties::of(&database.root.groups[0]);
+    let properties = GroupProperties::of(&database.root.groups[0]).unwrap();
     let moved = GroupProperties {
         notes: properties.name.clone(),
         ..properties.clone()
@@ -217,7 +217,7 @@ fn every_text_of_an_entry_can_be_a_secret() {
         notes: "b\u{1}".into(),
         default_auto_type_sequence: "c\u{1}".into(),
         tags: vec!["d\u{1}".into()],
-        ..GroupProperties::of(&database.root.groups[0])
+        ..GroupProperties::of(&database.root.groups[0]).unwrap()
     };
     let changed = change_group(&mut database, group, &properties, at(0));
     assert_eq!(changed, Ok(true));
@@ -288,7 +288,7 @@ fn attributes_of_a_value_go_with_it() {
     let group = &database.root.groups[0];
     let properties = GroupProperties {
         custom_icon: None,
-        ..GroupProperties::of(group)
+        ..GroupProperties::of(group).unwrap()
     };
     let group = group.uuid;
     let changed = change_group(&mut database, group, &properties, at(0));

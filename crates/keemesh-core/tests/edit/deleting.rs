@@ -381,7 +381,8 @@ fn a_repeated_recycle_bin_is_not_guessed() {
 fn the_recycle_bin_can_be_changed_and_moved() {
     let mut database = with_bin();
     recycle(&mut database, 10, 0);
-    let mut properties = keemesh_core::edit::GroupProperties::of(database.group(uuid(5)).unwrap());
+    let mut properties =
+        keemesh_core::edit::GroupProperties::of(database.group(uuid(5)).unwrap()).unwrap();
     properties.name = "Old things".into();
     assert_eq!(
         change_group(&mut database, uuid(5), &properties, at(1)),

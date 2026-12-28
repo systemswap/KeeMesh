@@ -400,7 +400,7 @@ fn all_values_of_a_group() {
                 uuid(b"entry----------1")
             );
             assert_eq!(group.previous_parent(), uuid(b"other-object---1"));
-            assert_eq!(group.tags(), ["b", "a"]);
+            assert_eq!(group.tags().unwrap(), ["b", "a"]);
         },
         group_of,
         &format!(
@@ -535,7 +535,7 @@ fn all_values_of_an_entry() {
             assert_eq!(background.rgb(), Some([0, 0xFF, 0x7F]));
             assert_eq!(entry.override_url, Some("cmd://example".into()));
             assert!(!entry.is_quality_checked());
-            assert_eq!(entry.tags(), ["bank", "money"]);
+            assert_eq!(entry.tags().unwrap(), ["bank", "money"]);
             assert_eq!(entry.previous_parent(), uuid(b"inner-group----1"));
         },
         entry_of,

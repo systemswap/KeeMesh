@@ -41,7 +41,7 @@ fn needs_4_1(database: &Database) -> bool {
     icons.any(is_described)
         || meta.custom_data.as_ref().is_some_and(has_time)
         || database.groups().any(|group: &Group| {
-            !group.tags().is_empty()
+            group.tag_texts().next().is_some()
                 || group
                     .entries
                     .iter()

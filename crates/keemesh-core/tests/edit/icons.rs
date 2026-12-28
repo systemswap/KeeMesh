@@ -368,7 +368,7 @@ fn a_new_reference_to_a_missing_icon_is_left_out() {
     let version = current(&database, 11);
     assert_eq!((version.title(), version.custom_icon()), ("new", None));
 
-    let mut properties = GroupProperties::of(database.group(uuid(4)).unwrap());
+    let mut properties = GroupProperties::of(database.group(uuid(4)).unwrap()).unwrap();
     properties.custom_icon = Some(uuid(209));
     let changed = change_group(&mut database, uuid(4), &properties, at(0));
     assert_eq!(changed, Ok(false), "nothing is left of the change");

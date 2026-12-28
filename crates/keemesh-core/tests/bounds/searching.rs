@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// Looks for the word `needle`.
-fn search_in(database: Database) -> Work {
+pub(crate) fn search_in(database: Database) -> Work {
     Box::new(move || {
         let query = Query::parse("needle").unwrap();
         match search(&database, &query, &[]) {

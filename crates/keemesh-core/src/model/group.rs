@@ -128,9 +128,17 @@ impl Group {
     }
 
     /// The tags, each one once.
-    #[must_use]
-    pub fn tags(&self) -> Vec<&str> {
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`]: a file can hold millions of them.
+    pub fn tags(&self) -> Result<Vec<&str>> {
         tags::split(self.tags.as_ref())
+    }
+
+    /// The tags, repeated ones as well, without a list of them.
+    pub(crate) fn tag_texts(&self) -> impl Iterator<Item = &str> {
+        tags::each(self.tags.as_ref())
     }
 
     /// Sets the tags. They are sorted, each one is taken once, and a comma or
@@ -152,7 +160,7 @@ mod tests {
         assert_eq!(group.custom_icon(), None);
         assert!(group.is_expanded());
         assert_eq!(group.previous_parent(), None);
-        assert!(group.tags().is_empty());
+        assert!(group.tags().unwrap().is_empty());
         assert_eq!(
             group.auto_type_enabled.get_or(Inheritable::default()),
             Inheritable::Inherit

@@ -191,7 +191,7 @@ fn unknown_content_survives_every_change() {
         add_group(d, top, &GroupProperties::default(), now).unwrap()
     });
     kept.change("a changed group", |d, now| {
-        let mut properties = GroupProperties::of(d.group(inner).unwrap());
+        let mut properties = GroupProperties::of(d.group(inner).unwrap()).unwrap();
         properties.name = "new".into();
         properties.notes = "new".into();
         change_group(d, inner, &properties, now).unwrap()

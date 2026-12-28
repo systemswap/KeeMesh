@@ -75,7 +75,7 @@ fn a_new_group_gets_the_properties() {
     properties.tags = vec!["c".into(), "a;b".into(), "c".into()];
     let added = add_group(&mut database, uuid(1), &properties, at(0)).unwrap();
     let group = database.group(added).unwrap();
-    assert_eq!(GroupProperties::of(group), all_properties());
+    assert_eq!(GroupProperties::of(group).unwrap(), all_properties());
     assert_eq!(group.tags, Some("a.b;c".into()));
 }
 
@@ -121,7 +121,7 @@ fn every_property_can_be_changed() {
     for (change, expected) in changes {
         let mut database = database();
         let before = database.clone();
-        let mut properties = GroupProperties::of(database.group(uuid(2)).unwrap());
+        let mut properties = GroupProperties::of(database.group(uuid(2)).unwrap()).unwrap();
         change(&mut properties);
         let changed = change_group(&mut database, uuid(2), &properties, at(0));
         assert_eq!(changed, Ok(true));
@@ -161,7 +161,7 @@ fn the_same_properties_leave_no_trace() {
     group.searching_enabled = Value::Unreadable("maybe".into());
     group.expanded = false.into();
     let before = database.clone();
-    let mut properties = GroupProperties::of(database.group(uuid(2)).unwrap());
+    let mut properties = GroupProperties::of(database.group(uuid(2)).unwrap()).unwrap();
     assert_eq!(properties.icon, 48);
     properties.tags.reverse();
     let changed = change_group(&mut database, uuid(2), &properties, at(0));
@@ -223,7 +223,7 @@ fn groups_that_cannot_be_added_or_changed() {
     // Such a text can be in a file. It does not stand in the way.
     let group = database.group_mut(uuid(2)).unwrap();
     group.name = Some("\u{B}".into());
-    let mut properties = GroupProperties::of(group);
+    let mut properties = GroupProperties::of(group).unwrap();
     properties.notes = "new".into();
     let changed = change_group(&mut database, uuid(2), &properties, at(0));
     assert_eq!(changed, Ok(true));

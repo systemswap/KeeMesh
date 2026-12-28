@@ -108,7 +108,7 @@ impl<'q> Scan<'q> {
                 self.add(field.value.expose())?;
             }
         }
-        version.tags().into_iter().try_for_each(|tag| self.add(tag))
+        version.tag_texts().try_for_each(|tag| self.add(tag))
     }
 
     /// Length of the folded texts in bytes.
