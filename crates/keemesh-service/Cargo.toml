@@ -9,6 +9,8 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+keemesh-core = { path = "../keemesh-core" }
+keemesh-platform = { path = "../keemesh-platform" }
 
 [lints]
 workspace = true
