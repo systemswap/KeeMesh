@@ -47,6 +47,28 @@ fn changes_go_from_one_device_to_the_other() {
     assert_eq!(sorted_titles_in(&target), ["from one", "from two"]);
 }
 
+#[test]
+fn the_time_of_a_target_is_that_of_its_last_success() {
+    let family = Family::new();
+    let mut one = family.device("first", &["one", "two"]);
+    let times = |device: &Device| {
+        let targets = device.config.targets(device.session.path()).iter();
+        targets
+            .map(|target| target.last_synced())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(times(&one), [None, None]);
+    fs::remove_dir(family.target("two").parent().unwrap()).unwrap();
+    let result = one.sync();
+    assert_eq!(codes(&result), ["synced", "target-no-folder"]);
+    let now = SystemTime::now();
+    one.config.note_sync(&one.session, &result, now);
+    assert_eq!(times(&one), [Some(now), None]);
+    fs::remove_dir_all(family.target("one").parent().unwrap()).unwrap();
+    assert_eq!(codes(&one.sync()), ["target-no-folder"; 2]);
+    assert_eq!(times(&one), [Some(now), None]);
+}
+
 /// What comes from the second target goes to the first one in the same sync
 /// (SYNC-33).
 #[test]
