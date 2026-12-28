@@ -54,3 +54,4 @@ pub(crate) use limits::{MAX_ELEMENT_DEPTH, check, check_tag_name};
 pub use open::{LockedFile, Payload, Remarks, UnlockedFile};
 pub use save::{Content, save};
 pub use settings::Settings;
+pub(crate) use settings::UnknownFields;

@@ -31,4 +31,5 @@ mod support;
 mod xml;
 
 mod checks;
+mod files;
 mod repairs;

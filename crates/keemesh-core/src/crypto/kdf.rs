@@ -196,6 +196,20 @@ impl KdfParams {
         Ok(params)
     }
 
+    /// Whether nothing but the salt is different.
+    pub(crate) fn is_same_apart_from_salt(&self, other: &Self) -> bool {
+        let mut other = other.clone();
+        match (self, &mut other) {
+            (KdfParams::Aes(own), KdfParams::Aes(other)) => other.salt = own.salt,
+            (KdfParams::Argon2(own), KdfParams::Argon2(other)) => {
+                other.salt.clone_from(&own.salt);
+            }
+            (KdfParams::Aes(_), KdfParams::Argon2(_))
+            | (KdfParams::Argon2(_), KdfParams::Aes(_)) => return false,
+        }
+        *self == other
+    }
+
     /// Checks that every value lies in the range that the specification of
     /// the format gives and that this program can compute the key. This says
     /// nothing about the cost, see [`crate::kdbx::Limits`].

@@ -13,6 +13,10 @@ use crate::{
     key::CompositeKey,
 };
 
+/// Fields of a header that this program does not know, with their numbers, in
+/// the order of the file.
+pub(crate) type UnknownFields<'f> = Vec<(u8, &'f [u8])>;
+
 /// The settings of a file.
 ///
 /// They come from the file that was read, so that a save keeps what the user
@@ -121,6 +125,41 @@ impl Settings {
             is_header_proven: self.is_header_proven,
             own_key: self.own_key.clone(),
         })
+    }
+
+    /// Takes over the key derivation of other settings, with its salt and with
+    /// the mark of the key that belongs to it. The derived key of the other
+    /// file is the right one from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub(crate) fn take_key_derivation_of(&mut self, other: &Self) -> Result<()> {
+        self.kdf = other.kdf.copy()?;
+        self.own_key.clone_from(&other.own_key);
+        Ok(())
+    }
+
+    /// The fields of the outer and the inner header that this program does not
+    /// know, with their numbers.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub(crate) fn unknown_fields(&self) -> Result<[UnknownFields<'_>; 2]> {
+        let outer = self.layout.unknown_fields()?;
+        Ok([outer, self.inner_layout.unknown_fields()?])
+    }
+
+    /// Replaces the fields that this program does not know.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    pub(crate) fn set_unknown_fields(&mut self, fields: [&[(u8, &[u8])]; 2]) -> Result<()> {
+        let [outer, inner] = fields;
+        self.inner_layout.set_unknown_fields(inner)?;
+        self.layout.set_unknown_fields(outer)
     }
 
     /// Draws a new salt and derives the key for it.

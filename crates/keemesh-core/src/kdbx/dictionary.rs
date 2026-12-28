@@ -27,7 +27,7 @@ pub struct VariantDictionary {
 }
 
 /// A value of a variant dictionary.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum VariantValue {
     /// Type `0x04`.
@@ -114,6 +114,12 @@ impl VariantDictionary {
         self.items.is_empty()
     }
 
+    /// A dictionary with these items. The version is the newer one of two.
+    pub(crate) fn united(one: &Self, other: &Self, items: Vec<(String, VariantValue)>) -> Self {
+        let version = one.version.max(other.version);
+        Self { version, items }
+    }
+
     /// Whether there are values of a type this program does not know.
     pub(super) fn has_unknown_types(&self) -> bool {
         self.iter()
@@ -176,7 +182,7 @@ impl VariantDictionary {
     /// # Errors
     ///
     /// [`Error::OutOfMemory`].
-    pub(super) fn copy(&self) -> Result<Self, Error> {
+    pub(crate) fn copy(&self) -> Result<Self, Error> {
         let mut items = Vec::new();
         for (name, value) in &self.items {
             push(&mut items, (copy_of_text(name)?, value.copy()?))?;
@@ -215,7 +221,12 @@ impl VariantValue {
         })
     }
 
-    fn copy(&self) -> Result<Self, Error> {
+    /// A copy of a value from a file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(crate) fn copy(&self) -> Result<Self, Error> {
         Ok(match self {
             VariantValue::String(text) => VariantValue::String(copy_of_text(text)?),
             VariantValue::Bytes(bytes) => VariantValue::Bytes(copy_of(bytes)?),

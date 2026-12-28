@@ -6,12 +6,12 @@ use super::{
     kdf_fields,
     limits::{LimitKind, check},
     reader::{ByteReader, stored_size},
-    settings::Settings,
+    settings::{Settings, UnknownFields},
 };
 use crate::{
     crypto::{AesKdf, Cipher, InnerKey, InnerStreamAlgorithm, KdfParams},
     error::{Damage, Error, FieldProblem, Result},
-    memory::{copy_of, extend, push},
+    memory::{collect, copy_of, extend, out_of_memory, push, try_collect},
     secret::{SecretBytes, SecretKey},
     signature,
 };
@@ -233,6 +233,37 @@ impl Layout {
         self.0
             .iter()
             .any(|slot| matches!(slot, Slot::Unknown { .. }))
+    }
+
+    /// The fields that this program does not know, with their numbers.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(super) fn unknown_fields(&self) -> Result<UnknownFields<'_>> {
+        let fields = self.0.iter().filter_map(|slot| match slot {
+            Slot::Unknown { id, data } => Some((*id, data.as_slice())),
+            Slot::Known(_) => None,
+        });
+        collect(fields)
+    }
+
+    /// Replaces the fields that this program does not know. The new ones come
+    /// at the end; the place of a field has no meaning.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`]. The fields stay as they are then.
+    pub(super) fn set_unknown_fields(&mut self, fields: &[(u8, &[u8])]) -> Result<()> {
+        let fields = fields.iter().map(|(id, data)| {
+            let data = copy_of(data)?;
+            Ok(Slot::Unknown { id: *id, data })
+        });
+        let mut fields = try_collect(fields)?;
+        self.0.try_reserve(fields.len()).map_err(out_of_memory)?;
+        self.0.retain(|slot| matches!(slot, Slot::Known(_)));
+        self.0.append(&mut fields);
+        Ok(())
     }
 
     /// The layout for KDBX 4. The parameters of the key derivation take the

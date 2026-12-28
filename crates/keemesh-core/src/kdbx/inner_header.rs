@@ -7,11 +7,12 @@ use std::sync::{Arc, OnceLock};
 use super::{
     compression::{PayloadReader, PayloadWriter, as_u64},
     limits::{LimitKind, check},
+    settings::UnknownFields,
 };
 use crate::{
     crypto::{InnerKey, InnerStreamAlgorithm, sha256},
     error::{Damage, Error, FieldProblem, Result},
-    memory::push,
+    memory::{collect, out_of_memory, push, try_collect},
     secret::SecretBytes,
 };
 
@@ -176,6 +177,38 @@ impl InnerLayout {
         self.0
             .iter()
             .any(|slot| matches!(slot, Slot::Unknown { .. }))
+    }
+
+    /// The fields that this program does not know, with their numbers.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(super) fn unknown_fields(&self) -> Result<UnknownFields<'_>> {
+        let fields = self.0.iter().filter_map(|slot| match slot {
+            Slot::Unknown { id, data } => Some((*id, data.expose())),
+            Slot::Algorithm | Slot::Key | Slot::Attachments(_) => None,
+        });
+        collect(fields)
+    }
+
+    /// Replaces the fields that this program does not know. The new ones come
+    /// at the end; the place of a field has no meaning.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`]. The fields stay as they are then.
+    pub(super) fn set_unknown_fields(&mut self, fields: &[(u8, &[u8])]) -> Result<()> {
+        let fields = fields.iter().map(|(id, data)| {
+            let data = Arc::new(SecretBytes::copy_of(data)?);
+            Ok(Slot::Unknown { id: *id, data })
+        });
+        let mut fields = try_collect(fields)?;
+        self.0.try_reserve(fields.len()).map_err(out_of_memory)?;
+        let is_known = |slot: &Slot| !matches!(slot, Slot::Unknown { .. });
+        self.0.retain(is_known);
+        self.0.append(&mut fields);
+        Ok(())
     }
 
     fn push_attachment(&mut self) -> Result<()> {
