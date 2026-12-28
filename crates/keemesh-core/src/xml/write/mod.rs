@@ -11,7 +11,7 @@ mod tree;
 
 use self::attachments::Contents;
 use super::{
-    base64,
+    base64, can_hold,
     chars::{append_attribute, append_text, append_value},
     names::{PROTECTED, REFERENCE, VALUE},
     references::number_in,
@@ -215,7 +215,10 @@ impl<'d> Writer<'d> {
     }
 
     /// Writes an element with a value. An absent value gives no element, and
-    /// a text that nobody could read is written as it was.
+    /// a text that nobody could read is written as it was. It is encrypted if
+    /// it has characters that XML cannot hold: it was so in its file, but the
+    /// value of an entry can stand beside the marks of an earlier version of it
+    /// that was restored.
     fn value<T: TextForm>(
         &mut self,
         name: &str,
@@ -224,7 +227,11 @@ impl<'d> Writer<'d> {
     ) -> Result<()> {
         let value = match value {
             Value::Absent => return Ok(()),
-            Value::Unreadable(text) => return self.leaf(name, text.expose(), unknown),
+            Value::Unreadable(text) => {
+                let attributes = self.value_attributes(name, unknown)?;
+                let is_protected = is_marked(attributes) || !can_hold(text.expose());
+                return self.leaf_with(name, text.expose(), attributes, is_protected);
+            }
             Value::Known(value) => value,
         };
         self.budget.charge(value.weight())?;

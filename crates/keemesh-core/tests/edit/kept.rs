@@ -309,3 +309,28 @@ fn a_history_in_an_earlier_version_does_not_come_back_with_it() {
         }
     }
 }
+
+/// A new version keeps some values of the entry, the time of the last move for
+/// example, and gets the marks of the earlier version. A text that nobody can
+/// read keeps its characters all the same: those that XML cannot hold can only
+/// be written in an encrypted value.
+#[test]
+fn an_unreadable_value_keeps_every_character() {
+    let moved = |attribute: &str, text: &str| {
+        format!("<Times><LocationChanged {attribute}>{text}</LocationChanged></Times>")
+    };
+    let secret = moved("Protected=\"True\"", "[[a\u{1}b]]");
+    let earlier = moved("own=\"1\"", "c");
+    let document = with_entry(&format!(
+        "{secret}<History><Entry><UUID>{ENTRY}</UUID><IconID>7</IconID>{earlier}</Entry></History>"
+    ));
+    let (mut database, _) = read_with(&document, &[]).unwrap();
+    let entry = only_entry(&database).uuid();
+    assert_eq!(restore_version(&mut database, entry, 0, at(9)), Ok(true));
+
+    let (written, attachments) = write_with(&database);
+    let current = "Protected=\"True\">[[a\u{1}b]]</LocationChanged>";
+    assert_eq!(written.matches(current).count(), 2, "{written}");
+    let (again, _) = read_with(&written, &attachments).unwrap();
+    assert_eq!(write_with(&again), (written, attachments));
+}
