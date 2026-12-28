@@ -1,22 +1,198 @@
 //! The whole procedure of a sync over HTTP, with real databases of several devices
 //! (SYNC-26, SYNC-29b, SYNC-33).
 
+use std::{
+    io::Read as _,
+    net::SocketAddr,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+};
+
 use keemesh_sync::{
     status::{Problem, Status},
-    target::TargetError,
+    target::{Target, TargetError},
     tls::Trust,
-    webdav::Route,
+    webdav::{Address, Login, Route, WebDav},
 };
 
 use crate::{
+    certificates::nas,
     disk::{Disk, Quirks, Versions, serve},
+    server::{PATH, Server},
     support::{
+        breaks::{self, Site},
+        certificate::Version,
         control::User,
         device::{Device, empty, titles_in},
+        http::{Answer, Request, Stream, read_head},
     },
 };
 
 const DATABASE: &str = "a b.kdbx";
+const BASIC: &str = "Basic c29tZWJvZHk6c2VjcmV0";
+
+/// A server that wants to know who is there, and whose clock goes on as it does for
+/// the user.
+///
+/// If it checks no versions, it is a simple one in every way: it writes a file while
+/// it arrives, and keeps the half of it if the connection ends.
+struct Place {
+    server: Server,
+    disk: Arc<Mutex<Disk>>,
+    trust: Trust,
+    checks_versions: bool,
+    refuses: Arc<AtomicBool>,
+    refused: Arc<AtomicUsize>,
+}
+
+impl Place {
+    fn site(user: &User, is_encrypted: bool, checks_versions: bool) -> Box<dyn Site> {
+        let disk = Disk::new(Quirks {
+            versions: if checks_versions {
+                Versions::Strong
+            } else {
+                Versions::None
+            },
+            ..Quirks::default()
+        });
+        disk.lock().unwrap().clock = Some(user.clone());
+        let refuses = Arc::new(AtomicBool::new(false));
+        let refused = Arc::new(AtomicUsize::new(0));
+        let identity = is_encrypted.then(nas);
+        let encryption = identity.as_ref().map(|it| it.server(Version::Tls13));
+        let shared = (
+            Arc::clone(&disk),
+            Arc::clone(&refuses),
+            Arc::clone(&refused),
+        );
+        let server = Server::new(encryption, move |visit| {
+            let Some((request, is_whole)) = arrived(&mut *visit.stream) else {
+                return;
+            };
+            if !is_whole && (checks_versions || request.method != "PUT") {
+                return;
+            }
+            let (disk, refuses, refused) = &shared;
+            let header = request.header("Authorization");
+            assert!(header.is_none_or(|header| header == BASIC));
+            let is_right = header.is_some() && !refuses.load(Ordering::SeqCst);
+            let answer = if is_right {
+                disk.lock().unwrap().answer(&request)
+            } else {
+                refused.fetch_add(usize::from(header.is_some()), Ordering::SeqCst);
+                Answer::new(401).with("WWW-Authenticate", "Basic realm=\"x\"")
+            };
+            answer.send(&mut *visit.stream);
+        });
+        let trust = identity.map_or(Trust::Authorities, |identity| identity.trust());
+        Box::new(Self {
+            server,
+            disk,
+            trust,
+            checks_versions,
+            refuses,
+            refused,
+        })
+    }
+
+    fn with_versions(user: &User) -> Box<dyn Site> {
+        Self::site(user, false, true)
+    }
+
+    fn without_versions(user: &User) -> Box<dyn Site> {
+        Self::site(user, false, false)
+    }
+
+    fn encrypted(user: &User) -> Box<dyn Site> {
+        Self::site(user, true, true)
+    }
+
+    fn encrypted_without_versions(user: &User) -> Box<dyn Site> {
+        Self::site(user, true, false)
+    }
+}
+
+/// What has arrived of a request, and whether that is all of it.
+fn arrived(stream: &mut dyn Stream) -> Option<(Request, bool)> {
+    let mut request = read_head(stream)?;
+    let length = request.header("Content-Length");
+    let length = length.map_or(0, |length| length.parse().unwrap());
+    // After an error everything is there that came before it.
+    let _ = stream.take(length).read_to_end(&mut request.content);
+    let is_whole = u64::try_from(request.content.len()) == Ok(length);
+    Some((request, is_whole))
+}
+
+impl Site for Place {
+    fn server(&self) -> SocketAddr {
+        ([127, 0, 0, 1], self.server.port()).into()
+    }
+
+    fn target(&self, through: SocketAddr) -> Box<dyn Target + Send> {
+        let scheme = match self.trust {
+            Trust::Authorities => "http",
+            Trust::Exactly(_) => "https",
+        };
+        let route = Route {
+            address: Address::of_file(&format!("{scheme}://{through}"), PATH).unwrap(),
+            trust: self.trust,
+            checks_versions: self.checks_versions,
+        };
+        let login = Login::new("somebody".to_owned(), "secret".to_owned().into());
+        Box::new(WebDav::new(vec![route], login).unwrap())
+    }
+
+    fn checks_versions(&self) -> bool {
+        self.checks_versions
+    }
+
+    fn database(&self) -> Option<Vec<u8>> {
+        self.disk.lock().unwrap().get(DATABASE).map(<[u8]>::to_vec)
+    }
+
+    fn names(&self) -> Vec<String> {
+        let disk = self.disk.lock().unwrap();
+        disk.names().into_iter().map(str::to_owned).collect()
+    }
+
+    /// HTTP knows no sessions.
+    fn forget_everybody(&self) {}
+
+    fn refuse_logins(&self, refuses: bool) {
+        self.refuses.store(refuses, Ordering::SeqCst);
+    }
+
+    fn refused_logins(&self) -> usize {
+        self.refused.load(Ordering::SeqCst)
+    }
+}
+
+#[test]
+fn a_sync_that_breaks_at_every_place() {
+    breaks::at_every_place(Place::with_versions);
+}
+
+#[test]
+fn a_sync_without_versions_that_breaks_at_every_place() {
+    breaks::at_every_place(Place::without_versions);
+}
+
+#[test]
+fn an_encrypted_sync_that_breaks_at_every_place() {
+    breaks::at_every_place(Place::encrypted);
+}
+
+#[test]
+fn connections_that_break_at_random() {
+    breaks::at_random(&[
+        Place::with_versions,
+        Place::without_versions,
+        Place::encrypted,
+        Place::encrypted_without_versions,
+    ]);
+}
 
 /// Some servers take only files of the kinds that they know. The temporary file has
 /// the extension of the database as well (SYNC-26).
@@ -79,5 +255,18 @@ fn a_server_that_never_replaces_a_file() {
                 assert_eq!(now, before);
             }
         }
+    }
+}
+
+#[test]
+#[ignore = "asks the name service of the system"]
+fn a_name_that_nobody_knows() {
+    for scheme in ["http", "https"] {
+        let route = Route {
+            address: Address::of_file(&format!("{scheme}://nobody.invalid"), PATH).unwrap(),
+            trust: Trust::Authorities,
+            checks_versions: true,
+        };
+        breaks::without_a_name(&mut crate::server::target(vec![route], None));
     }
 }
