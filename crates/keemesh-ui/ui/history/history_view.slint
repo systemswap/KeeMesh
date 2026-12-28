@@ -11,6 +11,11 @@ import { PartNames } from "../state/parts.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
+// Room for the buttons at the end of a row, which the headings of the columns leave free.
+global Columns {
+    out property <length> tools: 136px;
+}
+
 component VersionRowView inherits FocusScope {
     in property <VersionRow> version;
     in property <bool> selected;
@@ -133,11 +138,12 @@ component PartTools inherits VerticalLayout {
     callback reveal();
     callback take-over();
 
-    width: 128px;
+    width: Columns.tools;
     alignment: start;
 
+    // As high as one line of the values beside it.
     HorizontalLayout {
-        height: 20px;
+        height: 16px;
         spacing: 2px;
         alignment: end;
         cross-axis-alignment: center;
@@ -319,7 +325,7 @@ component Comparison inherits VerticalLayout {
                 muted: true;
                 font-size: Metrics.font-small;
             }
-            if !root.narrow: Rectangle { width: 128px; }
+            if !root.narrow: Rectangle { width: Columns.tools; }
         }
     }
     ScrollArea {

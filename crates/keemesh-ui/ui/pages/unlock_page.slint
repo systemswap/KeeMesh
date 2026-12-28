@@ -77,22 +77,31 @@ export component UnlockPage inherits PageFrame {
         radius: Metrics.control-radius;
         text: @tr("Your last changes could not be saved. {} They stay in memory until they are saved. With the master password you can go on, or save a copy in another place now.", ErrorTexts.text(Unlock.waiting-because));
     }
-    if Unlock.waiting: HorizontalLayout {
-        alignment: center;
-        spacing: 8px;
+    if Unlock.waiting: VerticalLayout {
+        spacing: 4px;
 
-        Button {
-            text: @tr("Discard changes…");
-            clicked => { Shell.discard-changes(); }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            Button {
+                text: @tr("Save copy as…");
+                clicked => { Shell.save-copy(); }
+            }
+            Button {
+                text: @tr("Save again");
+                enabled: !Unlock.busy && !Shell.saving;
+                clicked => { Shell.retry-save(); }
+            }
         }
-        Button {
-            text: @tr("Save copy as…");
-            clicked => { Shell.save-copy(); }
-        }
-        Button {
-            text: @tr("Save again");
-            enabled: !Unlock.busy && !Shell.saving;
-            clicked => { Shell.retry-save(); }
+        HorizontalLayout {
+            alignment: center;
+
+            Button {
+                text: @tr("Discard changes…");
+                kind: quiet;
+                clicked => { Shell.discard-changes(); }
+            }
         }
     }
     if Unlock.saving && !Unlock.waiting: SavingNote { }

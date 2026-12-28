@@ -28,23 +28,30 @@ export component Banner inherits Rectangle {
         spacing: 10px;
 
         VerticalLayout {
-            alignment: start;
-            padding-top: 1px;
-            horizontal-stretch: 0;
-
-            Icon {
-                size: 16px;
-                name: root.kind == BannerKind.info ? IconName.info : IconName.warning;
-                tint: root.tint;
-            }
-        }
-        VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
 
-            Paragraph {
-                text: root.text;
-                accessible-role: AccessibleRole.none;
+            // The symbol stays beside the first line, also where buttons make the banner
+            // higher than its text.
+            HorizontalLayout {
+                spacing: 10px;
+
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 1px;
+                    horizontal-stretch: 0;
+
+                    Icon {
+                        size: 16px;
+                        name: root.kind == BannerKind.info ? IconName.info : IconName.warning;
+                        tint: root.tint;
+                    }
+                }
+                Paragraph {
+                    text: root.text;
+                    horizontal-stretch: 1;
+                    accessible-role: AccessibleRole.none;
+                }
             }
         }
         @children

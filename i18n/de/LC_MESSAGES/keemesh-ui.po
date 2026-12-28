@@ -939,7 +939,7 @@ msgstr "Einige Felder oder Anhänge in dieser Datenbank haben Namen, die andere 
 
 #: ui/pages/notices.slint
 msgid "Your last changes could not be saved when the database was locked. They are in “{}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Sie liegen in „{}“."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Die Änderungen liegen in „{}“."
 
 #: ui/pages/notices.slint
 msgid "Another program has changed this file. Lock the database and unlock it again to see the new state. If you change something before that, your state is saved in a file of its own and nothing is overwritten."
@@ -1084,8 +1084,12 @@ msgid "minutes"
 msgstr "Minuten"
 
 #: ui/pages/preferences_page.slint
-msgid "Lock with the screen, before standby and when the user changes"
-msgstr "Mit dem Bildschirm sperren, auch vor dem Ruhezustand und beim Benutzerwechsel"
+msgid "Lock with the screen"
+msgstr "Mit dem Bildschirm sperren"
+
+#: ui/pages/preferences_page.slint
+msgid "Also before standby and when another user takes over."
+msgstr "Auch vor dem Ruhezustand und wenn ein anderer Benutzer übernimmt."
 
 #: ui/pages/preferences_page.slint
 msgid "Clear the clipboard after copying"
@@ -1157,23 +1161,23 @@ msgstr "Weitere Einstellung: {}"
 
 #: ui/pages/unlock_page.slint
 msgid "Your last changes could not be saved. {} They stay in memory until they are saved. With the master password you can go on, or save a copy in another place now."
-msgstr "Ihre letzten Änderungen konnten nicht gespeichert werden. {} Sie bleiben im Arbeitsspeicher, bis sie gespeichert sind. Mit dem Master-Passwort arbeiten Sie weiter, oder Sie speichern jetzt eine Kopie an einem anderen Ort."
-
-#: ui/pages/unlock_page.slint
-msgid "Discard changes…"
-msgstr "Änderungen verwerfen…"
+msgstr "Ihre letzten Änderungen konnten nicht gespeichert werden. {} Die Änderungen bleiben im Arbeitsspeicher, bis sie gespeichert sind. Mit dem Master-Passwort arbeiten Sie weiter, oder Sie speichern jetzt eine Kopie an einem anderen Ort."
 
 #: ui/pages/unlock_page.slint
 msgid "Save again"
 msgstr "Erneut speichern"
 
 #: ui/pages/unlock_page.slint
+msgid "Discard changes…"
+msgstr "Änderungen verwerfen…"
+
+#: ui/pages/unlock_page.slint
 msgid "Your last changes could not be saved when the database was locked. They are safe in a copy: “{}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Sie sind sicher in einer Kopie: „{}“."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Die Änderungen sind sicher in einer Kopie: „{}“."
 
 #: ui/pages/unlock_page.slint
 msgid "Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. {0} Sie sind sicher in einer Kopie: „{1}“."
+msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. {0} Die Änderungen sind sicher in einer Kopie: „{1}“."
 
 #: ui/pages/unlock_page.slint
 msgid "Understood"

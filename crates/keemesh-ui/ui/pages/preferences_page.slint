@@ -162,10 +162,11 @@ export component PreferencesPage inherits PageFrame {
             }
         }
         Switch {
-            text: @tr("Lock with the screen, before standby and when the user changes");
+            text: @tr("Lock with the screen");
             checked: Preferences.lock-with-screen;
             toggled(on) => { Preferences.set-lock-with-screen(on); }
         }
+        Note { text: @tr("Also before standby and when another user takes over."); }
         for what in Preferences.unwatched: Note { text: UnwatchedTexts.text(what); }
         Setting {
             text: @tr("Clear the clipboard after copying");

@@ -1,6 +1,6 @@
 // About the program, with the note on Slint that its licence asks for (LIC-03).
 
-import { AboutSlint } from "std-widgets.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
 import { Button } from "../blocks/button.slint";
 import { Card, CardButtons } from "../blocks/card.slint";
 import { Heading, Label, Paragraph } from "../blocks/label.slint";
@@ -40,7 +40,14 @@ export component AboutDialog inherits Card {
     HorizontalLayout {
         alignment: center;
 
-        AboutSlint { }
+        // It takes its colours from the system and not from the choice in the settings, so
+        // it gets the background that goes with them.
+        Rectangle {
+            border-radius: Metrics.card-radius;
+            background: Palette.background;
+
+            AboutSlint { }
+        }
     }
     CardButtons {
         close := Button {
