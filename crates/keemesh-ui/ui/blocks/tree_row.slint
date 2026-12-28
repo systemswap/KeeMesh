@@ -53,7 +53,7 @@ export component TreeRowView inherits Rectangle {
     property <string> state: root.item.expired ? @tr("Expired") : root.item.subtitle;
     // Groups differ from entries in colour and weight.
     property <color> title-color: root.item.expired || root.item.title == "" ? Theme.text-muted : root.item.entry ? Theme.text : Theme.group;
-    property <int> title-weight: root.item.entry ? 400 : 600;
+    property <int> title-weight: root.item.entry ? 400 : 700;
 
     height: root.two-lines ? 56px : 28px;
     accessible-role: AccessibleRole.list-item;
