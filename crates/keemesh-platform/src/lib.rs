@@ -7,6 +7,7 @@
 //! The crate can be built for every platform. Where a capability is not
 //! implemented yet, its function returns [`std::io::ErrorKind::Unsupported`].
 
+// Only the allocator is an exception.
 #![deny(unsafe_code)]
 
 mod clipboard;
@@ -16,6 +17,7 @@ pub mod files;
 mod language;
 #[cfg(target_os = "linux")]
 mod linux;
+mod memory;
 mod moment;
 mod paths;
 pub mod testing;
@@ -26,6 +28,7 @@ pub use clipboard::{Clipboard, system_clipboard};
 pub use dialog::{DialogRequest, FileDialog, FileFilter, system_file_dialog};
 pub use events::{Delay, SystemEvent, SystemEvents, SystemNews, system_events};
 pub use language::system_language;
+pub use memory::{WipingAllocator, forbid_memory_dumps};
 pub use moment::Moment;
 pub use paths::AppPaths;
 pub use trash::{Trash, system_trash};

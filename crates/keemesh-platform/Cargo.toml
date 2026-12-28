@@ -17,8 +17,8 @@ keemesh-core = { path = "../keemesh-core" }
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 # Calls of the system that the standard library does not have, without unsafe
 # code of our own: renaming without replacing, rights of a file, the clock
-# that goes on in standby.
-rustix = { version = "1.1.7", features = ["fs", "time"] }
+# that goes on in standby, the limit for memory dumps.
+rustix = { version = "1.1.7", features = ["fs", "process", "time"] }
 # The desktop answers over D-Bus: file dialog and opening of addresses.
 zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 

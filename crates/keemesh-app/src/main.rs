@@ -3,17 +3,22 @@
 //! It puts the parts together: the folders and the services of the system, the
 //! window, and a database that was named when the program was started.
 
+#![forbid(unsafe_code)]
 // The entry point is the one place that talks to the terminal.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 
-use keemesh_platform::AppPaths;
+use keemesh_platform::{AppPaths, WipingAllocator, forbid_memory_dumps};
 use keemesh_ui::{App, System};
 
 /// The name under which the desktop finds the menu entry and with it the icon
 /// of the window (REL-02a).
 const APP_ID: &str = "KeeMesh";
+
+/// Copies of secrets that others have made do not outlive their use (SEC-03).
+#[global_allocator]
+static MEMORY: WipingAllocator = WipingAllocator::new();
 
 /// What the program was started for.
 #[derive(Debug, PartialEq, Eq)]
@@ -53,6 +58,8 @@ fn main() -> ExitCode {
 }
 
 fn run(files: Vec<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
+    // Where it is not possible, the program is as useful as before (SEC-45).
+    let _ = forbid_memory_dumps();
     let paths = AppPaths::of_system()?;
     let folder = std::env::current_dir();
     let app = App::new(System::real(paths), APP_ID)?;
