@@ -1,118 +1,28 @@
 //! Files that another program has written, see `tests/corpus/README.md`.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::LazyLock,
-};
+use std::path::Path;
 
 use keemesh_core::{
     crypto::{Argon2Variant, Argon2Version, Cipher, KdfParams},
-    kdbx::{Compression, FormatVersion, Remarks, TransformedKey, UnlockedFile},
+    kdbx::{Compression, FormatVersion, Remarks, UnlockedFile},
 };
 
 use crate::{
     cli::Cli,
     compare::{self, Binary},
-    forge::{self, Forge, Item},
-    support::{CLASSIC, Plain, TestKey, plain, unlock},
+    samples::{CORPUS, Opened, RICH, folder, samples, table},
+    support::{CLASSIC, Plain, TestKey, unlock},
     xml,
 };
-
-/// A document with everything that KDBX 4.1 knows.
-pub(crate) const RICH: &str = include_str!("../../../../tests/corpus/source/rich.xml");
 
 /// Too large for an export next to it.
 const WITHOUT_EXPORT: &str = "long-fields.kdbx";
 
 const MIB: u64 = 1 << 20;
 
-/// A file of the corpus.
-pub(crate) struct Sample {
-    pub(crate) name: String,
-    pub(crate) path: PathBuf,
-    pub(crate) data: Vec<u8>,
-    pub(crate) key: TestKey,
-}
-
-/// A file of the corpus with what is inside.
-pub(crate) struct Opened {
-    pub(crate) sample: Sample,
-    pub(crate) file: UnlockedFile,
-    pub(crate) transformed: TransformedKey,
-    pub(crate) content: Plain,
-}
-
-/// Every file of the corpus. The key derivations take most of the time of
-/// these tests, so they run once and side by side.
-pub(crate) static CORPUS: LazyLock<Vec<Opened>> = LazyLock::new(|| {
-    std::thread::scope(|scope| {
-        let threads: Vec<_> = samples()
-            .into_iter()
-            .map(|sample| scope.spawn(|| open(sample)))
-            .collect();
-        let results = threads.into_iter().map(|thread| thread.join().unwrap());
-        results.collect()
-    })
-});
-
-fn open(sample: Sample) -> Opened {
-    let (file, transformed) = unlock(&sample.data, &sample.key)
-        .unwrap_or_else(|error| panic!("{}: {error}", sample.name));
-    let content = plain(&file);
-    Opened {
-        sample,
-        file,
-        transformed,
-        content,
-    }
-}
-
 fn find(name: &str) -> &'static Opened {
     let found = CORPUS.iter().find(|opened| opened.sample.name == name);
     found.expect("the file")
-}
-
-fn folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/files")
-}
-
-/// The lines of a table without its heading.
-pub(crate) fn table(name: &str) -> Vec<Vec<String>> {
-    let text = std::fs::read_to_string(folder().join(name)).expect("a table of the corpus");
-    let lines = text.lines().filter(|line| !line.starts_with('#'));
-    lines
-        .map(|line| line.split('\t').map(str::to_owned).collect())
-        .collect()
-}
-
-pub(crate) fn key_file(name: &str) -> Vec<u8> {
-    std::fs::read(folder().join("keys").join(name)).expect("a key file of the corpus")
-}
-
-fn samples() -> Vec<Sample> {
-    let some = |text: &String| Some(text.clone()).filter(|text| text != "-");
-    let samples: Vec<Sample> = table("passwords.tsv")
-        .iter()
-        .map(|line| {
-            let path = folder().join(&line[0]);
-            Sample {
-                name: line[0].clone(),
-                data: std::fs::read(&path).expect("a file of the corpus"),
-                path,
-                key: TestKey {
-                    password: some(&line[1]),
-                    key_file: some(&line[2]).map(|name| key_file(&name)),
-                },
-            }
-        })
-        .collect();
-    let files = std::fs::read_dir(folder()).expect("the corpus");
-    let files = files.filter(|file| {
-        let name = file.as_ref().expect("a file").file_name();
-        name.to_string_lossy().ends_with(".kdbx")
-    });
-    assert_eq!(files.count(), samples.len(), "every file has its key");
-    samples
 }
 
 /// The name of a file says how it is locked. This keeps the corpus honest: a
@@ -155,7 +65,8 @@ fn every_file_opens_with_the_content_the_other_program_exports() {
         let sample = &opened.sample;
         assert_eq!(opened.file.remarks, Remarks::default(), "{}", sample.name);
         assert_name_is_true(&sample.name, &opened.file);
-        if sample.name == WITHOUT_EXPORT {
+        // The target `original` compares the files of the original.
+        if sample.name == WITHOUT_EXPORT || sample.is_from_the_original() {
             continue;
         }
         let export = Path::new("exports").join(&sample.name);
@@ -174,6 +85,10 @@ fn the_other_program_reads_the_same() {
     } in CORPUS.iter()
     {
         let export = cli.export(&sample.path, &sample.key).expect("an export");
+        // It drops or replaces some things that only the original writes.
+        if sample.is_from_the_original() {
+            continue;
+        }
         compare::assert_same_as_export(&sample.name, &content.document, &export);
     }
 }
@@ -285,95 +200,4 @@ fn a_wrong_or_incomplete_key_is_reported_as_such() {
             );
         }
     }
-}
-
-/// The names and settings of the files that the tool cannot make itself.
-fn seeds() -> Vec<(String, Forge)> {
-    let argon2 = |identifier, version| forge::kdf_argon2(identifier, MIB, 2, 2, version);
-    let kdfs: [(&str, Vec<Item>); 3] = [
-        ("aeskdf", forge::kdf_aes(forge::KDF_AES, 6000)),
-        ("argon2d", argon2(forge::KDF_ARGON2D, 0x13)),
-        ("argon2id", argon2(forge::KDF_ARGON2ID, 0x13)),
-    ];
-    let ciphers = [
-        ("aes256", forge::AES256),
-        ("chacha20", forge::CHACHA20),
-        ("twofish", forge::TWOFISH),
-    ];
-    let mut out = Vec::new();
-    for (cipher_name, cipher) in ciphers {
-        for (kdf_name, kdf) in &kdfs {
-            let forge = Forge {
-                minor: 0,
-                cipher,
-                kdf: kdf.clone(),
-                ..Forge::default()
-            };
-            out.push((format!("kdbx40-{cipher_name}-{kdf_name}"), forge));
-        }
-        let old = Forge {
-            cipher,
-            kdf: forge::kdf_aes(forge::KDF_AES, 6000),
-            ..Forge::version_3_1()
-        };
-        out.push((format!("kdbx31-{cipher_name}-aeskdf"), old.clone()));
-        let uncompressed = Forge {
-            compress: false,
-            ..old
-        };
-        let name = format!("kdbx31-{cipher_name}-aeskdf-uncompressed");
-        out.push((name, uncompressed));
-        let uncompressed = Forge {
-            minor: 0,
-            cipher,
-            compress: false,
-            kdf: argon2(forge::KDF_ARGON2ID, 0x13),
-            ..Forge::default()
-        };
-        let name = format!("kdbx40-{cipher_name}-argon2id-uncompressed");
-        out.push((name, uncompressed));
-    }
-    let special = [
-        (
-            "kdbx40-aes256-argon2d-v10",
-            argon2(forge::KDF_ARGON2D, 0x10),
-        ),
-        (
-            "kdbx40-aes256-argon2id-realistic",
-            forge::kdf_argon2(forge::KDF_ARGON2ID, 64 * MIB, 2, 2, 0x13),
-        ),
-        (
-            "kdbx40-aes256-aeskdf-realistic",
-            forge::kdf_aes(forge::KDF_AES, 1_000_000),
-        ),
-    ];
-    for (name, kdf) in special {
-        let forge = Forge {
-            minor: 0,
-            kdf,
-            ..Forge::default()
-        };
-        out.push((name.to_owned(), forge));
-    }
-    out
-}
-
-/// Part of `make-corpus.sh`: writes the first version of the files whose
-/// cipher or key derivation the other program keeps but cannot choose.
-#[test]
-#[ignore = "only for make-corpus.sh"]
-fn write_seed_files() {
-    let folder = PathBuf::from(std::env::var_os("KEEMESH_SEED_FOLDER").expect("a folder"));
-    let password = std::env::var("KEEMESH_SEED_PASSWORD").expect("a password");
-    let mut names = String::new();
-    for (name, forge) in seeds() {
-        let file = if forge.major == 3 {
-            forge.file_with_header_hash(CLASSIC, &password)
-        } else {
-            forge.file(CLASSIC, &password)
-        };
-        std::fs::write(folder.join(format!("{name}.kdbx")), file).expect("a new file");
-        names.push_str(&format!("{name}\n"));
-    }
-    std::fs::write(folder.join("seeds.txt"), names).expect("a list of the files");
 }

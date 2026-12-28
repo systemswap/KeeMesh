@@ -6,7 +6,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-use crate::support::{TestKey, scratch_file};
+use crate::{
+    optional::{Tool, skip},
+    support::{TestKey, scratch_file},
+};
 
 pub(crate) struct Cli {
     /// Home folder for the tool, so that it never touches the settings of
@@ -24,7 +27,7 @@ impl Cli {
         if found.is_ok_and(|output| output.status.success()) {
             Some(cli)
         } else {
-            eprintln!("SKIPPED: keepassxc-cli is not installed");
+            skip(Tool::KeepassxcCli, "not installed");
             None
         }
     }
@@ -69,7 +72,9 @@ impl Cli {
         command
     }
 
-    fn call(
+    /// Calls the tool: a command with its options, the file, and what follows
+    /// it. Returns what it writes to the standard output, or its messages.
+    pub(crate) fn call(
         &self,
         before: &[&str],
         file: &Path,

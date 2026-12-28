@@ -53,7 +53,7 @@ impl Compression {
 /// piece by piece, and memory grows only with what has really been unpacked.
 /// As soon as there is more than the limit allows, reading ends with an error
 /// (KDBX-07).
-pub(super) struct PayloadReader<'a> {
+pub(crate) struct PayloadReader<'a> {
     source: Source<'a>,
     /// Bytes unpacked so far. Never more than `maximum`.
     unpacked: u64,
@@ -66,7 +66,7 @@ enum Source<'a> {
 }
 
 impl<'a> PayloadReader<'a> {
-    pub(super) fn new(compression: Compression, data: &'a [u8], maximum: u64) -> Self {
+    pub(crate) fn new(compression: Compression, data: &'a [u8], maximum: u64) -> Self {
         let source = match compression {
             Compression::None => Source::Plain(data),
             Compression::GZip => Source::GZip(Box::new(GzDecoder::new(data))),
@@ -76,6 +76,18 @@ impl<'a> PayloadReader<'a> {
             unpacked: 0,
             maximum,
         }
+    }
+
+    /// Counts what other readers have unpacked before, so that one limit
+    /// holds for all of them together.
+    pub(crate) fn continuing(mut self, unpacked: u64) -> Self {
+        self.unpacked = unpacked;
+        self
+    }
+
+    /// Number of bytes unpacked so far.
+    pub(crate) fn unpacked(&self) -> u64 {
+        self.unpacked
     }
 
     /// Unpacks up to `target.len()` bytes. Returns zero only at the end of
@@ -122,7 +134,7 @@ impl<'a> PayloadReader<'a> {
     }
 
     /// Everything up to the end of the payload.
-    pub(super) fn rest(&mut self) -> Result<SecretBytes> {
+    pub(crate) fn rest(&mut self) -> Result<SecretBytes> {
         // The buffer doubles from here on. Starting with a power of two, it
         // meets a limit that is one as well and never goes beyond it.
         let mut out = SecretBytes::with_capacity(STEP)?;

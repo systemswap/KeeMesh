@@ -20,7 +20,9 @@ pub use kdf::{
     derive_key,
 };
 
-pub(crate) use hash::{hmac_sha256, hmac_sha256_matches, sha256, sha256_key, sha512_key};
+pub(crate) use hash::{
+    CodeHash, code_hmac, hmac_sha256, hmac_sha256_matches, sha256, sha256_key, sha512_key,
+};
 pub(crate) use random::{random_bytes, random_key};
 
 #[cfg(test)]

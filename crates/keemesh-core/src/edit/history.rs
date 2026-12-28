@@ -1,0 +1,168 @@
+//! The limits for the earlier versions of an entry (KDBX-11).
+
+use crate::{
+    model::{Database, EntryVersion, History, Meta, Time},
+    secret::SharedText,
+};
+
+// How much a version of an entry counts, in bytes. The numbers are those of
+// the original, so that two programs that use the same database shorten a
+// history at the same place.
+const VERSION: u64 = 276;
+const FIELD: u64 = 40;
+const ATTACHMENT: u64 = 65;
+const ASSOCIATION: u64 = 24;
+const TAG: u64 = 8;
+const ITEM: u64 = 16;
+
+/// The size of a version of an entry as the limit for the history counts it,
+/// see [`Meta::history_max_size`].
+///
+/// It is the estimate of the original (KDBX-12). A character counts two bytes,
+/// one outside of the Basic Multilingual Plane four, because the original
+/// keeps its texts in UTF-16. Everything that is in the version is counted,
+/// also what the original would drop when it reads the file.
+#[must_use]
+pub fn estimated_size(version: &EntryVersion) -> u64 {
+    let optional = |text: Option<&SharedText>| text.map_or(0, size_of_text);
+    let fields = version.fields.iter().map(|field| {
+        FIELD
+            .saturating_add(size_of_text(&field.name))
+            .saturating_add(size_of_text(&field.value))
+    });
+    let files = version.attachments.iter().map(|file| {
+        let content = u64::try_from(file.content.data().len()).unwrap_or(u64::MAX);
+        ATTACHMENT
+            .saturating_add(size_of_text(&file.name))
+            .saturating_add(content)
+    });
+    let auto_type = version.auto_type.iter().flat_map(|auto_type| {
+        let associations = auto_type.associations.iter().map(|association| {
+            ASSOCIATION
+                .saturating_add(optional(association.window.as_ref()))
+                .saturating_add(optional(association.sequence.as_ref()))
+        });
+        associations.chain([optional(auto_type.default_sequence.as_ref())])
+    });
+    let tags = version.tags();
+    let tags = tags.iter().map(|tag| TAG.saturating_add(size_of(tag)));
+    let data = version.custom_data.iter().flat_map(|data| &data.items);
+    let data = data.map(|item| {
+        ITEM.saturating_add(optional(item.key.as_ref()))
+            .saturating_add(optional(item.value.as_ref()))
+    });
+    let parts = fields.chain(files).chain(auto_type).chain(tags).chain(data);
+    parts.fold(
+        VERSION.saturating_add(optional(version.override_url.as_ref())),
+        u64::saturating_add,
+    )
+}
+
+fn size_of_text(text: &SharedText) -> u64 {
+    size_of(text.expose())
+}
+
+/// Two bytes for each unit of UTF-16.
+fn size_of(text: &str) -> u64 {
+    let units = if text.is_ascii() {
+        text.len()
+    } else {
+        text.encode_utf16().count()
+    };
+    u64::try_from(units).unwrap_or(u64::MAX).saturating_mul(2)
+}
+
+/// How many earlier versions an entry keeps and how large they may be
+/// together. `None` means any number and any size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct HistoryLimits {
+    items: Option<u64>,
+    size: Option<u64>,
+}
+
+impl HistoryLimits {
+    /// The limits of a database. Absent ones have the default of the
+    /// original; negative and unreadable ones mean that there is none.
+    pub(super) fn of(meta: &Meta) -> Self {
+        Self {
+            items: meta.history_max_items(),
+            size: meta.history_max_size(),
+        }
+    }
+
+    /// Removes versions until the rest is within the limits, the oldest one
+    /// first: by number and then by size. Returns how many were removed. What
+    /// else is in the history stays.
+    ///
+    /// The newest version stays whatever its size, unless one of the limits is
+    /// zero, which means that the user wants no history. Otherwise a change of
+    /// an entry with a large attachment would remove the version that it has
+    /// just added, and the old password would be gone at once without a word.
+    ///
+    /// The time of the last modification says how old a version is. Of two
+    /// with the same time the one that stands in front counts as older, because
+    /// new versions are added at the end. A version without a time counts as
+    /// old as the one in front of it, and as the oldest if there is none. In
+    /// this way the version that a change has just added is the last to go,
+    /// even if nobody knows how old it is.
+    pub(super) fn apply(self, history: &mut History) -> usize {
+        let versions = &mut history.versions;
+        let mut count = u64::try_from(versions.len()).unwrap_or(u64::MAX);
+        let is_beyond = |value: u64, limit: Option<u64>| limit.is_some_and(|limit| value > limit);
+        let sizes: Vec<u64> = match self.size {
+            Some(_) => versions.iter().map(estimated_size).collect(),
+            None => Vec::new(),
+        };
+        let mut size = sizes.iter().copied().fold(0, u64::saturating_add);
+        if !is_beyond(count, self.items) && !is_beyond(size, self.size) {
+            return 0;
+        }
+
+        let mut is_kept = vec![true; versions.len()];
+        for index in oldest_first(versions) {
+            // As long as there are too many versions, their size does not
+            // matter: both limits remove the same one next.
+            let is_too_large = is_beyond(size, self.size) && (count > 1 || self.size == Some(0));
+            if !is_beyond(count, self.items) && !is_too_large {
+                break;
+            }
+            if let Some(is_kept) = is_kept.get_mut(index) {
+                *is_kept = false;
+            }
+            count = count.saturating_sub(1);
+            size = size.saturating_sub(sizes.get(index).copied().unwrap_or(0));
+        }
+        let before = versions.len();
+        let mut is_kept = is_kept.into_iter();
+        versions.retain(|_| is_kept.next().unwrap_or(true));
+        before.saturating_sub(versions.len())
+    }
+
+    /// Applies the limits to every entry of a database. Returns how many
+    /// versions were removed.
+    pub(super) fn apply_to_all(self, database: &mut Database) -> usize {
+        let mut removed = 0usize;
+        let mut open = vec![&mut database.root];
+        while let Some(group) = open.pop() {
+            let histories = group.entries.iter_mut();
+            for history in histories.filter_map(|entry| entry.history.as_mut()) {
+                removed = removed.saturating_add(self.apply(history));
+            }
+            open.extend(&mut group.groups);
+        }
+        removed
+    }
+}
+
+/// The numbers of the versions, the oldest one first.
+fn oldest_first(versions: &[EntryVersion]) -> Vec<usize> {
+    let mut before: Option<Time> = None;
+    let mut ages: Vec<(Option<Time>, usize)> = Vec::with_capacity(versions.len());
+    for (index, version) in versions.iter().enumerate() {
+        let times = version.times.as_ref();
+        before = times.and_then(|times| times.last_modified.get()).or(before);
+        ages.push((before, index));
+    }
+    ages.sort_unstable();
+    ages.into_iter().map(|(_, index)| index).collect()
+}

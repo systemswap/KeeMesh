@@ -130,10 +130,14 @@ pub(crate) struct Container {
     pub(crate) major: usize,
     pub(crate) minor: usize,
     pub(crate) outer: Vec<Field>,
+    /// Content of the closing field of the outer header.
+    pub(crate) outer_end: Vec<u8>,
     pub(crate) header_len: usize,
     /// Sizes of the HMAC blocks without the closing one.
     pub(crate) blocks: Vec<usize>,
     pub(crate) inner: Vec<Field>,
+    /// Content of the closing field of the inner header.
+    pub(crate) inner_end: Vec<u8>,
     pub(crate) xml: Vec<u8>,
 }
 
@@ -173,7 +177,7 @@ pub(crate) fn read_header(data: &[u8]) -> Container {
     let mut cursor = Cursor { data, position: 8 };
     let (minor, major) = (cursor.u16(), cursor.u16());
     let mut outer = Vec::new();
-    loop {
+    let outer_end = loop {
         let id = cursor.take(1)[0];
         let len = if major == 3 {
             cursor.u16()
@@ -182,14 +186,15 @@ pub(crate) fn read_header(data: &[u8]) -> Container {
         };
         let value = cursor.take(len).to_vec();
         if id == 0 {
-            break;
+            break value;
         }
         outer.push((id, value));
-    }
+    };
     Container {
         major,
         minor,
         outer,
+        outer_end,
         header_len: cursor.position,
         ..Container::default()
     }
@@ -240,6 +245,7 @@ pub(crate) fn read(data: &[u8], password: &str) -> Container {
         let len = cursor.u32();
         let value = cursor.take(len).to_vec();
         if id == 0 {
+            file.inner_end = value;
             break;
         }
         file.inner.push((id, value));

@@ -1,8 +1,5 @@
 //! What is written, and whether others can read it.
 
-use std::collections::BTreeMap;
-
-use base64::{Engine, engine::general_purpose::STANDARD};
 use keemesh_core::{
     Error,
     crypto::{
@@ -18,92 +15,16 @@ use keemesh_core::{
 
 use crate::{
     cli::Cli,
-    compare::{self, Binary},
-    corpus::{self, CORPUS, RICH},
+    compare,
     forge::{self, Forge},
+    others::{Reference, entries, entries_of_the_crate},
+    samples::{self, CORPUS, RICH},
     support::{
         CLASSIC, PASSWORD, Plain, TestKey, default_key, plain, save_plain, scratch_file, unlock,
         writable,
     },
-    xml::{self, Node},
+    xml,
 };
-
-/// Fields and attachments of an entry.
-type Entry = (BTreeMap<String, String>, BTreeMap<String, Vec<u8>>);
-
-/// All entries outside of a history by their UUID.
-fn entries(content: &Plain) -> BTreeMap<Vec<u8>, Entry> {
-    fn walk(node: &Node, attachments: &[Binary], out: &mut BTreeMap<Vec<u8>, Entry>) {
-        for child in &node.children {
-            if child.name == "Group" || child.name == "Root" {
-                walk(child, attachments, out);
-            }
-            if child.name != "Entry" {
-                continue;
-            }
-            let mut entry = Entry::default();
-            for part in &child.children {
-                let (key, value) = (part.child_text("Key"), part.child("Value"));
-                if part.name == "String" {
-                    entry.0.insert(key.into(), value.unwrap().text.clone());
-                } else if part.name == "Binary" {
-                    let index = value.and_then(|value| value.attr("Ref")).unwrap();
-                    let index: usize = index.parse().unwrap();
-                    entry.1.insert(key.into(), attachments[index].1.clone());
-                }
-            }
-            let id = STANDARD.decode(child.child_text("UUID")).unwrap();
-            assert!(out.insert(id, entry).is_none(), "every UUID is there once");
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(&content.document, &content.attachments, &mut out);
-    out
-}
-
-/// What the crate `keepass` finds in a file.
-fn entries_of_the_crate(data: &[u8], key: &TestKey) -> BTreeMap<Vec<u8>, Entry> {
-    fn walk(group: &keepass::db::GroupRef<'_>, out: &mut BTreeMap<Vec<u8>, Entry>) {
-        for entry in group.entries() {
-            let fields = entry.fields.iter();
-            let fields = fields.map(|(key, value)| (key.clone(), value.get().clone()));
-            let attachments = entry.attachments_named();
-            let attachments =
-                attachments.map(|(name, file)| (name.to_owned(), file.data.get().clone()));
-            let found = (fields.collect(), attachments.collect());
-            out.insert(entry.id().uuid().as_bytes().to_vec(), found);
-        }
-        for group in group.groups() {
-            walk(&group, out);
-        }
-    }
-    let mut database_key = keepass::DatabaseKey::new();
-    if let Some(password) = &key.password {
-        database_key = database_key.with_password(password);
-    }
-    if let Some(mut content) = key.key_file.as_deref() {
-        database_key = database_key.with_keyfile(&mut content).expect("a key file");
-    }
-    let database = keepass::Database::parse(data, database_key).expect("the crate opens it");
-    let mut out = BTreeMap::new();
-    walk(&database.root(), &mut out);
-    out
-}
-
-/// The other program and what it reads in the file that was there before.
-/// Its export has an order of its own, so only two exports can be compared.
-struct Reference {
-    cli: Cli,
-    export: Vec<u8>,
-}
-
-impl Reference {
-    fn new(original: &[u8], key: &TestKey) -> Option<Self> {
-        let cli = Cli::find()?;
-        let export = cli.export_data(original, key).expect("an export");
-        Some(Reference { cli, export })
-    }
-}
 
 /// Opens a saved file with everything at hand and compares the content.
 fn assert_everybody_reads(
@@ -159,7 +80,7 @@ fn every_file_of_the_corpus_is_saved_and_read_by_everybody() {
 fn assert_attachments(cli: &Cli, name: &str, data: &[u8], key: &TestKey) {
     let file = scratch_file("attachments.kdbx");
     std::fs::write(&file, data).expect("a test file");
-    let table = corpus::table("attachments.tsv");
+    let table = samples::table("attachments.tsv");
     for line in table.iter().filter(|line| line[0] == name) {
         let content = cli.attachment(&file, &line[1], &line[2], key);
         let content = content.expect("the attachment");
@@ -342,6 +263,47 @@ fn salt(file: &forge::Container) -> Vec<u8> {
     let items = forge::read_dictionary(file.outer_field(11));
     let salt = items.into_iter().find(|(_, name, _)| name == "S");
     salt.expect("a salt").2
+}
+
+/// A key from a wrong password fits the salt and the parameters like the right
+/// one. A file that was saved with it would be closed to its owner.
+#[test]
+fn only_the_key_that_belongs_to_the_settings_can_save() {
+    let wrong = TestKey::password("a wrong password").composite();
+    for forge in [Forge::version_3_1(), Forge::default()] {
+        let data = forge.file(CLASSIC, PASSWORD);
+        let (file, key) = unlock(&data, &default_key()).unwrap();
+        let settings = writable(&file.settings);
+        let content = plain(&file);
+
+        let other = TransformedKey::derive(&settings.kdf, &wrong, &NoControl).unwrap();
+        assert!(other.fits(&settings.kdf));
+        let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
+        assert_eq!(locked.open(&other).err(), Some(Error::WrongKey));
+        assert!(!settings.is_own_key(&other));
+        assert_eq!(
+            save_plain(&content, &settings, &other).err(),
+            Some(Error::KeyDoesNotFit)
+        );
+
+        // The same password gives the same key, whoever derives it.
+        let composite = default_key().composite();
+        let again = TransformedKey::derive(&settings.kdf, &composite, &NoControl).unwrap();
+        for right in [key, again] {
+            assert!(settings.is_own_key(&right));
+            assert!(save_plain(&content, &settings, &right).is_ok());
+        }
+    }
+
+    // A new database has no key before one was made for it.
+    let mut settings = Settings::for_new_database().unwrap();
+    settings.kdf = small_argon2(Argon2Variant::Id);
+    let mut others = settings.clone();
+    let foreign = others.renew_key(&wrong, &NoControl).unwrap();
+    settings.kdf = others.kdf.clone();
+    assert!(foreign.fits(&settings.kdf) && !settings.is_own_key(&foreign));
+    let own = settings.renew_key(&wrong, &NoControl).unwrap();
+    assert!(settings.is_own_key(&own) && !settings.is_own_key(&foreign));
 }
 
 /// When the master key or the cost changes, the salt is new and the key is

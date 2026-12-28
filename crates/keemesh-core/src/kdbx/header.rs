@@ -187,6 +187,8 @@ impl FileHeader {
                 self.layout.clone()
             },
             inner_layout: super::inner_header::InnerLayout::default(),
+            is_header_proven: true,
+            own_key: None,
         }
     }
 }

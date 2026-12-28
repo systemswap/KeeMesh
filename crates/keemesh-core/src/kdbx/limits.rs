@@ -30,10 +30,20 @@ pub struct Limits {
     pub file_size: u64,
     /// Largest unpacked payload in bytes.
     pub payload: u64,
+    /// Largest memory for the content after it has been read, in bytes. The
+    /// value is compared with an estimate. An empty element takes a few bytes
+    /// in the document and hundreds in memory, so the size of the payload
+    /// alone does not bound it.
+    pub content: u64,
     /// Memory for Argon2 in bytes.
     pub argon2_memory: Threshold,
     /// Iterations of Argon2.
     pub argon2_iterations: Threshold,
+    /// The whole work of Argon2: memory in bytes times iterations. It decides
+    /// about the time. Memory and iterations can each stay below their own
+    /// threshold while the derivation takes minutes, and Argon2 cannot be
+    /// stopped once it runs.
+    pub argon2_work: Threshold,
     /// Lanes of Argon2.
     pub argon2_parallelism: Threshold,
     /// Rounds of AES-KDF.
@@ -48,6 +58,7 @@ impl Limits {
     pub const DESKTOP: Limits = Limits {
         file_size: 256 * MIB,
         payload: 512 * MIB,
+        content: GIB,
         argon2_memory: Threshold {
             confirm_from: GIB,
             // The largest value the specification allows.
@@ -56,6 +67,11 @@ impl Limits {
         argon2_iterations: Threshold {
             confirm_from: 100,
             maximum: 0xFFFF_FFFF,
+        },
+        argon2_work: Threshold {
+            confirm_from: 32 * GIB,
+            // Memory and iterations have a maximum of their own.
+            maximum: u64::MAX,
         },
         argon2_parallelism: Threshold {
             confirm_from: 65,
@@ -72,9 +88,14 @@ impl Limits {
     pub const MOBILE: Limits = Limits {
         file_size: 64 * MIB,
         payload: 128 * MIB,
+        content: 256 * MIB,
         argon2_memory: Threshold {
             confirm_from: 256 * MIB,
             maximum: GIB,
+        },
+        argon2_work: Threshold {
+            confirm_from: 8 * GIB,
+            maximum: u64::MAX,
         },
         ..Limits::DESKTOP
     };
@@ -97,6 +118,12 @@ impl Limits {
                     CostKind::Argon2Iterations,
                     params.iterations,
                     self.argon2_iterations,
+                ),
+                (
+                    CostKind::Argon2Work,
+                    // A product that does not fit is beyond every threshold.
+                    params.memory.saturating_mul(params.iterations),
+                    self.argon2_work,
                 ),
                 (
                     CostKind::Argon2Parallelism,
@@ -126,8 +153,42 @@ impl Limits {
     }
 }
 
+/// Most elements of a document inside each other. The parser keeps the names
+/// of all open elements, so without a limit a document of nothing but start
+/// tags would take several times its size in memory.
+pub(crate) const MAX_ELEMENT_DEPTH: u64 = 1024;
+
+/// Longest name of an element in bytes. No program needs a hundredth of it.
+const MAX_NAME: usize = 1 << 16;
+
+/// Fails if a tag with a name that is too long begins here.
+///
+/// The parser copies every name, and it ends the program if there is no memory
+/// for the copy. That must not depend on the file, so this is asked before
+/// the parser goes on.
+pub(crate) fn check_tag_name(document: &[u8]) -> Result<()> {
+    let Some(tag) = document.strip_prefix(b"<") else {
+        return Ok(());
+    };
+    // Not in comments and the like: they are not copied and can be long.
+    if matches!(tag.first(), Some(b'!' | b'?')) {
+        return Ok(());
+    }
+    let tag = tag.strip_prefix(b"/").unwrap_or(tag);
+    let mut name = tag.iter().take(MAX_NAME.saturating_add(1));
+    let len = name.position(|byte| matches!(byte, b'>' | b'/' | b' ' | b'\t' | b'\r' | b'\n'));
+    if len.is_none() && tag.len() > MAX_NAME {
+        return Err(Error::LimitExceeded {
+            limit: LimitKind::NameLength,
+            value: MAX_NAME.saturating_add(1) as u64,
+            maximum: MAX_NAME as u64,
+        });
+    }
+    Ok(())
+}
+
 /// Fails if `value` is larger than `maximum`.
-pub(super) fn check(limit: LimitKind, value: u64, maximum: u64) -> Result<()> {
+pub(crate) fn check(limit: LimitKind, value: u64, maximum: u64) -> Result<()> {
     if value <= maximum {
         Ok(())
     } else {
@@ -154,6 +215,15 @@ pub enum LimitKind {
     HeaderItems,
     /// A cost of the key derivation.
     Kdf(CostKind),
+    /// Memory for the content after it has been read, in bytes.
+    Content,
+    /// Number of groups inside each other.
+    GroupDepth,
+    /// Number of elements of the document inside each other.
+    ElementDepth,
+    /// Length of the name of an element of the document in bytes. The value
+    /// that is reported is the first one that is too large.
+    NameLength,
 }
 
 /// The costs of the key derivations.
@@ -164,6 +234,8 @@ pub enum CostKind {
     Argon2Memory,
     /// Iterations of Argon2.
     Argon2Iterations,
+    /// Memory in bytes times iterations of Argon2.
+    Argon2Work,
     /// Lanes of Argon2.
     Argon2Parallelism,
     /// Rounds of AES-KDF.
@@ -246,14 +318,17 @@ mod tests {
 
     #[test]
     fn asks_exactly_from_the_thresholds_on() {
-        use CostKind::{AesKdfRounds, Argon2Iterations, Argon2Memory, Argon2Parallelism};
+        use CostKind::{
+            AesKdfRounds, Argon2Iterations, Argon2Memory, Argon2Parallelism, Argon2Work,
+        };
         for (limits, memory) in [(Limits::DESKTOP, 1024 * MIB), (Limits::MOBILE, 256 * MIB)] {
             assert_eq!(asks(&limits, &aes(99_999_999)), []);
             assert_eq!(
                 asks(&limits, &aes(100_000_000)),
                 [(AesKdfRounds, 100_000_000)]
             );
-            assert_eq!(asks(&limits, &argon2(memory - 1, 99, 64)), []);
+            assert_eq!(asks(&limits, &argon2(memory - 1, 31, 64)), []);
+            assert_eq!(asks(&limits, &argon2(MIB, 99, 64)), []);
             assert_eq!(
                 asks(&limits, &argon2(memory, 1, 1)),
                 [(Argon2Memory, memory)]
@@ -261,6 +336,42 @@ mod tests {
             assert_eq!(
                 asks(&limits, &argon2(MIB, 100, 65)),
                 [(Argon2Iterations, 100), (Argon2Parallelism, 65)]
+            );
+            // Memory and iterations are both below their own thresholds. Each
+            // factor is raised by the smallest step over the border.
+            let work = 32 * memory;
+            let half = memory / 2;
+            assert_eq!(asks(&limits, &argon2(half - 1, 64, 1)), []);
+            assert_eq!(asks(&limits, &argon2(half, 63, 1)), []);
+            assert_eq!(asks(&limits, &argon2(half, 64, 1)), [(Argon2Work, work)]);
+            assert_eq!(
+                asks(&limits, &argon2(half, 65, 1)),
+                [(Argon2Work, work + half)]
+            );
+        }
+        assert_eq!(Limits::DESKTOP.argon2_work.confirm_from, 32 << 30);
+        assert_eq!(Limits::MOBILE.argon2_work.confirm_from, 8 << 30);
+    }
+
+    /// Values from a file are checked against their ranges only later. A
+    /// product that does not fit into 64 bits must not look small.
+    #[test]
+    fn a_product_that_does_not_fit_counts_as_the_largest() {
+        let limits = Limits {
+            argon2_memory: Threshold {
+                confirm_from: u64::MAX,
+                maximum: u64::MAX,
+            },
+            argon2_iterations: Threshold {
+                confirm_from: u64::MAX,
+                maximum: u64::MAX,
+            },
+            ..Limits::DESKTOP
+        };
+        for (memory, iterations) in [(1 << 32, 1 << 32), (u64::MAX - 1, 2), (3, u64::MAX / 2)] {
+            assert_eq!(
+                asks(&limits, &argon2(memory, iterations, 1)),
+                [(CostKind::Argon2Work, u64::MAX)]
             );
         }
     }
@@ -271,6 +382,7 @@ mod tests {
             [
                 CostKind::Argon2Memory,
                 CostKind::Argon2Iterations,
+                CostKind::Argon2Work,
                 CostKind::Argon2Parallelism,
                 CostKind::AesKdfRounds,
             ]
@@ -317,16 +429,45 @@ mod tests {
         let confirmed = Confirmed::values(costs);
         assert_eq!(limits.check_kdf(&shown, &confirmed), Ok(()));
         assert_eq!(limits.check_kdf(&argon2(GIB, 150, 1), &confirmed), Ok(()));
-        for more in [
-            argon2(GIB + 2 * MIB, 200, 1),
-            argon2(GIB, 201, 1),
-            argon2(GIB, 200, 65),
-            aes(100_000_000),
+        use CostKind::{
+            AesKdfRounds, Argon2Iterations, Argon2Memory, Argon2Parallelism, Argon2Work,
+        };
+        for (more, asked) in [
+            (argon2(GIB + 2 * MIB, 199, 1), vec![Argon2Memory]),
+            (argon2(GIB, 201, 1), vec![Argon2Iterations, Argon2Work]),
+            (argon2(GIB, 200, 65), vec![Argon2Parallelism]),
+            (aes(100_000_000), vec![AesKdfRounds]),
         ] {
-            assert!(matches!(
-                limits.check_kdf(&more, &confirmed),
-                Err(Error::ConfirmationNeeded(open)) if open.len() == 1
-            ));
+            let Err(Error::ConfirmationNeeded(open)) = limits.check_kdf(&more, &confirmed) else {
+                panic!("no question");
+            };
+            let open: Vec<CostKind> = open.iter().map(|cost| cost.kind).collect();
+            assert_eq!(open, asked);
+        }
+    }
+
+    /// Whoever agrees to the work alone has agreed to exactly this value.
+    #[test]
+    fn the_work_can_be_confirmed() {
+        for limits in [Limits::DESKTOP, Limits::MOBILE] {
+            let half = limits.argon2_memory.confirm_from / 2;
+            let shown = argon2(half, 64, 1);
+            let Err(Error::ConfirmationNeeded(costs)) =
+                limits.check_kdf(&shown, &Confirmed::nothing())
+            else {
+                panic!("no question");
+            };
+            let [cost] = costs[..] else {
+                panic!("{costs:?}")
+            };
+            assert_eq!(cost.confirm_from, limits.argon2_work.confirm_from);
+            let confirmed = Confirmed::values(costs);
+            assert_eq!(limits.check_kdf(&shown, &confirmed), Ok(()));
+            assert_eq!(
+                asks(&limits, &argon2(half, 65, 1)),
+                [(CostKind::Argon2Work, half * 65)]
+            );
+            assert!(limits.check_kdf(&argon2(half, 65, 1), &confirmed).is_err());
         }
     }
 }

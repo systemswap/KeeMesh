@@ -52,8 +52,8 @@ impl fmt::Debug for Content<'_> {
 ///
 /// * [`Error::VersionNotWritable`] if the settings name another major version
 ///   than 4,
-/// * [`Error::KeyDoesNotFit`] if the key was derived with another salt or
-///   other parameters than those in the settings,
+/// * [`Error::KeyDoesNotFit`] if the key does not belong to the settings, see
+///   [`Settings::is_own_key`],
 /// * [`Error::KdfParameter`] or [`Error::LimitExceeded`] if this program
 ///   could not open the file again with the same limits,
 /// * [`Error::Damaged`] with the number of the field if the public custom
@@ -65,7 +65,7 @@ pub fn save(
     key: &TransformedKey,
     limits: &Limits,
 ) -> Result<Vec<u8>> {
-    if !key.fits(&settings.kdf) {
+    if !settings.is_own_key(key) {
         return Err(Error::KeyDoesNotFit);
     }
     settings.kdf.validate()?;

@@ -11,8 +11,8 @@ use keemesh_core::{
 };
 
 use crate::{
-    corpus,
     forge::{self, Forge, Item},
+    samples,
     support::{CLASSIC, PASSWORD, default_key, plain, save_plain, unlock},
 };
 
@@ -140,6 +140,33 @@ fn an_expensive_file_asks_first_and_opens_after_the_answer() {
     assert!(unlock(&Confirmed::values(costs)).is_ok());
 }
 
+/// Memory and iterations that are harmless each for itself can still take
+/// minutes together.
+#[test]
+fn much_work_asks_first_even_if_no_single_value_is_large() {
+    let limits = Limits {
+        argon2_work: Threshold {
+            confirm_from: 6 * MIB,
+            maximum: u64::MAX,
+        },
+        ..Limits::DESKTOP
+    };
+    let ask = |iterations, confirmed: &Confirmed| {
+        let data = with_kdf(argon2(2 * MIB, iterations, 2)).file(CLASSIC, PASSWORD);
+        let locked = LockedFile::read(&data, &limits).unwrap();
+        locked
+            .unlock(&default_key().composite(), confirmed, &NoControl)
+            .map(|_| ())
+    };
+    assert_eq!(ask(2, &Confirmed::nothing()), Ok(()));
+    let Err(Error::ConfirmationNeeded(costs)) = ask(3, &Confirmed::nothing()) else {
+        panic!("no question");
+    };
+    let shown: Vec<_> = costs.iter().map(|cost| (cost.kind, cost.value)).collect();
+    assert_eq!(shown, [(CostKind::Argon2Work, 6 * MIB)]);
+    assert_eq!(ask(3, &Confirmed::values(costs)), Ok(()));
+}
+
 #[test]
 fn rounds_of_version_3_1_ask_as_well() {
     let claimed = |rounds: u64| {
@@ -230,10 +257,10 @@ fn a_derivation_shows_progress_and_can_be_cancelled() {
 /// its own and not just a wrong key.
 #[test]
 fn a_damaged_key_file_is_reported_as_such() {
-    let bad = corpus::key_file("xml-v2-wrong-hash.keyfile");
+    let bad = samples::key_file("xml-v2-wrong-hash.keyfile");
     assert_eq!(
         KeyFile::parse(&bad).err(),
         Some(Error::KeyFile(KeyFileProblem::HashMismatch))
     );
-    assert!(KeyFile::parse(&corpus::key_file("xml-v2.keyfile")).is_ok());
+    assert!(KeyFile::parse(&samples::key_file("xml-v2.keyfile")).is_ok());
 }

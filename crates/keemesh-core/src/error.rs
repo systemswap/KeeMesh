@@ -8,8 +8,11 @@
 use core::fmt;
 
 use crate::{
+    generator::GeneratorProblem,
+    icon::IconProblem,
     kdbx::{Cost, LimitKind},
     key::ComponentKind,
+    totp::SetupProblem,
 };
 
 /// Result of an operation of the core.
@@ -90,10 +93,88 @@ pub enum Error {
     /// repeated when the answer is there.
     KeyComponentPending(ComponentKind),
     /// The derived key belongs to another salt or to other parameters of the
-    /// key derivation than the file or the settings at hand.
+    /// key derivation than the file or the settings at hand. When saving, it
+    /// can also be a key that has never opened the file.
     KeyDoesNotFit,
     /// The operating system gave no random numbers.
     NoRandomNumbers,
+    /// The document in the file is XML, but not a database, or it leaves open
+    /// what is meant. The file is refused instead of guessing: a guess would
+    /// become permanent with the next save.
+    Document(DocumentProblem),
+    /// The database comes from a file of version 3.1 that does not contain
+    /// the hash of its header. Somebody could have changed the header so that
+    /// the protected values are wrong now. The database can be read, but
+    /// saving it would make that permanent.
+    HeaderNotProven,
+    /// The new file could not be opened again, or it did not hold the content
+    /// that was to be saved. It is not handed out. The database in memory and
+    /// the file from which it comes are as they were.
+    SaveNotProven,
+    /// A change to the database is not possible. Nothing was changed.
+    Edit(EditProblem),
+    /// No password can be made with the settings of the generator.
+    Generator(GeneratorProblem),
+    /// The setup of a one-time code cannot be used.
+    OneTimeCode(SetupProblem),
+    /// A picture cannot be used as an icon, or an icon cannot be shown.
+    Icon(IconProblem),
+}
+
+/// Why a database cannot be changed in this way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum EditProblem {
+    /// There is no group, no entry or no custom icon with this identifier.
+    UnknownObject,
+    /// The entry has no earlier version with this number.
+    UnknownVersion,
+    /// Several objects of the database have this identifier, so it is not
+    /// known which one is meant.
+    RepeatedIdentifier,
+    /// The identifier for a new entry belongs to another object, or to one
+    /// that was deleted.
+    IdentifierInUse,
+    /// The topmost group cannot be moved or deleted, and it cannot be the
+    /// recycle bin.
+    TopmostGroup,
+    /// A group cannot be in itself or in a group that is in it.
+    IntoItself,
+    /// A text that cannot be encrypted has characters that the format has no
+    /// way to write. They would be gone in the file.
+    Characters,
+    /// Two fields, two attachments or two items of custom data of an entry
+    /// would have the same name.
+    RepeatedName,
+    /// The name of a custom icon is too long or has a control character.
+    IconName,
+}
+
+/// What is wrong with the document of a database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DocumentProblem {
+    /// The outermost element is not the one of a database.
+    NoDatabase,
+    /// There is no topmost group.
+    NoGroups,
+    /// There are two sets of settings, two trees or two topmost groups.
+    Repeated,
+    /// A field, an attachment or a deleted object has no name or no value.
+    Incomplete,
+    /// The identifier of a group, an entry, an icon or a deleted object does
+    /// not have the right length or is not Base64.
+    Uuid,
+    /// The mark for a protected value is neither `True` nor `False`, so it is
+    /// not known whether the value is encrypted.
+    ProtectedMark,
+    /// A protected value is not Base64 or, where a text is expected, not one.
+    ProtectedValue,
+    /// The content of an attachment cannot be read, or there are two for one
+    /// number.
+    Attachment,
+    /// There is an element where only a value can stand.
+    ElementInValue,
 }
 
 /// The place at which a file is damaged.
@@ -263,6 +344,33 @@ impl Error {
             Error::KeyComponentPending(_) => "key-component-pending",
             Error::KeyDoesNotFit => "key-does-not-fit",
             Error::NoRandomNumbers => "no-random-numbers",
+            Error::Document(problem) => match problem {
+                DocumentProblem::NoDatabase => "document-no-database",
+                DocumentProblem::NoGroups => "document-no-groups",
+                DocumentProblem::Repeated => "document-repeated",
+                DocumentProblem::Incomplete => "document-incomplete",
+                DocumentProblem::Uuid => "document-uuid",
+                DocumentProblem::ProtectedMark => "document-protected-mark",
+                DocumentProblem::ProtectedValue => "document-protected-value",
+                DocumentProblem::Attachment => "document-attachment",
+                DocumentProblem::ElementInValue => "document-element-in-value",
+            },
+            Error::HeaderNotProven => "header-not-proven",
+            Error::SaveNotProven => "save-not-proven",
+            Error::Edit(problem) => match problem {
+                EditProblem::UnknownObject => "edit-unknown-object",
+                EditProblem::UnknownVersion => "edit-unknown-version",
+                EditProblem::RepeatedIdentifier => "edit-repeated-identifier",
+                EditProblem::IdentifierInUse => "edit-identifier-in-use",
+                EditProblem::TopmostGroup => "edit-topmost-group",
+                EditProblem::IntoItself => "edit-into-itself",
+                EditProblem::Characters => "edit-characters",
+                EditProblem::RepeatedName => "edit-repeated-name",
+                EditProblem::IconName => "edit-icon-name",
+            },
+            Error::Generator(problem) => problem.code(),
+            Error::OneTimeCode(problem) => problem.code(),
+            Error::Icon(problem) => problem.code(),
         }
     }
 }
@@ -408,6 +516,62 @@ mod tests {
             ),
             (Error::KeyDoesNotFit, "key-does-not-fit"),
             (Error::NoRandomNumbers, "no-random-numbers"),
+            (
+                Error::Document(DocumentProblem::NoDatabase),
+                "document-no-database",
+            ),
+            (
+                Error::Document(DocumentProblem::NoGroups),
+                "document-no-groups",
+            ),
+            (
+                Error::Document(DocumentProblem::Repeated),
+                "document-repeated",
+            ),
+            (
+                Error::Document(DocumentProblem::Incomplete),
+                "document-incomplete",
+            ),
+            (Error::Document(DocumentProblem::Uuid), "document-uuid"),
+            (
+                Error::Document(DocumentProblem::ProtectedMark),
+                "document-protected-mark",
+            ),
+            (
+                Error::Document(DocumentProblem::ProtectedValue),
+                "document-protected-value",
+            ),
+            (
+                Error::Document(DocumentProblem::Attachment),
+                "document-attachment",
+            ),
+            (
+                Error::Document(DocumentProblem::ElementInValue),
+                "document-element-in-value",
+            ),
+            (Error::HeaderNotProven, "header-not-proven"),
+            (Error::SaveNotProven, "save-not-proven"),
+            (
+                Error::Edit(EditProblem::UnknownObject),
+                "edit-unknown-object",
+            ),
+            (
+                Error::Edit(EditProblem::UnknownVersion),
+                "edit-unknown-version",
+            ),
+            (
+                Error::Edit(EditProblem::RepeatedIdentifier),
+                "edit-repeated-identifier",
+            ),
+            (
+                Error::Edit(EditProblem::IdentifierInUse),
+                "edit-identifier-in-use",
+            ),
+            (Error::Edit(EditProblem::TopmostGroup), "edit-topmost-group"),
+            (Error::Edit(EditProblem::IntoItself), "edit-into-itself"),
+            (Error::Edit(EditProblem::Characters), "edit-characters"),
+            (Error::Edit(EditProblem::RepeatedName), "edit-repeated-name"),
+            (Error::Edit(EditProblem::IconName), "edit-icon-name"),
         ];
         for (error, code) in &expected {
             assert_eq!(error.code(), *code);

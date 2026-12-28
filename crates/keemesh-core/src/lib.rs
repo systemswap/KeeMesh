@@ -8,18 +8,39 @@
 //!
 //! # Opening and saving a file
 //!
-//! [`kdbx::LockedFile::read`] looks at a file without a key. With a
-//! [`key::CompositeKey`] the file is unlocked and gives its settings and its
-//! decrypted content; [`kdbx::save`] turns both into a file again.
+//! [`kdbx::LockedFile::read`] looks at a file without a key. The key for it is
+//! derived from a [`key::CompositeKey`]. With that key [`file::open`] gives the
+//! [`model::Database`] and the settings of the file, and [`file::save`] turns
+//! both into a file again.
+//!
+//! Two layers work together for that: [`kdbx`] knows the bytes of a file and
+//! nothing of the database, [`xml`] knows the document inside and nothing of
+//! the file.
+//!
+//! # Changing a database
+//!
+//! The functions of [`edit`] change a database as a user does it. They keep
+//! the history of the entries and set the times that a merge relies on.
 
 #![forbid(unsafe_code)]
 
 pub mod crypto;
+pub mod edit;
 pub mod error;
+pub mod file;
+pub mod generator;
+pub mod icon;
 pub mod kdbx;
 pub mod key;
+pub mod model;
+pub mod refs;
+pub mod search;
 pub mod secret;
+pub mod totp;
+pub mod unlock_time;
+pub mod xml;
 
+mod memory;
 mod signature;
 mod xml_path;
 

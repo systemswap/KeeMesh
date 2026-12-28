@@ -158,7 +158,7 @@ attachment edited '/Work/Mail/Entry A' key.bin
 # makes it write the whole file anew.
 KEEMESH_SEED_FOLDER=$out KEEMESH_SEED_PASSWORD=$password \
 	cargo test --quiet --manifest-path "$here/../../Cargo.toml" -p keemesh-core --test file_layer \
-	-- --ignored --exact corpus::write_seed_files >"$log" 2>&1 || {
+	-- --ignored --exact seeds::write_seed_files >"$log" 2>&1 || {
 	cat "$log" >&2
 	exit 1
 }

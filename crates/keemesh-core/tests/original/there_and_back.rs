@@ -1,0 +1,232 @@
+//! There and back: this program writes a file, the original changes it, this
+//! program reads it again. Nothing is missing but what the original itself
+//! does not know (KDBX-05, TEST-03).
+
+use keemesh_core::{
+    file,
+    kdbx::{Limits, LockedFile, Settings},
+};
+
+use crate::{
+    compare,
+    corpus::{saved, that_the_original_opens},
+    example,
+    forge::{self, Forge},
+    judge::{As, Judge, Rule, child_mut, document, exported, take_settings_changed},
+    support::{CLASSIC, PASSWORD, TestKey, default_key, unlock},
+    tool::{KDBX_3_1, Made, Original, each},
+    xml::Node,
+};
+
+/// What the original adds to every file in these tests.
+const ADDED: &str = "Added in this test";
+
+fn add_entry(original: &Original, data: &[u8], key: &TestKey) -> Made {
+    let title = format!("-Title:{ADDED}");
+    let made = original.change(data, key, "AddEntry", &[&title]);
+    made.unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// Takes the added entry out of the topmost group.
+fn without_added(mut tree: Node) -> Node {
+    let root = child_mut(&mut tree, "Root").unwrap();
+    let top = child_mut(root, "Group").unwrap();
+    let before = top.children.len();
+    top.children.retain(|entry| {
+        let mut fields = entry.children.iter();
+        entry.name != "Entry" || !fields.any(|field| field.child_text("Value") == ADDED)
+    });
+    assert_eq!(top.children.len() + 1, before);
+    tree
+}
+
+/// The settings of a file that do not change with every save.
+fn lasting(settings: &Settings) -> String {
+    let kdf = format!("{:?}", settings.kdf);
+    let (cipher, compression) = (settings.cipher, settings.compression);
+    // The salt is new.
+    let (start, rest) = kdf.split_once("salt: [").unwrap();
+    let (_, end) = rest.split_once(']').unwrap();
+    format!("{cipher:?} {compression:?} {start}{end}")
+}
+
+#[test]
+fn every_file_comes_back_complete() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    each(&that_the_original_opens(), |opened| {
+        let (name, key) = (&opened.sample.name, &opened.sample.key);
+        let data = saved(opened);
+        let ours = document(&data, key);
+        let back = add_entry(&original, &data, key);
+
+        let theirs = without_added(document(&back.data, key));
+        Judge::default().compare(name, &ours, (As::File, &theirs), back.span);
+        let (before, _) = unlock(&data, key).unwrap();
+        let (after, transformed) = unlock(&back.data, key).unwrap();
+        assert_eq!(
+            lasting(&before.settings),
+            lasting(&after.settings),
+            "{name}"
+        );
+
+        // Written once more by this program it is still the same.
+        let locked = LockedFile::read(&back.data, &Limits::DESKTOP).unwrap();
+        let read = file::open(&locked, &transformed, &Limits::DESKTOP).unwrap();
+        let again = file::save(
+            &read.database,
+            &read.settings,
+            &transformed,
+            &Limits::DESKTOP,
+        );
+        let mut again = without_added(document(&again.unwrap(), key));
+        let meta = child_mut(&mut again, "Meta").unwrap();
+        child_mut(meta, "Generator").unwrap().text = "KeePass".into();
+        compare::assert_same(name, &theirs, &again);
+    });
+}
+
+/// Fields of the headers: the original keeps the public custom data with
+/// all their types. It drops fields that it does not know.
+#[test]
+fn the_original_drops_unknown_fields_of_the_headers() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let public: Vec<forge::Item> = vec![
+        (0x42, "Example.Bytes".into(), vec![0, 1, 2, 255]),
+        (0x04, "Example.UInt32".into(), 7u32.to_le_bytes().into()),
+        (0x05, "Example.UInt64".into(), 8u64.to_le_bytes().into()),
+        (0x08, "Example.Bool".into(), vec![1]),
+        (0x0C, "Example.Int32".into(), (-9i32).to_le_bytes().into()),
+        (0x0D, "Example.Int64".into(), (-10i64).to_le_bytes().into()),
+        (0x18, "Example.String".into(), "Zeichen ä€".into()),
+    ];
+    let forge = Forge {
+        extra_outer: vec![
+            (1, (12, forge::write_dictionary(&public))),
+            (2, (99, vec![1; 300])),
+        ],
+        extra_inner: vec![(1, (77, b"unknown".to_vec()))],
+        ..Forge::default()
+    };
+    let key = default_key();
+    let forged = forge.file(CLASSIC, PASSWORD);
+    let locked = LockedFile::read(&forged, &Limits::DESKTOP).unwrap();
+    let (_, transformed) = unlock(&forged, &key).unwrap();
+    let read = file::open(&locked, &transformed, &Limits::DESKTOP).unwrap();
+    let data = file::save(
+        &read.database,
+        &read.settings,
+        &transformed,
+        &Limits::DESKTOP,
+    );
+    let data = data.unwrap();
+
+    let ours = forge::read(&data, PASSWORD);
+    assert!(forge::ids(&ours.outer).contains(&99));
+    assert!(forge::ids(&ours.inner).contains(&77));
+    let back = add_entry(&original, &data, &key).data;
+    let theirs = forge::read(&back, PASSWORD);
+    assert!(!forge::ids(&theirs.outer).contains(&99));
+    assert!(!forge::ids(&theirs.inner).contains(&77));
+    let sorted = |file: &forge::Container| {
+        let mut items = forge::read_dictionary(file.outer_field(12));
+        items.sort();
+        items
+    };
+    assert_eq!(sorted(&theirs), sorted(&ours));
+}
+
+/// Characters that are easily lost arrive in the original: line ends of all
+/// kinds, white space around a text and, in a protected field, what XML
+/// cannot hold at all.
+#[test]
+fn the_original_reads_every_character() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let texts = [
+        ("Lines", "a\rb\r\nc\nd", false),
+        ("Around", " \t a \t ", false),
+        ("Blank", "  ", false),
+        ("Outside", "😀 𝄞 \u{FEFF}|\u{85}|\u{2028}|", false),
+        ("Forbidden", "a\u{1}b\u{B}c\u{1F}d\u{FFFE}e\u{FFFF}", true),
+        ("Blank and protected", " \r", true),
+    ];
+    let mut database = example::database();
+    let entry = database.entry_mut(example::uuid(10)).unwrap();
+    for (name, text, protected) in texts {
+        entry.current.set_field(name, text.into(), protected);
+    }
+    let data = example::file(&database);
+    each(&texts, |(name, text, _)| {
+        let field = format!("-Field:{name}");
+        let which = format!("-refx-UUID:{}", "0A".repeat(16));
+        let said = original.ask(&data, &default_key(), "GetEntryString", &[&field, &which]);
+        let (said, _) = said.unwrap();
+        assert!(said.starts_with(&format!("{text}\n")), "{name}: {said:?}");
+    });
+}
+
+/// It keeps such characters only where it writes a protected value. A title
+/// loses them as soon as it saves the file.
+#[test]
+fn the_original_drops_what_xml_cannot_hold() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let mut database = example::database();
+    let entry = database.entry_mut(example::uuid(10)).unwrap();
+    let version = &mut entry.current;
+    version.set_field("Title", "a\u{1}b\rc".into(), false);
+    version.set_field("Password", "a\u{1}b\rc".into(), true);
+    version.set_field("Own", "a\u{1}b\rc".into(), true);
+    let (data, key) = (example::file(&database), default_key());
+    let ours = document(&data, &key);
+    let back = add_entry(&original, &data, &key);
+    let theirs = without_added(document(&back.data, &key));
+    let mut judge = Judge::default();
+    judge.compare("file", &ours, (As::File, &theirs), back.span);
+    assert!(judge.used.contains(&Rule::Characters));
+    let mut values = Vec::new();
+    theirs.all("Value", &mut values);
+    let count = |text: &str| values.iter().filter(|value| value.text == text).count();
+    assert_eq!((count("a\u{1}b\rc"), count("ab\nc")), (2, 1));
+
+    let export = original.export(&data, &key).unwrap();
+    let theirs = exported(&export.data);
+    judge.compare("export", &ours, (As::Export, &theirs), export.span);
+}
+
+/// The original writes KDBX 3.1 only when it is told to. This program reads
+/// the same in it as the original in the file from before.
+#[test]
+fn the_older_version_from_the_original_is_read() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let is_older = |name: &str| name.starts_with("kdbx40-aes256") || name.starts_with("kdbx31");
+    let mut files = that_the_original_opens();
+    files.retain(|opened| is_older(&opened.sample.name));
+    let read = each(&files, |opened| {
+        let (name, key) = (&opened.sample.name, &opened.sample.key);
+        let data = saved(opened);
+        let older = original.export_as(&data, key, KDBX_3_1).unwrap();
+        let (file, transformed) = unlock(&older.data, key).unwrap();
+        assert_eq!(file.settings.version.major, 3);
+
+        // Through the data model and back into a document.
+        let locked = LockedFile::read(&older.data, &Limits::DESKTOP).unwrap();
+        let read = file::open(&locked, &transformed, &Limits::DESKTOP).unwrap();
+        let settings = crate::support::writable(&read.settings);
+        let again = file::save(&read.database, &settings, &transformed, &Limits::DESKTOP);
+        let mut ours = document(&again.unwrap(), key);
+        let export = original.export(&data, key).unwrap();
+        let theirs = exported(&export.data);
+        assert!(take_settings_changed(&mut ours, &theirs));
+        Judge::default().compare(name, &ours, (As::Export, &theirs), export.span);
+    });
+    assert!(read.len() > 8);
+}

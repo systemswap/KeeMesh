@@ -11,8 +11,7 @@
 
 use std::{
     collections::BTreeMap,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
+    path::PathBuf,
     sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -27,6 +26,7 @@ use keemesh_core::{
 };
 
 use crate::{
+    guard::{Attempt, FILE_VARIABLE, attempt, report},
     mutants::{self, Mutant},
     support::{TestKey, default_key, scratch_file, writable},
 };
@@ -34,6 +34,7 @@ use crate::{
 const SMALL: Limits = Limits {
     file_size: 16 << 20,
     payload: 8 << 20,
+    content: 16 << 20,
     argon2_memory: Threshold {
         confirm_from: 4 << 20,
         maximum: 1 << 30,
@@ -41,6 +42,10 @@ const SMALL: Limits = Limits {
     argon2_iterations: Threshold {
         confirm_from: 8,
         maximum: 1 << 20,
+    },
+    argon2_work: Threshold {
+        confirm_from: 32 << 20,
+        maximum: u64::MAX,
     },
     argon2_parallelism: Threshold {
         confirm_from: 65,
@@ -153,9 +158,8 @@ fn hostile_files_are_errors() {
 /// Address space for a child process. The largest key derivation that needs
 /// no confirmation takes one GiB, a full payload half of it.
 const ADDRESS_SPACE: u64 = 2 << 30;
-const TIME_LIMIT: Duration = Duration::from_secs(20);
 const WORKERS: usize = 4;
-const FILE_VARIABLE: &str = "KEEMESH_TEST_FILE";
+const ATTEMPT: &str = "hostile::hostile_attempt";
 
 /// The child process: opens one file and says how it went.
 #[test]
@@ -167,67 +171,7 @@ fn hostile_attempt() {
     let data = std::fs::read(path).unwrap();
     let result = open(&data, &default_key(), &Limits::DESKTOP);
     let code = result.map_or_else(|error| error.code(), |_| "opened");
-    println!("\nresult {code} {}", peak_memory());
-}
-
-/// Largest resident memory of this process so far, in MiB.
-fn peak_memory() -> u64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let line = status.lines().find_map(|line| line.strip_prefix("VmHWM:"));
-    let kib = line.and_then(|line| line.split_whitespace().next()?.parse::<u64>().ok());
-    kib.unwrap_or_default() / 1024
-}
-
-struct Attempt {
-    code: String,
-    peak: u64,
-    seconds: f64,
-}
-
-fn attempt(file: &Path, address_space: u64) -> Attempt {
-    let start = Instant::now();
-    let mut child = Command::new("prlimit")
-        .arg(format!("--as={address_space}"))
-        .arg("--core=0")
-        .arg(std::env::current_exe().unwrap())
-        .args(["--exact", "hostile::hostile_attempt"])
-        .args(["--ignored", "--nocapture", "--test-threads=1"])
-        .env(FILE_VARIABLE, file)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("prlimit is needed for this test");
-    // The child writes a few lines only, so the pipes never fill up.
-    let mut in_time = true;
-    while child.try_wait().unwrap().is_none() {
-        if start.elapsed() > TIME_LIMIT {
-            in_time = false;
-            child.kill().unwrap();
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    let seconds = start.elapsed().as_secs_f64();
-    let output = child.wait_with_output().unwrap();
-    let text = String::from_utf8_lossy(&output.stdout);
-    let result = text.lines().find_map(|line| {
-        let (code, peak) = line.strip_prefix("result ")?.split_once(' ')?;
-        Some((code.to_string(), peak.parse().ok()?))
-    });
-    let (code, peak) = match result {
-        Some(result) if output.status.success() => result,
-        _ if !in_time => ("TIME LIMIT".into(), 0),
-        _ => {
-            let error = String::from_utf8_lossy(&output.stderr);
-            (format!("ENDED {}: {error}", output.status), 0)
-        }
-    };
-    Attempt {
-        code,
-        peak,
-        seconds,
-    }
+    report(code);
 }
 
 /// Memory that the system does not give is an error like any other and does
@@ -242,7 +186,11 @@ fn hostile_files_when_memory_is_short() {
     for Mutant { name, data, .. } in files {
         let path = scratch_file("short-of-memory.kdbx");
         std::fs::write(&path, data).unwrap();
-        assert_eq!(attempt(&path, 700 << 20).code, "out-of-memory", "{name}");
+        assert_eq!(
+            attempt(ATTEMPT, &path, 700 << 20).code,
+            "out-of-memory",
+            "{name}"
+        );
     }
 }
 
@@ -264,7 +212,7 @@ fn hostile_files_in_processes_of_their_own() {
                         return;
                     };
                     std::fs::write(&path, &mutant.data).unwrap();
-                    let attempt = attempt(&path, ADDRESS_SPACE);
+                    let attempt = attempt(ATTEMPT, &path, ADDRESS_SPACE);
                     attempts.lock().unwrap().push((index, attempt));
                 }
             });

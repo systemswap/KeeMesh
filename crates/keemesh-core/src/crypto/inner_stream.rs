@@ -58,7 +58,7 @@ impl InnerStreamAlgorithm {
 }
 
 /// Algorithm and key of the protected values of one file.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct InnerKey {
     algorithm: InnerStreamAlgorithm,
     key: SecretBytes,
@@ -80,6 +80,19 @@ impl InnerKey {
     /// The key as it is stored in the header.
     pub(crate) fn stored(&self) -> &SecretBytes {
         &self.key
+    }
+
+    /// The same key once more, for the check of a file that was written with
+    /// it. It is never one for another file, see [`NewInnerKey`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`].
+    pub(crate) fn copy(&self) -> Result<Self> {
+        Ok(Self {
+            algorithm: self.algorithm,
+            key: SecretBytes::copy_of(self.key.expose())?,
+        })
     }
 
     /// The key stream from its beginning, for one pass through the document.

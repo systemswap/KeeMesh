@@ -31,8 +31,9 @@ mod id {
 /// The content of an attachment. The XML document refers to it by its place
 /// in the list.
 ///
-/// A copy shares the content.
-#[derive(Debug, Clone)]
+/// A copy shares the content. Two attachments are equal if their contents and
+/// all their flags are.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attachment {
     /// All bits are kept, also those without a meaning today.
     flags: u8,
@@ -60,6 +61,23 @@ impl Attachment {
     #[must_use]
     pub fn is_protected(&self) -> bool {
         self.flags & FLAG_PROTECTED != 0
+    }
+
+    /// Whether both have the same content in the same place in memory.
+    #[must_use]
+    pub fn shares_content_with(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.data, &other.data)
+    }
+
+    /// Where the content is in memory. Attachments with the same address
+    /// share their content.
+    pub(crate) fn address(&self) -> usize {
+        Arc::as_ptr(&self.data).addr()
+    }
+
+    /// All flags, also those without a meaning today.
+    pub(crate) fn flags(&self) -> u8 {
+        self.flags
     }
 }
 

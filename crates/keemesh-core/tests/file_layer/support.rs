@@ -78,7 +78,9 @@ pub(crate) struct Plain {
     pub(crate) attachments: Vec<Binary>,
 }
 
-pub(crate) fn plain(file: &UnlockedFile) -> Plain {
+/// The document of a file with readable protected values. They keep their
+/// mark. A protected attachment stays in Base64.
+pub(crate) fn decrypted(file: &UnlockedFile) -> Node {
     let mut stream = file.payload.inner_key.stream().expect("the key stream");
     let mut document = xml::parse(file.payload.xml.expose());
     document.visit_mut(&mut |node| {
@@ -88,13 +90,26 @@ pub(crate) fn plain(file: &UnlockedFile) -> Plain {
             node.text = if node.name == "Binary" {
                 STANDARD.encode(value)
             } else {
-                String::from_utf8(value).expect("UTF-8")
+                String::from_utf8(value)
+                    .unwrap_or_else(|error| format!("no text: {:?}", error.into_bytes()))
             };
         }
     });
-    let mut attachments = compare::take_binaries(&mut document);
+    document
+}
+
+/// Takes the attachments out of a document of [`decrypted`] and adds those
+/// that a file of KDBX 4 has outside of it.
+pub(crate) fn take_attachments(file: &UnlockedFile, document: &mut Node) -> Vec<Binary> {
+    let mut attachments = compare::take_binaries(document);
     let inner = file.payload.attachments.iter();
     attachments.extend(inner.map(|a| (a.is_protected(), a.data().expose().to_vec())));
+    attachments
+}
+
+pub(crate) fn plain(file: &UnlockedFile) -> Plain {
+    let mut document = decrypted(file);
+    let attachments = take_attachments(file, &mut document);
     Plain {
         document: compare::normalise(document),
         attachments,

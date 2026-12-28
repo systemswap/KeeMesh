@@ -44,11 +44,13 @@ mod save;
 mod settings;
 
 pub use compression::Compression;
+pub(crate) use compression::PayloadReader;
 pub use dictionary::{VariantDictionary, VariantValue};
 pub use header::{FileHeader, FormatVersion};
 pub use inner_header::Attachment;
 pub use keys::TransformedKey;
 pub use limits::{Confirmed, Cost, CostKind, LimitKind, Limits, Threshold};
+pub(crate) use limits::{MAX_ELEMENT_DEPTH, check, check_tag_name};
 pub use open::{LockedFile, Payload, Remarks, UnlockedFile};
 pub use save::{Content, save};
 pub use settings::Settings;

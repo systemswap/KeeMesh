@@ -15,7 +15,7 @@ use crate::{
 /// Whether the attachment should be protected in memory, and its content.
 pub(crate) type Binary = (bool, Vec<u8>);
 
-fn is_time(name: &str) -> bool {
+pub(crate) fn is_time(name: &str) -> bool {
     matches!(
         name,
         "CreationTime"
@@ -167,7 +167,7 @@ pub(crate) fn assert_same(what: &str, left: &Node, right: &Node) {
     }
 }
 
-fn first_difference(left: &Node, right: &Node) -> Option<String> {
+pub(crate) fn first_difference(left: &Node, right: &Node) -> Option<String> {
     let name = &left.name;
     if left.name != right.name {
         return Some(format!("<{name}> became <{}>", right.name));

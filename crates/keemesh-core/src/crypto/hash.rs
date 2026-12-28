@@ -1,9 +1,14 @@
-//! SHA-256, SHA-512 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104).
+//! SHA-256, SHA-512 (FIPS 180-4) and HMAC (RFC 2104).
 
 use hmac::{Hmac, KeyInit, Mac};
+use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 
-use crate::secret::SecretKey;
+use crate::{
+    error::{Error, Result},
+    secret::{SecretBytes, SecretKey},
+    totp::SetupProblem,
+};
 
 /// SHA-256 of the parts one after the other, for data that is not secret.
 pub(crate) fn sha256(parts: &[&[u8]]) -> [u8; 32] {
@@ -54,6 +59,32 @@ pub(crate) fn hmac_sha256(key: &SecretKey<64>, parts: &[&[u8]]) -> [u8; 32] {
 /// same time wherever the first difference lies.
 pub(crate) fn hmac_sha256_matches(key: &SecretKey<64>, parts: &[&[u8]], tag: &[u8]) -> bool {
     hmac(key, parts).verify_slice(tag).is_ok()
+}
+
+/// The hash functions for one-time codes. SHA-1 is used for nothing else: it
+/// is what nearly all services demand, and its known weaknesses do not affect
+/// its use inside HMAC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodeHash {
+    Sha1,
+    Sha256,
+    Sha512,
+}
+
+/// The HMAC for a one-time code, with a key of any length.
+pub(crate) fn code_hmac(hash: CodeHash, key: &[u8], message: &[u8]) -> Result<SecretBytes> {
+    fn tag<M: Mac + KeyInit>(key: &[u8], message: &[u8]) -> Result<SecretBytes> {
+        // HMAC takes keys of every length, so this never fails.
+        let mac = <M as KeyInit>::new_from_slice(key);
+        let mut mac = mac.map_err(|_| Error::OneTimeCode(SetupProblem::Secret))?;
+        mac.update(message);
+        SecretBytes::copy_of(&mac.finalize().into_bytes())
+    }
+    match hash {
+        CodeHash::Sha1 => tag::<Hmac<Sha1>>(key, message),
+        CodeHash::Sha256 => tag::<Hmac<Sha256>>(key, message),
+        CodeHash::Sha512 => tag::<Hmac<Sha512>>(key, message),
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +156,57 @@ mod tests {
             key.expose_mut()[..short.len()].copy_from_slice(short);
             assert_eq!(hmac_sha256(&key, &[message]).to_vec(), unhex(tag));
             assert!(hmac_sha256_matches(&key, &[message], &unhex(tag)));
+        }
+    }
+
+    /// RFC 2202 for SHA-1, RFC 4231 for the others: a short key, and one that
+    /// is longer than a block and is therefore hashed first.
+    #[test]
+    fn code_hmac_vectors_of_rfc_2202_and_rfc_4231() {
+        let long = b"Test Using Larger Than Block-Size Key - Hash Key First";
+        let cases: [(CodeHash, &[u8], &[u8], &str); 6] = [
+            (
+                CodeHash::Sha1,
+                b"Jefe",
+                b"what do ya want for nothing?",
+                "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79",
+            ),
+            (
+                CodeHash::Sha1,
+                &[0xaa; 80],
+                long,
+                "aa4ae5e15272d00e95705637ce8a3b55ed402112",
+            ),
+            (
+                CodeHash::Sha256,
+                b"Jefe",
+                b"what do ya want for nothing?",
+                "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+            ),
+            (
+                CodeHash::Sha256,
+                &[0xaa; 131],
+                long,
+                "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54",
+            ),
+            (
+                CodeHash::Sha512,
+                b"Jefe",
+                b"what do ya want for nothing?",
+                "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea250554
+                 9758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737",
+            ),
+            (
+                CodeHash::Sha512,
+                &[0xaa; 131],
+                long,
+                "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f352
+                 6b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598",
+            ),
+        ];
+        for (hash, key, message, tag) in cases {
+            let found = code_hmac(hash, key, message).unwrap();
+            assert_eq!(found.expose().to_vec(), unhex(tag), "{hash:?}");
         }
     }
 

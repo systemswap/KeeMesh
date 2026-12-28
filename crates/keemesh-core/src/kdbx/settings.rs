@@ -5,7 +5,7 @@ use super::{
     dictionary::VariantDictionary,
     header::{FormatVersion, Layout},
     inner_header::InnerLayout,
-    keys::TransformedKey,
+    keys::{KeyMark, TransformedKey},
 };
 use crate::{
     crypto::{Argon2, Argon2Variant, Argon2Version, Cipher, Control, KdfParams},
@@ -35,6 +35,10 @@ pub struct Settings {
     pub public_custom_data: Option<VariantDictionary>,
     pub(super) layout: Layout,
     pub(super) inner_layout: InnerLayout,
+    /// See [`Settings::is_header_proven`].
+    pub(super) is_header_proven: bool,
+    /// See [`Settings::is_own_key`].
+    pub(super) own_key: Option<KeyMark>,
 }
 
 impl Settings {
@@ -66,7 +70,34 @@ impl Settings {
             public_custom_data: None,
             layout: Layout::default(),
             inner_layout: InnerLayout::default(),
+            is_header_proven: true,
+            own_key: None,
         })
+    }
+
+    /// Whether the settings come from a header that somebody with the key
+    /// has written.
+    ///
+    /// Only a file of version 3.1 can lack the proof, see
+    /// [`super::Remarks::header_hash_missing`]. Its content may have been
+    /// decrypted wrongly without anybody noticing, so [`crate::file::save`]
+    /// does not write it.
+    #[must_use]
+    pub fn is_header_proven(&self) -> bool {
+        self.is_header_proven
+    }
+
+    /// Whether this is the key that belongs to these settings: the one that
+    /// has opened the file from which they come, or the last one from
+    /// [`Settings::renew_key`].
+    ///
+    /// A key that was derived from a wrong password fits the salt and the
+    /// parameters just as well. A file that was saved with it would be closed
+    /// to everybody who has the right password, so [`super::save`] accepts no
+    /// other key than this one.
+    #[must_use]
+    pub fn is_own_key(&self, key: &TransformedKey) -> bool {
+        key.fits(&self.kdf) && self.own_key.as_ref() == Some(&key.mark())
     }
 
     /// Draws a new salt and derives the key for it.
@@ -90,6 +121,7 @@ impl Settings {
         let kdf = self.kdf.with_new_salt()?;
         let transformed = TransformedKey::derive(&kdf, key, control)?;
         self.kdf = kdf;
+        self.own_key = Some(transformed.mark());
         Ok(transformed)
     }
 }

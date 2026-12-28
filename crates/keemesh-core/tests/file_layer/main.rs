@@ -3,7 +3,8 @@
 //!
 //! What another program says about a file comes from `keepassxc-cli` and from
 //! the crate `keepass`. Neither is part of the program. If `keepassxc-cli` is
-//! not installed, the tests that call it say so and pass.
+//! not installed, the tests that call it say so and pass, unless
+//! `KEEMESH_NO_SKIPS` forbids it.
 
 // Helpers of tests may fail loudly, like the tests themselves.
 #![allow(
@@ -20,11 +21,17 @@ mod compare;
 mod corpus;
 mod derivation;
 mod forge;
+mod guard;
 mod header;
 mod hostile;
+mod layout;
 mod mutants;
+mod optional;
+mod others;
 mod payload;
+mod samples;
 mod saving;
 mod secrets;
+mod seeds;
 mod support;
 mod xml;

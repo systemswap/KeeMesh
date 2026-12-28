@@ -3,7 +3,8 @@
 //! The types of this module are overwritten when they are released, and their
 //! debug output shows nothing of what they hold. They are used for the master
 //! password, for every key from the composite key down to the keys of a single
-//! file, for the decrypted payload and for attachments.
+//! file, for the decrypted payload, for attachments and for all texts of a
+//! database.
 //!
 //! Three properties matter beyond the overwriting itself:
 //!
@@ -15,7 +16,7 @@
 //!   (KDBX-07).
 
 use core::fmt;
-use std::io;
+use std::{io, sync::Arc};
 
 use zeroize::Zeroize;
 
@@ -155,6 +156,16 @@ impl Drop for SecretBytes {
     }
 }
 
+/// Compares the content. The time it takes depends on the content, so this is
+/// not the way to check a code that somebody else has sent.
+impl PartialEq for SecretBytes {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for SecretBytes {}
+
 impl fmt::Debug for SecretBytes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretBytes(..)")
@@ -191,6 +202,19 @@ impl SecretText {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    /// Takes over bytes without copying them, or returns `None` if they are
+    /// not UTF-8. They are overwritten in that case.
+    #[must_use]
+    pub fn from_utf8(mut bytes: SecretBytes) -> Option<Self> {
+        match String::from_utf8(core::mem::take(&mut bytes.0)) {
+            Ok(text) => Some(Self(text)),
+            Err(error) => {
+                error.into_bytes().zeroize();
+                None
+            }
+        }
+    }
 }
 
 impl From<String> for SecretText {
@@ -199,6 +223,15 @@ impl From<String> for SecretText {
         Self(text)
     }
 }
+
+/// Compares the content, see [`SecretBytes`].
+impl PartialEq for SecretText {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for SecretText {}
 
 impl Drop for SecretText {
     fn drop(&mut self) {
@@ -209,6 +242,91 @@ impl Drop for SecretText {
 impl fmt::Debug for SecretText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("SecretText(..)")
+    }
+}
+
+/// A text of a database that many places share.
+///
+/// A copy points to the same text. The text is overwritten when the last copy
+/// is released. An entry, its history and a second version of the database for
+/// a merge therefore hold a password once and not once each.
+#[derive(Clone, Default)]
+pub struct SharedText(Option<Arc<SecretText>>);
+
+impl SharedText {
+    /// The empty text. It takes no memory of its own.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(None)
+    }
+
+    /// A copy of `text`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`] if the memory is not available.
+    pub fn copy_of(text: &str) -> Result<Self> {
+        if text.is_empty() {
+            return Ok(Self::new());
+        }
+        let mut copy = String::new();
+        copy.try_reserve_exact(text.len())
+            .map_err(|_| Error::OutOfMemory)?;
+        copy.push_str(text);
+        Ok(Self::from(SecretText::from(copy)))
+    }
+
+    /// The text. The name makes every place visible at which a secret leaves
+    /// its buffer.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        self.0.as_ref().map_or("", |text| text.expose())
+    }
+
+    /// Whether the text is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.expose().is_empty()
+    }
+}
+
+impl From<SecretText> for SharedText {
+    /// Takes over a text without copying it.
+    fn from(text: SecretText) -> Self {
+        Self((!text.is_empty()).then(|| Arc::new(text)))
+    }
+}
+
+impl From<String> for SharedText {
+    /// Takes over a text without copying it.
+    fn from(text: String) -> Self {
+        Self::from(SecretText::from(text))
+    }
+}
+
+impl From<&str> for SharedText {
+    /// Copies a text. For texts from outside [`SharedText::copy_of`] is the
+    /// better choice, because it reports a lack of memory.
+    fn from(text: &str) -> Self {
+        Self::from(text.to_owned())
+    }
+}
+
+/// Compares the content, see [`SecretBytes`].
+impl PartialEq for SharedText {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(left), Some(right)) => Arc::ptr_eq(left, right) || left == right,
+            _ => self.expose() == other.expose(),
+        }
+    }
+}
+
+impl Eq for SharedText {}
+
+impl fmt::Debug for SharedText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SharedText(..)")
     }
 }
 
@@ -267,8 +385,11 @@ mod tests {
     fn debug_output_shows_nothing() {
         let bytes = SecretBytes::from(b"visible".to_vec());
         let text = SecretText::from(String::from("visible"));
+        let shared = SharedText::from("visible");
         let key = SecretKey::<7>::copy_of(b"visible").unwrap();
-        let shown = format!("{bytes:?} {text:?} {key:?} {bytes:#?} {text:#?} {key:#?}");
+        let shown = format!(
+            "{bytes:?} {text:?} {shared:?} {key:?} {bytes:#?} {text:#?} {shared:#?} {key:#?}"
+        );
         assert!(!shown.contains("visible"));
         assert!(!shown.contains("118"), "bytes as numbers: {shown}");
         assert!(!shown.contains('7'), "the length is shown: {shown}");
@@ -303,6 +424,37 @@ mod tests {
         assert_eq!(bytes.extend_with_zeros(huge), Err(Error::OutOfMemory));
         assert_eq!(bytes.extend_with_zeros(usize::MAX), Err(Error::OutOfMemory));
         assert_eq!(bytes.expose(), [1; 10]);
+    }
+
+    #[test]
+    fn bytes_become_a_text_only_if_they_are_one() {
+        let text = SecretText::from_utf8(SecretBytes::from("ä€".as_bytes().to_vec()));
+        assert_eq!(text.unwrap().expose(), "ä€");
+        for bytes in [vec![0xC3], vec![0xFF], vec![0xED, 0xA0, 0x80]] {
+            assert!(SecretText::from_utf8(SecretBytes::from(bytes)).is_none());
+        }
+    }
+
+    #[test]
+    fn a_shared_text_exists_once() {
+        let text = SharedText::from("same");
+        let copy = text.clone();
+        assert_eq!(copy.expose().as_ptr(), text.expose().as_ptr());
+        assert_eq!(copy, text);
+        assert_eq!(SharedText::copy_of("same").unwrap(), text);
+        assert_ne!(SharedText::from("other"), text);
+        assert_ne!(SharedText::new(), text);
+        drop(text);
+        assert_eq!(copy.expose(), "same");
+        for empty in [
+            SharedText::new(),
+            SharedText::from(""),
+            SharedText::copy_of("").unwrap(),
+        ] {
+            assert!(empty.is_empty());
+            assert!(empty.0.is_none(), "an empty text takes no memory");
+            assert_eq!(empty, SharedText::new());
+        }
     }
 
     #[test]

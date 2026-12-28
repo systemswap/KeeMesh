@@ -3,7 +3,7 @@
 use core::fmt;
 
 use crate::{
-    crypto::{Control, KdfParams, derive_key, sha256_key, sha512_key},
+    crypto::{Control, KdfParams, derive_key, sha256, sha256_key, sha512_key},
     error::Result,
     key::{CompositeKey, FileContext},
     secret::SecretKey,
@@ -57,6 +57,11 @@ impl TransformedKey {
         self.kdf == *kdf
     }
 
+    /// What [`super::Settings`] remember of the key that belongs to them.
+    pub(super) fn mark(&self) -> KeyMark {
+        KeyMark(sha256(&[KEY_MARK, self.key.expose()]))
+    }
+
     /// The key of the cipher for the payload.
     pub(super) fn payload_key(&self, master_seed: &[u8; 32]) -> SecretKey<32> {
         sha256_key(&[master_seed, self.key.expose()])
@@ -73,6 +78,22 @@ impl fmt::Debug for TransformedKey {
         f.debug_struct("TransformedKey")
             .field("kdf", &self.kdf)
             .finish_non_exhaustive()
+    }
+}
+
+/// Separates the hash in a [`KeyMark`] from all others of the same key.
+const KEY_MARK: &[u8] = b"KeeMesh: key that belongs to these settings\0";
+
+/// Tells one key from another without being the key.
+///
+/// It is a hash of the key and never leaves the memory. Whoever has it could
+/// try passwords with it, but with the file as well.
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct KeyMark([u8; 32]);
+
+impl fmt::Debug for KeyMark {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("KeyMark(..)")
     }
 }
 

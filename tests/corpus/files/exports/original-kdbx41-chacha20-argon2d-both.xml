@@ -1,0 +1,729 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<KeePassFile>
+	<Meta>
+		<Generator>KeePass</Generator>
+		<SettingsChanged>2024-03-01T08:00:00Z</SettingsChanged>
+		<DatabaseName>Example Family ÄÖÜ</DatabaseName>
+		<DatabaseNameChanged>2024-01-02T03:04:05Z</DatabaseNameChanged>
+		<DatabaseDescription>Invented data only.
+Second line of the description.</DatabaseDescription>
+		<DatabaseDescriptionChanged>2024-01-02T03:04:06Z</DatabaseDescriptionChanged>
+		<DefaultUserName>user@example.org</DefaultUserName>
+		<DefaultUserNameChanged>2024-01-02T03:04:07Z</DefaultUserNameChanged>
+		<MaintenanceHistoryDays>123</MaintenanceHistoryDays>
+		<Color>#1A2B3C</Color>
+		<MasterKeyChanged>2026-12-28T05:07:24Z</MasterKeyChanged>
+		<MasterKeyChangeRec>182</MasterKeyChangeRec>
+		<MasterKeyChangeForce>365</MasterKeyChangeForce>
+		<MemoryProtection>
+			<ProtectTitle>False</ProtectTitle>
+			<ProtectUserName>False</ProtectUserName>
+			<ProtectPassword>True</ProtectPassword>
+			<ProtectURL>False</ProtectURL>
+			<ProtectNotes>False</ProtectNotes>
+		</MemoryProtection>
+		<CustomIcons>
+			<Icon>
+				<UUID>aWNvbi1ibHVlLS0tLTAwMQ==</UUID>
+				<Data>iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR42mOQCzgBRAwQCgAfTgTZEvSTZgAAAABJRU5ErkJggg==</Data>
+				<Name>Blue square</Name>
+				<LastModificationTime>2024-04-04T04:04:04Z</LastModificationTime>
+			</Icon>
+			<Icon>
+				<UUID>aWNvbi1yZWQtLS0tLTAwMQ==</UUID>
+				<Data>iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR42mM4IScHRAwQCgAfJgQRSo6NIAAAAABJRU5ErkJggg==</Data>
+			</Icon>
+		</CustomIcons>
+		<RecycleBinEnabled>True</RecycleBinEnabled>
+		<RecycleBinUUID>Z3JvdXAtcmVjeWNsZS0wMQ==</RecycleBinUUID>
+		<RecycleBinChanged>2024-01-10T00:00:00Z</RecycleBinChanged>
+		<EntryTemplatesGroup>Z3JvdXAtdGVtcGxhdGVzMQ==</EntryTemplatesGroup>
+		<EntryTemplatesGroupChanged>2024-01-11T00:00:00Z</EntryTemplatesGroupChanged>
+		<HistoryMaxItems>15</HistoryMaxItems>
+		<HistoryMaxSize>7340032</HistoryMaxSize>
+		<LastSelectedGroup>Z3JvdXAtZW1haWwtLTAwMQ==</LastSelectedGroup>
+		<LastTopVisibleGroup>Z3JvdXAtaW50ZXJuZXQtMQ==</LastTopVisibleGroup>
+		<Binaries>
+			<Binary ID="0" Compressed="True">H4sIAAAAAAAAAwEAAf/+AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/3OMBSkAAQAA</Binary>
+			<Binary ID="1" Compressed="True">H4sIAAAAAAAAA/PMK0vNK0lNUUjOzyspSkwuUShJrSjR4wpOBQqkKORk5qXqcQEAYK9ZNCUAAAA=</Binary>
+			<Binary ID="2" Compressed="True">H4sIAAAAAAAAAytKTc4vSy2q1E3OT0nVNQACXUMg4AIAyjUyYRgAAAA=</Binary>
+			<Binary ID="3" Compressed="True">H4sIAAAAAAAAA/PPSVEoSy0qzszPU8hPUyjJSFVIzs8rKUpMLtHjAgC76gZJHQAAAA==</Binary>
+		</Binaries>
+		<CustomData>
+			<Item>
+				<Key>ExamplePlugin.Another</Key>
+				<Value>plain value, no time</Value>
+			</Item>
+			<Item>
+				<Key>ExamplePlugin.LooksLikeBase64</Key>
+				<Value>test</Value>
+			</Item>
+			<Item>
+				<Key>ExamplePlugin.Setting</Key>
+				<Value>{"enabled":true,"note":"ünïcode"}</Value>
+				<LastModificationTime>2024-05-05T05:05:05Z</LastModificationTime>
+			</Item>
+		</CustomData>
+	</Meta>
+	<Root>
+		<Group>
+			<UUID>cm9vdC1ncm91cC0wMDAwMQ==</UUID>
+			<Name>Example Family</Name>
+			<Notes>Notes of the root group</Notes>
+			<IconID>49</IconID>
+			<Times>
+				<CreationTime>2024-01-01T00:00:00Z</CreationTime>
+				<LastModificationTime>2024-01-01T00:00:01Z</LastModificationTime>
+				<LastAccessTime>2024-01-01T00:00:02Z</LastAccessTime>
+				<ExpiryTime>2024-01-01T00:00:03Z</ExpiryTime>
+				<Expires>False</Expires>
+				<UsageCount>5</UsageCount>
+				<LocationChanged>2024-01-01T00:00:04Z</LocationChanged>
+			</Times>
+			<IsExpanded>True</IsExpanded>
+			<DefaultAutoTypeSequence></DefaultAutoTypeSequence>
+			<EnableAutoType>Null</EnableAutoType>
+			<EnableSearching>Null</EnableSearching>
+			<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+			<Entry>
+				<UUID>ZW50cnktd2lmaS0tLTAwMQ==</UUID>
+				<IconID>12</IconID>
+				<ForegroundColor></ForegroundColor>
+				<BackgroundColor></BackgroundColor>
+				<OverrideURL></OverrideURL>
+				<Tags></Tags>
+				<Times>
+					<CreationTime>2024-01-05T00:00:00Z</CreationTime>
+					<LastModificationTime>2024-01-05T00:00:01Z</LastModificationTime>
+					<LastAccessTime>2024-01-05T00:00:02Z</LastAccessTime>
+					<ExpiryTime>2024-01-05T00:00:03Z</ExpiryTime>
+					<Expires>False</Expires>
+					<UsageCount>0</UsageCount>
+					<LocationChanged>2024-01-05T00:00:04Z</LocationChanged>
+				</Times>
+				<String>
+					<Key>Notes</Key>
+					<Value></Value>
+				</String>
+				<String>
+					<Key>Password</Key>
+					<Value ProtectInMemory="True">wlan-Example-0001</Value>
+				</String>
+				<String>
+					<Key>Title</Key>
+					<Value>Home Wi-Fi</Value>
+				</String>
+				<String>
+					<Key>URL</Key>
+					<Value></Value>
+				</String>
+				<String>
+					<Key>UserName</Key>
+					<Value></Value>
+				</String>
+				<AutoType>
+					<Enabled>True</Enabled>
+					<DataTransferObfuscation>0</DataTransferObfuscation>
+				</AutoType>
+				<History />
+			</Entry>
+			<Entry>
+				<UUID>XjCHpJHFakeeEpHoqMe7IQ==</UUID>
+				<IconID>7</IconID>
+				<ForegroundColor></ForegroundColor>
+				<BackgroundColor></BackgroundColor>
+				<OverrideURL></OverrideURL>
+				<Tags></Tags>
+				<Times>
+					<CreationTime>2026-12-28T05:07:22Z</CreationTime>
+					<LastModificationTime>2026-12-28T05:07:22Z</LastModificationTime>
+					<LastAccessTime>2026-12-28T05:07:22Z</LastAccessTime>
+					<ExpiryTime>2031-02-03T04:05:06Z</ExpiryTime>
+					<Expires>True</Expires>
+					<UsageCount>0</UsageCount>
+					<LocationChanged>2026-12-28T05:07:22Z</LocationChanged>
+				</Times>
+				<String>
+					<Key>Notes</Key>
+					<Value>First line
+	second line, ä 漢字 𝄞</Value>
+				</String>
+				<String>
+					<Key>Password</Key>
+					<Value ProtectInMemory="True">Invented-"&lt;&amp;&gt;€😀</Value>
+				</String>
+				<String>
+					<Key>Title</Key>
+					<Value>Added by the original</Value>
+				</String>
+				<String>
+					<Key>URL</Key>
+					<Value>https://added.example.org/?a=1&amp;b=2</Value>
+				</String>
+				<String>
+					<Key>UserName</Key>
+					<Value>added@example.org</Value>
+				</String>
+				<AutoType>
+					<Enabled>True</Enabled>
+					<DataTransferObfuscation>0</DataTransferObfuscation>
+				</AutoType>
+				<History />
+			</Entry>
+			<Group>
+				<UUID>Z3JvdXAtaW50ZXJuZXQtMQ==</UUID>
+				<Name>Internet</Name>
+				<Notes>Notes with ümlaut and
+a second line</Notes>
+				<IconID>1</IconID>
+				<CustomIconUUID>aWNvbi1yZWQtLS0tLTAwMQ==</CustomIconUUID>
+				<Times>
+					<CreationTime>2024-01-01T01:00:00Z</CreationTime>
+					<LastModificationTime>2024-01-01T01:00:01Z</LastModificationTime>
+					<LastAccessTime>2024-01-01T01:00:02Z</LastAccessTime>
+					<ExpiryTime>2030-01-01T01:00:03Z</ExpiryTime>
+					<Expires>True</Expires>
+					<UsageCount>7</UsageCount>
+					<LocationChanged>2024-01-01T01:00:04Z</LocationChanged>
+				</Times>
+				<IsExpanded>False</IsExpanded>
+				<DefaultAutoTypeSequence>{USERNAME}{TAB}{PASSWORD}{ENTER}</DefaultAutoTypeSequence>
+				<EnableAutoType>True</EnableAutoType>
+				<EnableSearching>False</EnableSearching>
+				<LastTopVisibleEntry>ZW50cnktYmFuay0tLTAwMQ==</LastTopVisibleEntry>
+				<PreviousParentGroup>Z3JvdXAtZW1haWwtLTAwMQ==</PreviousParentGroup>
+				<Tags>grouptag;second tag</Tags>
+				<CustomData>
+					<Item>
+						<Key>ExamplePlugin.Group</Key>
+						<Value>group value</Value>
+					</Item>
+				</CustomData>
+				<Entry>
+					<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+					<IconID>0</IconID>
+					<CustomIconUUID>aWNvbi1ibHVlLS0tLTAwMQ==</CustomIconUUID>
+					<ForegroundColor>#FF0000</ForegroundColor>
+					<BackgroundColor>#00FF7F</BackgroundColor>
+					<OverrideURL>cmd://example-browser {URL}</OverrideURL>
+					<QualityCheck>False</QualityCheck>
+					<Tags>bank;money;übersicht</Tags>
+					<PreviousParentGroup>cm9vdC1ncm91cC0wMDAwMQ==</PreviousParentGroup>
+					<Times>
+						<CreationTime>2024-02-01T00:00:00Z</CreationTime>
+						<LastModificationTime>2026-12-28T05:07:22Z</LastModificationTime>
+						<LastAccessTime>2026-12-28T05:07:22Z</LastAccessTime>
+						<ExpiryTime>2031-02-03T00:00:03Z</ExpiryTime>
+						<Expires>True</Expires>
+						<UsageCount>43</UsageCount>
+						<LocationChanged>2024-02-02T00:00:04Z</LocationChanged>
+					</Times>
+					<String>
+						<Key>Another field</Key>
+						<Value>a new one</Value>
+					</String>
+					<String>
+						<Key>Customer number</Key>
+						<Value>EX-12345</Value>
+					</String>
+					<String>
+						<Key>Empty protected</Key>
+						<Value ProtectInMemory="True"></Value>
+					</String>
+					<String>
+						<Key>Notes</Key>
+						<Value>First line
+  indented second line
+	tab at the start, "quotes" &lt;tags&gt; &amp; ampersand</Value>
+					</String>
+					<String>
+						<Key>Password</Key>
+						<Value ProtectInMemory="True">Invented by the original</Value>
+					</String>
+					<String>
+						<Key>PIN (custom, protected)</Key>
+						<Value ProtectInMemory="True">0000</Value>
+					</String>
+					<String>
+						<Key>Title</Key>
+						<Value>Example Bank</Value>
+					</String>
+					<String>
+						<Key>URL</Key>
+						<Value>https://bank.example.org/login?a=1&amp;b=2</Value>
+					</String>
+					<String>
+						<Key>UserName</Key>
+						<Value>user@example.org</Value>
+					</String>
+					<Binary>
+						<Key>all-bytes.bin</Key>
+						<Value Ref="0" />
+					</Binary>
+					<Binary>
+						<Key>contract.txt</Key>
+						<Value Ref="1" />
+					</Binary>
+					<Binary>
+						<Key>recovery.txt</Key>
+						<Value Ref="2" />
+					</Binary>
+					<AutoType>
+						<Enabled>True</Enabled>
+						<DataTransferObfuscation>1</DataTransferObfuscation>
+						<DefaultSequence>{USERNAME}{TAB}{DELAY 200}{PASSWORD}{ENTER}</DefaultSequence>
+						<Association>
+							<Window>Example Bank - *</Window>
+							<KeystrokeSequence>{PASSWORD}{ENTER}</KeystrokeSequence>
+						</Association>
+						<Association>
+							<Window>*second window*</Window>
+							<KeystrokeSequence></KeystrokeSequence>
+						</Association>
+					</AutoType>
+					<CustomData>
+						<Item>
+							<Key>ExamplePlugin.Entry</Key>
+							<Value>entry value</Value>
+						</Item>
+						<Item>
+							<Key>ExamplePlugin.Entry2</Key>
+							<Value>second value</Value>
+						</Item>
+					</CustomData>
+					<History>
+						<Entry>
+							<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+							<IconID>0</IconID>
+							<ForegroundColor></ForegroundColor>
+							<BackgroundColor></BackgroundColor>
+							<OverrideURL></OverrideURL>
+							<Tags>bank</Tags>
+							<Times>
+								<CreationTime>2024-02-01T00:00:00Z</CreationTime>
+								<LastModificationTime>2024-02-01T00:00:01Z</LastModificationTime>
+								<LastAccessTime>2024-02-01T00:00:02Z</LastAccessTime>
+								<ExpiryTime>2024-02-01T00:00:03Z</ExpiryTime>
+								<Expires>False</Expires>
+								<UsageCount>1</UsageCount>
+								<LocationChanged>2024-02-01T00:00:04Z</LocationChanged>
+							</Times>
+							<String>
+								<Key>Notes</Key>
+								<Value></Value>
+							</String>
+							<String>
+								<Key>Password</Key>
+								<Value ProtectInMemory="True">Invented-Password-1</Value>
+							</String>
+							<String>
+								<Key>Title</Key>
+								<Value>Example Bank (old)</Value>
+							</String>
+							<String>
+								<Key>URL</Key>
+								<Value>https://bank.example.org/</Value>
+							</String>
+							<String>
+								<Key>UserName</Key>
+								<Value>old@example.org</Value>
+							</String>
+							<Binary>
+								<Key>contract.txt</Key>
+								<Value Ref="3" />
+							</Binary>
+							<AutoType>
+								<Enabled>False</Enabled>
+								<DataTransferObfuscation>0</DataTransferObfuscation>
+							</AutoType>
+						</Entry>
+						<Entry>
+							<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+							<IconID>0</IconID>
+							<CustomIconUUID>aWNvbi1yZWQtLS0tLTAwMQ==</CustomIconUUID>
+							<ForegroundColor></ForegroundColor>
+							<BackgroundColor>#00FF7F</BackgroundColor>
+							<OverrideURL></OverrideURL>
+							<Tags>bank;money</Tags>
+							<Times>
+								<CreationTime>2024-02-01T00:00:00Z</CreationTime>
+								<LastModificationTime>2024-02-02T00:00:01Z</LastModificationTime>
+								<LastAccessTime>2024-02-02T00:00:02Z</LastAccessTime>
+								<ExpiryTime>2024-02-02T00:00:03Z</ExpiryTime>
+								<Expires>False</Expires>
+								<UsageCount>2</UsageCount>
+								<LocationChanged>2024-02-02T00:00:04Z</LocationChanged>
+							</Times>
+							<String>
+								<Key>Notes</Key>
+								<Value></Value>
+							</String>
+							<String>
+								<Key>Password</Key>
+								<Value ProtectInMemory="True">Invented-Password-2</Value>
+							</String>
+							<String>
+								<Key>Title</Key>
+								<Value>Example Bank</Value>
+							</String>
+							<String>
+								<Key>URL</Key>
+								<Value>https://bank.example.org/</Value>
+							</String>
+							<String>
+								<Key>UserName</Key>
+								<Value>user@example.org</Value>
+							</String>
+							<Binary>
+								<Key>contract.txt</Key>
+								<Value Ref="1" />
+							</Binary>
+							<AutoType>
+								<Enabled>True</Enabled>
+								<DataTransferObfuscation>0</DataTransferObfuscation>
+							</AutoType>
+							<CustomData>
+								<Item>
+									<Key>ExamplePlugin.Entry</Key>
+									<Value>older entry value</Value>
+								</Item>
+							</CustomData>
+						</Entry>
+						<Entry>
+							<UUID>ZW50cnktYmFuay0tLTAwMQ==</UUID>
+							<IconID>0</IconID>
+							<CustomIconUUID>aWNvbi1ibHVlLS0tLTAwMQ==</CustomIconUUID>
+							<ForegroundColor>#FF0000</ForegroundColor>
+							<BackgroundColor>#00FF7F</BackgroundColor>
+							<OverrideURL>cmd://example-browser {URL}</OverrideURL>
+							<QualityCheck>False</QualityCheck>
+							<Tags>bank;money;übersicht</Tags>
+							<PreviousParentGroup>cm9vdC1ncm91cC0wMDAwMQ==</PreviousParentGroup>
+							<Times>
+								<CreationTime>2024-02-01T00:00:00Z</CreationTime>
+								<LastModificationTime>2024-02-03T00:00:01Z</LastModificationTime>
+								<LastAccessTime>2024-02-03T00:00:02Z</LastAccessTime>
+								<ExpiryTime>2031-02-03T00:00:03Z</ExpiryTime>
+								<Expires>True</Expires>
+								<UsageCount>42</UsageCount>
+								<LocationChanged>2024-02-02T00:00:04Z</LocationChanged>
+							</Times>
+							<String>
+								<Key>Customer number</Key>
+								<Value>EX-12345</Value>
+							</String>
+							<String>
+								<Key>Empty protected</Key>
+								<Value ProtectInMemory="True"></Value>
+							</String>
+							<String>
+								<Key>Notes</Key>
+								<Value>First line
+  indented second line
+	tab at the start, "quotes" &lt;tags&gt; &amp; ampersand</Value>
+							</String>
+							<String>
+								<Key>Password</Key>
+								<Value ProtectInMemory="True">Invented-Pässword-3</Value>
+							</String>
+							<String>
+								<Key>PIN (custom, protected)</Key>
+								<Value ProtectInMemory="True">0000</Value>
+							</String>
+							<String>
+								<Key>Title</Key>
+								<Value>Example Bank</Value>
+							</String>
+							<String>
+								<Key>URL</Key>
+								<Value>https://bank.example.org/login?a=1&amp;b=2</Value>
+							</String>
+							<String>
+								<Key>UserName</Key>
+								<Value>user@example.org</Value>
+							</String>
+							<Binary>
+								<Key>all-bytes.bin</Key>
+								<Value Ref="0" />
+							</Binary>
+							<Binary>
+								<Key>contract.txt</Key>
+								<Value Ref="1" />
+							</Binary>
+							<Binary>
+								<Key>recovery.txt</Key>
+								<Value Ref="2" />
+							</Binary>
+							<AutoType>
+								<Enabled>True</Enabled>
+								<DataTransferObfuscation>1</DataTransferObfuscation>
+								<DefaultSequence>{USERNAME}{TAB}{DELAY 200}{PASSWORD}{ENTER}</DefaultSequence>
+								<Association>
+									<Window>Example Bank - *</Window>
+									<KeystrokeSequence>{PASSWORD}{ENTER}</KeystrokeSequence>
+								</Association>
+								<Association>
+									<Window>*second window*</Window>
+									<KeystrokeSequence></KeystrokeSequence>
+								</Association>
+							</AutoType>
+							<CustomData>
+								<Item>
+									<Key>ExamplePlugin.Entry</Key>
+									<Value>entry value</Value>
+								</Item>
+								<Item>
+									<Key>ExamplePlugin.Entry2</Key>
+									<Value>second value</Value>
+								</Item>
+							</CustomData>
+						</Entry>
+					</History>
+				</Entry>
+				<Entry>
+					<UUID>ZW50cnktdG90cC0tLTAwMQ==</UUID>
+					<IconID>0</IconID>
+					<ForegroundColor></ForegroundColor>
+					<BackgroundColor></BackgroundColor>
+					<OverrideURL></OverrideURL>
+					<Tags></Tags>
+					<Times>
+						<CreationTime>2024-01-06T00:00:00Z</CreationTime>
+						<LastModificationTime>2024-01-06T00:00:01Z</LastModificationTime>
+						<LastAccessTime>2024-01-06T00:00:02Z</LastAccessTime>
+						<ExpiryTime>2024-01-06T00:00:03Z</ExpiryTime>
+						<Expires>False</Expires>
+						<UsageCount>0</UsageCount>
+						<LocationChanged>2024-01-06T00:00:04Z</LocationChanged>
+					</Times>
+					<String>
+						<Key>Notes</Key>
+						<Value>RTL ‏marks‎, zero width​space, no-break space, C1 control , line separator  end, replacement �</Value>
+					</String>
+					<String>
+						<Key>otp</Key>
+						<Value ProtectInMemory="True">otpauth://totp/Example:user?secret=JBSWY3DPEHPK3PXP&amp;issuer=Example&amp;period=30&amp;digits=6</Value>
+					</String>
+					<String>
+						<Key>Password</Key>
+						<Value ProtectInMemory="True">pä€𝄞"'&lt;&gt;&amp;]]&gt;\end</Value>
+					</String>
+					<String>
+						<Key>TimeOtp-Secret-Base32</Key>
+						<Value ProtectInMemory="True">JBSWY3DPEHPK3PXP</Value>
+					</String>
+					<String>
+						<Key>Title</Key>
+						<Value>Special characters 日本語 العربية עברית 👩‍👩‍👧‍👦 ﷽ é</Value>
+					</String>
+					<String>
+						<Key>URL</Key>
+						<Value></Value>
+					</String>
+					<String>
+						<Key>UserName</Key>
+						<Value>名前@example.org</Value>
+					</String>
+					<AutoType>
+						<Enabled>False</Enabled>
+						<DataTransferObfuscation>0</DataTransferObfuscation>
+					</AutoType>
+					<History />
+				</Entry>
+				<Group>
+					<UUID>Z3JvdXAtZW1haWwtLTAwMQ==</UUID>
+					<Name>E-Mail &amp; Chat</Name>
+					<Notes></Notes>
+					<IconID>19</IconID>
+					<Times>
+						<CreationTime>2024-01-01T02:00:00Z</CreationTime>
+						<LastModificationTime>2024-01-01T02:00:01Z</LastModificationTime>
+						<LastAccessTime>2024-01-01T02:00:02Z</LastAccessTime>
+						<ExpiryTime>2024-01-01T02:00:03Z</ExpiryTime>
+						<Expires>False</Expires>
+						<UsageCount>0</UsageCount>
+						<LocationChanged>2024-01-01T02:00:04Z</LocationChanged>
+					</Times>
+					<IsExpanded>True</IsExpanded>
+					<DefaultAutoTypeSequence></DefaultAutoTypeSequence>
+					<EnableAutoType>False</EnableAutoType>
+					<EnableSearching>True</EnableSearching>
+					<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+					<Entry>
+						<UUID>ZW50cnktbWFpbC0tLTAwMQ==</UUID>
+						<IconID>19</IconID>
+						<ForegroundColor></ForegroundColor>
+						<BackgroundColor></BackgroundColor>
+						<OverrideURL></OverrideURL>
+						<Tags>mail</Tags>
+						<Times>
+							<CreationTime>2024-01-07T00:00:00Z</CreationTime>
+							<LastModificationTime>2024-01-07T00:00:01Z</LastModificationTime>
+							<LastAccessTime>2024-01-07T00:00:02Z</LastAccessTime>
+							<ExpiryTime>2024-01-07T00:00:03Z</ExpiryTime>
+							<Expires>False</Expires>
+							<UsageCount>3</UsageCount>
+							<LocationChanged>2024-01-07T00:00:04Z</LocationChanged>
+						</Times>
+						<String>
+							<Key>Notes</Key>
+							<Value>The same file is attached to another entry too.</Value>
+						</String>
+						<String>
+							<Key>Password</Key>
+							<Value ProtectInMemory="True">{REF:P@I:656E7472792D62616E6B2D2D2D303031}</Value>
+						</String>
+						<String>
+							<Key>Title</Key>
+							<Value>Example Mail</Value>
+						</String>
+						<String>
+							<Key>URL</Key>
+							<Value>https://mail.example.org/</Value>
+						</String>
+						<String>
+							<Key>UserName</Key>
+							<Value>protected-user@example.org</Value>
+						</String>
+						<Binary>
+							<Key>shared.txt</Key>
+							<Value Ref="1" />
+						</Binary>
+						<AutoType>
+							<Enabled>True</Enabled>
+							<DataTransferObfuscation>0</DataTransferObfuscation>
+						</AutoType>
+						<History />
+					</Entry>
+				</Group>
+			</Group>
+			<Group>
+				<UUID>Z3JvdXAtdGVtcGxhdGVzMQ==</UUID>
+				<Name>Templates</Name>
+				<Notes></Notes>
+				<IconID>48</IconID>
+				<Times>
+					<CreationTime>2024-01-01T03:00:00Z</CreationTime>
+					<LastModificationTime>2024-01-01T03:00:01Z</LastModificationTime>
+					<LastAccessTime>2024-01-01T03:00:02Z</LastAccessTime>
+					<ExpiryTime>2024-01-01T03:00:03Z</ExpiryTime>
+					<Expires>False</Expires>
+					<UsageCount>0</UsageCount>
+					<LocationChanged>2024-01-01T03:00:04Z</LocationChanged>
+				</Times>
+				<IsExpanded>True</IsExpanded>
+				<DefaultAutoTypeSequence></DefaultAutoTypeSequence>
+				<EnableAutoType>Null</EnableAutoType>
+				<EnableSearching>Null</EnableSearching>
+				<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+			</Group>
+			<Group>
+				<UUID>Z3JvdXAtcmVjeWNsZS0wMQ==</UUID>
+				<Name>Recycle Bin</Name>
+				<Notes></Notes>
+				<IconID>43</IconID>
+				<Times>
+					<CreationTime>2024-01-10T00:00:00Z</CreationTime>
+					<LastModificationTime>2024-01-10T00:00:01Z</LastModificationTime>
+					<LastAccessTime>2024-01-10T00:00:02Z</LastAccessTime>
+					<ExpiryTime>2024-01-10T00:00:03Z</ExpiryTime>
+					<Expires>False</Expires>
+					<UsageCount>0</UsageCount>
+					<LocationChanged>2024-01-10T00:00:04Z</LocationChanged>
+				</Times>
+				<IsExpanded>False</IsExpanded>
+				<DefaultAutoTypeSequence></DefaultAutoTypeSequence>
+				<EnableAutoType>False</EnableAutoType>
+				<EnableSearching>False</EnableSearching>
+				<LastTopVisibleEntry>AAAAAAAAAAAAAAAAAAAAAA==</LastTopVisibleEntry>
+				<Entry>
+					<UUID>ZW50cnktYmluLS0tLTAwMQ==</UUID>
+					<IconID>0</IconID>
+					<ForegroundColor></ForegroundColor>
+					<BackgroundColor></BackgroundColor>
+					<OverrideURL></OverrideURL>
+					<Tags></Tags>
+					<PreviousParentGroup>Z3JvdXAtZW1haWwtLTAwMQ==</PreviousParentGroup>
+					<Times>
+						<CreationTime>2024-01-08T00:00:00Z</CreationTime>
+						<LastModificationTime>2024-01-08T00:00:01Z</LastModificationTime>
+						<LastAccessTime>2024-01-08T00:00:02Z</LastAccessTime>
+						<ExpiryTime>2024-01-08T00:00:03Z</ExpiryTime>
+						<Expires>False</Expires>
+						<UsageCount>0</UsageCount>
+						<LocationChanged>2024-01-12T00:00:04Z</LocationChanged>
+					</Times>
+					<String>
+						<Key>Notes</Key>
+						<Value></Value>
+					</String>
+					<String>
+						<Key>Password</Key>
+						<Value ProtectInMemory="True">gone-0001</Value>
+					</String>
+					<String>
+						<Key>Title</Key>
+						<Value>Deleted example</Value>
+					</String>
+					<String>
+						<Key>URL</Key>
+						<Value></Value>
+					</String>
+					<String>
+						<Key>UserName</Key>
+						<Value></Value>
+					</String>
+					<AutoType>
+						<Enabled>True</Enabled>
+						<DataTransferObfuscation>0</DataTransferObfuscation>
+					</AutoType>
+					<History />
+				</Entry>
+				<Entry>
+					<UUID>YGw9boukqkGh5PH2cJdYfQ==</UUID>
+					<IconID>0</IconID>
+					<ForegroundColor></ForegroundColor>
+					<BackgroundColor></BackgroundColor>
+					<OverrideURL></OverrideURL>
+					<Tags></Tags>
+					<Times>
+						<CreationTime>2026-12-28T05:07:22Z</CreationTime>
+						<LastModificationTime>2026-12-28T05:07:22Z</LastModificationTime>
+						<LastAccessTime>2026-12-28T05:07:22Z</LastAccessTime>
+						<ExpiryTime>2026-12-28T05:07:22Z</ExpiryTime>
+						<Expires>False</Expires>
+						<UsageCount>0</UsageCount>
+						<LocationChanged>2026-12-28T05:07:23Z</LocationChanged>
+					</Times>
+					<String>
+						<Key>Password</Key>
+						<Value ProtectInMemory="True">invented</Value>
+					</String>
+					<String>
+						<Key>Title</Key>
+						<Value>In the recycle bin</Value>
+					</String>
+					<AutoType>
+						<Enabled>True</Enabled>
+						<DataTransferObfuscation>0</DataTransferObfuscation>
+					</AutoType>
+					<History />
+				</Entry>
+			</Group>
+		</Group>
+		<DeletedObjects>
+			<DeletedObject>
+				<UUID>ZGVsZXRlZC1vYmotLTAwMQ==</UUID>
+				<DeletionTime>2024-06-01T12:00:00Z</DeletionTime>
+			</DeletedObject>
+			<DeletedObject>
+				<UUID>ZGVsZXRlZC1vYmotLTAwMg==</UUID>
+				<DeletionTime>2024-06-02T12:00:00Z</DeletionTime>
+			</DeletedObject>
+			<DeletedObject>
+				<UUID>rsTpQgI9OU2RX14UOKK9MQ==</UUID>
+				<DeletionTime>2026-12-28T05:07:23Z</DeletionTime>
+			</DeletedObject>
+		</DeletedObjects>
+	</Root>
+</KeePassFile>

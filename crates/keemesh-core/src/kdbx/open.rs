@@ -201,6 +201,8 @@ impl<'a> LockedFile<'a> {
             // `read` always sets one of them.
             (None, None) => return Err(Error::Damaged(Damage::HeaderHash)),
         };
+        // The HMAC or the start bytes have proven the key.
+        file.settings.own_key = Some(key.mark());
         file.remarks.newer_version = self.header.version().is_newer();
         file.remarks.unknown_parts |= self.header.has_unknown_parts();
         file.remarks.trailing_data = trailing_data;
@@ -261,9 +263,11 @@ impl<'a> LockedFile<'a> {
         let xml = payload.rest()?;
         let trailing = behind_blocks || payload.has_trailing_data();
         let has_hash = header_hash::matches(xml.expose(), self.header_bytes)?;
+        let mut settings = self.header.settings();
+        settings.is_header_proven = has_hash;
         let inner_key = &legacy.inner_key;
         let file = UnlockedFile {
-            settings: self.header.settings(),
+            settings,
             payload: Payload {
                 xml,
                 attachments: Vec::new(),

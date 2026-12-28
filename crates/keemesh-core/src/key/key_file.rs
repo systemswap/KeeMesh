@@ -146,12 +146,13 @@ fn utf16_to_utf8(content: &[u8]) -> Result<Option<SecretBytes>> {
     Ok(Some(text))
 }
 
-/// What the XML of a key file says.
+/// What the XML of a key file says. An element that has not been found is
+/// `None`.
 #[derive(Default)]
 struct XmlKeyFile {
-    version: SecretBytes,
+    version: Option<SecretBytes>,
     /// Content of `Data` without white space.
-    data: SecretBytes,
+    data: Option<SecretBytes>,
     /// Attribute `Hash` of `Data`.
     hash: Option<SecretBytes>,
 }
@@ -185,6 +186,11 @@ fn parse_xml(content: &[u8]) -> Result<Option<SecretBytes>> {
 /// Reads everything after the start tag of the root element. The reader keeps
 /// no tree and resolves no entities, so neither the depth of nesting nor a
 /// definition inside the document can make it use much memory.
+///
+/// The reader does not mind if something follows the root element, and it
+/// tells of every `Data` that it finds. Two keys in one file would become a
+/// third one without a word, and the hash of the first would be forgotten. So
+/// both are damage (KDBX-14).
 fn read_elements(mut reader: Reader<&[u8]>) -> Result<XmlKeyFile> {
     let damaged = || Error::KeyFile(KeyFileProblem::NotWellFormed);
     let mut file = XmlKeyFile::default();
@@ -195,13 +201,19 @@ fn read_elements(mut reader: Reader<&[u8]>) -> Result<XmlKeyFile> {
     let mut open = 1usize;
     loop {
         let event = reader.read_event().map_err(|_| damaged())?;
+        if open == 0 && !can_follow_the_root(&event) {
+            return Err(damaged());
+        }
         match event {
-            Event::Start(tag) => {
-                open = open.checked_add(1).ok_or_else(damaged)?;
+            Event::Start(ref tag) | Event::Empty(ref tag) => {
                 version.enter(tag.name().as_ref());
                 data.enter(tag.name().as_ref());
-                if data.is_here() {
-                    file.hash = hash_attribute(&tag)?;
+                file.begin(tag, version.is_here(), data.is_here())?;
+                if matches!(event, Event::Empty(_)) {
+                    version.leave();
+                    data.leave();
+                } else {
+                    open = open.checked_add(1).ok_or_else(damaged)?;
                 }
             }
             Event::End(_) => {
@@ -228,6 +240,19 @@ fn read_elements(mut reader: Reader<&[u8]>) -> Result<XmlKeyFile> {
     }
 }
 
+/// Whether XML allows this behind the end of the root element (section 2.1,
+/// `Misc`).
+fn can_follow_the_root(event: &Event<'_>) -> bool {
+    match event {
+        Event::Comment(_) | Event::PI(_) | Event::Eof => true,
+        Event::Text(text) => text
+            .as_ref()
+            .trim_matches([' ', '\t', '\r', '\n'])
+            .is_empty(),
+        _ => false,
+    }
+}
+
 fn hash_attribute(tag: &BytesStart<'_>) -> Result<Option<SecretBytes>> {
     let damaged = |()| Error::KeyFile(KeyFileProblem::NotWellFormed);
     for attribute in tag.attributes() {
@@ -243,6 +268,23 @@ fn hash_attribute(tag: &BytesStart<'_>) -> Result<Option<SecretBytes>> {
 }
 
 impl XmlKeyFile {
+    /// Takes note of the start of an element. Each of the two can be there
+    /// only once.
+    fn begin(&mut self, tag: &BytesStart<'_>, is_version: bool, is_data: bool) -> Result<()> {
+        let target = if is_version {
+            &mut self.version
+        } else if is_data {
+            self.hash = hash_attribute(tag)?;
+            &mut self.data
+        } else {
+            return Ok(());
+        };
+        match target.replace(SecretBytes::new()) {
+            None => Ok(()),
+            Some(_) => Err(Error::KeyFile(KeyFileProblem::NotWellFormed)),
+        }
+    }
+
     fn take_text(&mut self, text: &[u8], is_version: bool, is_data: bool) -> Result<()> {
         let target = if is_version {
             &mut self.version
@@ -251,6 +293,7 @@ impl XmlKeyFile {
         } else {
             return Ok(());
         };
+        let target = target.get_or_insert_default();
         for part in text.split(u8::is_ascii_whitespace) {
             target.extend(part)?;
         }
@@ -259,14 +302,12 @@ impl XmlKeyFile {
 
     fn into_key(self) -> Result<SecretBytes> {
         let problem = |problem| Err(Error::KeyFile(problem));
-        if self.data.is_empty() {
+        let Some(data) = self.data.filter(|data| !data.is_empty()) else {
             return problem(KeyFileProblem::NoKey);
-        }
-        let key = match major_version(self.version.expose()) {
-            Some(1) => self.decode_base64()?,
-            Some(2) => {
-                unhex(self.data.expose())?.ok_or(Error::KeyFile(KeyFileProblem::MalformedKey))?
-            }
+        };
+        let key = match major_version(self.version.unwrap_or_default().expose()) {
+            Some(1) => decode_base64(&data)?,
+            Some(2) => unhex(data.expose())?.ok_or(Error::KeyFile(KeyFileProblem::MalformedKey))?,
             _ => return problem(KeyFileProblem::UnsupportedVersion),
         };
         // The hash is optional, but one that is there has to be right.
@@ -283,17 +324,17 @@ impl XmlKeyFile {
         }
         Ok(key)
     }
+}
 
-    fn decode_base64(&self) -> Result<SecretBytes> {
-        let malformed = Error::KeyFile(KeyFileProblem::MalformedKey);
-        let mut key = SecretBytes::new();
-        key.extend_with_zeros(base64::decoded_len_estimate(self.data.len()))?;
-        let len = STANDARD
-            .decode_slice(self.data.expose(), key.expose_mut())
-            .map_err(|_| malformed)?;
-        key.truncate(len);
-        Ok(key)
-    }
+fn decode_base64(data: &SecretBytes) -> Result<SecretBytes> {
+    let malformed = Error::KeyFile(KeyFileProblem::MalformedKey);
+    let mut key = SecretBytes::new();
+    key.extend_with_zeros(base64::decoded_len_estimate(data.len()))?;
+    let len = STANDARD
+        .decode_slice(data.expose(), key.expose_mut())
+        .map_err(|_| malformed)?;
+    key.truncate(len);
+    Ok(key)
 }
 
 /// The number before the first dot. A later minor version may add things but
@@ -518,6 +559,41 @@ mod tests {
         let mut latin = b"<!-- \xE4 -->".to_vec();
         latin.extend(good.as_bytes());
         assert_eq!(problem(latin), KeyFileProblem::NotWellFormed);
+    }
+
+    /// A reader that goes on behind the end or takes the parts of two keys
+    /// together gets a key that no other program finds.
+    #[test]
+    fn a_second_key_is_an_error_and_not_another_key() {
+        let hash = format!(" Hash=\"{HASH}\"");
+        let good = xml("2.0", &hash, HEX);
+        let element = "<KeyFile>";
+        let second = &good[good.find(element).unwrap()..];
+        for behind in [
+            second,
+            &second.replace("Hash", "Has"),
+            "x",
+            "<![CDATA[x]]>",
+            "&#65;",
+            "<X/>",
+            "<X></X>",
+        ] {
+            let content = format!("{good}{behind}");
+            assert_eq!(problem(content), KeyFileProblem::NotWellFormed, "{behind}");
+        }
+        for (once, twice) in [
+            ("</Data>", format!("</Data><Data>{HEX}</Data>")),
+            ("</Data>", "</Data><Data/>".into()),
+            ("</Key>", format!("</Key><Key><Data>{HEX}</Data></Key>")),
+            ("</Version>", "</Version><Version>2.0</Version>".into()),
+        ] {
+            let content = good.replace(once, &twice);
+            assert_eq!(problem(content), KeyFileProblem::NotWellFormed, "{twice}");
+        }
+        // What XML allows behind the end.
+        for behind in ["\r\n\t ", "<!-- x -->", "<?x y?>\n"] {
+            assert_eq!(key(format!("{good}{behind}").as_bytes()), KEY);
+        }
     }
 
     #[test]
