@@ -230,3 +230,28 @@ fn the_older_version_from_the_original_is_read() {
     });
     assert!(read.len() > 8);
 }
+
+/// KDBX 3.0 is 3.1 before the hash of the header was invented. The original
+/// still opens such a file, and this program reads the same in it (KDBX-12).
+#[test]
+fn the_oldest_version_is_read_as_well() {
+    let Some(original) = Original::find() else {
+        return;
+    };
+    let key = default_key();
+    let forge = Forge {
+        minor: 0,
+        ..Forge::version_3_1()
+    };
+    let oldest = forge.file(CLASSIC, PASSWORD);
+    let export = original.export(&oldest, &key).unwrap();
+    let theirs = exported(&export.data);
+
+    // Through the data model and into a new file.
+    let locked = LockedFile::read(&oldest, &Limits::DESKTOP).unwrap();
+    let (_, transformed) = unlock(&oldest, &key).unwrap();
+    let read = file::open(&locked, &transformed, &Limits::DESKTOP).unwrap();
+    let mut ours = document(&example::file(&read.database), &key);
+    assert!(take_settings_changed(&mut ours, &theirs));
+    Judge::default().compare("3.0", &ours, (As::Export, &theirs), export.span);
+}

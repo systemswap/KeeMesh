@@ -66,7 +66,7 @@ pub fn open_with(
 ///
 /// The file is always one of KDBX 4. The version in the settings only decides
 /// whether a newer one is kept; otherwise [`xml::version_for`] chooses it by
-/// the content. A database from a file of version 3.1 is converted that way
+/// the content. A database from a file of version 3 is converted that way
 /// (KDBX-02), and its settings can be used again for the next save.
 ///
 /// The key derivation does not run again: the key is the one with which the
@@ -82,7 +82,7 @@ pub fn open_with(
 ///
 /// * [`Error::SaveNotProven`] if the new file does not stand this test,
 /// * [`Error::HeaderNotProven`] if the settings come from a file of version
-///   3.1 without the hash of its header. Its protected values may be wrong,
+///   3 without the hash of its header. Its protected values may be wrong,
 ///   and a save would make that permanent. The user can still save the
 ///   database as a new one with the settings of a new database.
 /// * [`Error::VersionNotWritable`] if the settings name a major version that

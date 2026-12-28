@@ -102,7 +102,7 @@ pub enum Error {
     /// what is meant. The file is refused instead of guessing: a guess would
     /// become permanent with the next save.
     Document(DocumentProblem),
-    /// The database comes from a file of version 3.1 that does not contain
+    /// The database comes from a file of version 3 that does not contain
     /// the hash of its header. Somebody could have changed the header so that
     /// the protected values are wrong now. The database can be read, but
     /// saving it would make that permanent.

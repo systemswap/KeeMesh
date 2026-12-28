@@ -313,6 +313,13 @@ fn an_old_file_without_proof_is_not_saved() {
     let settings = odd.settings.clone();
     let error = file::save(&odd.database, &settings, &key, &Limits::DESKTOP).err();
     assert_eq!(error, Some(Error::HeaderNotProven));
+    // No file of 3.0 has the hash.
+    let oldest = Forge { minor: 0, ..forge };
+    let (oldest, key) = open(&oldest.file(CLASSIC, PASSWORD)).unwrap();
+    assert!(oldest.remarks.file.header_hash_missing);
+    assert_eq!(oldest.database, good.database);
+    let error = file::save(&oldest.database, &oldest.settings, &key, &Limits::DESKTOP).err();
+    assert_eq!(error, Some(Error::HeaderNotProven));
     // As a new database it is the decision of the user.
     let (settings, key) = &*CHEAP;
     let data = file::save(&odd.database, settings, key, &Limits::DESKTOP).unwrap();

@@ -85,7 +85,7 @@ fn versions_that_are_read_and_those_that_are_not() {
         }
         .file(CLASSIC, PASSWORD)
     };
-    for (major, minor) in [(4, 0), (4, 1), (4, 2), (4, 0xFFFF), (3, 1), (3, 2)] {
+    for (major, minor) in [(4, 0), (4, 1), (4, 2), (4, 0xFFFF), (3, 0), (3, 1), (3, 2)] {
         let forge = if major == 3 {
             Forge::version_3_1()
         } else {
@@ -97,7 +97,7 @@ fn versions_that_are_read_and_those_that_are_not() {
         let newer = (major == 4 && minor > 1) || (major == 3 && minor > 1);
         assert_eq!(file.remarks.newer_version, newer, "{major}.{minor}");
     }
-    for (major, minor) in [(5, 0), (0xFFFF, 1), (3, 0), (2, 4), (1, 1), (0, 0)] {
+    for (major, minor) in [(5, 0), (0xFFFF, 1), (2, 4), (1, 1), (0, 0)] {
         let mut data = Forge::default().file(CLASSIC, PASSWORD);
         data[8..10].copy_from_slice(&u16::to_le_bytes(minor));
         data[10..12].copy_from_slice(&u16::to_le_bytes(major));

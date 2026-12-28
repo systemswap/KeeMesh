@@ -78,8 +78,9 @@ pub struct Remarks {
     /// One of the headers contains something that this program does not know.
     /// It is kept and written back (KDBX-04).
     pub unknown_parts: bool,
-    /// A file of version 3.1 does not contain the hash of its header, so a
-    /// change of the header by somebody else would not be noticed. Such a
+    /// A file of version 3 does not contain the hash of its header, so a
+    /// change of the header by somebody else would not be noticed. No file of
+    /// 3.0 has one, and it can be missing in one of 3.1. Such a
     /// file should not be written over without asking (KDBX-19).
     pub header_hash_missing: bool,
     /// There is data behind the end of the content or in the closing field of

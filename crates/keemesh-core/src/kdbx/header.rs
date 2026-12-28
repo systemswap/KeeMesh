@@ -96,11 +96,8 @@ impl FormatVersion {
 
     fn check_readable(self) -> Result<()> {
         match self {
-            Self {
-                major: 3,
-                minor: 1..,
-            }
-            | Self { major: 4, .. } => Ok(()),
+            // 3.0 is 3.1 before the hash of the header was invented.
+            Self { major: 3 | 4, .. } => Ok(()),
             Self { major, minor } => Err(Error::UnsupportedVersion { major, minor }),
         }
     }
