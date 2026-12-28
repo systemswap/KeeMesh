@@ -136,6 +136,21 @@ impl Program {
             .map(|text| String::from_utf8(text).unwrap())
     }
 
+    /// Waits until this program sees `text`, or nothing if it is empty. The
+    /// server may answer a program before it hears of a change by another one
+    /// that came first.
+    fn sees(&self, text: &str) {
+        let end = Instant::now() + PATIENCE;
+        loop {
+            let seen = self.text().unwrap_or_default();
+            if seen == text {
+                return;
+            }
+            assert!(Instant::now() < end, "{seen:?} instead of {text:?}");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     /// Becomes the owner of a selection.
     fn own(&self, selection: &str) {
         let selection = self.atom(selection);
@@ -198,14 +213,14 @@ fn other_programs_see_the_text_and_the_hint() {
         let mut clipboard = SystemClipboard::new().unwrap();
         let other = Program::start();
         clipboard.copy("invented \u{E4}\u{20AC}").unwrap();
-        assert_eq!(other.text().as_deref(), Some("invented \u{E4}\u{20AC}"));
+        other.sees("invented \u{E4}\u{20AC}");
         let hint = other.paste("x-kde-passwordManagerHint");
         assert_eq!(hint.as_deref(), Some(&b"secret"[..]));
         let text = clipboard.read().unwrap().unwrap();
         assert_eq!(text.expose(), "invented \u{E4}\u{20AC}");
 
         assert!(clipboard.clear_own().unwrap());
-        assert_eq!(other.text().unwrap_or_default(), "");
+        other.sees("");
         assert!(!clipboard.clear_own().unwrap());
     });
 }
@@ -235,7 +250,7 @@ fn the_text_is_not_handed_over_at_the_end() {
         while let Some(event) = manager.event(Duration::from_millis(500)) {
             assert!(!matches!(event, Event::SelectionRequest(_)), "{event:?}");
         }
-        assert_eq!(manager.text().unwrap_or_default(), "");
+        manager.sees("");
     });
 }
 
@@ -247,8 +262,8 @@ fn the_text_goes_although_the_program_stays_connected() {
         let mut clipboard = SystemClipboard::new().unwrap();
         clipboard.copy("invented").unwrap();
         let other = Program::start();
-        assert_eq!(other.text().as_deref(), Some("invented"));
+        other.sees("invented");
         drop(clipboard);
-        assert_eq!(other.text().unwrap_or_default(), "");
+        other.sees("");
     });
 }
