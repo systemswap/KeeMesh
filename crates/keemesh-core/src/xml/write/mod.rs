@@ -298,13 +298,8 @@ impl<'d> Writer<'d> {
                 Part::Open { name, attributes } => {
                     self.budget.charge(weight::text(name.expose()))?;
                     let attributes = attributes.as_slice();
-                    let number = parts.get(index..).and_then(number_in);
-                    match number.and_then(|number| self.free_number(number)) {
-                        Some(number) => {
-                            let number = number.to_string();
-                            let known = [(REFERENCE, number.as_str())];
-                            self.start_with(name.expose(), attributes, &known)?;
-                        }
+                    match parts.get(index..).and_then(number_in) {
+                        Some(number) => self.start_with_free_number(name, attributes, number)?,
                         None => self.start(name.expose(), attributes, false)?,
                     }
                     open.push(name.expose());
@@ -350,6 +345,25 @@ impl<'d> Writer<'d> {
             self.end(name)?;
         }
         Ok(())
+    }
+
+    /// Writes a start tag with a number that leads nowhere. The number stands
+    /// behind the other attributes, whether it stays or not: the next save finds
+    /// a free number here, and with another order it would give another
+    /// document. The proof of every save compares the bytes, so such a file
+    /// could be opened and never be saved.
+    fn start_with_free_number(
+        &mut self,
+        name: &SharedText,
+        attributes: &[Attribute],
+        number: u64,
+    ) -> Result<()> {
+        let number = self.free_number(number).map(|number| number.to_string());
+        let mut own = attributes.iter();
+        let own = own.find(|attribute| attribute.name.expose() == REFERENCE);
+        let own = own.map_or("", |attribute| attribute.value.expose());
+        let known = [(REFERENCE, number.as_deref().unwrap_or(own))];
+        self.start_with(name.expose(), attributes, &known)
     }
 
     /// A number in unknown content that belonged to no content in the file

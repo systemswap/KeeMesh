@@ -221,6 +221,23 @@ fn a_number_that_leads_nowhere_does_not_lead_to_something_later() {
     assert_eq!(write_with(&again), (written, attachments));
 }
 
+/// The number changes and everything else stays. With the attributes in
+/// another order the next save would give another document, and the proof of
+/// every save compares the bytes: such a file could be opened and never saved.
+#[test]
+fn a_new_number_does_not_change_the_order_of_the_attributes() {
+    let value = "<Value A=\"1\" Ref=\"0\" b=\"2\"></Value>";
+    let file = "<Binary><Key>a</Key><Value Ref=\"5\"/></Binary>";
+    let document = with_entry(&format!("{file}<New>{value}</New>"));
+    let (database, _) = read_with(&document, &[]).unwrap();
+    let (written, attachments) = write_with(&database);
+    assert_eq!(attachments.len(), 1);
+    let value = "<Value A=\"1\" b=\"2\" Ref=\"1\"></Value>";
+    assert!(written.contains(value), "{written}");
+    let (again, _) = read_with(&written, &attachments).unwrap();
+    assert_eq!(write_with(&again), (written, attachments));
+}
+
 /// An empty value that is marked as protected has no secret in it.
 #[test]
 fn a_reference_with_a_mark() {
