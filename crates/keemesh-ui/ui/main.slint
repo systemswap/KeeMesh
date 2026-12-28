@@ -52,6 +52,27 @@ export component MainWindow inherits Window {
     // Work in another thread has ended; its result waits.
     callback job-ended();
 
+    // Forgets what was typed into the content of a database (SEC-03). For the input method of the
+    // system, Slint keeps the text of the field that had the keyboard last, also when this field
+    // no longer exists. An empty one takes its place.
+    //
+    // A new page takes the keyboard when it is made. One that `stays` has to be asked, and only
+    // that one: the page that goes would answer as well and take the keyboard with it.
+    public function forget-typed-text(stays: bool) {
+        empty.focus();
+        scope.focus();
+        if (stays) {
+            Shell.focus-requests += 1;
+        }
+    }
+
+    empty := TextInput {
+        width: 0;
+        height: 0;
+        visible: false;
+        accessible-role: AccessibleRole.none;
+    }
+
     scope := FocusScope {
         focus-on-click: false;
         focus-on-tab-navigation: false;

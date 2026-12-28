@@ -191,6 +191,13 @@ impl Desk {
                 self.clear_tree(&window);
             }
             self.secrets.clear();
+            // As long as the same database is shown, the caret can be needed
+            // where it is: in the search, which closes the editor. An editor
+            // has a field of its own that takes the keyboard.
+            let is_another = self.shown.tab != tab && page != Page::EntryEditor;
+            if is_another || !has_tree(page) {
+                window.invoke_forget_typed_text(self.shown.page == page);
+            }
             (self.shown.page, self.shown.tab) = (page, tab);
             if page == Page::Start {
                 self.look_for_files();

@@ -72,6 +72,9 @@ export component UnlockPage inherits PageFrame {
 
     init => { password.focus(); }
 
+    property <int> focus-requests: Shell.focus-requests;
+    changed focus-requests => { password.focus(); }
+
     if Unlock.waiting: Banner {
         kind: BannerKind.warning;
         radius: Metrics.control-radius;

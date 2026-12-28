@@ -13,7 +13,8 @@ use super::{
     bench::{Bench, LIST, Setup, start_again},
     sample,
 };
-use crate::generated::{Command, Page, Question};
+use crate::generated::{Command, NewDatabase, Page, Question};
+use slint::{ComponentHandle, platform::Key};
 
 #[test]
 fn a_new_database_is_in_the_list_at_the_next_start() {
@@ -24,6 +25,57 @@ fn a_new_database_is_in_the_list_at_the_next_start() {
         bench.press("Example");
         bench.unlock();
     });
+}
+
+/// The caret is where it is needed next, also for somebody without a mouse.
+#[test]
+fn a_database_is_created_locked_and_unlocked_with_the_keyboard() {
+    let bench = Bench::new();
+    bench.key(Key::Return);
+    assert_eq!(bench.page(), Page::NewDatabase);
+    bench.type_text("Example");
+    let page = bench.window.global::<NewDatabase>();
+    assert_eq!(page.get_name(), "Example");
+    for _ in 0..3 {
+        bench.key(Key::Tab);
+    }
+    bench.type_text(sample::PASSWORD);
+    for _ in 0..2 {
+        bench.key(Key::Tab);
+    }
+    bench.type_text(sample::PASSWORD);
+    bench.key(Key::Return);
+    assert_eq!(bench.page(), Page::Main);
+    bench.control_key('i');
+    bench.type_text("Mail");
+    bench.control_key('s');
+    assert_eq!(bench.page(), Page::Main);
+    assert_eq!(bench.rows(LIST), ["Mail"]);
+    // The list has the keyboard, and the editor takes it.
+    bench.key(Key::Return);
+    assert_eq!(bench.page(), Page::EntryEditor);
+    bench.key(Key::Escape);
+    bench.control_key('l');
+    assert_eq!(bench.page(), Page::Unlock);
+    bench.type_text(sample::PASSWORD);
+    bench.key(Key::Return);
+    assert_eq!(bench.page(), Page::Main);
+}
+
+#[test]
+fn the_password_can_be_typed_after_a_change_to_another_locked_database() {
+    let bench = Bench::new();
+    for name in ["First", "Second"] {
+        bench.create_database(name);
+        bench.run(Command::Lock);
+        bench.run(Command::StartPage);
+    }
+    bench.run(Command::NextTab);
+    bench.run(Command::NextTab);
+    assert_eq!(bench.page(), Page::Unlock);
+    bench.type_text(sample::PASSWORD);
+    bench.key(Key::Return);
+    assert_eq!(bench.page(), Page::Main);
 }
 
 #[test]
