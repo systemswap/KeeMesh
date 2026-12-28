@@ -34,6 +34,7 @@ mod icon_picker;
 mod icon_removal;
 mod leaving;
 mod lists;
+mod load;
 mod menus;
 mod pictures;
 mod preferences;
@@ -292,6 +293,7 @@ impl Desk {
         questions::connect(window, &handle);
         files::connect(window, &handle);
         central::connect(window, &handle);
+        load::connect(window, &handle);
         preferences::connect(window, &handle);
         icon_picker::connect(window, &handle);
         icon_removal::connect(window, &handle);

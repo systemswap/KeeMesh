@@ -162,6 +162,34 @@ pub(super) fn free_name(
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
+/// A name for a new file in the same folder that nobody has, for example
+/// `Family 2.kdbx`. If `file` itself is free, it is that one. It is a
+/// suggestion: whoever writes the file looks again.
+pub(crate) fn suggest_free(file: &Path) -> PathBuf {
+    let is_free = |path: &Path| {
+        let found = path.symlink_metadata();
+        found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+    };
+    if is_free(file) {
+        return file.to_owned();
+    }
+    let stem = file.file_stem().unwrap_or_default();
+    let mut numbered = (2..=999).map(|number| {
+        let mark = format!(" {number}");
+        let extension = file.extension().map_or(0, |extension| extension.len() + 1);
+        let mut name = shortened(stem, MAX_NAME.saturating_sub(mark.len() + extension));
+        name.push(mark);
+        if let Some(extension) = file.extension() {
+            name.push(".");
+            name.push(extension);
+        }
+        folder_of(file).join(name)
+    });
+    numbered
+        .find(|path| is_free(path))
+        .unwrap_or_else(|| file.to_owned())
+}
+
 /// A new file that never got its real name, because the program or the
 /// computer ended in the middle of a save.
 ///

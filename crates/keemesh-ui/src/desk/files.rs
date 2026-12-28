@@ -41,6 +41,10 @@ pub(super) enum Purpose {
     CentralFile,
     /// A place where the first sync creates it.
     NewCentralFile,
+    /// A central file for which this device gets a working copy.
+    CentralToLoad,
+    /// The place of that working copy.
+    WorkingCopy,
     /// For the entry in the editor.
     AddAttachment,
     /// An attachment, see `Tab::outgoing`.
@@ -74,7 +78,8 @@ impl Purpose {
             Self::NewDatabase => FilePurpose::NewDatabase,
             Self::KeyFile | Self::KeyFileForNew => FilePurpose::KeyFile,
             Self::Copy => FilePurpose::DatabaseCopy,
-            Self::CentralFile => FilePurpose::CentralFile,
+            Self::CentralFile | Self::CentralToLoad => FilePurpose::CentralFile,
+            Self::WorkingCopy => FilePurpose::WorkingCopy,
             Self::NewCentralFile => FilePurpose::NewCentralFile,
             Self::AddAttachment => FilePurpose::Attachment,
             Self::SaveAttachment { .. } => FilePurpose::SaveAttachment,
@@ -91,7 +96,11 @@ impl Purpose {
     fn is_saving(&self) -> bool {
         matches!(
             self,
-            Self::NewDatabase | Self::Copy | Self::NewCentralFile | Self::SaveAttachment { .. }
+            Self::NewDatabase
+                | Self::Copy
+                | Self::NewCentralFile
+                | Self::WorkingCopy
+                | Self::SaveAttachment { .. }
         )
     }
 
@@ -103,6 +112,8 @@ impl Purpose {
                 | Self::Copy
                 | Self::CentralFile
                 | Self::NewCentralFile
+                | Self::CentralToLoad
+                | Self::WorkingCopy
         )
     }
 }
@@ -238,6 +249,7 @@ impl Desk {
             }
             // Not the folder: this file belongs to another one.
             Purpose::NewCentralFile => (None, tab.map(|tab| file_name(tab.session.path()))),
+            Purpose::WorkingCopy => self.suggested_working_copy(),
             Purpose::SaveAttachment { name, .. } => {
                 // The name comes from the file: it must not lead anywhere.
                 (None, Some(file_name(Path::new(name))))
@@ -306,6 +318,8 @@ impl Desk {
             Purpose::NewCentralFile => {
                 self.choose_central(tab?, paths.next()?, Expected::Nothing);
             }
+            Purpose::CentralToLoad => self.chosen_central_to_load(paths.next()?),
+            Purpose::WorkingCopy => self.chosen_working_copy(&paths.next()?),
             Purpose::AddAttachment => self.add_attachment(tab?, paths.next()?),
             Purpose::SaveAttachment { number, .. } => {
                 let content = self

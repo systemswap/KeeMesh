@@ -94,7 +94,7 @@ component DatabaseCard inherits FocusScope {
 }
 
 export component StartPageView inherits PageFrame {
-    column-width: 520px;
+    column-width: 640px;
     upper-space: 0.3;
     forward-focus: open-file;
 
@@ -139,22 +139,38 @@ export component StartPageView inherits PageFrame {
         }
     }
 
+    // Beside each other, or below each other where they do not fit.
     HorizontalLayout {
-        spacing: 10px;
         alignment: start;
 
-        new-database := Button {
-            text: @tr("New database");
-            has-icon: true;
-            icon: IconName.plus;
-            kind: StartPage.databases.length == 0 ? primary : normal;
-            clicked => { StartPage.new-database(); }
-        }
-        open-file := Button {
-            text: @tr("Open file");
-            has-icon: true;
-            icon: IconName.folder-open;
-            clicked => { StartPage.open-file(); }
+        GridLayout {
+            spacing: 10px;
+
+            new-database := Button {
+                row: 0;
+                col: 0;
+                text: @tr("New database");
+                has-icon: true;
+                icon: IconName.plus;
+                kind: StartPage.databases.length == 0 ? primary : normal;
+                clicked => { StartPage.new-database(); }
+            }
+            open-file := Button {
+                row: Metrics.compact ? 1 : 0;
+                col: Metrics.compact ? 0 : 1;
+                text: @tr("Load local database");
+                has-icon: true;
+                icon: IconName.folder-open;
+                clicked => { StartPage.open-file(); }
+            }
+            Button {
+                row: Metrics.compact ? 2 : 0;
+                col: Metrics.compact ? 0 : 2;
+                text: @tr("Load central database");
+                has-icon: true;
+                icon: IconName.sync;
+                clicked => { StartPage.load-central(); }
+            }
         }
     }
 }

@@ -18,8 +18,9 @@ use super::{
     pictograms, sample,
 };
 use crate::generated::{
-    Browser, Command, DatabaseSettings, EntryEditor, GroupForm, MainWindow, NewDatabase, Page,
-    PathDialog, Preferences, Question, Questions, Shell, StartPage, ThemeChoice, Unlock,
+    Browser, Command, DatabaseSettings, EntryEditor, GroupForm, LoadCentral, MainWindow,
+    NewDatabase, Page, PathDialog, Preferences, Question, Questions, Shell, StartPage, ThemeChoice,
+    Unlock,
 };
 
 /// One way through the program with pictures on the way.
@@ -133,6 +134,7 @@ fn replace_paths(window: &MainWindow, places: &[(String, String)]) {
         Questions: get_path set_path get_link set_link get_rescued set_rescued;
         PathDialog: get_path set_path;
         DatabaseSettings: get_path set_path;
+        LoadCentral: get_central set_central get_path set_path;
     }
     let settings = window.global::<DatabaseSettings>();
     let mut sync = settings.get_sync();

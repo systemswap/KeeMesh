@@ -333,6 +333,7 @@ msgstr "Jedes Zeichen nur einmal"
 #: ui/dialogs/generator_dialog.slint
 #: ui/dialogs/group_dialog.slint
 #: ui/dialogs/icon_name_dialog.slint
+#: ui/dialogs/load_central_dialog.slint
 #: ui/dialogs/path_dialog.slint
 #: ui/dialogs/target_dialog.slint
 #: ui/editor/editor_page.slint
@@ -1036,6 +1037,7 @@ msgstr "Zum Beispiel „Familie“"
 msgid "File"
 msgstr "Datei"
 
+#: ui/dialogs/load_central_dialog.slint
 #: ui/pages/new_database_page.slint
 msgid "Choose…"
 msgstr "Auswählen…"
@@ -1346,10 +1348,6 @@ msgstr "Legen Sie Ihre erste Datenbank an oder öffnen Sie eine vorhandene."
 #: ui/pages/start_page.slint
 msgid "Choose a database."
 msgstr "Wählen Sie eine Datenbank."
-
-#: ui/pages/start_page.slint
-msgid "Open file"
-msgstr "Datei öffnen"
 
 #: ui/blocks/clipboard_note.slint
 msgid "Clipboard: {} s"
@@ -2458,6 +2456,7 @@ msgstr "Lokale Datei"
 msgid "KeeMesh works with this file, also when nothing else can be reached."
 msgstr "Mit dieser Datei arbeitet KeeMesh, auch wenn sonst nichts erreichbar ist."
 
+#: ui/dialogs/load_central_dialog.slint
 #: ui/pages/database_page.slint
 msgid "Central file"
 msgstr "Zentrale KDBX"
@@ -2785,3 +2784,28 @@ msgstr "Die Datenbank hat das alte Format KDBX 3.1 und muss zuerst umgewandelt w
 #: ui/pages/notices.slint
 msgid "Show…"
 msgstr "Anzeigen…"
+
+#: ui/dialogs/load_central_dialog.slint
+#: ui/pages/start_page.slint
+msgid "Load central database"
+msgstr "Zentrale Datenbank laden"
+
+#: ui/pages/start_page.slint
+msgid "Load local database"
+msgstr "Lokale Datenbank laden"
+
+#: ui/dialogs/load_central_dialog.slint
+msgid "Load"
+msgstr "Laden"
+
+#: ui/dialogs/load_central_dialog.slint
+msgid "KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."
+msgstr "KeeMesh arbeitet mit einer Kopie auf diesem Gerät und gleicht sie mit der zentralen KDBX ab, auch nach einer Zeit ohne Verbindung."
+
+#: ui/dialogs/load_central_dialog.slint
+msgid "Local file on this device"
+msgstr "Lokale Datei auf diesem Gerät"
+
+#: ui/state/dialogs.slint
+msgid "Where should the local file be?"
+msgstr "Wo soll die lokale Datei liegen?"

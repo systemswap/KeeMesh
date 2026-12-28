@@ -19,6 +19,7 @@ mod icon_list;
 mod icons;
 mod layouts;
 mod leaving;
+mod loading;
 mod meanwhile;
 mod names;
 mod pictograms;

@@ -8,6 +8,7 @@ use super::{
     generator::GeneratorDialog,
     groups::GroupDialog,
     icon_name::IconNameDialog,
+    load::LoadDialog,
     questions::{Pending, Subject},
     tab::TabId,
     target::TargetDialog,
@@ -23,6 +24,7 @@ pub(super) enum OpenDialog {
     Generator(GeneratorDialog),
     Group(Box<GroupDialog>),
     IconName(IconNameDialog),
+    LoadCentral(LoadDialog),
     Target(TargetDialog),
 }
 
@@ -30,7 +32,7 @@ impl OpenDialog {
     /// The database that the dialog works for, if there is one.
     fn tab(&self) -> Option<TabId> {
         match self {
-            Self::None | Self::About => None,
+            Self::None | Self::About | Self::LoadCentral(_) => None,
             Self::Generator(dialog) => dialog.for_editor_of,
             Self::Group(dialog) => Some(dialog.tab),
             Self::IconName(dialog) => Some(dialog.tab),
@@ -109,6 +111,7 @@ impl Desk {
             OpenDialog::Generator(_) => Dialog::Generator,
             OpenDialog::Group(_) => Dialog::Group,
             OpenDialog::IconName(_) => Dialog::IconName,
+            OpenDialog::LoadCentral(_) => Dialog::LoadCentral,
             OpenDialog::Target(_) => Dialog::TargetGroup,
         };
         let shell = window.global::<Shell>();
@@ -119,6 +122,7 @@ impl Desk {
                 Dialog::Generator => self.clear_generator(window),
                 Dialog::Group => self.clear_group(window),
                 Dialog::IconName => self.clear_icon_name(window),
+                Dialog::LoadCentral => self.clear_load_dialog(window),
                 Dialog::TargetGroup => self.clear_target(window),
                 Dialog::None | Dialog::About => {}
             }
@@ -127,6 +131,7 @@ impl Desk {
             Dialog::Generator => self.show_generator(window),
             Dialog::Group => self.show_group(window),
             Dialog::IconName => self.show_icon_name(window),
+            Dialog::LoadCentral => self.show_load_dialog(window),
             Dialog::TargetGroup => self.show_target(window),
             Dialog::None | Dialog::About => {}
         }

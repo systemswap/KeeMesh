@@ -42,7 +42,7 @@ const CALLS: [&str; 28] = [
 ];
 
 /// Every file with such calls, and how many there are.
-const KNOWN: [(&str, &[(&str, usize)]); 11] = [
+const KNOWN: [(&str, &[(&str, usize)]); 12] = [
     // The configuration, its backup, and a damaged one.
     (
         "config/store",
@@ -60,6 +60,9 @@ const KNOWN: [(&str, &[(&str, usize)]); 11] = [
             ("file.write(", 2),
         ],
     ),
+    // The new working copy of a central file. No session has it yet, and an
+    // existing file is not replaced.
+    ("load", &[("create_new(", 1)]),
     // A target, which is never the working copy (NET-30).
     (
         "local_path/direct",

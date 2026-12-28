@@ -14,6 +14,7 @@ mod derivation;
 mod error;
 mod jobs;
 mod keys;
+mod load;
 mod local_path;
 mod removal;
 mod reveal;
@@ -33,6 +34,7 @@ pub use jobs::{
     CopyJob, CostJob, CreateJob, ExportJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport,
     Saved, UnlockJob,
 };
+pub use load::{LoadJob, LookAtCentralJob};
 pub use removal::{
     DeleteJob, LinkedFile, RemovableFile, Removal, RemovalJob, Removed, TrashJob, WithoutTrash,
 };

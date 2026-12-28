@@ -40,6 +40,14 @@ fn central(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Back");
     bench.press("Done");
     picture("d6-notice");
+    std::fs::copy(&local, &central).unwrap();
+    bench.run(Command::StartPage);
+    picture("e0-start");
+    let other = shared.join(tour.name("Holiday.kdbx", "Ferienhaus.kdbx"));
+    std::fs::copy(&local, &other).unwrap();
+    bench.dialog.answer_later(vec![other]);
+    bench.press("Load central database");
+    picture("e1-load");
 }
 
 #[test]

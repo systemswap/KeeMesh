@@ -18,6 +18,8 @@ export global StartPage {
 
     callback open(index: int);
     callback open-file();
+    // A database that other devices use already.
+    callback load-central();
     callback new-database();
     callback remove(index: int);
 }

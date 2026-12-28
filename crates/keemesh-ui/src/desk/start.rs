@@ -68,6 +68,7 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<StartPage>();
         on_open => |desk, index| desk.open_listed(index);
         on_open_file => |desk| desk.choose_file(Purpose::OpenDatabase);
+        on_load_central => |desk| desk.choose_file(Purpose::CentralToLoad);
         on_new_database => |desk| desk.start_new_database();
         on_remove => |desk, index| desk.ask_to_remove(index);
     }
@@ -398,7 +399,7 @@ impl Desk {
 
     pub(super) fn cancel_new_database(&mut self) {
         // The job deletes nothing if it is too late: the file is on the disk
-        // then, and "Open file" finds it.
+        // then, and "Load local database" finds it.
         if let Some(job) = self.new_database.job.take() {
             job.cancel();
         }

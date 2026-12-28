@@ -37,6 +37,22 @@ export global IconRenaming {
     callback cancel();
 }
 
+// A central file for which this device gets a working copy (DB-05).
+export global LoadCentral {
+    in property <string> central;
+    // Where the working copy is to be.
+    in-out property <string> path;
+    in property <bool> busy;
+    // Codes for `ErrorTexts`.
+    in property <string> path-problem;
+    in property <string> problem;
+
+    callback edited(path: string);
+    callback choose-path();
+    callback load();
+    callback cancel();
+}
+
 // Where a group or an entry is moved to.
 export global TargetGroup {
     in property <string> object;
@@ -168,7 +184,7 @@ export global PathDialog {
 }
 
 // Texts for the file dialogs of the system.
-export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture, central-file, new-central-file }
+export enum FilePurpose { open-database, new-database, database-copy, key-file, attachment, save-attachment, icons, icon-picture, central-file, new-central-file, working-copy }
 
 export global FileDialogTexts {
     public pure function title(purpose: FilePurpose) -> string {
@@ -181,6 +197,7 @@ export global FileDialogTexts {
         if (purpose == FilePurpose.icons) { return @tr("Add pictures as icons"); }
         if (purpose == FilePurpose.central-file) { return @tr("Choose the central file"); }
         if (purpose == FilePurpose.new-central-file) { return @tr("Where should the central file be?"); }
+        if (purpose == FilePurpose.working-copy) { return @tr("Where should the local file be?"); }
         // icon-picture
         return @tr("Replace the picture");
     }

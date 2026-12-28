@@ -154,7 +154,7 @@ fn the_settings_are_kept() {
     assert!(bench.has("Einstellungen") && !bench.has("Settings"));
     assert!(bench.window.global::<Theme>().get_dark());
     start_again(&bench.folder, |bench| {
-        assert!(bench.has("Datei öffnen"));
+        assert!(bench.has("Lokale Datenbank laden"));
         assert!(bench.window.global::<Theme>().get_dark());
         bench.run(Command::Preferences);
         let page = bench.window.global::<Preferences>();

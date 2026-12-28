@@ -1,0 +1,59 @@
+// Where the working copy of a central file is to be on this device (DB-05).
+
+import { Button } from "../blocks/button.slint";
+import { Card, CardButtons } from "../blocks/card.slint";
+import { FormField } from "../blocks/form_field.slint";
+import { Paragraph } from "../blocks/label.slint";
+import { Problem } from "../blocks/problem.slint";
+import { TextField } from "../blocks/text_field.slint";
+import { LoadCentral } from "../state/dialogs.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component LoadCentralDialog inherits Card {
+    title: @tr("Load central database");
+    card-width: 480px;
+    closed => { LoadCentral.cancel(); }
+
+    Paragraph { text: @tr("KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."); color: Theme.text-muted; }
+    FormField {
+        caption: @tr("Central file");
+
+        Paragraph { text: LoadCentral.central; wrap: char-wrap; }
+    }
+    FormField {
+        caption: @tr("Local file on this device");
+        problem: LoadCentral.path-problem;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            TextField {
+                name: @tr("Local file on this device");
+                text <=> LoadCentral.path;
+                problem: LoadCentral.path-problem != "";
+                enabled: !LoadCentral.busy;
+                edited(text) => { LoadCentral.edited(text); }
+                accepted => { LoadCentral.load(); }
+            }
+            Button {
+                text: @tr("Choose…");
+                height: Metrics.field-height;
+                enabled: !LoadCentral.busy;
+                clicked => { LoadCentral.choose-path(); }
+            }
+        }
+    }
+    if LoadCentral.problem != "": Problem { code: LoadCentral.problem; font-size: Metrics.font-body; }
+    CardButtons {
+        Button {
+            text: @tr("Cancel");
+            clicked => { LoadCentral.cancel(); }
+        }
+        Button {
+            text: @tr("Load");
+            kind: primary;
+            enabled: !LoadCentral.busy && LoadCentral.path != "";
+            clicked => { LoadCentral.load(); }
+        }
+    }
+}

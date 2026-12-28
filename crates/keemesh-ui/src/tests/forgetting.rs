@@ -68,6 +68,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
         Compact: get_menu_title get_menu_entries;
+        LoadCentral: get_central get_path get_path_problem get_problem;
         DatabaseSettings: get_path get_problem get_sync;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;
