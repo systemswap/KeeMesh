@@ -173,7 +173,11 @@ fn parse_xml(content: &[u8]) -> Result<Option<SecretBytes>> {
     // Whatever comes before the root element decides nothing.
     let root = loop {
         match reader.read_event() {
-            Ok(Event::Start(tag)) => break tag.name().as_ref() == "KeyFile",
+            // In a namespace the name means something else. The original takes
+            // such a file for any other one.
+            Ok(Event::Start(tag)) => {
+                break tag.name().as_ref() == "KeyFile" && !is_in_namespace(&tag);
+            }
             Ok(Event::Empty(tag)) if tag.name().as_ref() == "KeyFile" => return Err(damaged),
             Ok(Event::Empty(_) | Event::Eof) => break false,
             Ok(_) => {}
@@ -231,16 +235,21 @@ fn read_elements(mut reader: Reader<&[u8]>) -> Result<XmlKeyFile> {
             Event::Eof if open == 0 => return Ok(file),
             Event::Eof => return Err(damaged()),
             Event::Text(text) => {
-                let text = text.as_ref().as_bytes();
+                let text = text.as_ref();
                 file.take_text(text, version.is_here(), data.is_here())?;
             }
             Event::CData(text) => {
-                let text = text.as_ref().as_bytes();
+                let text = text.as_ref();
                 file.take_text(text, version.is_here(), data.is_here())?;
             }
-            // No character of the version or the key ever needs one.
-            Event::GeneralRef(_) if version.is_here() || data.is_here() => {
-                return Err(damaged());
+            // A character can be written as its number. None of those with a
+            // name can be in a version or a key.
+            Event::GeneralRef(reference) if version.is_here() || data.is_here() => {
+                let character = reference.resolve_char_ref().ok().flatten();
+                let character = character.ok_or_else(damaged)?;
+                let mut bytes = [0; 4];
+                let text = character.encode_utf8(&mut bytes);
+                file.take_text(text, version.is_here(), data.is_here())?;
             }
             _ => {}
         }
@@ -258,6 +267,12 @@ fn can_follow_the_root(event: &Event<'_>) -> bool {
             .is_empty(),
         _ => false,
     }
+}
+
+/// Whether the element names a namespace for itself and what is in it.
+fn is_in_namespace(tag: &BytesStart<'_>) -> bool {
+    let mut attributes = tag.attributes().flatten();
+    attributes.any(|attribute| attribute.key.as_ref() == "xmlns" && !attribute.value.is_empty())
 }
 
 fn hash_attribute(tag: &BytesStart<'_>) -> Result<Option<SecretBytes>> {
@@ -292,7 +307,10 @@ impl XmlKeyFile {
         }
     }
 
-    fn take_text(&mut self, text: &[u8], is_version: bool, is_data: bool) -> Result<()> {
+    /// Takes a text without its white space of any kind. A key that was copied
+    /// from a printed page or a web site can have spaces that do not break the
+    /// line, and the original leaves them out too.
+    fn take_text(&mut self, text: &str, is_version: bool, is_data: bool) -> Result<()> {
         let target = if is_version {
             &mut self.version
         } else if is_data {
@@ -301,8 +319,8 @@ impl XmlKeyFile {
             return Ok(());
         };
         let target = target.get_or_insert_default();
-        for part in text.split(u8::is_ascii_whitespace) {
-            target.extend(part)?;
+        for part in text.split(char::is_whitespace) {
+            target.extend(part.as_bytes())?;
         }
         Ok(())
     }
@@ -557,8 +575,12 @@ mod tests {
             KeyFileProblem::MalformedKey
         );
         assert_eq!(
-            problem(xml("1.0", "", "&#65;AAA")),
+            problem(xml("1.0", "", "&amp;AAA")),
             KeyFileProblem::NotWellFormed
+        );
+        assert_eq!(
+            problem(xml("2.0", &hash, &format!("{HEX}\u{200B}"))),
+            KeyFileProblem::MalformedKey
         );
         assert_eq!(problem("<KeyFile/>"), KeyFileProblem::NotWellFormed);
         assert_eq!(problem("<KeyFile></KeyFile>"), KeyFileProblem::NoKey);
@@ -600,6 +622,38 @@ mod tests {
         // What XML allows behind the end.
         for behind in ["\r\n\t ", "<!-- x -->", "<?x y?>\n"] {
             assert_eq!(key(format!("{good}{behind}").as_bytes()), KEY);
+        }
+    }
+
+    /// The original reads the key in all of them.
+    #[test]
+    fn letters_as_numbers_and_white_space_of_all_kinds() {
+        let hash = format!(" Hash=\"{HASH}\"");
+        let base64 = STANDARD.encode(KEY);
+        for space in [
+            "\u{A0}",
+            "\u{85}\u{2003}\u{2028}\u{3000}",
+            "&#13;&#xA;",
+            "&#160;",
+        ] {
+            let data = format!("{}{space}{}", &HEX[..8], &HEX[8..]);
+            assert_eq!(key(xml("2.0", &hash, &data).as_bytes()), KEY, "{space}");
+            let data = format!("{}{space}{}", &base64[..8], &base64[8..]);
+            assert_eq!(key(xml("1.0", "", &data).as_bytes()), KEY, "{space}");
+        }
+        let data = format!("&#51;{}", &HEX[1..]);
+        assert_eq!(key(xml("&#50;.&#x30;", &hash, &data).as_bytes()), KEY);
+    }
+
+    /// The original does not take it for a key file of its own. With another
+    /// key than the original has the database would not open.
+    #[test]
+    fn a_key_file_in_a_namespace_is_any_other_file() {
+        let good = xml("2.0", "", HEX);
+        let other = good.replace("<KeyFile>", "<KeyFile xmlns=\"a\">");
+        assert_eq!(key(other.as_bytes()), sha256(&[other.as_bytes()]));
+        for same in ["<KeyFile xmlns:a=\"a\">", "<KeyFile xmlns=\"\">"] {
+            assert_eq!(key(good.replace("<KeyFile>", same).as_bytes()), KEY);
         }
     }
 

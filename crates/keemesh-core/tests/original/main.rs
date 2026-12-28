@@ -62,6 +62,7 @@ mod corpus;
 mod header_hash;
 mod history;
 mod judge;
+mod key_files;
 mod random;
 mod references;
 mod there_and_back;
