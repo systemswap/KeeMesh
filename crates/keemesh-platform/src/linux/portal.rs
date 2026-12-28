@@ -199,12 +199,13 @@ fn answer(
             Ok(body) => body,
             Err(error) => return Some(Err(error)),
         };
-    Some(match code {
-        0 => Ok(Answer::Given(results)),
-        1 => Ok(Answer::Cancelled),
-        // The dialog has ended in some other way.
-        _ => Err(io::ErrorKind::ConnectionAborted.into()),
-    })
+    // One stands for the button that cancels, and two for every other end. That
+    // is no failure: the Escape key and closing the window belong to it.
+    Some(Ok(if code == 0 {
+        Answer::Given(results)
+    } else {
+        Answer::Cancelled
+    }))
 }
 
 /// The path in an address such as `file:///folder/a%20b`. A path is bytes, so

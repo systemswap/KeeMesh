@@ -24,8 +24,8 @@ fn portal(bus: &TestBus) -> Portal {
 enum User {
     Chooses(&'static [&'static str]),
     Cancels,
-    /// The dialog ends by itself.
-    Loses,
+    /// The user closes the dialog in another way than with its button.
+    Closes,
     /// The whole service ends.
     Crashes,
 }
@@ -75,7 +75,7 @@ impl Desktop {
             match user {
                 User::Chooses(addresses) => respond(service, 0, addresses),
                 User::Cancels => respond(service, 1, &[]),
-                User::Loses => respond(service, 2, &[]),
+                User::Closes => respond(service, 2, &[]),
                 User::Crashes => connection.take().unwrap().close().unwrap(),
             }
         });
@@ -154,16 +154,22 @@ fn a_cancelled_dialog_is_no_error() {
     assert_eq!(portal(&bus).open_file(&request()).unwrap(), None);
 }
 
-/// Without these the thread would wait for ever, or the program would take
-/// the end of the dialog for a decision.
+/// The Escape key does not count as the button that cancels.
 #[test]
-fn a_dialog_that_ends_without_an_answer_is_an_error() {
-    for user in [User::Loses, User::Crashes] {
-        let Some(bus) = TestBus::start() else { return };
-        Desktop::start(&bus, user);
-        let error = portal(&bus).open_file(&request()).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::ConnectionAborted);
-    }
+fn a_closed_dialog_is_no_error() {
+    let Some(bus) = TestBus::start() else { return };
+    Desktop::start(&bus, User::Closes);
+    assert_eq!(portal(&bus).open_file(&request()).unwrap(), None);
+    assert_eq!(portal(&bus).save_file(&request()).unwrap(), None);
+}
+
+/// Otherwise the thread would wait for ever.
+#[test]
+fn a_dialog_that_ends_with_its_service_is_an_error() {
+    let Some(bus) = TestBus::start() else { return };
+    Desktop::start(&bus, User::Crashes);
+    let error = portal(&bus).open_file(&request()).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::ConnectionAborted);
 }
 
 #[test]
