@@ -24,13 +24,22 @@ impl Summary {
     ///
     /// Two targets can both have changed the same entry. The user has one entry
     /// that has changed then, and not two.
-    pub(crate) fn add(&mut self, adopted: &Adopted) {
+    pub fn add(&mut self, adopted: &Adopted) {
+        self.follow(&adopted.changes, &adopted.log);
+    }
+
+    /// Adds what later merges did together.
+    pub fn append(&mut self, later: &Self) {
+        self.follow(&later.changes, &later.log);
+    }
+
+    fn follow(&mut self, later: &Changes, log: &Log) {
         let mut objects: BTreeMap<(ObjectKind, Uuid), BTreeSet<Change>> = BTreeMap::new();
         for object in &self.changes.objects {
             let changes = objects.entry((object.kind, object.uuid)).or_default();
             changes.insert(object.change);
         }
-        for object in &adopted.changes.objects {
+        for object in &later.objects {
             let changes = objects.entry((object.kind, object.uuid)).or_default();
             follow(changes, object.change);
         }
@@ -39,14 +48,14 @@ impl Summary {
             changes.into_iter().map(object)
         });
         self.changes.objects = objects.collect();
-        self.changes.others |= adopted.changes.others;
+        self.changes.others |= later.others;
 
         let Log {
             changed_on_both_sides,
             possibly_changed_on_both_sides,
             discarded_moves,
             conflicts,
-        } = &adopted.log;
+        } = log;
         let log = &mut self.log;
         add_new(&mut log.changed_on_both_sides, changed_on_both_sides);
         add_new(
@@ -130,6 +139,16 @@ mod tests {
             summary.add(&adopted(second));
             let found: Vec<_> = summary.changes.objects.iter().map(|it| it.change).collect();
             assert_eq!(found, expected, "{first:?} {second:?}");
+            // The same in two parts.
+            let [mut first, mut later] = [first, second].map(|changes| {
+                let mut summary = Summary::default();
+                summary.add(&adopted(changes));
+                summary
+            });
+            later.changes.others = true;
+            first.append(&later);
+            assert_eq!(first.changes.objects, summary.changes.objects);
+            assert!(first.changes.others);
         }
     }
 
