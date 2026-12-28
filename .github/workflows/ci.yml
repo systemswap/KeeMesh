@@ -67,9 +67,11 @@ jobs:
       # Only an optimised build says something about the program that is shipped.
       - name: No secret stays in memory
         if: runner.os == 'Linux'
-        run: >-
-          cargo test --release -p keemesh-core --locked --test file_layer --
-          --ignored --exact remains::remains_in_memory
+        run: |
+          cargo test --release -p keemesh-core --locked --test file_layer -- \
+            --ignored --exact remains::remains_in_memory
+          cargo test --release -p keemesh-service --locked --test remains -- \
+            --ignored --exact remains_after_locking
 
   dependencies:
     name: Licences and known vulnerabilities
