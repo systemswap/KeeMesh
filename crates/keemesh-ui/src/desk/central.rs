@@ -248,6 +248,19 @@ impl Desk {
         self.start_due_sync(id);
     }
 
+    /// A new database is only on this device. The user is asked once whether others
+    /// are to have it as well.
+    pub(super) fn offer_central(&mut self, id: TabId) {
+        self.ask(Pending::about(Question::SetUpCentral, Subject::Tab(id)));
+    }
+
+    /// The user wants a central file for a new database, so it is a new file as
+    /// well. If they choose no place, the page says what else is possible.
+    pub(super) fn set_up_central(&mut self) {
+        self.open_database_settings();
+        self.choose_file(Purpose::NewCentralFile);
+    }
+
     fn ask_to_forget_central(&mut self) {
         self.ask_about_central(Question::ForgetCentral);
     }

@@ -386,6 +386,7 @@ impl Desk {
                     desk.open_database(registered.path);
                     if let Some(id) = desk.current_tab().filter(|_| !is_locked) {
                         desk.unlocked(id, unlocked, registered.key_file);
+                        desk.offer_central(id);
                     }
                 }
                 Some(Err(Error::Write(std::io::ErrorKind::AlreadyExists))) => {

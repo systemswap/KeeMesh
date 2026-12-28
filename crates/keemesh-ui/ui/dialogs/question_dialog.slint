@@ -31,6 +31,7 @@ global QuestionTexts {
         if (question == Question.remove-icons) { return Questions.name == "" ? @tr("Remove this icon?") : @tr("Remove the icon “{}”?", Questions.name); }
         if (question == Question.remove-unused-icons) { return @tr("Remove the icons that nothing uses?"); }
         if (question == Question.leave-icon-name) { return @tr("Save the new name?"); }
+        if (question == Question.set-up-central) { return @tr("Use “{}” on several devices?", Questions.name); }
         if (question == Question.create-central-again) { return @tr("Create the central file again?"); }
         if (question == Question.replace-central) { return @tr("Replace the damaged central file?"); }
         if (question == Question.open-costly-central) { return @tr("Open the central file anyway?"); }
@@ -62,6 +63,7 @@ global QuestionTexts {
         if (question == Question.never-lock) { return @tr("Whoever comes to this computer while you are away can see all passwords."); }
         if (question == Question.remove-unused-icons) { return @tr("{n} icon is removed from the database. This cannot be undone." | "{n} icons are removed from the database. This cannot be undone." % Questions.count); }
         if (question == Question.leave-icon-name) { return @tr("The name that you have entered for the icon is not in the database yet."); }
+        if (question == Question.set-up-central) { return @tr("Then it needs a central file that all of them can reach, for example in a folder that a sync program shares or on a network drive. Without one, the database is only on this device.\nYou can do this at any time in the database settings."); }
         if (question == Question.create-central-again) { return @tr("If the file was only moved, choose it in its new place instead. Otherwise some devices use the old file and others the new one, and their changes do not come together.\nThe new file gets everything that is in this database:\n{}", Questions.path); }
         if (question == Question.replace-central) { return @tr("The damaged file stays beside it under another name. What only this file had is not in the new one. Do this when it stays damaged, not while another program is still copying it:\n{}", Questions.path); }
         if (question == Question.open-costly-central) { return @tr("Opening it can take long and need much memory. If you do not know why the file has such settings, do not open it."); }
@@ -85,6 +87,7 @@ global QuestionTexts {
         if (question == Question.remove-database || question == Question.remove-missing-database) { return @tr("Remove from the list"); }
         if (question == Question.never-lock) { return @tr("Never lock"); }
         if (question == Question.remove-icons || question == Question.remove-unused-icons) { return @tr("Remove"); }
+        if (question == Question.set-up-central) { return @tr("Create central file…"); }
         if (question == Question.create-central-again) { return @tr("Create it again"); }
         if (question == Question.replace-central) { return @tr("Replace"); }
         if (question == Question.open-costly-central) { return @tr("Open"); }
@@ -99,6 +102,7 @@ global QuestionTexts {
     // The way with which everything stays as it is.
     pure public function back(question: Question) -> string {
         if (root.is-about-a-former-file(question)) { return @tr("Keep it"); }
+        if (question == Question.set-up-central) { return @tr("Later"); }
         return @tr("Back");
     }
 
@@ -136,7 +140,7 @@ global QuestionTexts {
     }
 
     pure public function yes-kind(question: Question) -> ButtonKind {
-        if (root.suggests-yes(question)) { return ButtonKind.primary; }
+        if (root.suggests-yes(question) || question == Question.set-up-central) { return ButtonKind.primary; }
         if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock || question == Question.shared-former-file || root.is-about-the-sync(question)) { return ButtonKind.normal; }
         return ButtonKind.danger;
     }

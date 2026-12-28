@@ -45,6 +45,10 @@ fn a_database_is_created_locked_and_unlocked_with_the_keyboard() {
     }
     bench.type_text(sample::PASSWORD);
     bench.key(Key::Return);
+    // Enter is "Later".
+    assert_eq!(bench.question(), Question::SetUpCentral);
+    bench.key(Key::Return);
+    assert_eq!(bench.question(), Question::None);
     assert_eq!(bench.page(), Page::Main);
     bench.control_key('i');
     bench.type_text("Mail");

@@ -223,13 +223,15 @@ impl Bench {
     }
 
     /// Creates a database with [`sample::PASSWORD`] in the folder of the
-    /// program.
+    /// program. It has no central file.
     pub(super) fn create_database(&self, name: &str) -> PathBuf {
         self.press("New database");
         self.type_text(name);
         self.type_password("Master password", sample::PASSWORD);
         self.type_password("Repeat master password", sample::PASSWORD);
         self.press("Create");
+        assert_eq!(self.question(), Question::SetUpCentral);
+        self.press("Later");
         assert_eq!(self.page(), Page::Main);
         let paths = paths_in(self.folder.path());
         let folder = paths.documents.unwrap_or(paths.data);

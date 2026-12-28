@@ -99,6 +99,63 @@ fn a_new_central_file_is_created_by_the_first_sync() {
     assert_eq!(sample::titles_in(&central), ["Mail", "Bank"]);
 }
 
+/// A new database, seen at the question whether others are to have it.
+fn just_created() -> Bench {
+    let bench = Bench::new();
+    bench.press("New database");
+    bench.type_text("Family");
+    bench.type_password("Master password", sample::PASSWORD);
+    bench.type_password("Repeat master password", sample::PASSWORD);
+    bench.press("Create");
+    assert_eq!(bench.question(), Question::SetUpCentral);
+    assert!(bench.has_text("Use “Family” on several devices?"));
+    bench
+}
+
+#[test]
+fn a_new_database_gets_a_central_file_if_the_user_wants_one() {
+    let bench = just_created();
+    let shared = bench.folder.path().join("shared");
+    fs::create_dir(&shared).unwrap();
+    let central = shared.join("Family.kdbx");
+    bench.dialog.answer_later(vec![central.clone()]);
+    bench.press("Create central file…");
+    let request = bench.dialog.requests().pop().unwrap();
+    assert_eq!(request.file_name.as_deref(), Some("Family.kdbx"));
+    // The page shows what has become of it.
+    assert_eq!(bench.page(), Page::DatabaseSettings);
+    assert_eq!(state(&bench), "synced");
+    bench.press("Done");
+    bench.add_entry("Mail");
+    bench.wait(AFTER_A_SAVE);
+    assert_eq!(sample::titles_in(&central), ["Mail"]);
+}
+
+#[test]
+fn a_new_database_does_not_need_a_central_file() {
+    let bench = just_created();
+    bench.press("Later");
+    assert_eq!(bench.question(), Question::None);
+    assert_eq!(bench.page(), Page::Main);
+    assert!(!info(&bench).has_central);
+    assert!(bench.dialog.requests().is_empty());
+    // The question comes only once.
+    bench.run(Command::Lock);
+    bench.unlock();
+    assert_eq!(bench.question(), Question::None);
+}
+
+#[test]
+fn a_central_file_without_a_place_is_none() {
+    let bench = just_created();
+    bench.dialog.answer_later(Vec::new());
+    bench.press("Create central file…");
+    assert_eq!(bench.question(), Question::None);
+    assert_eq!(bench.page(), Page::DatabaseSettings);
+    assert!(!info(&bench).has_central);
+    assert!(bench.has_text("There is none"));
+}
+
 #[test]
 fn a_place_that_cannot_be_used_changes_nothing() {
     let (bench, local, central) = beside_a_place();

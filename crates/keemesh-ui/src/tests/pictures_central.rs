@@ -88,8 +88,22 @@ fn moving(out: &Path, is_german: bool, is_dark: bool) {
     picture("f4-moved");
 }
 
+fn new_database(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    bench.press("New database");
+    bench.type_text(tour.name("Family", "Familie"));
+    bench.type_password("Master password", super::sample::PASSWORD);
+    bench.type_password("Repeat master password", super::sample::PASSWORD);
+    bench.press("Create");
+    for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
+        bench.resize(size);
+        tour.picture(&format!("g0-new-database-{layout}"));
+    }
+}
+
 #[test]
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_central_file() {
-    take(&[central, moving]);
+    take(&[central, moving, new_database]);
 }

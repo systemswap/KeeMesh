@@ -196,6 +196,7 @@ impl Desk {
             (Question::RemoveDatabase | Question::RemoveMissingDatabase, Subject::Listed(path)) => {
                 self.remove_from_list(&path);
             }
+            (Question::SetUpCentral, Subject::Tab(_)) => self.set_up_central(),
             (Question::NeverLock, _) => self.set_lock_after(None),
             // Every question is asked with the subject it needs.
             (question, subject) => debug_assert!(false, "{question:?} about {subject:?}"),

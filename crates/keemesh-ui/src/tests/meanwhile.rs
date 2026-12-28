@@ -16,8 +16,8 @@ use super::{
     sample,
 };
 use crate::generated::{
-    Command, DatabaseRow, Details, EntryEditor, NewDatabase, Page, PathDialog, Shell, StartPage,
-    Unlock,
+    Command, DatabaseRow, Details, EntryEditor, NewDatabase, Page, PathDialog, Question, Shell,
+    StartPage, Unlock,
 };
 
 /// How long it takes at most until a failed save is tried again.
@@ -127,6 +127,8 @@ fn a_new_database_is_locked_if_everything_was_locked_while_it_was_created() {
     bench.settle();
     assert_eq!(bench.page(), Page::Unlock);
     assert!(is_locked(&bench, "Example"));
+    // Nobody is there who could answer.
+    assert_eq!(bench.question(), Question::None);
     bench.unlock();
     bench.run(Command::StartPage);
     assert_eq!(listed(&bench).len(), 1);

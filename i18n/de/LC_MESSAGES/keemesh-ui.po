@@ -2866,3 +2866,15 @@ msgstr "Als zentrale KDBX weiterverwenden"
 
 msgid "Keep it"
 msgstr "Behalten"
+
+msgid "Use “{}” on several devices?"
+msgstr "„{}“ auf mehreren Geräten benutzen?"
+
+msgid "Then it needs a central file that all of them can reach, for example in a folder that a sync program shares or on a network drive. Without one, the database is only on this device.\nYou can do this at any time in the database settings."
+msgstr "Dann braucht sie eine zentrale KDBX, die alle Geräte erreichen, zum Beispiel in einem Ordner, den ein Abgleichprogramm verteilt, oder auf einem Netzlaufwerk. Ohne sie liegt die Datenbank nur auf diesem Gerät.\nDas geht auch jederzeit in den Einstellungen der Datenbank."
+
+msgid "Create central file…"
+msgstr "Zentrale KDBX anlegen…"
+
+msgid "Later"
+msgstr "Später"
