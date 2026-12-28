@@ -4,7 +4,6 @@
 use super::{
     lists::{numbered, unite_lists},
     side::{Both, Side},
-    unknown::Priority,
 };
 use crate::{
     error::{Error, Result},
@@ -52,8 +51,10 @@ pub struct MergedSettings {
 ///
 /// The public custom data and the fields of the headers that this program does
 /// not know are united. If both sides have a different value, the one from the
-/// side with the newer settings counts, or the same one on every device if both
-/// are equally new.
+/// side with the newer settings counts, and the one of the other file if both
+/// are equally new. That the other file lacks one of these fields is no reason
+/// to write it: the program that saves it does not know the field either and
+/// leaves it out every time.
 ///
 /// The version of the format is the newer one of both. It is never a reason to
 /// write a file.
@@ -76,11 +77,7 @@ pub fn merge_settings(local: FileSettings<'_>, remote: FileSettings<'_>) -> Resu
     let times = sides.map(|side| side.meta.settings_changed.get());
     // The local one if both are the same.
     let newer = times.greater();
-    let priority = if times.is_same() {
-        Priority::Checksum
-    } else {
-        Priority::Side(newer)
-    };
+    let priority = times.later();
     let settings = sides.map(|side| side.settings);
     let version = settings.local.version.max(settings.remote.version);
     let mut merged = settings.local.for_version(version)?;
@@ -108,14 +105,15 @@ pub fn merge_settings(local: FileSettings<'_>, remote: FileSettings<'_>) -> Resu
         unite_fields(outer, priority)?,
         unite_fields(inner, priority)?,
     ];
-    if !has_same_fields(&fields, settings.local)? {
+    let has_fields = settings.try_map(|side| compare_fields(&fields, side))?;
+    if has_fields.local != Has::All {
         let [outer, inner] = &fields;
         merged.set_unknown_fields([outer, inner])?;
     }
 
-    let is_changed = settings.try_map(|side| {
+    let has_data = settings.try_map(|side| {
         let data = [side, &merged].map(|settings| settings.public_custom_data.as_ref());
-        Ok(!is_same_data(data)? || !has_same_fields(&fields, side)?)
+        is_same_data(data)
     })?;
     let has_other_method = settings.map(|side| {
         side.cipher != merged.cipher
@@ -124,18 +122,17 @@ pub fn merge_settings(local: FileSettings<'_>, remote: FileSettings<'_>) -> Resu
     });
     Ok(MergedSettings {
         key_from: if is_other_kdf { newer } else { Side::Local },
-        is_local_changed: is_changed.local || has_other_method.local,
-        is_remote_changed: is_changed.remote || (has_other_method.remote && !times.is_same()),
+        is_local_changed: !has_data.local || has_fields.local != Has::All || has_other_method.local,
+        is_remote_changed: !has_data.remote
+            || has_fields.remote == Has::Others
+            || (has_other_method.remote && !times.is_same()),
         settings: merged,
     })
 }
 
 /// Unites fields that this program does not know. If one side has several with
 /// the same number, they are a list, and all different ones are taken.
-fn unite_fields<'f>(
-    fields: Both<UnknownFields<'f>>,
-    priority: Priority,
-) -> Result<UnknownFields<'f>> {
+fn unite_fields<'f>(fields: Both<UnknownFields<'f>>, priority: Side) -> Result<UnknownFields<'f>> {
     let mut is_list = [false; 256];
     for fields in [&fields.local, &fields.remote] {
         let mut seen = [false; 256];
@@ -152,30 +149,50 @@ fn unite_fields<'f>(
             ((id, is_list.then_some(data)), (id, data))
         }))
     })?;
-    unite_lists(keyed, |_, both| Ok(*both.get(priority.choose(&both))))
+    unite_lists(keyed, |_, both| Ok(*both.get(priority)))
 }
 
-/// Whether a side has exactly these fields, in any order.
+/// What a side has of the united fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Has {
+    /// All of them.
+    All,
+    /// Some of them, and no others.
+    Part,
+    /// Others.
+    Others,
+}
+
+/// Compares the fields of a side with the united ones. The order means nothing.
 ///
 /// # Errors
 ///
 /// [`Error::OutOfMemory`].
-fn has_same_fields(fields: &[UnknownFields<'_>; 2], settings: &Settings) -> Result<bool> {
-    for (fields, mut own) in fields.iter().zip(settings.unknown_fields()?) {
-        let mut fields = collect(fields.iter().copied())?;
-        fields.sort_unstable();
+fn compare_fields(united: &[UnknownFields<'_>; 2], settings: &Settings) -> Result<Has> {
+    let mut has = Has::All;
+    for (united, mut own) in united.iter().zip(settings.unknown_fields()?) {
+        let mut united = collect(united.iter().copied())?;
+        united.sort_unstable();
         own.sort_unstable();
-        if fields != own {
-            return Ok(false);
+        if own.len() < united.len() {
+            has = Has::Part;
+        }
+        // Both are sorted, so one walk along them finds every field.
+        let mut united = united.into_iter().peekable();
+        for field in own {
+            while united.next_if(|united| *united < field).is_some() {}
+            if united.next_if_eq(&field).is_none() {
+                return Ok(Has::Others);
+            }
         }
     }
-    Ok(true)
+    Ok(has)
 }
 
 /// Unites the data that can be read without a key, item by item.
 fn unite_data(
     data: &Both<Option<&VariantDictionary>>,
-    priority: Priority,
+    priority: Side,
 ) -> Result<Option<VariantDictionary>> {
     let (local, remote) = match (data.local, data.remote) {
         (Some(local), Some(remote)) => (local, remote),
@@ -187,7 +204,7 @@ fn unite_data(
     }
     let items = Both { local, remote };
     let items = items.try_map(|data| numbered(data.iter().map(|item| (item.0, item))))?;
-    let items = unite_lists(items, |_, both| Ok(*both.get(priority.choose(&both))))?;
+    let items = unite_lists(items, |_, both| Ok(*both.get(priority)))?;
     let items = items
         .into_iter()
         .map(|(name, value)| Ok((copy_of_text(name)?, value.copy()?)));

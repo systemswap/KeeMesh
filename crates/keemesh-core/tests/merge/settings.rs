@@ -128,22 +128,23 @@ fn every_group_of_settings_has_its_own_time() {
     assert_eq!(merged.log, Log::default());
 }
 
-/// Both sides have changed a setting in the same second. The same one is taken
-/// on every device, and the log says which one is gone.
+/// Both sides have changed a setting in the same second, or nobody knows when. What
+/// is at the target counts, so nobody has to write the file for that, and the log
+/// says that the other one is gone.
 #[test]
 fn settings_with_the_same_time() {
     for (setting, change, is_second) in SETTINGS {
         for time in [at(10).into(), Value::Absent] {
             let first = meta(|meta| change(meta, false, time.clone()));
             let second = meta(|meta| change(meta, true, time.clone()));
-            let merged = merged(&first, &second);
-            let discarded = if is_second(&merged.database.meta) {
-                Side::Local
-            } else {
-                Side::Remote
-            };
-            let subject = Subject::Setting(setting);
-            assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
+            for (local, remote) in [(&first, &second), (&second, &first)] {
+                let merged = merged(local, remote);
+                assert!(merged.database == *remote, "{setting:?}");
+                assert!(merged.local.others && merged.remote.is_empty());
+                let (subject, discarded) = (Subject::Setting(setting), Side::Local);
+                assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
+            }
+            assert!(is_second(&second.meta) && !is_second(&first.meta));
         }
     }
 }
@@ -217,6 +218,9 @@ fn the_master_key() {
         (forced(true, 0, 10), forced(false, 20, 5), false, 20),
         // It was demanded again after the change.
         (forced(true, 0, 30), forced(false, 20, 5), true, 20),
+        // Nothing is newer. The demand at the target counts.
+        (forced(true, 0, 10), forced(false, 0, 10), false, 0),
+        (forced(false, 0, 10), forced(true, 0, 10), true, 0),
     ];
     for (number, (local, remote, is_forced, changed)) in cases.iter().enumerate() {
         let expected = (*is_forced, Some(*changed));
@@ -281,23 +285,25 @@ fn custom_data_is_united_item_by_item() {
 
 #[test]
 fn custom_data_with_the_same_time() {
-    let with = |value| meta(|meta| meta.custom_data = data(&[("name", value, Some(1))]));
-    let (left, right) = (with("left"), with("right"));
-    let merged = merged(&left, &right);
-    let taken = &merged.database.meta.custom_data.as_ref().unwrap().items[0].value;
-    let discarded = if text(taken) == "left" {
-        Side::Remote
-    } else {
-        Side::Local
-    };
-    let subject = Subject::CustomData("name".into());
-    assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
+    let with = |value, time| meta(|meta| meta.custom_data = data(&[("name", value, time)]));
+    // Without a time the settings decide, and here they are equally new.
+    for time in [Some(1), None] {
+        let (left, right) = (with("left", time), with("right", time));
+        for (local, remote) in [(&left, &right), (&right, &left)] {
+            let merged = merged(local, remote);
+            assert!(merged.database == *remote);
+            assert!(merged.local.others && merged.remote.is_empty());
+            let subject = Subject::CustomData("name".into());
+            let discarded = Side::Local;
+            assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
+        }
+    }
     // Of several items with one name the last one counts, as everywhere.
     let twice = meta(|meta| {
         meta.custom_data = data(&[("name", "old", Some(9)), ("name", "left", Some(1))]);
     });
     let items = |database: &Database| database.meta.custom_data.as_ref().unwrap().items.len();
-    let merged = merge(&twice, &right).unwrap();
+    let merged = merge(&twice, &with("right", Some(1))).unwrap();
     assert_eq!(items(&merged.database), 1);
     assert_eq!(merged.log.conflicts.len(), 1);
 }

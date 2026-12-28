@@ -198,7 +198,7 @@ impl Proof<'_, '_> {
         match other {
             Some(other) if limits.is_no_history() => {
                 let missing = self.not_among(&[own], other.object, Marks::Ignored)?;
-                Ok(missing.is_empty() || self.is_on_both_sides(own, other.object)?)
+                Ok(missing.is_empty() || self.is_on_both_sides(side, own, other.object)?)
             }
             _ => Ok(false),
         }

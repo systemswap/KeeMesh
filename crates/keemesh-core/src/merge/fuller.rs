@@ -23,7 +23,7 @@
 use super::{
     encoding::Digester,
     side::{Both, Side},
-    unknown::{Priority, unite},
+    unknown::unite,
     versions::join_pairs,
 };
 use crate::{
@@ -54,7 +54,7 @@ pub(super) fn fill_unknown(
         local: &*own,
         remote: other,
     };
-    let filled = unite(&both, Priority::Side(Side::Local), digester)?;
+    let filled = unite(&both, Side::Local, digester)?;
     let is_other = filled != *own;
     *own = filled;
     Ok(is_other)
@@ -203,11 +203,22 @@ fn fill_place(
     if moved(times) != moved(other_times) {
         return false;
     }
-    let has_none = own.get().is_none_or(|group| group == Uuid::ZERO);
-    if has_none && !other.is_absent() {
+    fill_previous(own, other);
+    own == other
+}
+
+/// Fills the group in which an object was before the last move, for two forms of
+/// the same move. A text that is no identifier says more than no group at all.
+pub(super) fn fill_previous(own: &mut Value<Uuid>, other: &Value<Uuid>) {
+    let says = |group: &Value<Uuid>| match group {
+        Value::Absent => 0,
+        Value::Known(Uuid::ZERO) => 1,
+        Value::Unreadable(_) => 2,
+        Value::Known(_) => 3,
+    };
+    if says(other) > says(own) {
         own.clone_from(other);
     }
-    own == other
 }
 
 /// Whether two forms have the same references. The attributes of a reference go

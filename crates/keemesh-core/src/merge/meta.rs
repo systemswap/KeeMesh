@@ -2,8 +2,9 @@
 //!
 //! Settings that a program changes together have one common time and are taken
 //! together. What has no time of its own follows the time of the settings as a
-//! whole. The state of the view is the one of the local side: it belongs to the
-//! device and never counts as a difference.
+//! whole. If both sides are equally new, the settings of the remote side count.
+//! The state of the view is the one of the local side: it belongs to the device
+//! and never counts as a difference.
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,7 +16,7 @@ use super::{
     fuller::{attributes, fill_item},
     lists::{numbered, unite_lists},
     side::{Both, Side},
-    unknown::{Priority, unite},
+    unknown::unite,
     versions::Key,
 };
 use crate::{
@@ -179,7 +180,7 @@ impl Block {
         keys: &Both<Key>,
         has_group: impl Fn(&Uuid) -> bool,
     ) -> Side {
-        let newer = keys.greater();
+        let newer = times(keys).later();
         let is_there = meta.map(|meta| (self.group)(meta).map(|group| has_group(&group)));
         match (is_there.get(newer), is_there.get(newer.other())) {
             (Some(false), Some(true)) => newer.other(),
@@ -211,30 +212,26 @@ fn give_attributes(elements: &[&str], from: &Unknown, to: &mut Unknown) -> Resul
     Ok(())
 }
 
-/// What the settings of both sides say about each other.
+/// When each side has changed its settings, apart from those with a time of their
+/// own.
 pub(super) struct Settings {
-    general: Both<Key>,
+    changed: Both<Option<Time>>,
+}
+
+fn times(keys: &Both<Key>) -> Both<Option<Time>> {
+    keys.as_ref().map(|key| key.time)
 }
 
 impl Settings {
-    pub(super) fn compare(meta: &Both<&Meta>, digester: &mut Digester) -> Result<Self> {
-        let general = meta.try_map(|meta| GENERAL.key(meta, digester))?;
-        Ok(Self { general })
+    pub(super) fn of(meta: &Both<&Meta>) -> Self {
+        let changed = meta.map(|meta| meta.settings_changed.get());
+        Self { changed }
     }
 
-    /// Whose unknown content counts.
-    pub(super) fn priority(&self) -> Priority {
-        let times = self.general.as_ref().map(|key| key.time);
-        if times.is_same() {
-            Priority::Checksum
-        } else {
-            Priority::Side(times.greater())
-        }
-    }
-
-    /// The side from which the limits for the history come.
-    pub(super) fn general(&self) -> Side {
-        self.general.greater()
+    /// The side with the newer settings. What has no time of its own comes from
+    /// it.
+    pub(super) fn newer(&self) -> Side {
+        self.changed.later()
     }
 
     /// The merged settings without the custom icons. `has_group` says whether a
@@ -255,7 +252,7 @@ impl Settings {
                 .flatten(),
             last_selected_group: meta.local.last_selected_group.clone(),
             last_top_visible_group: meta.local.last_top_visible_group.clone(),
-            unknown: unite(&unknown, self.priority(), digester)?,
+            unknown: unite(&unknown, self.newer(), digester)?,
             ..Meta::default()
         };
         for block in &BLOCKS {
@@ -278,13 +275,13 @@ impl Settings {
             }
         }
         let protection = meta.map(unknown_protection);
-        let protection = unite(&protection, self.priority(), digester)?;
+        let protection = unite(&protection, self.newer(), digester)?;
         if !protection.is_empty() || united.memory_protection.is_some() {
             let settings = united.memory_protection.get_or_insert_default();
             settings.unknown = protection;
         }
         self.unite_master_key(meta, &mut united)?;
-        united.custom_data = unite_data(meta, self.priority(), digester, conflicts)?;
+        united.custom_data = unite_data(meta, self.newer(), digester, conflicts)?;
         Ok(united)
     }
 
@@ -304,15 +301,12 @@ impl Settings {
             .clone_from(&newest.master_key_changed);
         give_attributes(&[CHANGED], &newest.unknown, &mut united.unknown)?;
 
-        let settings = self.general.as_ref().map(|key| key.time).into_iter().max();
+        let settings = self.changed.into_iter().max();
         let is_changed_later = !changed.is_same() && changed.into_iter().max() > settings;
         let side = if is_changed_later {
             changed.greater()
-        } else if self.general.is_same() {
-            let forced = meta.map(|meta| &meta.master_key_change_forced_once);
-            forced.greater()
         } else {
-            self.general.greater()
+            self.newer()
         };
         let source = meta.get(side);
         let forced = &source.master_key_change_forced_once;
@@ -380,7 +374,7 @@ fn items_with_fuller_forms(
 /// item was deleted, so one that only one side has is taken.
 fn unite_data(
     meta: &Both<&Meta>,
-    priority: Priority,
+    newer: Side,
     digester: &mut Digester,
     conflicts: &mut Vec<Conflict>,
 ) -> Result<Option<CustomData>> {
@@ -389,7 +383,7 @@ fn unite_data(
         return data.local.map(CustomData::copy).transpose();
     }
     let unknown = data.map(|data| data.map_or(&NOTHING, |data| &data.unknown));
-    let unknown = unite(&unknown, priority, digester)?;
+    let unknown = unite(&unknown, newer, digester)?;
     let items = meta.try_map(|meta| items(meta, digester))?;
     let items = unite_lists(items, |_, both| {
         let both = items_with_fuller_forms(both, digester)?;
@@ -399,10 +393,9 @@ fn unite_data(
         }
         // Without a time, an item does not say which one is newer. The newer
         // settings are the best hint then.
-        let side = match priority {
-            Priority::Side(side) if keys.local.time.max(keys.remote.time).is_none() => side,
-            _ => keys.greater(),
-        };
+        let times = times(&keys);
+        let has_time = times.local.is_some() || times.remote.is_some();
+        let side = if has_time { times.later() } else { newer };
         if keys.local.time == keys.remote.time {
             let conflict = Conflict {
                 subject: Subject::CustomData(both.local.key.clone().unwrap_or_default()),

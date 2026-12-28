@@ -2,11 +2,14 @@
 
 use keemesh_core::{
     edit::{GroupProperties, change_group},
-    merge::{Changes, Merged, ObjectChange, merge},
-    model::{Database, Entry, EntryVersion, Group, Time, Times, Uuid, Value},
+    merge::{Changes, Conflict, Merged, ObjectChange, Setting, Side, Subject, merge},
+    model::{Database, Entry, EntryVersion, Group, Meta, Time, Times, Unknown, Uuid, Value},
 };
 
-use crate::example::{at, database, uuid};
+use crate::{
+    example::{at, database, uuid},
+    ties::{is_a_group_missing, settle, without_forms},
+};
 
 /// A copy of the example with a change.
 pub(crate) fn with(change: impl FnOnce(&mut Database)) -> Database {
@@ -122,6 +125,16 @@ pub(crate) fn differences(left: &Database, right: &Database) -> Vec<String> {
             group.previous_parent == other.previous_parent,
             format!("previous of {uuid:?}"),
         );
+        let alone = |group: &Group| Group {
+            entries: Vec::new(),
+            groups: Vec::new(),
+            times: None,
+            previous_parent: Value::Absent,
+            unknown: Unknown::default(),
+            ..group.clone()
+        };
+        let (own, others) = (alone(group), alone(other));
+        note(own == others, format!("{own:?} and {others:?}"));
         for entry in &group.entries {
             let uuid = entry.uuid();
             let Some(other) = right.entry(uuid) else {
@@ -159,8 +172,52 @@ pub(crate) fn differences(left: &Database, right: &Database) -> Vec<String> {
     out
 }
 
-/// Merges in both directions and checks what holds for every pair.
+/// Merges and checks what holds for every pair.
+///
+/// What both sides have changed in the same second comes from the remote one, and
+/// only there the direction makes a difference. The ties are settled for the
+/// checks, see `ties`: that must not change the result.
 pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
+    let merged = merge(local, remote).unwrap();
+    let is_a_group_missing = |conflict: &Conflict| {
+        let chosen = match conflict.subject {
+            Subject::Setting(Setting::RecycleBin) => Meta::recycle_bin,
+            Subject::Setting(Setting::EntryTemplates) => Meta::entry_templates_group,
+            _ => return false,
+        };
+        let groups = [local, remote].map(|side| chosen(&side.meta));
+        is_a_group_missing(groups, &merged.database)
+    };
+    let is_expected = |own: &Conflict| own.discarded == Side::Local || is_a_group_missing(own);
+    let conflicts = &merged.log.conflicts;
+    assert!(conflicts.iter().all(is_expected), "{conflicts:?}");
+    assert_nothing_more(&merged.database, remote, Direction::Same);
+
+    let settled = settle(local, remote, &merged.database);
+    let without_ties = in_both_directions(&settled.database, remote);
+    // An item without a time is named although the settings decide about it.
+    let is_left = |conflict: &Conflict| {
+        matches!(conflict.subject, Subject::CustomData(_)) || is_a_group_missing(conflict)
+    };
+    let conflicts = &without_ties.log.conflicts;
+    assert!(conflicts.iter().all(is_left), "{conflicts:?}");
+    // The move that is left if the other one is not possible has an earlier time
+    // in the settled database.
+    if !settled.has_moves || merged.log.discarded_moves.is_empty() {
+        let what = "a tie is not the only reason for a difference";
+        if settled.has_references || settled.has_moves {
+            let bare = [&merged.database, &without_ties.database].map(without_forms);
+            assert_same(&bare[0], &bare[1], what);
+        } else {
+            assert_same(&merged.database, &without_ties.database, what);
+        }
+        assert_eq!(merged.remote, without_ties.remote);
+    }
+    merged
+}
+
+/// Merges two sides without ties. The direction makes no difference.
+fn in_both_directions(local: &Database, remote: &Database) -> Merged {
     let merged = merge(local, remote).unwrap();
     let back = merge(remote, local).unwrap();
     assert_same(
@@ -172,9 +229,27 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
     assert_target_needs_less(&merged.remote, &back.local);
     let result = &merged.database;
     for side in [local, remote] {
+        assert_nothing_more(result, side, Direction::Same);
+        assert_nothing_more(result, side, Direction::Turned);
+    }
+    let itself = merge(result, result).unwrap();
+    assert!(itself.database == *result);
+    merged
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Direction {
+    Same,
+    Turned,
+}
+
+/// Merging the result once more with one of the sides changes nothing.
+fn assert_nothing_more(result: &Database, side: &Database, direction: Direction) {
+    if direction == Direction::Same {
         let again = merge(result, side).unwrap();
         assert_same(&again.database, result, "a second merge changes something");
         assert!(again.local.is_empty(), "{:?}", again.local);
+    } else {
         let again = merge(side, result).unwrap();
         assert_same(
             &without_view(&again.database),
@@ -183,9 +258,6 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
         );
         assert!(again.remote.is_empty(), "{:?}", again.remote);
     }
-    let itself = merge(result, result).unwrap();
-    assert!(itself.database == *result);
-    merged
 }
 
 /// The same side needs at most as much as the target as it needs as the local

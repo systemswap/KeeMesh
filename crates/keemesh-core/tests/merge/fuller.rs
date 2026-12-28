@@ -3,6 +3,7 @@
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use keemesh_core::{
+    edit::delete_icons,
     merge::{Log, merge},
     model::{Database, Value},
 };
@@ -179,6 +180,25 @@ fn what_one_side_lacks_comes_from_the_other_one() {
     }
 }
 
+/// A text that is no identifier says more than no group at all, and less than one.
+#[test]
+fn a_former_group_that_cannot_be_read() {
+    let previous = |group: &str| format!("<PreviousParentGroup>{group}</PreviousParentGroup>");
+    let [unreadable, known] = ["unreadable", INNER].map(previous);
+    for place in ["version", "earlier version", "group"] {
+        let steps = [("", &*unreadable), (&*unreadable, &*known)];
+        for (poor, full) in steps {
+            let [poor, full] = [poor, full].map(|text| document(&[(place, text)]));
+            for (local, remote) in [(&poor, &full), (&full, &poor)] {
+                let merged = merged(local, remote);
+                assert_same(&merged.database, &full, place);
+                assert_eq!(merged.log, Log::default(), "{place}");
+                assert!(merged.remote.is_empty(), "{place}");
+            }
+        }
+    }
+}
+
 /// Each side lacks something else. Both things are there afterwards.
 #[test]
 fn each_side_lacks_something_else() {
@@ -282,4 +302,74 @@ fn what_was_taken_away_later_stays_away() {
     let merged = merged(&tagged, &without);
     assert!(merged.database == without);
     assert_eq!(merged.log, Log::default());
+}
+
+/// An icon of an entry or a group, with an attribute that goes with it.
+fn icon(uuid: &str) -> String {
+    format!("<CustomIconUUID note=\"{uuid}\">{uuid}</CustomIconUUID>")
+}
+
+/// The version of the target has another icon and lacks something. Its icon counts,
+/// and what it lacks stays.
+#[test]
+fn the_fuller_form_with_the_icon_of_the_target() {
+    let tags = "<Tags>one</Tags>";
+    for (place, part) in [("earlier version", QUALITY), ("group", tags)] {
+        let with = |icon: &str, part: &str| document(&[(place, icon), (place, part)]);
+        let (one, other) = (icon(ICON), icon(OTHER));
+        let merged = merged(&with(&one, part), &with(&other, ""));
+        assert_same(&merged.database, &with(&other, part), place);
+        assert!(merged.remote.is_empty());
+        let is_group = place == "group";
+        assert_eq!(merged.log.conflicts.len(), usize::from(is_group));
+    }
+}
+
+/// One side has a version with two icons. The poorer form at the target is the one
+/// with the same icon, and not a third version.
+#[test]
+fn a_poorer_form_belongs_to_the_version_with_its_icon() {
+    let place = "earlier version";
+    let version = |icon: &str, part: &str| document(&[(place, icon), (place, part)]);
+    let (one, other) = (icon(ICON), icon(OTHER));
+    let mut both = version(&one, QUALITY);
+    let more = version(&other, QUALITY).root.entries[0].earlier_versions()[0].clone();
+    let history = both.root.entries[0].history.as_mut().unwrap();
+    history.versions.push(more);
+    for icon in [&one, &other] {
+        let merged = merged(&both, &version(icon, ""));
+        assert_same(&merged.database, &both, icon);
+        assert!(merged.remote.is_empty());
+    }
+}
+
+/// One side has deleted an icon, but the other one has used it since. The
+/// references are back then, with their attributes.
+#[test]
+fn a_reference_that_is_back_has_its_attributes() {
+    let own = icon(ICON);
+    let used = document(&[("version", &own), ("earlier version", &own)]);
+    let mut deleted = used.clone();
+    let icon = deleted.meta.custom_icons.as_ref().unwrap().icons[0].uuid;
+    delete_icons(&mut deleted, &[icon.unwrap()], None, at(CURRENT - 1)).unwrap();
+    for (local, remote) in [(&used, &deleted), (&deleted, &used)] {
+        let merged = merged(local, remote);
+        assert!(merged.database.root == used.root);
+    }
+}
+
+/// An object was moved on both sides in the same second, to different groups. The
+/// group in which it was before belongs to its move and is not taken for a part
+/// that the other file lacks, also if that one lacks something else.
+#[test]
+fn the_former_group_belongs_to_the_move() {
+    let previous = format!("<PreviousParentGroup>{INNER}</PreviousParentGroup>");
+    let local = document(&[("version", &previous), ("version", QUALITY)]);
+    let mut remote = document(&[]);
+    let entry = remote.root.entries.pop().unwrap();
+    remote.root.groups[0].entries.push(entry);
+    let merged = merged(&local, &remote).database;
+    let entry = &merged.root.groups[0].entries[0];
+    assert!(entry.current.previous_parent.is_absent());
+    assert!(!entry.current.is_quality_checked());
 }

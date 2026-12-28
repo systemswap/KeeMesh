@@ -6,8 +6,8 @@ use super::{
     encoding::Digester,
     fuller::fill_unknown,
     lists::unite_lists,
-    side::{Both, Index, newest_record},
-    unknown::{Priority, unite},
+    side::{Both, Index, Side},
+    unknown::unite,
 };
 use crate::{
     error::Result,
@@ -20,7 +20,7 @@ use crate::{
 pub(super) fn unite_records(
     sides: &Both<Index<'_>>,
     kept: &HashSet<Uuid>,
-    priority: Priority,
+    priority: Side,
     digester: &mut Digester,
 ) -> Result<Option<DeletedObjects>> {
     let lists = sides.as_ref();
@@ -44,10 +44,11 @@ pub(super) fn unite_records(
         Ok(records)
     })?;
     let records = unite_lists(records, |_, both| {
-        let mut newest = newest_record(&both.local, &both.remote).copy()?;
-        if both.as_ref().map(|record| record.deleted.get()).is_same() {
+        let times = both.as_ref().map(|record| record.deleted.get());
+        let side = times.later();
+        let mut newest = both.get(side).copy()?;
+        if times.is_same() {
             fill_unknown(&mut newest.unknown, &both.local.unknown, digester)?;
-            fill_unknown(&mut newest.unknown, &both.remote.unknown, digester)?;
         }
         Ok(newest)
     })?;

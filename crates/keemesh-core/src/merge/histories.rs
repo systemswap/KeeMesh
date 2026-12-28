@@ -25,7 +25,7 @@
 use super::{
     encoding::Digester,
     side::{Both, Side},
-    unknown::{Priority, unite},
+    unknown::unite,
     versions::{Key, Versioned, changed, key, same_form},
 };
 use crate::{
@@ -196,11 +196,7 @@ pub(super) fn unite_histories(
             let history = entry.history.as_ref();
             history.map_or(&NOTHING, |history| &history.unknown)
         }),
-        if keys.is_same() {
-            Priority::Checksum
-        } else {
-            Priority::Side(winner)
-        },
+        if keys.is_same() { Side::Remote } else { winner },
         digester,
     )?;
     let has_list = entries.map(|entry| entry.history.is_some());

@@ -129,10 +129,15 @@ impl Objects {
                 continue;
             }
             let kept_after = self.keep(uuid, verdict)?;
+            // Not those of the copies: these can have got the group in which the entry
+            // was before from another move in the same second.
+            let place =
+                |entry: Placed<'_, Entry>| Location::of(&entry.object.current, entry.parent);
+            let places = entry.map(|entry| entry.map(place));
             let objects = entry.map(|entry| entry.map(|entry| entry.object));
             let copies = with_common_forms(&objects, rules.icons, rules.digester)?;
             let entry = with_copies(entry, copies.as_ref());
-            if let Some(merged) = merge_entry(&entry, kept_after, rules)? {
+            if let Some(merged) = merge_entry(&entry, places, kept_after, rules)? {
                 insert(&mut self.entries, uuid, merged)?;
             }
         }
@@ -161,9 +166,8 @@ impl Objects {
         for (uuid, places) in places {
             // The topmost group is in no other one, but it can have a time.
             let own = || {
-                let location = places.into_iter().flatten().max()?;
                 Some(Position {
-                    location,
+                    location: Location::newer_of(places)?,
                     discarded: None,
                 })
             };
@@ -264,9 +268,13 @@ fn change_kept(version: &mut impl Versioned, kept_after: Option<Time>) {
 /// The merged entry with the group in which it is.
 fn merge_entry(
     entry: &Versions<'_, Entry>,
+    places: Both<Option<Location>>,
     kept_after: Option<Time>,
     rules: &mut Rules<'_>,
 ) -> Result<Option<(Entry, Option<Uuid>)>> {
+    let Some(location) = Location::newer_of(places) else {
+        return Ok(None);
+    };
     let both = match (entry.local, entry.remote) {
         (Some(local), Some(remote)) => Both { local, remote },
         (Some(only), None) | (None, Some(only)) => {
@@ -284,16 +292,15 @@ fn merge_entry(
     }
     let versions = entries.map(|entry| &entry.current);
     let keys = versions.try_map(|version| key(version, rules.digester))?;
-    let places = both.map(|entry| Location::of(&entry.object.current, entry.parent));
-    let location = places.get(places.greater());
-    let mut merged = current(&versions, &keys, location, rules.digester)?;
+    let winner = keys.greater();
+    let mut merged = current(&versions, &keys, winner, &location, rules.digester)?;
     change_kept(&mut merged, kept_after);
     let current = Key {
         time: changed(&merged),
-        checksum: keys.get(keys.greater()).checksum,
+        checksum: keys.get(winner).checksum,
     };
     if !keys.is_same() {
-        let loser = entries.get(keys.greater().other());
+        let loser = entries.get(winner.other());
         join_marks_of_loser(&mut merged, current, loser, rules.digester)?;
     }
     let (history, lost) = unite_histories(&entries, &keys, current, rules.limits, rules.digester)?;
@@ -337,14 +344,15 @@ fn merge_group(
             groups.remote.last_top_visible_entry = top;
             let groups = groups.as_ref();
             let keys = groups.try_map(|group| key(group, rules.digester))?;
+            let winner = keys.as_ref().map(|key| key.time).later();
             if keys.local.time == keys.remote.time && !keys.is_same() {
                 let conflict = Conflict {
                     subject: Subject::Group(groups.local.uuid),
-                    discarded: keys.greater().other(),
+                    discarded: winner.other(),
                 };
                 push(&mut rules.log.conflicts, conflict)?;
             }
-            current(&groups, &keys, location, rules.digester)?
+            current(&groups, &keys, winner, location, rules.digester)?
         }
         (Some(only), None) | (None, Some(only)) => only.object.copy_alone()?,
         (None, None) => return Ok(None),

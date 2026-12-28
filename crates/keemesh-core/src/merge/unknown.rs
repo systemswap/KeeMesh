@@ -21,24 +21,6 @@ use crate::{
     xml::VALUE,
 };
 
-/// Whose element counts if both sides have a different one with the same name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Priority {
-    /// The one of this side, because its settings are newer.
-    Side(Side),
-    /// The one with the greater checksum, because the sides are equally new.
-    Checksum,
-}
-
-impl Priority {
-    pub(super) fn choose<T: Ord>(self, values: &Both<T>) -> Side {
-        match self {
-            Priority::Side(side) => side,
-            Priority::Checksum => values.greater(),
-        }
-    }
-}
-
 /// An unknown element with everything in it, or a text between two of them.
 struct Element<'u> {
     /// `None` for a text.
@@ -50,15 +32,15 @@ struct Element<'u> {
 /// Unites unknown content.
 ///
 /// An element or attribute that only one side has is taken. If both have one with
-/// the same name, `priority` says which one counts. If one side has several with the
-/// same name, they are a list, and all different ones are taken.
+/// the same name, the one of the side `priority` counts. If one side has several
+/// with the same name, they are a list, and all different ones are taken.
 ///
 /// Texts beside the elements mean nothing in any known file. All those of one
 /// side are taken together: if the texts of both sides were joined, they would
 /// grow with every merge.
 pub(super) fn unite<'u>(
     unknown: &Both<&'u Unknown>,
-    priority: Priority,
+    priority: Side,
     digester: &mut Digester,
 ) -> Result<Unknown> {
     if unknown.is_same() || unknown.remote.is_empty() {
@@ -104,11 +86,11 @@ pub(super) fn unite<'u>(
 /// All attributes of both sides, each name once.
 fn unite_attributes<'u>(
     attributes: &Both<&'u [Attribute]>,
-    priority: Priority,
+    priority: Side,
 ) -> Result<Vec<&'u Attribute>> {
     let named = |own: &'u Attribute| (own.name.expose(), own);
     let attributes = attributes.try_map(|attributes| collect(attributes.iter().map(named)))?;
-    unite_lists(attributes, |_, both| Ok(*both.get(priority.choose(&both))))
+    unite_lists(attributes, |_, both| Ok(*both.get(priority)))
 }
 
 /// How an element is found on the other side: by its name, or by its content
@@ -117,7 +99,7 @@ type Key<'u> = (Option<&'u str>, Option<Checksum>);
 
 fn unite_content<'u>(
     unknown: &Both<&'u Unknown>,
-    priority: Priority,
+    priority: Side,
     digester: &mut Digester,
 ) -> Result<Vec<&'u Part>> {
     let mut elements = unknown.try_map(|unknown| split(unknown.content(), digester))?;
@@ -126,7 +108,7 @@ fn unite_content<'u>(
         collect(texts.map(|text| text.checksum))
     })?;
     if !texts.local.is_empty() && !texts.remote.is_empty() && !texts.is_same() {
-        let without = match priority.choose(&texts) {
+        let without = match priority {
             Side::Local => &mut elements.remote,
             Side::Remote => &mut elements.local,
         };
@@ -154,13 +136,7 @@ fn unite_content<'u>(
             (key, element)
         }))
     })?;
-    let united = unite_lists(keyed, |_, both| {
-        let side = priority.choose(&both.as_ref().map(|element| element.checksum));
-        Ok(match side {
-            Side::Local => both.local,
-            Side::Remote => both.remote,
-        })
-    })?;
+    let united = unite_lists(keyed, |_, both| Ok(both.into_side(priority)))?;
     collect(united.iter().flat_map(|element| element.parts))
 }
 

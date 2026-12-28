@@ -79,6 +79,17 @@ pub(crate) fn drop_parts(database: &mut Database, lacks: Lacks) {
     }
 }
 
+/// A version without anything that a file can lack.
+pub(crate) fn bare(version: &EntryVersion) -> EntryVersion {
+    let mut bare = version.clone();
+    let everything = Lacks {
+        unknown: true,
+        newer: true,
+    };
+    drop_from_version(&mut bare, everything);
+    bare
+}
+
 /// The attributes of a value are gone with it. The model does not show which ones
 /// they are.
 fn forget(unknown: &mut Unknown, has_value: bool) {
@@ -251,7 +262,7 @@ fn fill_group(own: &mut Group, other: &Group) {
     fill_data(own.custom_data.as_mut(), other.custom_data.as_ref());
 }
 
-fn fill_version(own: &mut EntryVersion, other: &EntryVersion) {
+pub(crate) fn fill_version(own: &mut EntryVersion, other: &EntryVersion) {
     if own.is_quality_checked() {
         own.quality_check.clone_from(&other.quality_check);
     }

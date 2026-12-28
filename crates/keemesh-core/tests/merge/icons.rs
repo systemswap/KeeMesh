@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use keemesh_core::{
     edit::{change_entry, delete_icons, replace_icon_image},
-    merge::{Conflict, Log, Side, Subject, merge},
+    merge::{Conflict, Log, Side, Subject},
     model::{CustomIcon, CustomIcons, Database, EntryVersion, Uuid, Value},
     secret::SecretBytes,
 };
@@ -99,8 +99,8 @@ fn the_newer_image_counts() {
     assert_eq!(merged.log, Log::default());
 }
 
-/// Both images are equally new, or have no time. The same one is taken on
-/// every device, and the user is told: the other one is gone.
+/// Both images are equally new, or have no time. The one at the target is taken,
+/// and the user is told: the other one is gone.
 #[test]
 fn two_images_with_the_same_time() {
     for time in [at(10).into(), Value::Absent] {
@@ -111,19 +111,14 @@ fn two_images_with_the_same_time() {
                 icon.last_modified = time.clone();
             })
         };
-        let (left, right) = (replace("left"), replace("right"));
-        let merged = merged(&left, &right);
-        let taken = icons(&merged.database)[0].1.clone();
-        let discarded = match taken.as_str() {
-            "left" => Side::Remote,
-            "right" => Side::Local,
-            _ => panic!("{taken}"),
-        };
-        let subject = Subject::Icon(uuid(201));
-        assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
-        // The other image wins on no side.
-        let back = merge(&right, &left).unwrap();
-        assert_eq!(icons(&back.database)[0].1, taken);
+        for (local, remote) in [("left", "right"), ("right", "left")] {
+            let merged = merged(&replace(local), &replace(remote));
+            assert_eq!(icons(&merged.database)[0].1, remote);
+            let subject = Subject::Icon(uuid(201));
+            let discarded = Side::Local;
+            assert_eq!(merged.log.conflicts, [Conflict { subject, discarded }]);
+            assert!(merged.local.others && merged.remote.is_empty());
+        }
     }
 }
 
@@ -309,4 +304,85 @@ fn versions_that_differ_only_in_the_icon() {
         icons.sort_unstable();
         assert_eq!(icons, [None, Some(expected)]);
     }
+}
+
+/// An earlier version of the entry 10 without the attributes and the other parts
+/// that a file can lack.
+fn with_earlier(icons: &[Option<u8>]) -> Database {
+    changed_icons(|own| {
+        let entry = own.entry_mut(uuid(10)).unwrap();
+        let earlier = icons.iter().map(|icon| {
+            let mut version = entry.current.clone();
+            version.times.as_mut().unwrap().last_modified = at(-500).into();
+            version.custom_icon = icon.map_or(Value::Absent, |icon| uuid(icon).into());
+            version
+        });
+        let earlier = earlier.collect();
+        entry.history.as_mut().unwrap().versions = earlier;
+    })
+}
+
+fn earlier_icons(database: &Database) -> Vec<Option<Uuid>> {
+    let versions = database.entry(uuid(10)).unwrap().earlier_versions().iter();
+    versions.map(EntryVersion::custom_icon).collect()
+}
+
+/// A program has replaced the icon of an earlier version. No time says so, and
+/// nobody can tell which of the two came first. The one at the target counts.
+#[test]
+fn an_earlier_version_with_another_icon() {
+    for (local, remote) in [(201, None), (201, Some(202)), (202, Some(201))] {
+        let local = with_earlier(&[Some(local)]);
+        let target = with_earlier(&[remote]);
+        let merged = merged(&local, &target);
+        assert!(merged.database == target);
+        assert_eq!(merged.log, Log::default());
+    }
+}
+
+/// One side has the version with both icons. Then these are two versions, and both
+/// stay. That the target lacks one of them is no reason to write.
+#[test]
+fn an_earlier_version_with_both_icons() {
+    let both = with_earlier(&[Some(201), Some(202)]);
+    for only in [201, 202] {
+        let one = with_earlier(&[Some(only)]);
+        for (local, remote) in [(&both, &one), (&one, &both)] {
+            let merged = merged(local, remote);
+            let mut icons = earlier_icons(&merged.database);
+            icons.sort_unstable();
+            assert_eq!(icons, [Some(uuid(201)), Some(uuid(202))]);
+            assert!(merged.remote.is_empty());
+        }
+    }
+    // Neither of the two is the one that the other side has.
+    let third = with_earlier(&[None]);
+    assert_eq!(earlier_icons(&merged(&both, &third).database).len(), 3);
+}
+
+/// The icon of the current version is what the user sees. Of two in the same
+/// second the checksum decides, as for every other difference, and the other
+/// version is kept.
+#[test]
+fn two_icons_of_the_current_version() {
+    let with = |number: u8| {
+        changed_icons(|own| {
+            let entry = own.entry_mut(uuid(10)).unwrap();
+            entry.current.custom_icon = uuid(number).into();
+        })
+    };
+    let (one, other) = (with(201), with(202));
+    let mut results = Vec::new();
+    for (local, remote) in [(&one, &other), (&other, &one)] {
+        let merged = merged(local, remote);
+        assert_eq!(merged.log.changed_on_both_sides.len(), 1);
+        assert!(!merged.remote.is_empty());
+        let entry = merged.database.entry(uuid(10)).unwrap().clone();
+        let mut icons: Vec<_> = entry.versions().map(EntryVersion::custom_icon).collect();
+        icons.sort_unstable();
+        icons.dedup();
+        assert!(icons.contains(&Some(uuid(201))) && icons.contains(&Some(uuid(202))));
+        results.push(entry);
+    }
+    assert!(results[0] == results[1]);
 }

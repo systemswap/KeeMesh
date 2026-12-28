@@ -93,6 +93,21 @@ impl<T> Both<T> {
         }
     }
 
+    /// The side with the later time. The remote one if both have the same or none
+    /// has any: then nothing says which side is newer, and what is at the target
+    /// counts. It is the same for all devices, so they come together there, and
+    /// nobody has to write a file for that.
+    pub(super) fn later(&self) -> Side
+    where
+        T: Ord,
+    {
+        if self.local > self.remote {
+            Side::Local
+        } else {
+            Side::Remote
+        }
+    }
+
     pub(super) fn is_same(&self) -> bool
     where
         T: PartialEq,
@@ -220,10 +235,7 @@ impl<'d> Index<'d> {
 
 /// The later one of two records. Of two with the same time it is always the
 /// same one, whichever comes first.
-pub(super) fn newest_record<'d>(
-    one: &'d DeletedObject,
-    other: &'d DeletedObject,
-) -> &'d DeletedObject {
+fn newest_record<'d>(one: &'d DeletedObject, other: &'d DeletedObject) -> &'d DeletedObject {
     let key = |record: &'d DeletedObject| (record.deleted.get(), record);
     if key(other) > key(one) { other } else { one }
 }

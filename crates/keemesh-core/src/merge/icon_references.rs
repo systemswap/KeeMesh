@@ -39,7 +39,9 @@ pub(super) trait HasIcons: Sized {
     ///
     /// [`crate::Error::OutOfMemory`].
     fn copy(&self) -> Result<Self>;
+    /// The current version comes first.
     fn versions(&self) -> impl Iterator<Item = &Self::Version>;
+    /// The same ones in the same order.
     fn versions_mut(&mut self) -> impl Iterator<Item = &mut Self::Version>;
     fn icon(version: &Self::Version) -> Option<Uuid>;
 }

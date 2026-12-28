@@ -69,12 +69,15 @@ fn a_move_without_a_time() {
     assert_eq!(parent_of(&merged.database, 10), uuid(1));
 }
 
-/// Two moves in the same second: every device takes the same one.
+/// Two moves in the same second: the object stays where it is at the target.
 #[test]
 fn two_moves_in_the_same_second() {
     for object in [10, 3] {
-        let merged = merged(&moved(object, 4, 10), &moved(object, 5, 10));
-        assert_eq!(parent_of(&merged.database, object), uuid(5));
+        for (local, remote) in [(4, 5), (5, 4)] {
+            let merged = merged(&moved(object, local, 10), &moved(object, remote, 10));
+            assert_eq!(parent_of(&merged.database, object), uuid(remote));
+            assert!(merged.remote.is_empty() && merged.local.objects.len() == 1);
+        }
     }
 }
 
@@ -102,26 +105,20 @@ fn the_newer_properties_of_a_group_count() {
     assert!(merged.remote.is_empty());
 }
 
-/// A group has no history, so the log says which side has lost its version.
+/// A group has no history, so the log says that the local side has lost its
+/// version.
 #[test]
 fn two_changes_of_a_group_in_the_same_second() {
-    for names in [["first", "second"], ["one", "two"], ["a", "b"], ["b", "c"]] {
-        let [first, second] = names.map(|name| with(|own| rename(own, 4, name, 10)));
-        let merged = merged(&first, &second);
-        let name = merged.database.group(uuid(4)).unwrap().name().to_owned();
-        assert!(names.contains(&name.as_str()));
-        let discarded = if name == names[0] {
-            Side::Remote
-        } else {
-            Side::Local
-        };
+    for names in [["first", "second"], ["second", "first"]] {
+        let [local, remote] = names.map(|name| with(|own| rename(own, 4, name, 10)));
+        let merged = merged(&local, &remote);
+        assert_eq!(merged.database.group(uuid(4)).unwrap().name(), names[1]);
         let conflict = Conflict {
             subject: Subject::Group(uuid(4)),
-            discarded,
+            discarded: Side::Local,
         };
         assert_eq!(merged.log.conflicts, [conflict]);
-        assert_eq!(merged.local.is_empty(), discarded == Side::Remote);
-        assert_eq!(merged.remote.is_empty(), discarded == Side::Local);
+        assert!(!merged.local.is_empty() && merged.remote.is_empty());
     }
 }
 
@@ -149,6 +146,21 @@ fn moves_in_a_circle() {
         assert_eq!(merged.log.discarded_moves, [discarded]);
         assert_eq!(database.groups().count(), 5);
         assert_eq!(database.entries().count(), 7);
+    }
+}
+
+/// A group was moved on both sides in the same second, and one of these moves makes
+/// a circle with another move of that second. The groups stand in the same places
+/// on every device, whichever side is the target.
+#[test]
+fn a_circle_in_the_second_of_a_tie() {
+    let one = moved(2, 4, 10);
+    let mut other = moved(2, 5, 10);
+    put(&mut other, 4, 2, 10);
+    for (local, remote) in [(&one, &other), (&other, &one)] {
+        let database = merged(local, remote).database;
+        let places = [2, 4, 5].map(|group| parent_of(&database, group));
+        assert_eq!(places, [5, 2, 1].map(uuid));
     }
 }
 

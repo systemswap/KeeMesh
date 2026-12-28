@@ -132,7 +132,9 @@ pub struct DiscardedMove {
 /// and has no time.
 ///
 /// There is no history for it. The value of one side is gone after the merge,
-/// so the user has to be told while the old state of this side still exists.
+/// so the user has to be told while the old state of this side still exists. That
+/// is the local side, unless its recycle bin or its group with templates is the only
+/// one of the two that is still there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Conflict {
     /// What the value belongs to.

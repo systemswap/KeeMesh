@@ -9,8 +9,8 @@ use super::{
     fuller::fill_icon,
     icon_references::Disputed,
     lists::{numbered, unite_lists},
-    side::{Both, Index},
-    unknown::{Priority, unite},
+    side::{Both, Index, Side},
+    unknown::unite,
     versions::Key,
 };
 use crate::{
@@ -83,7 +83,7 @@ impl Icons {
     pub(super) fn unite(
         &self,
         sides: &Both<Index<'_>>,
-        priority: Priority,
+        priority: Side,
         digester: &mut Digester,
         conflicts: &mut Vec<Conflict>,
     ) -> Result<Option<CustomIcons>> {
@@ -96,7 +96,7 @@ impl Icons {
             if keys.is_same() {
                 return Ok(both.local.max(both.remote));
             }
-            let side = keys.greater();
+            let side = keys.as_ref().map(|key| key.time).later();
             if keys.local.time == keys.remote.time
                 && let Some(uuid) = both.local.uuid
             {

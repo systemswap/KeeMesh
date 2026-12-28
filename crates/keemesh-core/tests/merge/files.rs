@@ -18,6 +18,7 @@ use crate::{
     forge::{self, Forge},
     maker::Maker,
     support::{CLASSIC, PASSWORD, default_key},
+    ties::settle,
 };
 
 fn open(data: &[u8]) -> (Opened, TransformedKey) {
@@ -125,7 +126,8 @@ fn another_salt_changes_nothing() {
 }
 
 /// What another program has written into the headers is united like unknown
-/// elements of the document.
+/// elements of the document. A program that does not know the fields leaves them
+/// out, so the other file is not written because it lacks some of them.
 #[test]
 fn unknown_fields_of_the_headers_are_united() {
     let with = |outer: &[(u8, &str)], inner: &[(u8, &str)], changed| {
@@ -145,7 +147,7 @@ fn unknown_fields_of_the_headers_are_united() {
     let (local, key) = with(&[(99, "a"), (98, "old")], &[(77, "x")], 10);
     let (remote, _) = with(&[(98, "new"), (97, "b")], &[(77, "x"), (77, "y")], 20);
     let merged = united(&local, &remote);
-    assert!(merged.is_local_changed && merged.is_remote_changed);
+    assert!(merged.is_local_changed && !merged.is_remote_changed);
     let data = file::save(&local.database, &merged.settings, &key, &Limits::DESKTOP).unwrap();
     let container = forge::read(&data, PASSWORD);
     let unknown = |fields: &[forge::Field]| {
@@ -169,7 +171,11 @@ fn unknown_fields_of_the_headers_are_united() {
     let mut settled = local;
     settled.settings = merged.settings;
     let again = united(&settled, &remote);
-    assert!(!again.is_local_changed && again.is_remote_changed);
+    assert!(!again.is_local_changed && !again.is_remote_changed);
+    // The older value of a field is a reason to write.
+    assert!(united(&remote, &settled).is_local_changed);
+    let (older, _) = with(&[(98, "old"), (97, "b")], &[], 5);
+    assert!(united(&settled, &older).is_remote_changed);
 }
 
 #[test]
@@ -203,10 +209,13 @@ fn data_that_can_be_read_without_a_key_is_united() {
     let merged = united(&local, &remote);
     assert_eq!(items(&merged), expected(&[("a", 1), ("b", 2), ("c", 3)]));
     assert!(merged.is_local_changed && merged.is_remote_changed);
-    // Both are equally new: the same value on every device.
-    let remote = with(&[("b", 2)], 10);
-    let one = items(&united(&local, &remote));
-    assert_eq!(one, items(&united(&remote, &local)));
+    // Both are equally new: the value of the other file counts.
+    let remote = with(&[("a", 1), ("b", 2)], 10);
+    for (one, other) in [(&local, &remote), (&remote, &local)] {
+        let merged = united(one, other);
+        assert!(merged.settings.public_custom_data == other.settings.public_custom_data);
+        assert!(merged.is_local_changed && !merged.is_remote_changed);
+    }
     // In another order it is the same.
     let turned = with(&[("b", 1), ("a", 1)], 20);
     let merged = united(&local, &turned);
@@ -268,7 +277,9 @@ fn a_merged_database_in_a_file() {
         let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
         let again = file::open(&locked, key, &Limits::DESKTOP).unwrap().database;
         assert_same(&again, &as_saved(&merged), "after saving");
-        for side in [local, remote] {
+        let settled = settle(local, remote, &merged);
+        let local = (!settled.has_moves).then_some(&settled.database);
+        for side in local.into_iter().chain([remote]) {
             let next = merge(&again, side).unwrap();
             // Only the name of the program that has written the file is new.
             let mut expected = again.clone();

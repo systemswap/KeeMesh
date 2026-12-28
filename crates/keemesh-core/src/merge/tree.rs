@@ -10,6 +10,11 @@
 //! its turn comes with the time of that place. If that is not possible either,
 //! it goes into the topmost group.
 //!
+//! Of two moves of the same group in the same second, the one of the remote side
+//! comes first. That is settled before any circle is, and between different
+//! groups only the times and the identifiers count. So the sides make no other
+//! difference.
+//!
 //! For each group the program only remembers the way to a group further up, with
 //! the number of steps. A check takes the same time whatever the depth, and a
 //! tree with many moves takes no longer than one without.
@@ -167,8 +172,11 @@ pub(super) fn place_groups(
             continue;
         }
         let location = match (&sides.local, &sides.remote) {
-            (Some(local), Some(remote)) if local.parent == remote.parent => local.max(remote),
-            (Some(location), None) | (None, Some(location)) => location,
+            (Some(local), Some(remote)) if local.parent == remote.parent => {
+                let places = Both { local, remote }.map(Location::clone);
+                Location::newer(&places)
+            }
+            (Some(location), None) | (None, Some(location)) => location.clone(),
             (Some(local), Some(remote)) => {
                 for (side, location) in [(Side::Local, local), (Side::Remote, remote)] {
                     let candidate = Candidate {
@@ -183,12 +191,12 @@ pub(super) fn place_groups(
             }
             (None, None) => continue,
         };
-        if let Some(parent) = number(location) {
+        if let Some(parent) = number(&location) {
             let parent = forest.find(parent)?;
             forest.put(group, parent, location.time);
         }
         let position = Position {
-            location: location.clone(),
+            location,
             discarded: None,
         };
         insert(&mut positions, *uuid, position)?;
@@ -199,8 +207,7 @@ pub(super) fn place_groups(
     moves.sort_unstable_by(|left, right| {
         let key = |candidate: &Candidate<'_>| (candidate.location.time, candidate.uuid);
         let order = key(right).cmp(&key(left));
-        let order = order.then_with(|| right.location.cmp(left.location));
-        order.then_with(|| left.side.cmp(&right.side))
+        order.then_with(|| right.side.cmp(&left.side))
     });
     let top = numbers.get(&root).copied();
     // The newest time that is involved in a move that was left out.

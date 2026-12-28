@@ -6,9 +6,19 @@
 //! goes into the history.
 //!
 //! [`merge`] uses nothing but the two databases, no clock and no random
-//! numbers. Every device that merges the same two versions gets the same
-//! result, and merging the result again with one of them changes nothing.
-//! Without that, devices would upload new files for ever (SYNC-23).
+//! numbers. Merging the result again with one of them changes nothing, and
+//! devices that merge with the same target come to the same state. Without that,
+//! they would upload new files for ever (SYNC-23).
+//!
+//! # Ties
+//!
+//! If both sides have changed something in the same second, or if there is no time
+//! for it, nothing says which one is newer. Then the remote side counts, which is
+//! the file at the target. It is the same one for all devices, so they come together
+//! there, and nobody has to write it for that. A device with another program that
+//! always keeps its own state in this case comes to rest as well. [`Log`] names the
+//! value of the local side that is gone. Only of an entry both versions are kept, and
+//! which one is the current one is decided by the contents.
 //!
 //! # The rules
 //!
@@ -16,11 +26,11 @@
 //!   current one, and the other one goes into the history. With the same time
 //!   the greater [`checksum`] decides (SYNC-16a), so both devices choose the
 //!   same one. The histories of both sides are united, see `histories`.
-//! * **Groups** (SYNC-16): as for entries, but a group has no history. The older
-//!   name and the older notes are gone, as in the original.
+//! * **Groups** (SYNC-16): the later properties count. A group has no history: the
+//!   older name and the older notes are gone, as in the original.
 //! * **Places** (SYNC-17): an object goes where the later move has put it,
 //!   whichever version is the current one. Moves that exclude each other are
-//!   solved in `tree`.
+//!   solved in `tree`, on every device in the same way.
 //! * **Deleted objects** (SYNC-18): an object is gone if its record is later
 //!   than its last change and its last move. If it was changed or moved after
 //!   that, it stays and the record goes (SYNC-18a). Such a group keeps everything
@@ -147,8 +157,9 @@ impl MergeProblem {
 
 /// Merges two versions of a database.
 ///
-/// Both stay as they are (SYNC-25a). The result does not depend on which one is
-/// the local one, apart from the state of the view.
+/// Both stay as they are (SYNC-25a). Which one is the local one makes a difference
+/// for the state of the view, which stays the local one, and for what both have
+/// changed in the same second: there the remote side counts.
 ///
 /// The identifiers in each of them must be unique, see [`repair`].
 ///
@@ -181,10 +192,10 @@ fn unite_databases(
 ) -> Result<Database> {
     let databases = sides.as_ref().map(|side| side.database);
     let meta = databases.map(|database| &database.meta);
-    let settings = Settings::compare(&meta, digester)?;
+    let settings = Settings::of(&meta);
     let limits = meta.map(HistoryLimits::of);
     let limits = Limits {
-        merged: *limits.get(settings.general()),
+        merged: *limits.get(settings.newer()),
         sides: limits,
     };
     let icons = Icons::judge(sides)?;
@@ -199,11 +210,11 @@ fn unite_databases(
         add(&mut objects.kept, icon)?;
     }
 
-    let priority = settings.priority();
-    let deleted_objects = unite_records(sides, &objects.kept, priority, digester)?;
+    let newer = settings.newer();
+    let deleted_objects = unite_records(sides, &objects.kept, newer, digester)?;
     let has_group = |uuid: &Uuid| objects.groups.contains_key(uuid);
     let mut meta = settings.unite(&meta, has_group, digester, &mut log.conflicts)?;
-    meta.custom_icons = icons.unite(sides, priority, digester, &mut log.conflicts)?;
+    meta.custom_icons = icons.unite(sides, newer, digester, &mut log.conflicts)?;
     let root = assemble(sides, objects)?;
     check_elements_of(&root)?;
     let root_unknown = databases.map(|database| &database.root_unknown);
@@ -212,7 +223,7 @@ fn unite_databases(
         meta,
         root,
         deleted_objects,
-        root_unknown: unite(&root_unknown, priority, digester)?,
-        unknown: unite(&unknown, priority, digester)?,
+        root_unknown: unite(&root_unknown, newer, digester)?,
+        unknown: unite(&unknown, newer, digester)?,
     })
 }

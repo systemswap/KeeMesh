@@ -5,22 +5,23 @@ use super::{
     checksum::{Checksum, sorted},
     encoding::Digester,
     fuller::{
-        bare_group, bare_version, fill_group, fill_version, has_same_parts, has_same_parts_of_group,
+        attributes, bare_group, bare_version, fill_group, fill_previous, fill_version,
+        has_same_parts, has_same_parts_of_group,
     },
-    side::Both,
+    side::{Both, Side},
 };
 use crate::{
     error::Result,
     memory::collect,
     model::{EntryVersion, Group, Time, Times, Uuid, Value},
-    xml::{forget_absent_values, forget_absent_values_of_group},
+    xml::{CUSTOM_ICON, forget_absent_values, forget_absent_values_of_group},
 };
 
 /// What tells the versions of an object from each other. Two versions are the
 /// same if both the time of the last change and the content are the same.
 ///
-/// The greater one is the current version: the one with the newer time and,
-/// of two with the same time, the one with the greater checksum (SYNC-16,
+/// The greater one is the current version of an entry: the one with the newer time
+/// and, of two with the same time, the one with the greater checksum (SYNC-16,
 /// SYNC-16a). A version without a time is older than every one with a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct Key {
@@ -45,6 +46,13 @@ pub(super) trait Versioned: Ord + Sized {
     fn previous_parent(&self) -> &Value<Uuid>;
     fn previous_parent_mut(&mut self) -> &mut Value<Uuid>;
     fn custom_icon_mut(&mut self) -> &mut Value<Uuid>;
+    /// Takes the reference to a custom icon from another version, with the
+    /// attributes that it has there.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::Error::OutOfMemory`].
+    fn take_icon(&mut self, other: &Self) -> Result<()>;
     /// Forgets the attributes of values that are not there any more.
     fn tidy(&mut self);
     /// Marks as protected what is protected in another version with the same
@@ -103,6 +111,13 @@ impl Versioned for EntryVersion {
 
     fn custom_icon_mut(&mut self) -> &mut Value<Uuid> {
         &mut self.custom_icon
+    }
+
+    fn take_icon(&mut self, other: &Self) -> Result<()> {
+        self.custom_icon.clone_from(&other.custom_icon);
+        let attributes = attributes(&other.unknown, CUSTOM_ICON)?;
+        self.unknown
+            .set_value_attributes(CUSTOM_ICON.into(), attributes)
     }
 
     fn tidy(&mut self) {
@@ -176,6 +191,13 @@ impl Versioned for Group {
         &mut self.custom_icon
     }
 
+    fn take_icon(&mut self, other: &Self) -> Result<()> {
+        self.custom_icon.clone_from(&other.custom_icon);
+        let attributes = attributes(&other.unknown, CUSTOM_ICON)?;
+        self.unknown
+            .set_value_attributes(CUSTOM_ICON.into(), attributes)
+    }
+
     fn tidy(&mut self) {
         forget_absent_values_of_group(self);
     }
@@ -237,10 +259,8 @@ pub(super) fn join_pairs<T>(
     Ok(())
 }
 
-/// Where an object is and since when. The greater one counts: the one with
-/// the newer time (SYNC-17, SYNC-17a). The other parts only make sure that all
-/// devices take the same one of two moves in the same second.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+/// Where an object is and since when.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Location {
     pub(super) time: Option<Time>,
     /// `None` only for the topmost group.
@@ -260,6 +280,29 @@ impl Location {
             changed,
         }
     }
+
+    /// The place that counts, or `None` if no side has the object.
+    pub(super) fn newer_of(places: Both<Option<Self>>) -> Option<Self> {
+        match (places.local, places.remote) {
+            (Some(local), Some(remote)) => Some(Self::newer(&Both { local, remote })),
+            (only, None) | (None, only) => only,
+        }
+    }
+
+    /// The place that counts: the one of the newer move (SYNC-17), and of two
+    /// moves in the same second the one of the remote side (SYNC-17a).
+    ///
+    /// If both mean the same place, one of the files can still lack the group in
+    /// which the object was before, see `fuller`.
+    pub(super) fn newer(places: &Both<Self>) -> Self {
+        let side = places.as_ref().map(|place| place.time).later();
+        let mut newer = places.get(side).clone();
+        let other = places.get(side.other());
+        if (newer.time, newer.parent) == (other.time, other.parent) {
+            fill_previous(&mut newer.previous, &other.previous);
+        }
+        newer
+    }
 }
 
 /// The greater of two values. One that is known counts more than one that is
@@ -272,7 +315,7 @@ fn greater<T: Ord + Clone>(values: &Both<Value<T>>) -> Value<T> {
 
 /// The current version of an object that both sides have.
 ///
-/// It is the version with the greater key, apart from what does not belong to
+/// It is the version of the side `winner`, apart from what does not belong to
 /// its content: the place, which follows the newer move, and the time and the
 /// number of the uses, of which the greater ones count.
 ///
@@ -283,6 +326,7 @@ fn greater<T: Ord + Clone>(values: &Both<Value<T>>) -> Value<T> {
 pub(super) fn current<T: Versioned>(
     versions: &Both<&T>,
     keys: &Both<Key>,
+    winner: Side,
     location: &Location,
     digester: &mut Digester,
 ) -> Result<T> {
@@ -309,12 +353,12 @@ pub(super) fn current<T: Versioned>(
         version.tidy();
         Ok(version)
     };
-    let winner = settled(versions.get(keys.greater()))?;
+    let version = settled(versions.get(winner))?;
     if !keys.is_same() {
-        return Ok(winner);
+        return Ok(version);
     }
-    let other = settled(versions.get(keys.greater().other()))?;
-    same_form(winner, [other], digester)
+    let other = settled(versions.get(winner.other()))?;
+    same_form(version, [other], digester)
 }
 
 /// One of several forms of the same version, on every device the same one: the

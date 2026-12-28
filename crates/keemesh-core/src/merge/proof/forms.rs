@@ -6,8 +6,14 @@
 //! well if a version of the same second has everything of it and more of these
 //! parts, and nothing else is different.
 //!
-//! That is only true if each side has exactly one form of the version. A side
-//! with two forms must find both of them in the result.
+//! That is only true if the side has exactly one form of the version. A side with
+//! two forms must find both of them in the result.
+//!
+//! The icon counts here: two versions with other icons are two versions. But a
+//! program that deletes an icon replaces the references to it and leaves the times
+//! as they are, so nothing says which icon is right. An earlier version of the local
+//! side can therefore also be there with the icon that the remote side has for it,
+//! if each side has exactly one form apart from the icon.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,28 +27,50 @@ use crate::{
         side::{Both, Side},
         versions::{Versioned, changed},
     },
-    model::{Attribute, Entry, EntryVersion, Part, Time, Unknown, Value},
+    model::{Attribute, Entry, EntryVersion, Part, Time, Unknown, Uuid, Value},
     secret::SharedText,
     xml::CUSTOM_ICON,
 };
 
 /// What tells versions from each other of which nothing counts that a file can
-/// lack, and not the icon either.
-type Common = (Option<Time>, Checksum);
+/// lack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Common {
+    time: Option<Time>,
+    bare: Checksum,
+    icon: Icon,
+}
+
+/// What counts of the reference to the icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Icon {
+    Any,
+    Is(Option<Uuid>),
+    /// It is one that a side has deleted. The reference can be another one in the
+    /// result.
+    Deleted,
+}
 
 /// The form in which a side has a version.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum Form {
+#[derive(Clone, Copy, Default)]
+enum Form<'v> {
     #[default]
     None,
-    One(Checksum),
+    One(Checksum, &'v EntryVersion),
     Several,
 }
 
 /// The forms that both sides have of the same version.
-type Forms = Both<Form>;
+type Forms<'v> = HashMap<Common, Both<Form<'v>>>;
 
-impl Proof<'_, '_> {
+/// The versions of the result that can be another form, each form once.
+#[derive(Default)]
+struct Found<'v> {
+    known: HashSet<(Common, Checksum)>,
+    versions: HashMap<Common, Vec<&'v EntryVersion>>,
+}
+
+impl<'d> Proof<'_, 'd> {
     /// Whether all of these versions of a side are in the merged entry in a fuller
     /// form.
     pub(super) fn are_in_fuller_form(
@@ -52,22 +80,43 @@ impl Proof<'_, '_> {
         merged: &Entry,
     ) -> Result<bool> {
         let forms = self.forms(missing, merged)?;
-        let times = seconds_of(missing)?;
-        let mut found: HashMap<Common, Vec<&EntryVersion>> = HashMap::new();
-        for version in merged.versions() {
-            if times.contains(&changed(version)) {
-                found.try_reserve(1).map_err(out_of_memory)?;
-                push(found.entry(self.common(version)?).or_default(), version)?;
-            }
-        }
+        let found = self.found(missing, merged)?;
+        let mut checked = HashSet::new();
         for own in missing {
             let common = self.common(own)?;
-            if !has_one_form_each(&forms, &common) {
+            if !add(&mut checked, (common, self.form(own)?))? {
+                continue;
+            }
+            let any = Common {
+                icon: Icon::Any,
+                ..common
+            };
+            if has_several(&forms, &common, side) && has_several(&forms, &any, side) {
                 return Ok(false);
             }
+            // The icon of the current version is what the user sees. It stays, or
+            // it is lost in a conflict and in the history.
+            let both = one_form_each(&forms, &any);
+            let other = both.filter(|both| side == Side::Local && !self.is_newest(both, own.uuid));
+            let other = other.map(|both| both.remote);
+            let deleted = Common {
+                icon: Icon::Deleted,
+                ..common
+            };
+            let places = if other.is_some() || common == deleted {
+                [Some(any), None]
+            } else {
+                let sides = [Side::Local, Side::Remote];
+                let is_one = !sides
+                    .iter()
+                    .any(|side| has_several(&forms, &deleted, *side));
+                [Some(common), is_one.then_some(deleted)]
+            };
             let mut is_there = false;
-            for version in found.get(&common).into_iter().flatten() {
-                is_there = is_there || self.is_fuller_form(side, version, own)?;
+            for place in places.iter().flatten() {
+                for version in found.versions.get(place).into_iter().flatten() {
+                    is_there = is_there || self.is_fuller_form(version, own, other)?;
+                }
             }
             if !is_there {
                 return Ok(false);
@@ -77,21 +126,30 @@ impl Proof<'_, '_> {
     }
 
     /// Whether the other side has a version of an entry as well, but one of the
-    /// two lacks something. There is only one form of it on each side, so it is
-    /// the same version.
-    pub(super) fn is_on_both_sides(&mut self, own: &EntryVersion, entry: &Entry) -> Result<bool> {
+    /// two lacks something or has another icon.
+    pub(super) fn is_on_both_sides(
+        &mut self,
+        side: Side,
+        own: &EntryVersion,
+        entry: &Entry,
+    ) -> Result<bool> {
         let forms = self.forms(&[own], entry)?;
-        Ok(has_one_form_each(&forms, &self.common(own)?))
+        let common = self.common(own)?;
+        let with = |icon: Icon| Common { icon, ..common };
+        let has_other = |icon: Icon| {
+            let forms = forms.get(&with(icon));
+            forms.is_some_and(|forms| !matches!(forms.get(side.other()), Form::None))
+        };
+        Ok(one_form_each(&forms, &with(Icon::Any)).is_some()
+            || has_other(common.icon)
+            || has_other(Icon::Deleted)
+            || common.icon == Icon::Deleted && has_other(Icon::Any))
     }
 
     /// The forms of all versions of an entry from the seconds of some of them.
-    fn forms(
-        &mut self,
-        versions: &[&EntryVersion],
-        entry: &Entry,
-    ) -> Result<HashMap<Common, Forms>> {
+    fn forms(&mut self, versions: &[&EntryVersion], entry: &Entry) -> Result<Forms<'d>> {
         let times = seconds_of(versions)?;
-        let mut all: HashMap<Common, Forms> = HashMap::new();
+        let mut all = Forms::new();
         for side in [Side::Local, Side::Remote] {
             let entry = self.sides.get(side).entries.get(&entry.uuid());
             for version in entry.iter().flat_map(|entry| entry.object.versions()) {
@@ -99,22 +157,64 @@ impl Proof<'_, '_> {
                     continue;
                 }
                 let checksum = self.form(version)?;
-                all.try_reserve(1).map_err(out_of_memory)?;
-                let forms = all.entry(self.common(version)?).or_default();
-                let form = forms.get_mut(side);
-                *form = match *form {
-                    Form::None => Form::One(checksum),
-                    Form::One(known) if known == checksum => Form::One(known),
-                    Form::One(_) | Form::Several => Form::Several,
-                };
+                for common in self.commons(version)? {
+                    all.try_reserve(1).map_err(out_of_memory)?;
+                    let form = all.entry(common).or_default().get_mut(side);
+                    *form = match *form {
+                        Form::None => Form::One(checksum, version),
+                        Form::One(known, first) if known == checksum => Form::One(known, first),
+                        Form::One(..) | Form::Several => Form::Several,
+                    };
+                }
             }
         }
         Ok(all)
     }
 
+    /// The versions of the merged entry from the seconds of some others.
+    fn found<'v>(&mut self, versions: &[&EntryVersion], merged: &'v Entry) -> Result<Found<'v>> {
+        let times = seconds_of(versions)?;
+        let mut found = Found::default();
+        for version in merged.versions() {
+            if !times.contains(&changed(version)) {
+                continue;
+            }
+            for common in self.commons(version)? {
+                let form = if common.icon == Icon::Deleted {
+                    self.form(version)?
+                } else {
+                    version.checksum(self.digester)?
+                };
+                if add(&mut found.known, (common, form))? {
+                    found.versions.try_reserve(1).map_err(out_of_memory)?;
+                    push(found.versions.entry(common).or_default(), version)?;
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// What a version has in common with its other forms.
     fn common(&mut self, version: &EntryVersion) -> Result<Common> {
         let bare = without_parts(content_of(version, false)?)?;
-        Ok((changed(version), bare.checksum(self.digester)?))
+        let icon = version.custom_icon();
+        let is_deleted = icon.is_some_and(|icon| self.is_icon_deleted(icon));
+        Ok(Common {
+            time: changed(version),
+            bare: bare.checksum(self.digester)?,
+            icon: if is_deleted {
+                Icon::Deleted
+            } else {
+                Icon::Is(icon)
+            },
+        })
+    }
+
+    /// The same once with the icon and once without it.
+    fn commons(&mut self, version: &EntryVersion) -> Result<[Common; 2]> {
+        let common = self.common(version)?;
+        let icon = Icon::Any;
+        Ok([common, Common { icon, ..common }])
     }
 
     /// The content without an icon that one side has deleted: what refers to it
@@ -128,14 +228,32 @@ impl Proof<'_, '_> {
         }
     }
 
-    /// Whether `merged` has everything that a version of a side has.
+    /// Whether one of these versions is the current one of its side and the other
+    /// side has no newer one.
+    fn is_newest(&self, both: &Both<&EntryVersion>, entry: Uuid) -> bool {
+        let currents = self.sides.as_ref().map(|side| {
+            let entry = side.entries.get(&entry);
+            entry.map(|entry| &entry.object.current)
+        });
+        let is_current = |side: Side| {
+            let current = currents.get(side);
+            current.is_some_and(|current| core::ptr::eq(current, *both.get(side)))
+        };
+        let times = currents.into_iter().flatten().map(changed);
+        (is_current(Side::Local) || is_current(Side::Remote))
+            && Some(changed(both.remote)) >= times.max()
+    }
+
+    /// Whether `merged` has everything that a version of a side has. Its icon can
+    /// be that of `other` instead.
     fn is_fuller_form(
         &self,
-        side: Side,
         merged: &EntryVersion,
         own: &EntryVersion,
+        other: Option<&EntryVersion>,
     ) -> Result<bool> {
-        if !self.has_icon_of(side, merged, own) {
+        let has_icon_of = |version| self.has_icon_of(merged, version);
+        if !has_icon_of(own) && !other.is_some_and(has_icon_of) {
             return Ok(false);
         }
         let mut with_marks = merged.copy_to_keep()?;
@@ -148,7 +266,7 @@ impl Proof<'_, '_> {
             && is_same_content(&without_parts(merged)?, &without_parts(own)?)?)
     }
 
-    fn has_icon_of(&self, _side: Side, merged: &EntryVersion, own: &EntryVersion) -> bool {
+    fn has_icon_of(&self, merged: &EntryVersion, own: &EntryVersion) -> bool {
         let icons = [merged, own].map(EntryVersion::custom_icon);
         let is_disputed = |icon: &Option<_>| icon.is_some_and(|icon| self.is_icon_deleted(icon));
         let attributes = [merged, own].map(|own| own.unknown.value_attributes(CUSTOM_ICON));
@@ -165,10 +283,18 @@ fn seconds_of(versions: &[&EntryVersion]) -> Result<HashSet<Option<Time>>> {
     Ok(times)
 }
 
-fn has_one_form_each(forms: &HashMap<Common, Forms>, common: &Common) -> bool {
-    let is_one = |form: &Form| matches!(form, Form::One(_));
+fn has_several(forms: &Forms<'_>, common: &Common, side: Side) -> bool {
     let forms = forms.get(common);
-    forms.is_some_and(|forms| is_one(&forms.local) && is_one(&forms.remote))
+    forms.is_some_and(|forms| matches!(forms.get(side), Form::Several))
+}
+
+/// The version as both sides have it, if each of them has one form of it.
+fn one_form_each<'v>(forms: &Forms<'v>, common: &Common) -> Option<Both<&'v EntryVersion>> {
+    let forms = forms.get(common)?;
+    match (forms.local, forms.remote) {
+        (Form::One(_, local), Form::One(_, remote)) => Some(Both { local, remote }),
+        _ => None,
+    }
 }
 
 /// The version without anything that a file can lack.

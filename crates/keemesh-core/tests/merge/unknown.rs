@@ -52,16 +52,18 @@ fn elements_with_one_name_are_one_element() {
 }
 
 /// The newer settings say which one of two different elements counts. If both
-/// are equally new, it is the same one on every device.
+/// are equally new, it is the one at the target.
 #[test]
 fn different_elements_with_one_name() {
     let element = |value: &str, changed| document(changed, &format!("<New>{value}</New>"), "", "");
     let newer = merged(&element("old", 10), &element("new", 20));
     assert_eq!(unknown_of(&newer.database), "<New>new</New>");
     let (left, right) = (element("left", 10), element("right", 10));
-    let one = unknown_of(&merged(&left, &right).database);
-    assert!(["<New>left</New>", "<New>right</New>"].contains(&one.as_str()));
-    assert_eq!(unknown_of(&merged(&right, &left).database), one);
+    for (local, remote) in [(&left, &right), (&right, &left)] {
+        let merged = merged(local, remote);
+        assert_eq!(unknown_of(&merged.database), unknown_of(remote));
+        assert!(merged.local.others && merged.remote.is_empty());
+    }
 }
 
 /// Several elements with the same name are a list. Nothing of it is lost.
@@ -151,8 +153,8 @@ fn objects_with_content_of_another_program() {
     );
     let tree = |declaration: &str, content: &str| {
         read_document(&format!(
-            "<KeePassFile{declaration}><Meta></Meta><Root><Group><UUID>{TOP}</UUID>{content}\
-             </Group></Root></KeePassFile>"
+            "<KeePassFile{declaration}><Meta><SettingsChanged>{changed}</SettingsChanged></Meta>\
+             <Root><Group><UUID>{TOP}</UUID>{content}</Group></Root></KeePassFile>"
         ))
     };
     let remote = tree(" xmlns:p=\"urn:example:one\"", &entry);
