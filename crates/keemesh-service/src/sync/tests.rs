@@ -4,11 +4,13 @@
 //! The breaks of the procedure are skipped, see `control::breaks`. Everything
 //! else is as in the program.
 
+mod crash;
 mod disks;
 mod flow;
 mod foreign;
 mod locked;
 mod places;
+mod random;
 mod visits;
 
 use std::{
