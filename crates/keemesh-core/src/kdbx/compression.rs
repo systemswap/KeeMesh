@@ -1,8 +1,9 @@
 //! The compression of the payload.
 
-use std::io::{ErrorKind, Read, Write};
+use core::hint::black_box;
+use std::io::{ErrorKind, Read};
 
-use flate2::{bufread::GzDecoder, write::GzEncoder};
+use flate2::{Compress, Crc, FlushCompress, Status, bufread::GzDecoder};
 
 use super::limits::{LimitKind, check};
 use crate::{
@@ -62,14 +63,28 @@ pub(crate) struct PayloadReader<'a> {
 
 enum Source<'a> {
     Plain(&'a [u8]),
-    GZip(Box<GzDecoder<&'a [u8]>>),
+    GZip(Box<Unpacker<'a>>),
+}
+
+/// The decoder of the library. Its window holds up to 32 KiB of the payload,
+/// for a small database all of it, and is overwritten on release (KDBX-08).
+struct Unpacker<'a>(GzDecoder<&'a [u8]>);
+
+impl Drop for Unpacker<'_> {
+    fn drop(&mut self) {
+        // The library fills its window with zeros when it starts anew. The
+        // compiler has to assume that they are read: it could leave out what
+        // is only written before the memory is released.
+        self.0.reset(&[]);
+        black_box(&self.0);
+    }
 }
 
 impl<'a> PayloadReader<'a> {
     pub(crate) fn new(compression: Compression, data: &'a [u8], maximum: u64) -> Self {
         let source = match compression {
             Compression::None => Source::Plain(data),
-            Compression::GZip => Source::GZip(Box::new(GzDecoder::new(data))),
+            Compression::GZip => Source::GZip(Box::new(Unpacker(GzDecoder::new(data)))),
         };
         Self {
             source,
@@ -96,7 +111,7 @@ impl<'a> PayloadReader<'a> {
         let count = loop {
             let result = match &mut self.source {
                 Source::Plain(data) => data.read(target),
-                Source::GZip(decoder) => decoder.read(target),
+                Source::GZip(decoder) => decoder.0.read(target),
             };
             match result {
                 Ok(count) => break count,
@@ -169,7 +184,7 @@ impl<'a> PayloadReader<'a> {
     pub(super) fn has_trailing_data(&self) -> bool {
         match &self.source {
             Source::Plain(data) => !data.is_empty(),
-            Source::GZip(decoder) => !decoder.get_ref().is_empty(),
+            Source::GZip(decoder) => !decoder.0.get_ref().is_empty(),
         }
     }
 }
@@ -182,18 +197,92 @@ pub(super) struct PayloadWriter {
 
 enum Target {
     Plain(SecretBytes),
-    GZip(Box<GzEncoder<SecretBytes>>),
+    GZip(Box<Packer>),
+}
+
+/// The start of a GZip file (RFC 1952, section 2.3): Deflate, no name, no
+/// time, no particular system.
+const GZIP_START: [u8; 10] = [0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0xFF];
+
+/// The compressor of the library, which this type puts into the frame of a
+/// GZip file: a start of ten bytes, and checksum and length at the end.
+///
+/// The library has a writer that does the same. It keeps the last part of the
+/// packed payload in a buffer that cannot be reached: for a small database
+/// that is all of it, with the key of the protected values. The compressor
+/// alone can be overwritten (KDBX-08).
+struct Packer {
+    state: Compress,
+    checksum: Crc,
+    /// What comes out of the compressor in one step.
+    step: SecretBytes,
+    out: SecretBytes,
+}
+
+impl Packer {
+    fn new() -> Self {
+        Self {
+            state: Compress::new(flate2::Compression::default(), false),
+            checksum: Crc::new(),
+            step: SecretBytes::new(),
+            out: SecretBytes::new(),
+        }
+    }
+
+    fn write(&mut self, mut data: &[u8]) -> Result<()> {
+        if self.out.is_empty() {
+            self.step.extend_with_zeros(STEP)?;
+            self.out.extend(&GZIP_START)?;
+        }
+        self.checksum.update(data);
+        while !data.is_empty() {
+            let (taken, _) = self.step(data, FlushCompress::None)?;
+            data = data.get(taken..).unwrap_or_default();
+        }
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<SecretBytes> {
+        self.write(&[])?;
+        while !self.step(&[], FlushCompress::Finish)?.1 {}
+        self.out.extend(&self.checksum.sum().to_le_bytes())?;
+        self.out.extend(&self.checksum.amount().to_le_bytes())?;
+        Ok(core::mem::take(&mut self.out))
+    }
+
+    /// Packs as much of `data` as gives [`STEP`] bytes. Returns how much was
+    /// taken and whether everything is written.
+    fn step(&mut self, data: &[u8], flush: FlushCompress) -> Result<(usize, bool)> {
+        let before = (self.state.total_in(), self.state.total_out());
+        let target = self.step.expose_mut();
+        let status = self.state.compress(data, target, flush);
+        let taken = self.state.total_in().saturating_sub(before.0);
+        let given = self.state.total_out().saturating_sub(before.1);
+        let is_end = matches!(status, Ok(Status::StreamEnd));
+        if status.is_err() || (taken == 0 && given == 0 && !is_end) {
+            // The compressor takes any data. Without this it would never end.
+            return Err(Error::Damaged(Damage::Compression));
+        }
+        let given = usize::try_from(given).unwrap_or(usize::MAX);
+        let given = self.step.expose().get(..given).unwrap_or_default();
+        self.out.extend(given)?;
+        Ok((usize::try_from(taken).unwrap_or(usize::MAX), is_end))
+    }
+}
+
+impl Drop for Packer {
+    fn drop(&mut self) {
+        // As for the decoder.
+        self.state.reset();
+        black_box(&self.state);
+    }
 }
 
 impl PayloadWriter {
     pub(super) fn new(compression: Compression) -> Self {
-        let out = SecretBytes::new();
         let target = match compression {
-            Compression::None => Target::Plain(out),
-            Compression::GZip => Target::GZip(Box::new(GzEncoder::new(
-                out,
-                flate2::Compression::default(),
-            ))),
+            Compression::None => Target::Plain(SecretBytes::new()),
+            Compression::GZip => Target::GZip(Box::new(Packer::new())),
         };
         Self {
             target,
@@ -210,15 +299,14 @@ impl PayloadWriter {
         self.unpacked = self.unpacked.saturating_add(as_u64(data.len()));
         match &mut self.target {
             Target::Plain(out) => out.extend(data),
-            // Writing into memory fails only if there is no more of it.
-            Target::GZip(out) => out.write_all(data).map_err(|_| Error::OutOfMemory),
+            Target::GZip(packer) => packer.write(data),
         }
     }
 
     pub(super) fn finish(self) -> Result<SecretBytes> {
         match self.target {
             Target::Plain(out) => Ok(out),
-            Target::GZip(out) => out.finish().map_err(|_| Error::OutOfMemory),
+            Target::GZip(packer) => packer.finish(),
         }
     }
 }
@@ -259,6 +347,30 @@ mod tests {
             }
         }
         assert_eq!(Compression::from_id(2), Err(Error::UnknownCompression(2)));
+    }
+
+    /// The own writer gives the same bytes as the one of the library, whatever
+    /// the size of the pieces.
+    #[test]
+    fn packs_like_the_library() {
+        use std::io::Write;
+        for len in [0, 1, 1000, 40_000, 5 * STEP + 3, 1_000_000] {
+            let data: Vec<u8> = sample(len).iter().map(|byte| byte % 23).collect();
+            for size in [1000, STEP, 700_000] {
+                let mut writer = PayloadWriter::new(Compression::GZip);
+                let level = flate2::Compression::default();
+                let mut expected = flate2::write::GzEncoder::new(Vec::new(), level);
+                for part in data.chunks(size) {
+                    writer.write(part).unwrap();
+                    expected.write_all(part).unwrap();
+                }
+                let packed = writer.finish().unwrap();
+                assert!(
+                    packed.expose() == expected.finish().unwrap(),
+                    "{len} {size}"
+                );
+            }
+        }
     }
 
     #[test]
