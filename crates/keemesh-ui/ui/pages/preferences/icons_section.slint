@@ -26,7 +26,7 @@ component Rows inherits Rectangle {
         }
     }
 
-    // The menu is about what is selected, as the buttons below the list are.
+    // The menu is about what is selected, as the buttons above the list are.
     function pick-for-menu(index: int) {
         if (!IconList.rows[index].selected) {
             IconList.pick(index, Pick.one);
@@ -223,36 +223,33 @@ export component IconsSection inherits VerticalLayout {
         vertical-alignment: center;
         vertical-stretch: 1;
     }
-    rows := Rows {
-        visible: root.usable;
-        vertical-stretch: root.usable ? 1 : 0;
-        max-height: root.usable ? 100000px : 0px;
-    }
-    if root.usable: FlexboxLayout {
+    // Above the list, so that they stay where they are however long it is. Where they have no
+    // room side by side, the last ones go into a second line. Without icons there is nothing to
+    // do, and the hint in the list gets the room.
+    if root.usable && (IconList.count > 0 || IconList.unsaved): FlexboxLayout {
         spacing: 4px;
-        alignment: stretch;
+        alignment: start;
         cross-axis-alignment: center;
         vertical-stretch: 0;
 
-        Button {
+        if IconList.count > 0: Button {
             text: @tr("Rename…");
             kind: ButtonKind.quiet;
             enabled: IconList.selected == 1 && !IconList.read-only;
             clicked => { IconList.rename(); }
         }
-        Button {
+        if IconList.count > 0: Button {
             text: @tr("Replace icon…");
             kind: ButtonKind.quiet;
             enabled: IconList.selected == 1 && !IconList.read-only && !IconList.importing;
             clicked => { IconList.replace(); }
         }
-        Button {
+        if IconList.count > 0: Button {
             text: IconList.selected > 1 ? @tr("Remove {}…", IconList.selected) : @tr("Remove…");
             kind: ButtonKind.quiet;
             enabled: IconList.selected > 0 && !IconList.read-only;
             clicked => { IconList.remove(); }
         }
-        Rectangle { horizontal-stretch: 1; }
         if IconList.unused > 0: Button {
             text: @tr("Remove {} unused…", IconList.unused);
             kind: ButtonKind.quiet;
@@ -266,5 +263,13 @@ export component IconsSection inherits VerticalLayout {
             enabled: !IconList.saving;
             clicked => { IconList.save(); }
         }
+    }
+    rows := Rows {
+        visible: root.usable;
+        // It takes what is left. If it asked for more, the lines of buttons above would be pushed
+        // into each other.
+        preferred-height: 0px;
+        vertical-stretch: root.usable ? 1 : 0;
+        max-height: root.usable ? 100000px : 0px;
     }
 }

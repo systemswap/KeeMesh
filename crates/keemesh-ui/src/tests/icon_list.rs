@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use i_slint_backend_testing::AccessibleRole;
 use keemesh_core::{
     edit,
     model::{Database, field_name},
@@ -10,6 +11,8 @@ use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
     bench::{Bench, LONG, open_filled_on_shelf, open_on_shelf},
+    fingers::{DESKTOP, PHONE},
+    fitting::with_text_sizes,
     icons::{BLUE, GREEN, RED, add_entry_with, add_group_with, add_icon, icon_of, names_in},
     sample,
     trouble::says_not_saved,
@@ -424,6 +427,51 @@ fn without_automatic_saving_the_user_saves_the_icons() {
     bench.control_key('s');
     assert_eq!(names_in(&file).len(), 2);
     assert!(!bench.has("Save"));
+}
+
+/// UI-05a
+#[test]
+fn the_buttons_stand_above_the_list_with_the_same_gaps() {
+    with_text_sizes(|text_size| {
+        let (bench, _) = with_icons();
+        open_list(&bench);
+        bench.enlarge(text_size);
+        for size in [DESKTOP, PHONE] {
+            bench.resize(size);
+            bench.redraw();
+            let names = ["Rename…", "Replace icon…", "Remove…", "Remove 2 unused…"];
+            let places = names.map(|name| {
+                let button = &bench.all(name)[0];
+                (button.absolute_position(), button.size())
+            });
+            let list = bench.with_role(AccessibleRole::List)[0].absolute_position();
+            for (place, size) in places {
+                assert!(place.y + size.height <= list.y, "{text_size}, {places:?}");
+            }
+            // Those in one line follow each other at the same distance, and a line begins at
+            // the left edge.
+            for pair in places.windows(2) {
+                let ((left, size), (right, _)) = (pair[0], pair[1]);
+                if left.y == right.y {
+                    let gap = right.x - left.x - size.width;
+                    assert!((gap - 4.0).abs() < 0.6, "{text_size}, {places:?}");
+                } else {
+                    assert!(right.y >= left.y + size.height, "{text_size}, {places:?}");
+                    assert_eq!(right.x, places[0].0.x, "{text_size}, {places:?}");
+                }
+            }
+            let has_one_line = places[3].0.y == places[0].0.y;
+            assert_eq!(has_one_line, size == DESKTOP, "{text_size}, {places:?}");
+        }
+    });
+}
+
+#[test]
+fn without_icons_there_are_no_buttons_for_them() {
+    let (bench, _) = open_on_shelf(Vec::new());
+    open_list(&bench);
+    assert!(bench.has("Add pictures…"));
+    assert!(!bench.has("Rename…") && !bench.has("Replace icon…") && !bench.has("Remove…"));
 }
 
 /// UI-13

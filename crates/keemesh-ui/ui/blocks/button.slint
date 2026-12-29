@@ -108,12 +108,19 @@ export component Button inherits ButtonBase {
                 size: Metrics.icon-text;
                 tint: root.filled || root.quiet ? root.content-color : Theme.text-muted;
             }
-            Label {
-                text: root.text;
-                color: root.content-color;
-                font-weight: 500;
-                overflow: clip;
-                wrap: Metrics.compact ? word-wrap : no-wrap;
+            // A layout that wraps measures the content, not the button. With the height of the text
+            // alone, its lines would overlap.
+            VerticalLayout {
+                min-height: root.height;
+                alignment: center;
+
+                Label {
+                    text: root.text;
+                    color: root.content-color;
+                    font-weight: 500;
+                    overflow: clip;
+                    wrap: Metrics.compact ? word-wrap : no-wrap;
+                }
             }
         }
     }
