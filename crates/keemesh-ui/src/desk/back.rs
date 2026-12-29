@@ -25,8 +25,9 @@ enum Step {
     Calendar,
     Question,
     Path,
-    Dialog,
+    IconName,
     Menu,
+    Dialog,
     Editor(TabId),
     History(TabId),
     Entry(TabId),
@@ -54,6 +55,7 @@ impl Desk {
             Step::Calendar => self.calendar = None,
             Step::Question => self.answered(Answer::Back),
             Step::Path => self.cancel_path(),
+            Step::IconName => self.close_icon_name(),
             Step::Dialog if matches!(self.open_dialog, OpenDialog::Generator(_)) => {
                 self.close_generator();
             }
@@ -94,11 +96,16 @@ impl Desk {
         if self.path_request.is_some() {
             return Some(Step::Path);
         }
-        if !matches!(self.open_dialog, OpenDialog::None) {
-            return Some(Step::Dialog);
+        if self.icon_naming.is_some() {
+            return Some(Step::IconName);
         }
+        // The menu of an icon in a dialog. No other one is open together with
+        // a dialog.
         if self.compact_menu != CompactMenu::None {
             return Some(Step::Menu);
+        }
+        if !matches!(self.open_dialog, OpenDialog::None) {
+            return Some(Step::Dialog);
         }
         self.step_from_the_page()
     }
@@ -106,9 +113,12 @@ impl Desk {
     /// Whether something lies above the page that the user has to answer or
     /// to close.
     pub(super) fn is_asking(&self) -> bool {
-        !self.questions.is_empty()
-            || self.path_request.is_some()
-            || !matches!(self.open_dialog, OpenDialog::None)
+        self.is_asking_above_dialog() || !matches!(self.open_dialog, OpenDialog::None)
+    }
+
+    /// The same without the dialog in which an icon can be chosen.
+    pub(super) fn is_asking_above_dialog(&self) -> bool {
+        !self.questions.is_empty() || self.path_request.is_some() || self.icon_naming.is_some()
     }
 
     /// Whether a step leads from this page to another one.

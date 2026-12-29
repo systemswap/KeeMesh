@@ -49,7 +49,7 @@ component DatabaseRow inherits MenuRowFrame {
 
 export component MenuLayer inherits Rectangle {
     property <CompactMenu> menu: Compact.menu;
-    property <bool> is-of-row: root.menu == CompactMenu.entry || root.menu == CompactMenu.group;
+    property <bool> is-of-row: root.menu == CompactMenu.entry || root.menu == CompactMenu.group || root.menu == CompactMenu.icon;
     // The databases come before the commands.
     property <int> databases: root.menu == CompactMenu.databases ? Shell.tabs.length : 0;
     property <string> title: root.menu == CompactMenu.new ? @tr("New in “{}”", Compact.menu-title) : root.menu == CompactMenu.databases ? @tr("Open databases") : Compact.menu-title;

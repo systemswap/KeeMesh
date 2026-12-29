@@ -36,7 +36,7 @@ import { EntryEditor } from "state/editor.slint";
 import { ErrorTexts } from "state/error_texts.slint";
 import { FocusMemory } from "state/focus_memory.slint";
 import { History } from "state/history.slint";
-import { IconList, IconPicker, IconRemoval } from "state/icons.slint";
+import { IconList, IconMenu, IconPicker, IconRemoval, IconReplacement } from "state/icons.slint";
 import { PartNames, PartValues } from "state/parts.slint";
 import { Preferences } from "state/preferences.slint";
 import { SecretFields } from "state/secret_fields.slint";
@@ -47,7 +47,7 @@ import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
 
 export {
     Browser, CentralSetup, Commands, Compact, DatabaseSettings, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
-    IconList, IconPicker, IconRemoval, IconRenaming, LoadCentral, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
+    IconList, IconMenu, IconPicker, IconRemoval, IconRenaming, IconReplacement, LoadCentral, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
     StandardIcons, StartPage, SyncTexts, TargetGroup, Theme, Unlock
 }
 
@@ -166,15 +166,16 @@ export component MainWindow inherits Window {
         }
     }
 
-    if Compact.menu != CompactMenu.none: MenuLayer { }
     // Above the page: a dialog, on top of it the path for a file, on top of all a question.
     if Shell.dialog == Dialog.about: AboutDialog { }
     if Shell.dialog == Dialog.generator: GeneratorDialog { }
     if Shell.dialog == Dialog.group: GroupDialog { }
     if Shell.dialog == Dialog.target-group: TargetDialog { }
-    if Shell.dialog == Dialog.icon-name: IconNameDialog { }
     if Shell.dialog == Dialog.load-central: LoadCentralDialog { }
     if Shell.dialog == Dialog.central-setup: CentralSetupDialog { }
+    // The menu of an icon can belong to a dialog. Every other one is gone when a dialog opens.
+    if Compact.menu != CompactMenu.none: MenuLayer { }
+    if IconRenaming.open: IconNameDialog { }
     if PathDialog.open: PathDialogView { }
     if Questions.open != Question.none: QuestionDialog { }
     if DatePicker.owner != DateOwner.none: CalendarLayer { }

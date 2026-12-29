@@ -10,7 +10,6 @@ use super::{
     Desk, Handle, connect,
     dialogs::OpenDialog,
     forms::{FormId, Reads},
-    icon_files::Goal,
     icon_picker::{IconForm, Picker},
     tab::TabId,
 };
@@ -28,7 +27,7 @@ pub(super) struct GroupDialog {
     number: u64,
     pub(super) tab: TabId,
     pub(super) form: GroupForm,
-    picker: Picker,
+    pub(super) picker: Picker,
     pub(super) reads: Reads,
     /// Whether the user has tried to save. Only then a name that is missing
     /// is a mistake.
@@ -52,7 +51,7 @@ impl GroupDialog {
 
     pub(super) fn icon_form(&mut self) -> IconForm<'_> {
         IconForm {
-            goal: Goal::Form(self.id()),
+            id: self.id(),
             choice: &mut self.form.icon,
             picker: &mut self.picker,
         }

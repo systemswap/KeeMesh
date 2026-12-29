@@ -100,6 +100,11 @@ impl IconList {
         self.imports.insert(tab, Import { is_running, report });
     }
 
+    pub(super) fn is_importing(&self, tab: TabId) -> bool {
+        let import = self.imports.get(&tab);
+        import.is_some_and(|import| import.is_running)
+    }
+
     /// Reads the rows if something has changed. What is no longer shown is no
     /// longer selected: nobody should remove an icon that they do not see.
     fn read(&mut self, database: &Database, unused: impl FnOnce() -> usize) {
@@ -165,7 +170,7 @@ impl IconList {
     }
 
     /// The selected icons in the order of the list.
-    fn selected(&self) -> Vec<Uuid> {
+    pub(super) fn selected(&self) -> Vec<Uuid> {
         let rows = self.rows.iter().flatten().map(|row| row.icon.uuid);
         rows.filter(|icon| self.selected.contains(icon)).collect()
     }
@@ -186,16 +191,9 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_add => |desk| if let Some(id) = desk.changeable_icons() {
             desk.choose_pictures(Goal::Database(id));
         };
-        on_rename => |desk| if let Some((id, icon)) = desk.selected_icon() {
-            desk.open_icon_name(id, icon);
-        };
-        on_replace => |desk| if let Some((tab, icon)) = desk.selected_icon() {
-            desk.choose_pictures(Goal::Replace { tab, icon });
-        };
-        on_remove => |desk| if let Some(id) = desk.changeable_icons() {
-            let icons = desk.icon_list.selected();
-            desk.ask_to_remove_icons(id, icons);
-        };
+        on_rename => |desk| desk.rename_selected_icon();
+        on_replace => |desk| desk.replace_selected_icon();
+        on_remove => |desk| desk.remove_selected_icons();
         on_remove_unused => |desk| if let Some(id) = desk.changeable_icons() {
             desk.ask_to_remove_unused_icons(id);
         };
@@ -241,6 +239,28 @@ impl Desk {
         match self.icon_list.selected()[..] {
             [icon] => Some((id, icon)),
             _ => None,
+        }
+    }
+
+    pub(super) fn rename_selected_icon(&mut self) {
+        if let Some((id, icon)) = self.selected_icon() {
+            self.open_icon_name(id, None, icon);
+        }
+    }
+
+    pub(super) fn replace_selected_icon(&mut self) {
+        if let Some((tab, icon)) = self.selected_icon() {
+            self.choose_pictures(Goal::Replace {
+                tab,
+                form: None,
+                icon,
+            });
+        }
+    }
+
+    pub(super) fn remove_selected_icons(&mut self) {
+        if let Some(id) = self.changeable_icons() {
+            self.ask_to_remove_icons(id, self.icon_list.selected());
         }
     }
 
@@ -312,8 +332,8 @@ impl Desk {
         page.set_selected(int(list.selected.len()));
         page.set_count(int(list.count));
         page.set_unused(int(list.unused));
+        page.set_importing(open.is_some_and(|id| list.is_importing(id)));
         let import = open.and_then(|id| list.imports.get(&id));
-        page.set_importing(import.is_some_and(|import| import.is_running));
         let notes = import.map(|import| import_notes(&import.report));
         self.lists.icon_notes.set(notes.unwrap_or_default());
 

@@ -10,6 +10,7 @@ import { Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
 import { Answer, Question, Questions } from "../state/dialogs.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
+import { IconReplacement, IconTexts } from "../state/icons.slint";
 import { Metrics } from "../theme/theme.slint";
 import { IconRemovalView } from "icon_removal_view.slint";
 
@@ -31,6 +32,7 @@ global QuestionTexts {
         if (question == Question.remove-icons && Questions.count > 1) { return @tr("Remove {} icons?", Questions.count); }
         if (question == Question.remove-icons) { return Questions.name == "" ? @tr("Remove this icon?") : @tr("Remove the icon “{}”?", Questions.name); }
         if (question == Question.remove-unused-icons) { return @tr("Remove the icons that nothing uses?"); }
+        if (question == Question.replace-icon) { return Questions.name == "" ? @tr("Replace this icon?") : @tr("Replace the icon “{}”?", Questions.name); }
         if (question == Question.leave-icon-name) { return @tr("Save the new name?"); }
         if (question == Question.set-up-central) { return @tr("Use “{}” on several devices?", Questions.name); }
         if (question == Question.create-central-again) { return @tr("Create the central file again?"); }
@@ -64,6 +66,7 @@ global QuestionTexts {
         if (question == Question.delete-file-for-good) { return @tr("There is no trash for this file:\n{}\nIf you delete it now, nothing can bring it back.", Questions.path); }
         if (question == Question.never-lock) { return @tr("Whoever comes to this computer while you are away can see all passwords."); }
         if (question == Question.remove-unused-icons) { return @tr("{n} icon is removed from the database. This cannot be undone." | "{n} icons are removed from the database. This cannot be undone." % Questions.count); }
+        if (question == Question.replace-icon) { return @tr("In use: {}. The new picture is shown there at once.", IconTexts.uses(IconReplacement.entries, IconReplacement.groups, IconReplacement.earlier-versions)); }
         if (question == Question.leave-icon-name) { return @tr("The name that you have entered for the icon is not in the database yet."); }
         if (question == Question.set-up-central) { return @tr("Then it needs a central file that all of them can reach, for example in a folder that a sync program shares or on a network drive. Without one, the database is only on this device.\nYou can do this at any time in the database settings."); }
         if (question == Question.create-central-again) { return @tr("If the file was only moved, choose it in its new place instead. Otherwise some devices use the old file and others the new one, and their changes do not come together.\nThe new file gets everything that is in this database:\n{}", Questions.path); }
@@ -92,7 +95,7 @@ global QuestionTexts {
         if (question == Question.remove-icons || question == Question.remove-unused-icons) { return @tr("Remove"); }
         if (question == Question.set-up-central) { return @tr("Create central file…"); }
         if (question == Question.create-central-again) { return @tr("Create it again"); }
-        if (question == Question.replace-central) { return @tr("Replace"); }
+        if (question == Question.replace-central || question == Question.replace-icon) { return @tr("Replace"); }
         if (question == Question.open-costly-central) { return @tr("Open"); }
         if (question == Question.convert-central || question == Question.convert-database) { return @tr("Convert"); }
         if (question == Question.overwrite-central) { return ConcernTexts.agreement("overwrites-directly"); }
@@ -145,7 +148,7 @@ global QuestionTexts {
 
     pure public function yes-kind(question: Question) -> ButtonKind {
         if (root.suggests-yes(question) || question == Question.set-up-central) { return ButtonKind.primary; }
-        if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock || question == Question.shared-former-file || root.is-about-the-sync(question)) { return ButtonKind.normal; }
+        if (question == Question.remove-database || question == Question.remove-missing-database || question == Question.never-lock || question == Question.shared-former-file || question == Question.replace-icon || root.is-about-the-sync(question)) { return ButtonKind.normal; }
         return ButtonKind.danger;
     }
 }

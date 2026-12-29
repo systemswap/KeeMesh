@@ -2,10 +2,15 @@
 //
 // With the mouse a press selects, the right button opens the menu, and a press that moves away
 // drags the row (UI-15). With a finger nothing happens before it is lifted, because the press
-// can become a scroll; if it stays, it opens the menu (UI-23).
+// can become a scroll; if it stays, it opens the menu (UI-23). Icons use it as well (ICON-21b).
 
 export component RowTouchArea inherits TouchArea {
     in property <bool> for-fingers;
+    // Whether the menu is about what is selected, so that the row is selected first.
+    in property <bool> menu-selects: true;
+    // The keys that were held when the mouse was pressed.
+    out property <bool> with-control;
+    out property <bool> with-shift;
     callback activated();
     // A finger has touched the row and is gone again. Not sent for the mouse behaviour.
     callback tapped();
@@ -23,7 +28,9 @@ export component RowTouchArea inherits TouchArea {
     }
 
     function open-menu() {
-        root.activated();
+        if (root.menu-selects) {
+            root.activated();
+        }
         root.menu(root.absolute-position.x + root.mouse-x, root.absolute-position.y + root.mouse-y);
     }
 
@@ -46,6 +53,8 @@ export component RowTouchArea inherits TouchArea {
     pointer-event(event) => {
         if (event.kind == PointerEventKind.down) {
             self.dragging = false;
+            root.with-control = event.modifiers.control;
+            root.with-shift = event.modifiers.shift;
             if (event.button == PointerEventButton.right) {
                 root.waiting = false;
                 root.open-menu();

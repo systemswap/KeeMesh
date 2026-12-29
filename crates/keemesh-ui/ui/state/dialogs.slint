@@ -26,8 +26,9 @@ export global GroupForm {
     callback cancel();
 }
 
-// Another name for an icon of the database.
+// Another name for an icon of the database or of a form. It lies above the dialog of a group.
 export global IconRenaming {
+    in property <bool> open;
     in property <ObjectIcon> icon;
     in-out property <string> name;
     in property <string> problem;
@@ -127,6 +128,8 @@ export enum Question {
     // Custom icons are removed from the database, with a choice of what takes their place.
     remove-icons,
     remove-unused-icons,
+    // An icon that is in use gets another picture.
+    replace-icon,
     // The new name of an icon is not saved.
     leave-icon-name,
     // The database is new: a central file for it, later.
@@ -165,7 +168,8 @@ export enum Answer {
     back,
 }
 
-// What takes the place of icons that are removed is in `IconRemoval`.
+// What takes the place of icons that are removed is in `IconRemoval`, and where an icon is used
+// in `IconReplacement`.
 export global Questions {
     in property <Question> open;
     // Another number for every question. The next one can be of the same kind, for another

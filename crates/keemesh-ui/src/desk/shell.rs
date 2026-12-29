@@ -153,6 +153,7 @@ impl Desk {
         if is_new && page == Page::Main {
             self.restore_place(&window);
         }
+        self.lists.icon_menu.set(self.icon_menu().1);
         self.show_compact(&window);
         self.show_central(&window);
         self.show_frame(&window, page);

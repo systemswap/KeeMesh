@@ -38,7 +38,7 @@ fn with_icons() -> (Bench, PathBuf) {
     })
 }
 
-fn open_list(bench: &Bench) {
+pub(super) fn open_list(bench: &Bench) {
     bench.run(Command::Preferences);
     bench.select_tab("Icons");
     assert_eq!(bench.page(), Page::Preferences);
@@ -57,7 +57,7 @@ fn listed(bench: &Bench) -> Vec<String> {
     rows(bench).into_iter().map(|row| row.name.into()).collect()
 }
 
-fn selected(bench: &Bench) -> Vec<String> {
+pub(super) fn selected(bench: &Bench) -> Vec<String> {
     let rows = rows(bench).into_iter().filter(|row| row.selected);
     rows.map(|row| row.name.into()).collect()
 }
@@ -173,14 +173,20 @@ fn an_icon_gets_another_picture() {
     };
     let before = content(&file);
     bench.choose_next(&[("new.png", &picture([9, 9, 9]))]);
-    bench.press("Replace picture…");
+    bench.press("Replace icon…");
+    // An entry and a group show it, so nothing happens before the answer.
+    assert_eq!(bench.question(), Question::ReplaceIcon);
+    assert!(bench.has("Replace the icon “Bank”?"));
+    assert!(bench.has("In use: 1 entry, 1 group. The new picture is shown there at once."));
+    assert_eq!(content(&file), before);
+    bench.press("Replace");
     let after = content(&file);
     assert_ne!(before, after);
     assert_eq!(names_in(&file), ["Shop", "Bank", "Travel", "Tax"]);
     assert_eq!(icon_of(&file, "One").as_deref(), Some("Bank"));
     // A file that is no picture changes nothing.
     bench.choose_next(&[("notes.txt", b"no picture")]);
-    bench.press("Replace picture…");
+    bench.press("Replace icon…");
     assert!(bench.has_text("Not added: notes.txt."));
     assert_eq!(content(&file), after);
 }

@@ -1,0 +1,29 @@
+// The menu of a custom icon (ICON-21b), at the mouse or as a layer of the compact layout. The
+// program decides which rows it has; without any there is no menu.
+
+import { Compact, CompactMenu } from "../state/compact.slint";
+import { IconMenu } from "../state/icons.slint";
+import { Metrics } from "../theme/theme.slint";
+import { ContextMenu } from "menu.slint";
+
+export component IconContextMenu inherits Rectangle {
+    // Opens the menu at a position of the window. The program knows the icon already.
+    public function show-at(x: length, y: length) {
+        if (IconMenu.entries.length == 0) {
+            return;
+        }
+        if (Metrics.compact) {
+            Compact.open-row-menu(CompactMenu.icon, x, y);
+        } else {
+            menu.show-at(x, y);
+        }
+    }
+
+    width: 0px;
+    height: 0px;
+
+    menu := ContextMenu {
+        name: @tr("Icon");
+        entries: IconMenu.entries;
+    }
+}

@@ -7,9 +7,9 @@ use crate::{
     generated::{
         AttachmentRow, Browser, CalendarDay, Choice, CodeRow, Compact, ComparedPart, CostRow,
         DatabaseRow, DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow,
-        Generator, History, IconList, IconPicker, IconRemoval, IconRow, ImportNote, MainWindow,
-        MenuEntry, NamedIcon, Notice, Preferences, Shell, StartPage, TabInfo, TargetGroup, TreeRow,
-        Unlock, Unwatched, VersionRow,
+        Generator, History, IconList, IconMenu, IconPicker, IconRemoval, IconRow, ImportNote,
+        MainWindow, MenuEntry, NamedIcon, Notice, Preferences, Shell, StartPage, TabInfo,
+        TargetGroup, TreeRow, Unlock, Unwatched, VersionRow,
     },
     rows::Rows,
 };
@@ -27,6 +27,7 @@ pub(super) struct Lists {
     pub(super) entry_menu: Rows<MenuEntry>,
     pub(super) main_menu: Rows<MenuEntry>,
     pub(super) compact_menu: Rows<MenuEntry>,
+    pub(super) icon_menu: Rows<MenuEntry>,
     pub(super) fields: Rows<DetailField>,
     pub(super) tags: Rows<SharedString>,
     pub(super) attachments: Rows<AttachmentRow>,
@@ -61,6 +62,7 @@ impl Lists {
             entry_menu: Rows::new(),
             main_menu: Rows::new(),
             compact_menu: Rows::new(),
+            icon_menu: Rows::new(),
             fields: Rows::new(),
             tags: Rows::new(),
             attachments: Rows::new(),
@@ -99,6 +101,9 @@ impl Lists {
         window
             .global::<Compact>()
             .set_menu_entries(lists.compact_menu.model());
+        window
+            .global::<IconMenu>()
+            .set_entries(lists.icon_menu.model());
         let details = window.global::<Details>();
         details.set_fields(lists.fields.model());
         details.set_tags(lists.tags.model());

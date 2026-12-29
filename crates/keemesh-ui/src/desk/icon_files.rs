@@ -11,10 +11,10 @@ use std::{
 };
 
 use keemesh_core::{
-    Error, edit,
+    Error,
     icon::{self, Fingerprint, IconProblem},
     model::{CustomIcons, Database, Time, Uuid},
-    secret::{SecretBytes, SharedText},
+    secret::SharedText,
 };
 use slint::Image;
 
@@ -42,8 +42,13 @@ pub(super) enum Goal {
     Form(FormId),
     /// They are added to the database.
     Database(TabId),
-    /// The picture replaces that of an icon in the database.
-    Replace { tab: TabId, icon: Uuid },
+    /// The picture replaces that of an icon in the database, or of one that
+    /// only the form has in which the user has asked for it.
+    Replace {
+        tab: TabId,
+        form: Option<FormId>,
+        icon: Uuid,
+    },
 }
 
 impl Goal {
@@ -51,6 +56,15 @@ impl Goal {
         match self {
             Self::Form(form) => form.tab,
             Self::Database(tab) | Self::Replace { tab, .. } => tab,
+        }
+    }
+
+    /// The form that shows what becomes of the files, and waits for them.
+    pub(super) fn form(self) -> Option<FormId> {
+        match self {
+            Self::Form(form) => Some(form),
+            Self::Replace { form, .. } => form,
+            Self::Database(_) => None,
         }
     }
 
@@ -117,7 +131,7 @@ impl Desk {
         self.note_icon_import(goal, true, Report::default());
         // The program does not end in between.
         self.exports += 1;
-        if let Goal::Form(form) = goal {
+        if let Some(form) = goal.form() {
             self.begin_to_read(form);
         }
         self.read_next_icon(Import {
@@ -167,26 +181,40 @@ impl Desk {
             let name = self.icon_name(id, same).unwrap_or_default();
             import.report.know(file, name.expose());
             import.known.push(same);
-            if let Some(form) = self.icon_form(import.goal) {
+            if let Goal::Form(form) = import.goal
+                && let Some(form) = self.icon_form(form)
+            {
                 form.choice.choose_own(same);
             }
             return;
         }
-        if let Goal::Form(_) = import.goal {
-            let Some(form) = self.icon_form(import.goal) else {
-                return;
-            };
+        if let Some(form) = import.goal.form().and_then(|form| self.icon_form(form)) {
             if let Some(same) = form.choice.new.find(&icon.fingerprint) {
                 import.report.know(file, &same.name);
                 let same = same.uuid;
-                form.choice.choose_own(same);
+                if let Goal::Form(_) = import.goal {
+                    form.choice.choose_own(same);
+                }
+                return;
+            }
+            if let Goal::Replace { icon: replaced, .. } = import.goal {
+                if form.choice.new.replace_picture(replaced, &icon) {
+                    let image = Image::from_rgba8(picture.pixels);
+                    form.picker.keep_picture(replaced, image);
+                    return;
+                }
             } else {
                 form.choice.choose_own(icon.uuid);
                 let image = Image::from_rgba8(picture.pixels);
                 form.picker.keep_picture(icon.uuid, image);
                 form.choice.new.push(icon);
+                return;
             }
-        } else if let Some(same) = import.new.find(&icon.fingerprint) {
+        } else if let Goal::Form(_) = import.goal {
+            // The user has closed the form.
+            return;
+        }
+        if let Some(same) = import.new.find(&icon.fingerprint) {
             import.report.know(file, &same.name);
         } else {
             import.new.push(icon);
@@ -208,10 +236,12 @@ impl Desk {
                 let added = self.store_icons(tab, new);
                 added.map(|added| self.select_icons(tab, added.into_iter().chain(known)))
             }
-            Goal::Replace { tab, icon } => match new.iter().next() {
-                Some(new) => self.replace_picture(tab, icon, new),
-                None => Ok(()),
-            },
+            Goal::Replace { tab, form, icon } => {
+                let new = new.iter().next().cloned();
+                let result = new.map_or(Ok(()), |new| self.replace_picture(tab, form, icon, new));
+                let ended = form.map(|form| self.end_to_read(form, !report.has_rejected()));
+                result.and(ended.unwrap_or(Ok(())))
+            }
         };
         self.export_ended(result.is_ok());
         self.report(goal.tab(), result);
@@ -239,18 +269,6 @@ impl Desk {
         }
         self.change_with_icons(id, new, |_, stored, _| {
             Ok(stored.0.iter().map(|(_, icon)| *icon).collect())
-        })
-    }
-
-    fn replace_picture(
-        &mut self,
-        id: TabId,
-        icon: Uuid,
-        new: &NewIcon,
-    ) -> Result<(), &'static str> {
-        self.change(id, |database, now| {
-            let file = SecretBytes::copy_of(new.file.expose())?;
-            edit::replace_icon_image(database, icon, file, now).map(|_| ())
         })
     }
 

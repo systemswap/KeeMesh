@@ -83,6 +83,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
             get_created get_modified get_expiry get_icon;
         IconPicker: get_search get_own get_built_in get_notes;
         IconRemoval: get_replacements get_search;
+        IconMenu: get_entries;
         IconList: get_databases get_search get_rows get_notes;
         IconRenaming: get_name get_problem get_icon;
         GroupForm: get_parent get_name get_notes get_expiry get_name_problem

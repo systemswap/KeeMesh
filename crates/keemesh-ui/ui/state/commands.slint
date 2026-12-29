@@ -11,6 +11,8 @@ export enum Command {
     new-group, edit-group, move-group, delete-group, empty-recycle-bin,
     search, save, lock, lock-all, close-tab, next-tab, previous-tab, start-page,
     generator, database-settings, preferences, about,
+    // For a custom icon (ICON-21b).
+    replace-icon, rename-icon, remove-icon,
 }
 
 // One row of a menu.
@@ -51,13 +53,16 @@ export global Commands {
         if (command == Command.generator) { return @tr("Password generator"); }
         if (command == Command.database-settings) { return @tr("Database settings"); }
         if (command == Command.preferences) { return @tr("Settings"); }
+        if (command == Command.replace-icon) { return @tr("Replace icon…"); }
+        if (command == Command.rename-icon) { return @tr("Rename…"); }
+        if (command == Command.remove-icon) { return @tr("Remove…"); }
         // about
         return @tr("About KeeMesh");
     }
 
     public pure function icon(command: Command) -> IconName {
         if (command == Command.new-entry || command == Command.start-page) { return IconName.plus; }
-        if (command == Command.edit-entry || command == Command.edit-group) { return IconName.pencil; }
+        if (command == Command.edit-entry || command == Command.edit-group || command == Command.rename-icon) { return IconName.pencil; }
         if (command == Command.history) { return IconName.history; }
         if (command == Command.copy-user-name) { return IconName.user; }
         if (command == Command.copy-password) { return IconName.key; }
@@ -65,7 +70,7 @@ export global Commands {
         if (command == Command.copy-address) { return IconName.copy; }
         if (command == Command.open-address) { return IconName.open-link; }
         if (command == Command.move-entry || command == Command.move-group) { return IconName.move; }
-        if (command == Command.delete-entry || command == Command.delete-group || command == Command.empty-recycle-bin) { return IconName.trash; }
+        if (command == Command.delete-entry || command == Command.delete-group || command == Command.empty-recycle-bin || command == Command.remove-icon) { return IconName.trash; }
         if (command == Command.new-group) { return IconName.folder-plus; }
         if (command == Command.search) { return IconName.search; }
         if (command == Command.save) { return IconName.save; }
@@ -75,6 +80,7 @@ export global Commands {
         if (command == Command.generator) { return IconName.dice; }
         if (command == Command.database-settings) { return IconName.database; }
         if (command == Command.preferences) { return IconName.settings; }
+        if (command == Command.replace-icon) { return IconName.image; }
         // about
         return IconName.info;
     }
@@ -93,6 +99,8 @@ export global Commands {
         if (command == Command.close-tab) { return @tr("Ctrl+{}", "W"); }
         if (command == Command.start-page) { return @tr("Ctrl+{}", "O"); }
         if (command == Command.generator) { return @tr("Ctrl+{}", "G"); }
+        // Only the settings have this row, and the key as well.
+        if (command == Command.remove-icon) { return @tr("Key" => "Del"); }
         return "";
     }
 

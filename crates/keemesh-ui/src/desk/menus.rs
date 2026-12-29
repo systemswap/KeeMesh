@@ -9,7 +9,7 @@ use crate::{
     presenter::details::OneTimeCode,
 };
 
-fn row(command: Command) -> MenuEntry {
+pub(super) fn row(command: Command) -> MenuEntry {
     MenuEntry {
         command,
         disabled: false,
@@ -18,14 +18,14 @@ fn row(command: Command) -> MenuEntry {
 }
 
 impl MenuEntry {
-    fn separated(self) -> Self {
+    pub(super) fn separated(self) -> Self {
         Self {
             separated: true,
             ..self
         }
     }
 
-    fn enabled_if(self, is_enabled: bool) -> Self {
+    pub(super) fn enabled_if(self, is_enabled: bool) -> Self {
         Self {
             disabled: !is_enabled,
             ..self

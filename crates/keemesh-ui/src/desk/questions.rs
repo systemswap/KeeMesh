@@ -155,7 +155,7 @@ impl Desk {
             },
             (Question::LeaveIconName, _) => match answer {
                 Answer::Yes => self.save_icon_name(),
-                Answer::Other => self.close_dialogs_without_asking(),
+                Answer::Other => self.icon_naming = None,
                 Answer::Back => {}
             },
             (
@@ -180,6 +180,7 @@ impl Desk {
             (Question::OtherName, Subject::Tab(id)) => self.answered_about_name(id, answer),
             (_, _) if answer != Answer::Yes => {}
             (Question::RemoveIcons, _) => self.remove_icons(),
+            (Question::ReplaceIcon, _) => self.replace_icon(),
             (Question::RemoveUnusedIcons, Subject::Tab(id)) => self.remove_unused_icons(id),
             (
                 Question::DeleteEntryForGood | Question::DeleteGroupForGood,
@@ -206,6 +207,7 @@ impl Desk {
 
     pub(super) fn show_questions(&mut self, window: &MainWindow) {
         self.show_icon_removal(window);
+        self.show_icon_replacement(window);
         let questions = window.global::<Questions>();
         let open = self.questions.front();
         let open = open.map(|pending| (pending.question, pending.subject.clone()));

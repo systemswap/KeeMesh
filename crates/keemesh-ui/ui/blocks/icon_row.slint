@@ -6,6 +6,7 @@ import { Icon, IconName } from "../theme/icons.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Label } from "label.slint";
+import { RowTouchArea } from "row_touch_area.slint";
 
 component CheckMark inherits Rectangle {
     in property <bool> checked;
@@ -33,6 +34,7 @@ export component IconRowView inherits Rectangle {
     callback picked(add: bool, extend: bool);
     callback toggled();
     callback opened();
+    callback menu(x: length, y: length);
 
     property <string> uses: IconTexts.uses(root.content.entries, root.content.groups, root.content.earlier-versions);
 
@@ -56,12 +58,13 @@ export component IconRowView inherits Rectangle {
         border-color: Theme.accent;
         background: root.content.selected ? Theme.accent-surface : touch.has-hover || check.has-hover ? Theme.hover : Theme.none;
     }
-    touch := TouchArea {
-        pointer-event(event) => {
-            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
-                root.picked(event.modifiers.control, event.modifiers.shift);
-            }
-        }
+    touch := RowTouchArea {
+        for-fingers: Metrics.compact;
+        // A menu for several rows that are selected leaves them so.
+        menu-selects: !root.content.selected;
+        activated => { root.picked(self.with-control, self.with-shift); }
+        tapped => { root.picked(self.with-control, self.with-shift); }
+        menu(x, y) => { root.menu(x, y); }
         double-clicked => { root.opened(); }
     }
     HorizontalLayout {

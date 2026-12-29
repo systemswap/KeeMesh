@@ -58,8 +58,33 @@ impl NewIcons {
         self.0.iter().find(|icon| icon.fingerprint == *picture)
     }
 
+    pub(crate) fn get(&self, icon: Uuid) -> Option<&NewIcon> {
+        self.0.iter().find(|new| new.uuid == icon)
+    }
+
     pub(crate) fn push(&mut self, icon: NewIcon) {
         self.0.push(icon);
+    }
+
+    /// Gives an icon the picture of another one. It keeps its name and its
+    /// identifier. Returns whether it is one of these.
+    pub(crate) fn replace_picture(&mut self, icon: Uuid, other: &NewIcon) -> bool {
+        let Some(new) = self.0.iter_mut().find(|new| new.uuid == icon) else {
+            return false;
+        };
+        new.file = Arc::clone(&other.file);
+        new.fingerprint = other.fingerprint;
+        true
+    }
+
+    /// Gives an icon another name. `None` if it is not one of these.
+    ///
+    /// # Errors
+    ///
+    /// The database would not take the name.
+    pub(crate) fn rename(&mut self, icon: Uuid, name: &str, now: Time) -> Option<Result<()>> {
+        let new = self.0.iter_mut().find(|new| new.uuid == icon)?;
+        Some(check_name(name, now).map(|()| name.clone_into(&mut new.name)))
     }
 
     /// Adds the icons to the database. `known` are the pictures that the
@@ -88,6 +113,14 @@ impl NewIcons {
         }
         Ok(stored)
     }
+}
+
+/// The database checks a name when it gets the icon. An empty one says now
+/// whether it would take it, before the user saves the form.
+fn check_name(name: &str, now: Time) -> Result<()> {
+    let mut empty = edit::new_database("", "", now)?;
+    let file = SecretBytes::copy_of(b"")?;
+    edit::add_icon(&mut empty, file, name, now).map(|_| ())
 }
 
 /// The icon in a form.
@@ -234,6 +267,27 @@ mod tests {
         choice.choose_own(other);
         choice.forget(&[other, new], None);
         assert!(choice.chosen() == icon(4, None) && !choice.is_changed());
+    }
+
+    #[test]
+    fn a_new_icon_gets_another_picture_and_another_name() {
+        let mut icons = NewIcons::default();
+        let (one, two) = (new_icon("One", 1), new_icon("Two", 2));
+        let other = Uuid::from_bytes([1; 16]);
+        let id = one.uuid;
+        icons.push(one);
+        assert!(icons.replace_picture(id, &two) && !icons.replace_picture(other, &two));
+        let changed = icons.get(id).unwrap();
+        assert_eq!(changed.name, "One");
+        assert!(changed.fingerprint == two.fingerprint);
+        assert_eq!(changed.file.expose(), two.file.expose());
+
+        assert!(icons.rename(other, "Three", NOW).is_none());
+        // What the database would refuse is refused here already.
+        assert!(icons.rename(id, &"x".repeat(65), NOW).unwrap().is_err());
+        assert_eq!(icons.get(id).unwrap().name, "One");
+        icons.rename(id, "Three", NOW).unwrap().unwrap();
+        assert_eq!(icons.get(id).unwrap().name, "Three");
     }
 
     #[test]

@@ -19,6 +19,7 @@ mod forgetting;
 mod former;
 mod hidden;
 mod icon_list;
+mod icon_menu;
 mod icons;
 mod layouts;
 mod leaving;

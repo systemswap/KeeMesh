@@ -1,4 +1,5 @@
-//! The dialogs above the page. One is open at a time.
+//! The dialogs above the page. One is open at a time; only the one for the name
+//! of an icon can lie above another one.
 
 use slint::ComponentHandle;
 
@@ -24,7 +25,6 @@ pub(super) enum OpenDialog {
     About,
     Generator(GeneratorDialog),
     Group(Box<GroupDialog>),
-    IconName(IconNameDialog),
     LoadCentral(LoadDialog),
     CentralSetup(Box<SetupDialog>),
     Target(TargetDialog),
@@ -38,7 +38,6 @@ impl OpenDialog {
             Self::CentralSetup(dialog) => dialog.tab(),
             Self::Generator(dialog) => dialog.tab(),
             Self::Group(dialog) => Some(dialog.tab),
-            Self::IconName(dialog) => Some(dialog.tab),
             Self::Target(dialog) => Some(dialog.tab),
         }
     }
@@ -65,9 +64,12 @@ impl Desk {
     /// The question before the dialog is closed, if it holds something that is
     /// not saved.
     fn question_about_the_dialog(&self) -> Option<Question> {
+        let naming = self.icon_naming.as_ref();
+        if naming.is_some_and(IconNameDialog::is_changed) {
+            return Some(Question::LeaveIconName);
+        }
         match &self.open_dialog {
             OpenDialog::Group(dialog) if dialog.is_changed() => Some(Question::LeaveGroupForm),
-            OpenDialog::IconName(dialog) if dialog.is_changed() => Some(Question::LeaveIconName),
             _ => None,
         }
     }
@@ -75,16 +77,19 @@ impl Desk {
     /// Saves what is in the dialog if that is possible without a question.
     /// For the lock (SEC-03).
     pub(super) fn save_dialog_without_asking(&mut self) {
-        match &self.open_dialog {
-            OpenDialog::Group(dialog) if dialog.form.is_changed() => self.save_group_at_once(),
-            OpenDialog::IconName(dialog) if dialog.is_changed() => self.save_icon_name(),
-            _ => {}
+        // The name first: it can belong to the form.
+        self.save_icon_name();
+        if let OpenDialog::Group(dialog) = &self.open_dialog
+            && dialog.form.is_changed()
+        {
+            self.save_group_at_once();
         }
     }
 
     /// Closes the dialog at once. What it holds is gone.
     pub(super) fn close_dialogs_without_asking(&mut self) {
         self.open_dialog = OpenDialog::None;
+        self.icon_naming = None;
         self.questions.retain(|pending| {
             !matches!(
                 pending.question,
@@ -100,6 +105,13 @@ impl Desk {
         if self.open_dialog.tab() == Some(id) {
             self.close_dialogs_without_asking();
         }
+        if self
+            .icon_naming
+            .as_ref()
+            .is_some_and(|naming| naming.tab == id)
+        {
+            self.icon_naming = None;
+        }
         if self.path_request.as_ref().and_then(PathRequest::tab) == Some(id) {
             self.path_request = None;
         }
@@ -113,7 +125,6 @@ impl Desk {
             OpenDialog::About => Dialog::About,
             OpenDialog::Generator(_) => Dialog::Generator,
             OpenDialog::Group(_) => Dialog::Group,
-            OpenDialog::IconName(_) => Dialog::IconName,
             OpenDialog::LoadCentral(_) => Dialog::LoadCentral,
             OpenDialog::CentralSetup(_) => Dialog::CentralSetup,
             OpenDialog::Target(_) => Dialog::TargetGroup,
@@ -125,7 +136,6 @@ impl Desk {
             match before {
                 Dialog::Generator => self.clear_generator(window),
                 Dialog::Group => self.clear_group(window),
-                Dialog::IconName => self.clear_icon_name(window),
                 Dialog::LoadCentral => self.clear_load_dialog(window),
                 Dialog::CentralSetup => self.clear_central_setup(window),
                 Dialog::TargetGroup => self.clear_target(window),
@@ -135,13 +145,13 @@ impl Desk {
         match dialog {
             Dialog::Generator => self.show_generator(window),
             Dialog::Group => self.show_group(window),
-            Dialog::IconName => self.show_icon_name(window),
             Dialog::LoadCentral => self.show_load_dialog(window),
             Dialog::CentralSetup => self.show_central_setup(window),
             Dialog::TargetGroup => self.show_target(window),
             Dialog::None | Dialog::About => {}
         }
         shell.set_dialog(dialog);
+        self.show_icon_name(window);
         self.show_path_request(window);
     }
 }

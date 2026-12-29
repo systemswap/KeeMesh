@@ -16,6 +16,7 @@ use super::{
     Desk, Handle, connect,
     convert::{index, place},
     dialogs::OpenDialog,
+    forms::FormId,
     icon_files::Goal,
     pictures::Pictures,
     tab::TabId,
@@ -36,7 +37,9 @@ use crate::{
 pub(super) struct Picker {
     search: String,
     report: Report,
-    is_importing: bool,
+    pub(super) is_importing: bool,
+    /// The icon at which its menu was opened last.
+    pub(super) pointed: Option<Uuid>,
     /// The pictures of the icons that only the form has.
     pictures: HashMap<Uuid, Image>,
 }
@@ -61,7 +64,7 @@ impl Picker {
 
 /// The icon in a form, for the functions that work for both kinds of forms.
 pub(super) struct IconForm<'a> {
-    pub(super) goal: Goal,
+    pub(super) id: FormId,
     pub(super) choice: &'a mut IconChoice,
     pub(super) picker: &'a mut Picker,
 }
@@ -80,8 +83,15 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
                 }
             });
         };
-        on_add => |desk| if let Some(goal) = desk.with_icon_form(|form, _| form.goal) {
-            desk.choose_pictures(goal);
+        on_point_at => |desk, index| {
+            desk.with_icon_form(|form, database| {
+                let listed = listed(database, form.choice, &form.picker.search);
+                let icon = place(index).and_then(|index| listed.get(index));
+                form.picker.pointed = icon.map(|(icon, _)| *icon);
+            });
+        };
+        on_add => |desk| if let Some(id) = desk.with_icon_form(|form, _| form.id) {
+            desk.choose_pictures(Goal::Form(id));
         };
         on_remove => |desk| desk.remove_chosen_icon();
     }
@@ -137,19 +147,16 @@ impl Desk {
     }
 
     /// The form for which pictures were chosen, if it is still open.
-    pub(super) fn icon_form(&mut self, goal: Goal) -> Option<IconForm<'_>> {
+    pub(super) fn icon_form(&mut self, id: FormId) -> Option<IconForm<'_>> {
         let dialog = match &mut self.open_dialog {
             OpenDialog::Group(dialog) => Some(dialog.icon_form()),
             _ => None,
         };
         let editors = self.tabs.iter_mut().filter_map(|tab| {
-            let id = tab.id;
-            tab.editor.as_mut().map(|editor| editor.icon_form(id))
+            let tab_id = tab.id;
+            tab.editor.as_mut().map(|editor| editor.icon_form(tab_id))
         });
-        dialog
-            .into_iter()
-            .chain(editors)
-            .find(|form| form.goal == goal)
+        dialog.into_iter().chain(editors).find(|form| form.id == id)
     }
 
     /// The numbers of the built-in icons whose names fit.
@@ -179,7 +186,7 @@ impl Desk {
                 form.picker.pictures.remove(&icon);
                 None
             } else {
-                Some((form.goal.tab(), icon))
+                Some((form.id.tab, icon))
             }
         });
         if let Some((id, icon)) = of_the_database.flatten() {
@@ -190,16 +197,13 @@ impl Desk {
     /// Shows that pictures are being read for a form or for the list in the
     /// settings, and what has come of the last ones.
     pub(super) fn note_icon_import(&mut self, goal: Goal, is_running: bool, report: Report) {
-        match goal {
-            Goal::Form(_) => {
-                if let Some(form) = self.icon_form(goal) {
-                    form.picker.is_importing = is_running;
-                    form.picker.report = report;
-                }
-            }
-            Goal::Database(_) | Goal::Replace { .. } => {
-                self.icon_list.note_import(goal.tab(), is_running, report);
-            }
+        let Some(form) = goal.form() else {
+            self.icon_list.note_import(goal.tab(), is_running, report);
+            return;
+        };
+        if let Some(form) = self.icon_form(form) {
+            form.picker.is_importing = is_running;
+            form.picker.report = report;
         }
     }
 

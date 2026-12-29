@@ -16,7 +16,7 @@ export enum Page {
     preferences,
 }
 
-export enum Dialog { none, about, generator, group, target-group, icon-name, load-central, central-setup }
+export enum Dialog { none, about, generator, group, target-group, load-central, central-setup }
 
 // What a message is about. The text for it is in `pages/notices.slint`.
 export enum Topic {
@@ -109,5 +109,10 @@ export global Shell {
     // The keys that mean a step back. The second one is that of a phone.
     public pure function is-back(key: string) -> bool {
         return key == Key.Escape || key == Key.Back;
+    }
+
+    // The keys that open the menu of what is selected.
+    public pure function is-menu(key: string, shift: bool) -> bool {
+        return key == Key.Menu || (shift && key == Key.F10);
     }
 }

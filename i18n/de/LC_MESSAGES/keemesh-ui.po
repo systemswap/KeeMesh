@@ -507,6 +507,18 @@ msgid "Remove the icon “{}”?"
 msgstr "Symbol „{}“ entfernen?"
 
 #: ui/dialogs/question_dialog.slint
+msgid "Replace this icon?"
+msgstr "Dieses Symbol ersetzen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "Replace the icon “{}”?"
+msgstr "Symbol „{}“ ersetzen?"
+
+#: ui/dialogs/question_dialog.slint
+msgid "In use: {}. The new picture is shown there at once."
+msgstr "Verwendet: {}. Dort erscheint sofort das neue Bild."
+
+#: ui/dialogs/question_dialog.slint
 msgid "Remove the icons that nothing uses?"
 msgstr "Unbenutzte Symbole entfernen?"
 
@@ -1244,18 +1256,21 @@ msgid "“{}” is locked. Unlock it to see its icons here."
 msgstr "„{}“ ist gesperrt. Entsperren Sie die Datenbank, um ihre Symbole hier zu sehen."
 
 #: ui/pages/preferences/icons_section.slint
+#: ui/state/commands.slint
 msgid "Rename…"
 msgstr "Umbenennen…"
 
 #: ui/pages/preferences/icons_section.slint
-msgid "Replace picture…"
-msgstr "Bild ersetzen…"
+#: ui/state/commands.slint
+msgid "Replace icon…"
+msgstr "Symbol ersetzen…"
 
 #: ui/pages/preferences/icons_section.slint
 msgid "Remove {}…"
 msgstr "{} entfernen…"
 
 #: ui/pages/preferences/icons_section.slint
+#: ui/state/commands.slint
 msgid "Remove…"
 msgstr "Entfernen…"
 

@@ -53,7 +53,7 @@ impl Bench {
     }
 
     /// Lets the time go on in small steps, as it does for a person.
-    fn rest(&self, milliseconds: u64) {
+    pub(super) fn rest(&self, milliseconds: u64) {
         for _ in 0..milliseconds / 10 {
             self.stage.advance(Duration::from_millis(10));
         }

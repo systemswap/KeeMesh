@@ -5,9 +5,11 @@
 // place where the grid is used says which part that is.
 
 import { NamedIcon } from "../state/icons.slint";
+import { Shell } from "../state/shell.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Label } from "label.slint";
+import { RowTouchArea } from "row_touch_area.slint";
 import { TooltipFrame } from "tooltip_frame.slint";
 
 component IconCell inherits Rectangle {
@@ -17,7 +19,9 @@ component IconCell inherits Rectangle {
     in property <bool> named;
     in property <bool> current;
     in property <bool> framed;
+    in property <bool> has-menu;
     callback chosen();
+    callback menu(x: length, y: length);
 
     property <string> name: root.item.name == "" ? @tr("Without a name") : root.item.name;
 
@@ -51,8 +55,21 @@ component IconCell inherits Rectangle {
         muted: root.item.name == "";
         accessible-role: AccessibleRole.none;
     }
-    touch := TouchArea {
-        clicked => { root.chosen(); }
+    // The menu does not choose the icon: that would change what is edited.
+    touch := RowTouchArea {
+        for-fingers: Metrics.compact && root.has-menu;
+        menu-selects: false;
+        clicked => {
+            if (!self.for-fingers) {
+                root.chosen();
+            }
+        }
+        tapped => { root.chosen(); }
+        menu(x, y) => {
+            if (root.has-menu) {
+                root.menu(x, y);
+            }
+        }
     }
     if touch.has-hover && !root.named: Tooltip {
         TooltipFrame {
@@ -72,6 +89,9 @@ export component IconGrid inherits FocusScope {
     in property <length> visible-height;
     pure callback item-at(index: int) -> NamedIcon;
     callback chosen(index: int);
+    // The icons have a menu. Positions are those of the window.
+    in property <bool> has-menu;
+    callback menu(index: int, x: length, y: length);
     // An icon that was chosen with the keyboard should be seen.
     callback reveal(y: length, height: length);
 
@@ -122,6 +142,14 @@ export component IconGrid inherits FocusScope {
         if (event.modifiers.control || event.modifiers.alt) {
             return reject;
         }
+        if (Shell.is-menu(event.text, event.modifiers.shift)) {
+            if (!root.has-menu || root.current < 0) {
+                return reject;
+            }
+            root.reveal-current();
+            root.menu(root.current, root.absolute-position.x + Math.mod(root.current, root.columns) * root.cell-width + 24px, root.absolute-position.y + Math.floor(root.current / root.columns + 1) * root.cell-height);
+            return accept;
+        }
         if (event.text == Key.LeftArrow) {
             root.choose(root.current - 1);
             return accept;
@@ -167,6 +195,8 @@ export component IconGrid inherits FocusScope {
         named: root.named;
         current: self.own == root.current;
         framed: root.has-focus && self.own == max(0, root.current);
+        has-menu: root.has-menu;
         chosen => { root.chosen(self.own); }
+        menu(x, y) => { root.menu(self.own, x, y); }
     }
 }

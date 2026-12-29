@@ -4,6 +4,7 @@
 import { ListView } from "std-widgets.slint";
 import { Button, ButtonKind } from "../../blocks/button.slint";
 import { DropDown } from "../../blocks/drop_down.slint";
+import { IconContextMenu } from "../../blocks/icon_menu.slint";
 import { IconRowView } from "../../blocks/icon_row.slint";
 import { ImportNotes } from "../../blocks/import_notes.slint";
 import { Label, Paragraph } from "../../blocks/label.slint";
@@ -22,6 +23,13 @@ component Rows inherits Rectangle {
         if (IconList.rows.length > 0) {
             IconList.pick(Math.clamp(index, 0, IconList.rows.length - 1), how);
             list.ensure-row-visible(Math.clamp(index, 0, IconList.rows.length - 1), ScrollBehavior.instant);
+        }
+    }
+
+    // The menu is about what is selected, as the buttons below the list are.
+    function pick-for-menu(index: int) {
+        if (!IconList.rows[index].selected) {
+            IconList.pick(index, Pick.one);
         }
     }
 
@@ -55,6 +63,14 @@ component Rows inherits Rectangle {
             }
             if (event.modifiers.control || event.modifiers.alt) {
                 return reject;
+            }
+            if (Shell.is-menu(event.text, event.modifiers.shift)) {
+                if (IconList.current >= 0) {
+                    root.pick-for-menu(IconList.current);
+                    list.ensure-row-visible(IconList.current, ScrollBehavior.instant);
+                    icon-menu.show-at(keys.absolute-position.x + 48px, keys.absolute-position.y + list.content-y + (IconList.current + 1) * (Metrics.compact ? 52px : 40px));
+                }
+                return accept;
             }
             if (event.text == Key.UpArrow) {
                 root.pick(IconList.current - 1, how);
@@ -113,6 +129,10 @@ component Rows inherits Rectangle {
                     IconList.pick(index, Pick.toggle);
                 }
                 opened => { IconList.rename(); }
+                menu(x, y) => {
+                    keys.focus();
+                    icon-menu.show-at(x, y);
+                }
             }
         }
         ScrollBar {
@@ -132,6 +152,8 @@ component Rows inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    icon-menu := IconContextMenu { }
+
     // After a row was picked from outside, for example a new icon.
     property <int> current: IconList.current;
     changed current => {
@@ -215,7 +237,7 @@ export component IconsSection inherits VerticalLayout {
             clicked => { IconList.rename(); }
         }
         Button {
-            text: @tr("Replace picture…");
+            text: @tr("Replace icon…");
             kind: ButtonKind.quiet;
             enabled: IconList.selected == 1 && !IconList.read-only && !IconList.importing;
             clicked => { IconList.replace(); }

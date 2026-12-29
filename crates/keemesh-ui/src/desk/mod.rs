@@ -33,9 +33,11 @@ mod groups;
 mod history;
 mod icon_files;
 mod icon_list;
+mod icon_menu;
 mod icon_name;
 mod icon_picker;
 mod icon_removal;
+mod icon_replacement;
 mod leaving;
 mod lists;
 mod load;
@@ -83,7 +85,9 @@ use self::{
     events::Announced,
     former::AboutFormer,
     icon_list::IconList,
+    icon_name::IconNameDialog,
     icon_removal::IconRemoval,
+    icon_replacement::IconReplacement,
     lists::Lists,
     questions::Pending,
     removal::Doomed,
@@ -158,6 +162,9 @@ pub(crate) struct Desk {
     /// Messages that belong to no database.
     notices: Vec<Notice>,
     open_dialog: OpenDialog,
+    /// Another name for an icon. This dialog lies above the open one, which
+    /// can be the form with the icon.
+    icon_naming: Option<IconNameDialog>,
     /// The calendar beside a field for a date, while it is open.
     calendar: Option<Calendar>,
     path_request: Option<PathRequest>,
@@ -169,6 +176,8 @@ pub(crate) struct Desk {
     former: AboutFormer,
     /// The icons that the open question is about.
     icon_removal: Option<IconRemoval>,
+    /// The picture that the open question is about.
+    icon_replacement: Option<IconReplacement>,
     preferences_section: PreferencesSection,
     icon_list: IconList,
     /// Whether the program ends as soon as every database is settled.
@@ -268,12 +277,14 @@ impl Desk {
             secrets: Secrets::new(),
             notices: Vec::new(),
             open_dialog: OpenDialog::None,
+            icon_naming: None,
             calendar: None,
             path_request: None,
             questions: VecDeque::new(),
             doomed: None,
             former: AboutFormer::default(),
             icon_removal: None,
+            icon_replacement: None,
             preferences_section: PreferencesSection::General,
             icon_list: IconList::default(),
             is_quitting: false,

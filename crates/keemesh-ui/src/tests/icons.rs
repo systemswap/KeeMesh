@@ -86,20 +86,20 @@ pub(super) fn icon_of(file: &Path, title: &str) -> Option<String> {
 }
 
 /// The icon that is marked in the list.
-fn chosen(bench: &Bench) -> Option<String> {
+pub(super) fn chosen(bench: &Bench) -> Option<String> {
     let page = bench.window.global::<IconPicker>();
     let index = usize::try_from(page.get_own_current()).ok()?;
     Some(page.get_own().row_data(index)?.name.into())
 }
 
 /// The icons of the database that the list shows.
-fn listed(bench: &Bench) -> Vec<String> {
+pub(super) fn listed(bench: &Bench) -> Vec<String> {
     let own = bench.window.global::<IconPicker>().get_own();
     own.iter().map(|icon| icon.name.into()).collect()
 }
 
 /// A program with a new entry that has no icon of its own yet.
-fn with_new_entry() -> (Bench, PathBuf) {
+pub(super) fn with_new_entry() -> (Bench, PathBuf) {
     let (bench, file) = open_filled_on_shelf(Vec::new(), |_, _| Ok(()));
     bench.press("New entry");
     bench.type_text("One");
@@ -109,7 +109,7 @@ fn with_new_entry() -> (Bench, PathBuf) {
 
 /// A program with a database in which "Bank" is the icon of an entry "One" and
 /// of a group. "Tax" is not used.
-fn with_icons() -> (Bench, PathBuf) {
+pub(super) fn with_icons() -> (Bench, PathBuf) {
     open_filled_on_shelf(Vec::new(), |database, now| {
         let bank = add_icon(database, "Bank", RED, now);
         add_icon(database, "Tax", GREEN, now);
@@ -119,7 +119,7 @@ fn with_icons() -> (Bench, PathBuf) {
     })
 }
 
-fn edit_icon_of_one(bench: &Bench) {
+pub(super) fn edit_icon_of_one(bench: &Bench) {
     bench.select("One");
     bench.press("Edit");
     bench.select_tab("Icon");

@@ -3,6 +3,7 @@
 
 import { Choice } from "../blocks/drop_down.slint";
 import { ObjectIcon } from "../theme/standard_icons.slint";
+import { MenuEntry } from "commands.slint";
 
 export struct NamedIcon {
     icon: ObjectIcon,
@@ -37,6 +38,8 @@ export global IconPicker {
     callback find(text: string);
     callback choose-own(index: int);
     callback choose-built-in(index: int);
+    // Says which of the own icons `IconMenu` is about. It need not be the chosen one.
+    callback point-at(index: int);
     callback add();
     callback remove();
 }
@@ -56,6 +59,19 @@ export global IconRemoval {
 
     callback find(text: string);
     callback choose(index: int);
+}
+
+// The menu of a custom icon, in the list of a form and in the one of the settings (ICON-21b).
+export global IconMenu {
+    // None if nothing can be changed.
+    in property <[MenuEntry]> entries;
+}
+
+// What the question about another picture for an icon shows: where it is used.
+export global IconReplacement {
+    in property <int> entries;
+    in property <int> groups;
+    in property <int> earlier-versions;
 }
 
 // Where an icon is used, in words.

@@ -167,7 +167,12 @@ impl Desk {
     pub(super) fn show_compact(&mut self, window: &MainWindow) {
         // What asks the user something is above the menu, which is no longer
         // of interest then.
-        if self.is_asking() {
+        let is_covered = if self.compact_menu == CompactMenu::Icon {
+            self.is_asking_above_dialog() || self.icon_menu().1.is_empty()
+        } else {
+            self.is_asking()
+        };
+        if is_covered {
             self.compact_menu = CompactMenu::None;
         }
         let compact = window.global::<Compact>();
@@ -186,6 +191,7 @@ impl Desk {
         let name_of = |object| id.map_or_else(String::new, |id| self.name_of(id, object));
         let tab = id.and_then(|id| self.tab(id));
         match (self.compact_menu, tab) {
+            (CompactMenu::Icon, _) => self.icon_menu(),
             (CompactMenu::Databases, _) => (String::new(), Self::way_to_databases()),
             (CompactMenu::More, Some(tab)) if self.page() == Page::Entry => {
                 (String::new(), self.menu_of_page(tab))

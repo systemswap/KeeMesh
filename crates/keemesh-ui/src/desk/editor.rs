@@ -14,7 +14,6 @@ use super::{
     Desk,
     forms::{FormId, Reads},
     history::HistoryView,
-    icon_files::Goal,
     icon_picker::{IconForm, Picker},
     questions::{Pending, Subject},
     tab::TabId,
@@ -52,7 +51,7 @@ impl Editor {
     /// What the list of the icons works on. `tab` is the one of the editor.
     pub(super) fn icon_form(&mut self, tab: TabId) -> IconForm<'_> {
         IconForm {
-            goal: Goal::Form(self.id(tab)),
+            id: self.id(tab),
             choice: &mut self.draft.icon,
             picker: &mut self.picker,
         }

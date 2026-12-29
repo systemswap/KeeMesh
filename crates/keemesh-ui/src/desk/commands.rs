@@ -41,6 +41,9 @@ impl Desk {
             Command::Preferences => self.open_preferences(),
             Command::About => self.open_dialog = OpenDialog::About,
             Command::Save => self.save_by_command(),
+            Command::ReplaceIcon | Command::RenameIcon | Command::RemoveIcon => {
+                self.run_for_icon(command);
+            }
             Command::Search if self.changeable_icons().is_some() => {
                 let window = self.window();
                 let icons = window.global::<IconList>();
