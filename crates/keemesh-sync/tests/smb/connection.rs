@@ -24,7 +24,7 @@ use smb2::{
     },
 };
 
-use crate::{
+use super::{
     disk::status,
     ntlm,
     requests::carry_out,
@@ -345,7 +345,7 @@ impl Connection {
             };
         }
         let (user, domain, key) = ntlm::check(&request.security_buffer, PASSWORD);
-        let key = key.filter(|_| user == crate::server::USER);
+        let key = key.filter(|_| user == super::server::USER);
         let is_let_in = key.is_some() && settings.refuses_with.is_none();
         state.visits.push(Visit {
             user,

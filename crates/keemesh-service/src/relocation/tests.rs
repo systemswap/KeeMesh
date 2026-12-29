@@ -315,6 +315,8 @@ fn nothing_is_copied_or_used_while_a_sync_works_with_the_file() {
     let request = SyncRequest {
         targets: Vec::new(),
         rules: Arc::new(NoRules),
+        sign_ins: crate::testing::no_sign_ins(),
+        is_by_hand: false,
         confirmed: Confirmed::nothing(),
         may_convert: false,
     };

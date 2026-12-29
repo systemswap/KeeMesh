@@ -15,7 +15,7 @@ use std::{
 use keemesh_sync::smb::{Address, Login, Smb};
 use smb2::types::{Command, Dialect};
 
-use crate::{connection::Connection, disk::Disk};
+use super::{connection::Connection, disk::Disk};
 
 pub(crate) const SHARE: &str = "My Share";
 pub(crate) const FOLDER: &str = "Fächer & Co";
@@ -344,7 +344,7 @@ impl Server {
         for late in late {
             if state.sessions.contains(&late.session) {
                 let session = late.session;
-                crate::requests::carry_out(&mut state, late.command, &late.body, session);
+                super::requests::carry_out(&mut state, late.command, &late.body, session);
                 count += 1;
             }
         }

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use keemesh_service::file_name;
 
-use super::{Desk, central::path_of, convert, tab::TabId};
+use super::{Desk, convert, tab::TabId};
 use crate::generated::{Notice, Topic};
 
 impl Desk {
@@ -21,7 +21,10 @@ impl Desk {
     /// because other devices use it.
     pub(super) fn point_out_central_name(&mut self, id: TabId) {
         let central = self.tab(id).and_then(|tab| self.central(tab));
-        let path = central.and_then(path_of).map(Path::to_owned);
+        let path = central.and_then(|target| match target.place().server() {
+            Some(server) => Some(server.file_name().into()),
+            None => target.place().path().map(Path::to_owned),
+        });
         self.point_out(id, Topic::CentralNameNotEverywhere, path.as_deref());
     }
 

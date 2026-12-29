@@ -15,15 +15,14 @@ pub trait NetworkRules: fmt::Debug + Send + Sync {
     fn allows(&self, place: &TargetPlace) -> bool;
 }
 
-/// For a program without any rules: only folders on this computer need no
-/// network (NET-31).
+/// For a program without any rules: every target may be asked in every network.
+/// A folder on this computer needs none (NET-31). A server is one that the user has
+/// set up and that has to prove who it is, except over SMB (NET-22).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoRules;
 
 impl NetworkRules for NoRules {
-    fn allows(&self, place: &TargetPlace) -> bool {
-        match place {
-            TargetPlace::LocalPath(_) => true,
-        }
+    fn allows(&self, _: &TargetPlace) -> bool {
+        true
     }
 }

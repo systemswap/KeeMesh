@@ -25,8 +25,9 @@ pub enum Expected {
 /// and nothing is decided about the content: that takes the key, and the first
 /// sync does it.
 pub struct PlaceJob {
-    /// The place that the user has chosen.
-    pub place: TargetPlace,
+    /// The file in the file system that the user has chosen. For a server, see
+    /// [`ServerSetup`](super::ServerSetup).
+    pub path: PathBuf,
     /// What is to be there.
     pub expected: Expected,
     /// The working copy of the database. It is never its own target.
@@ -47,6 +48,17 @@ pub struct CheckedPlace {
     pub(crate) place: TargetPlace,
     pub(crate) expected: Expected,
     pub(crate) mount_point: Option<PathBuf>,
+    /// Whether the user has agreed that the file is overwritten directly
+    /// (SYNC-26b).
+    pub(crate) overwrites_directly: bool,
+}
+
+impl CheckedPlace {
+    /// Where the file is or will be.
+    #[must_use]
+    pub fn place(&self) -> &TargetPlace {
+        &self.place
+    }
 }
 
 impl PlaceJob {
@@ -62,7 +74,7 @@ impl PlaceJob {
     ///   although none is expected, and with the error of the system if the
     ///   folder is not there.
     pub fn run(self) -> Result<CheckedPlace> {
-        let TargetPlace::LocalPath(path) = &self.place;
+        let path = &self.path;
         let of_folder = |error: io::Error| match self.expected {
             Expected::Database => Error::read(&error),
             Expected::Nothing => Error::write(&error),
@@ -87,9 +99,10 @@ impl PlaceJob {
         let file = follow_links(path).map_err(of_folder)?;
         let mount_point = mount_point_of(folder_of(&file)).map_err(of_folder)?;
         Ok(CheckedPlace {
-            place: self.place,
+            place: TargetPlace::LocalPath(self.path),
             expected: self.expected,
             mount_point,
+            overwrites_directly: false,
         })
     }
 }

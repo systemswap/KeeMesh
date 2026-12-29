@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-app"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
  "keemesh-platform",
  "keemesh-ui",
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-core"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
  "aes",
  "argon2",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-platform"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
  "arboard",
  "keemesh-core",
@@ -2733,18 +2733,26 @@ dependencies = [
 
 [[package]]
 name = "keemesh-service"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "hmac",
  "keemesh-core",
  "keemesh-platform",
  "keemesh-sync",
+ "md-5",
+ "md4",
+ "rustls",
  "serde_json",
  "sha2",
+ "smb2",
+ "tokio",
 ]
 
 [[package]]
 name = "keemesh-sync"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -2767,7 +2775,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-ui"
-version = "0.0.120-beta"
+version = "0.0.121-beta"
 dependencies = [
  "chrono",
  "i-slint-backend-testing",

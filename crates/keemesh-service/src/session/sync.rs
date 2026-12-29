@@ -12,7 +12,7 @@ use crate::{
     jobs::Content,
     storage::no_watch,
     sync::{
-        CatchUpJob, MergeResult, NetworkRules, SyncDone, SyncJob, SyncRequest, SyncResult,
+        CatchUpJob, MergeResult, NetworkRules, SignIns, SyncDone, SyncJob, SyncRequest, SyncResult,
         SyncTarget, Visit,
     },
 };
@@ -61,6 +61,7 @@ impl Session {
         &mut self,
         targets: Vec<SyncTarget>,
         rules: Arc<dyn NetworkRules>,
+        sign_ins: Arc<SignIns>,
     ) -> Option<CatchUpJob> {
         if self.open.is_some() || self.is_syncing() {
             return None;
@@ -71,6 +72,7 @@ impl Session {
             path: self.path.clone(),
             targets,
             rules,
+            sign_ins,
             control,
             watch: Arc::new(no_watch),
         })

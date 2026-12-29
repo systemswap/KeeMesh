@@ -36,7 +36,7 @@ pub use jobs::{
     CopyJob, CostJob, CreateJob, ExportJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport,
     Saved, UnlockJob,
 };
-pub use load::{LoadJob, LookAtCentralJob};
+pub use load::{Central, LoadJob, LookAtCentralJob, suggested_copy};
 pub use relocation::{Former, FormerJob, FormerState, RelocateJob, Relocated, free_name};
 pub use removal::{
     DeleteJob, LinkedFile, RemovableFile, Removal, RemovalJob, Removed, TrashJob, WithoutTrash,

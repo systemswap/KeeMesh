@@ -70,6 +70,7 @@ use keemesh_service::{
     AutoLock, SecretClipboard,
     config::{Config, ConfigStore},
     file_name,
+    sync::SignIns,
 };
 use slint::ComponentHandle;
 
@@ -116,6 +117,8 @@ pub(crate) struct Desk {
     copied_from: Option<TabId>,
     dialog: Arc<dyn FileDialog>,
     trash: Arc<dyn Trash>,
+    /// The passwords for the servers with the central files.
+    sign_ins: Arc<SignIns>,
     open_address: fn(&WebAddress) -> std::io::Result<()>,
     clock: Box<dyn Fn() -> Moment>,
     local_time: Box<dyn LocalTime>,
@@ -237,6 +240,7 @@ impl Desk {
             copied_from: None,
             dialog: system.dialog,
             trash: system.trash,
+            sign_ins: Arc::new(SignIns::new(system.secrets)),
             open_address: system.open_address,
             auto_lock: AutoLock::new(config.settings.lock_after_minutes, now),
             clock: system.clock,

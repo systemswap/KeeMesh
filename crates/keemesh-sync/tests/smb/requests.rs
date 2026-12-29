@@ -24,7 +24,7 @@ use smb2::{
     },
 };
 
-use crate::{
+use super::{
     connection::{GUID, abilities, packed, refusal, unpacked},
     disk::{Done, status},
     server::{Answer, SHARE, State},
@@ -102,7 +102,7 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
             let request: CreateRequest = unpacked(body);
             let (handle, is_new) = disk.open(&request, session)?;
             let file = disk.opened(handle);
-            let time = |time: fn(&crate::disk::File) -> u64| FileTime(file.map_or(1, time));
+            let time = |time: fn(&super::disk::File) -> u64| FileTime(file.map_or(1, time));
             packed(&CreateResponse {
                 oplock_level: OplockLevel::None,
                 flags: 0,

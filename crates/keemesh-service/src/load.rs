@@ -1,7 +1,12 @@
 //! A central file becomes a database of this device (DB-05): the device gets a
 //! working copy of its own, and the central file is its sync target.
 
-use std::path::{Path, PathBuf};
+use std::{
+    borrow::Cow,
+    io,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use keemesh_core::kdbx::{Limits, LockedFile};
 use keemesh_platform::AppPaths;
@@ -13,7 +18,7 @@ use crate::{
         Watch, check_folder_of, create_folder, create_new, follow_links, no_watch, read_settled,
         suggest_free,
     },
-    sync::{CheckedPlace, Expected, PlaceJob, TargetPlace},
+    sync::{CheckedPlace, Expected, PlaceJob, ServerSetup},
 };
 
 /// Looks at a central file that the user has chosen, before asking where the
@@ -41,11 +46,29 @@ impl LookAtCentralJob {
     }
 }
 
+/// A central file that becomes a database of this device.
+#[derive(Debug, Clone)]
+pub enum Central {
+    /// A file in the file system.
+    File(PathBuf),
+    /// One on a server, after a sign-in that has succeeded. It has the content
+    /// already, so nothing more is asked.
+    Server(Arc<ServerSetup>),
+}
+
+/// A free name in the folder for the working copy of a file at a server. It
+/// resembles the one there and is possible on every device.
+#[must_use]
+pub fn suggested_copy(setup: &ServerSetup, folder: &Path) -> PathBuf {
+    let name = file_name::suggestion(Path::new(&setup.file_name()), "");
+    suggest_free(&folder.join(name))
+}
+
 /// Creates the working copy of a central file.
 #[derive(Debug)]
 pub struct LoadJob {
     /// The central file. Nothing is changed there.
-    pub central: PathBuf,
+    pub central: Central,
     /// The new file of this device. It must not exist yet.
     pub working_copy: PathBuf,
 }
@@ -76,13 +99,24 @@ impl LoadJob {
             create_folder(&paths.data).map_err(of_new)?;
         }
         check_folder_of(&self.working_copy).map_err(of_new)?;
-        let checked = PlaceJob {
-            place: TargetPlace::LocalPath(self.central.clone()),
-            expected: Expected::Database,
-            working_copy: self.working_copy.clone(),
+        let (checked, content) = match &self.central {
+            Central::File(path) => {
+                let checked = PlaceJob {
+                    path: path.clone(),
+                    expected: Expected::Database,
+                    working_copy: self.working_copy.clone(),
+                };
+                let checked = checked.run()?;
+                (checked, Cow::Owned(read_database(path)?))
+            }
+            Central::Server(setup) => {
+                let missing = Error::Read(io::ErrorKind::NotFound);
+                let (Some(checked), Some(content)) = (setup.finish(), setup.content()) else {
+                    return Err(missing);
+                };
+                (checked, Cow::Borrowed(content))
+            }
         };
-        let checked = checked.run()?;
-        let content = read_database(&self.central)?;
         create_new(&self.working_copy, &content, watch).map_err(of_new)?;
         Ok(checked)
     }
@@ -104,13 +138,14 @@ fn read_database(path: &Path) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use std::{cell::Cell, fs, io};
+    use std::{cell::Cell, fs};
 
     use keemesh_platform::testing::TestFolder;
 
     use super::*;
     use crate::{
         storage::Step,
+        sync::TargetPlace,
         testing::{self, titles_in},
     };
 
@@ -149,7 +184,7 @@ mod tests {
 
         fn load_to(&self, working_copy: PathBuf) -> LoadJob {
             LoadJob {
-                central: self.central.clone(),
+                central: Central::File(self.central.clone()),
                 working_copy,
             }
         }

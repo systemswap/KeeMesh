@@ -3,13 +3,19 @@
 use std::{path::PathBuf, sync::Arc};
 
 use keemesh_core::kdbx::Limits;
+use keemesh_platform::Asking;
 use keemesh_sync::{
     fingerprint::Checksum,
     procedure::{LockedCopy, send_while_locked},
+    status::Status,
     summary::Summary,
 };
 
-use super::{NetworkRules, SyncDone, SyncResult, SyncTarget, side::is_old_format, stop::Stop};
+use super::{
+    NetworkRules, SignIns, SyncDone, SyncResult, SyncTarget, TargetState,
+    side::is_old_format,
+    stop::{Stop, Travel},
+};
 use crate::{
     JobControl,
     error::{Error, Result},
@@ -27,6 +33,7 @@ pub struct CatchUpJob {
     pub(crate) path: PathBuf,
     pub(crate) targets: Vec<SyncTarget>,
     pub(crate) rules: Arc<dyn NetworkRules>,
+    pub(crate) sign_ins: Arc<SignIns>,
     pub(crate) control: Arc<JobControl>,
     pub(crate) watch: Arc<StepWatch>,
 }
@@ -78,19 +85,28 @@ impl CatchUpJob {
         };
         let pending = self.targets.iter();
         let pending = pending.filter(|target| target.known.is_pending(copy.checksum));
+        let travel = Travel {
+            working_copy: &self.path,
+            rules: &*self.rules,
+            watch: &self.watch,
+            sign_ins: &self.sign_ins,
+            // The screen can be locked, and nobody waits for this.
+            asking: Asking::Never,
+            is_by_hand: false,
+            control: &*self.control,
+        };
         let results = pending.map(|target| {
             let control = &*self.control;
-            let mut stop = Stop::find(
-                target.clone(),
-                &self.path,
-                &*self.rules,
-                &self.watch,
-                control,
-            );
+            let mut stop = Stop::find(target.clone(), &travel);
             let limit = Limits::DESKTOP.file_size;
             let job = stop.job();
             let report = job.and_then(|job| send_while_locked(job, locked, limit, control));
-            stop.result(report)
+            let mut result = stop.result(report);
+            // The password comes with the next unlocking, or is asked then.
+            if result.state == TargetState::NoPassword {
+                result.state = TargetState::Asked(Status::Locked);
+            }
+            result
         });
         results.collect()
     }

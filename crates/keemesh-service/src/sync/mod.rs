@@ -44,7 +44,11 @@ mod place;
 mod result;
 mod rules;
 mod schedule;
+mod server;
+mod server_entry;
+mod server_setup;
 mod side;
+mod sign_ins;
 mod stop;
 mod target;
 mod visit;
@@ -60,6 +64,10 @@ pub use self::{
     result::{FollowUp, SyncDone, SyncResult, TargetResult, TargetState},
     rules::{NetworkRules, NoRules},
     schedule::{AFTER_SAVE, LOCK_WAITS_AT_MOST, LOOK_AGAIN_AFTER, RETRIES, Schedule, Scope},
+    server::{Addresses, ServerKind, ServerPlace},
+    server_entry::{EntryField, EntryProblem, ServerEntry},
+    server_setup::{Concern, SeenCertificate, ServerSetup, SetupError, look_at_certificate},
+    sign_ins::SignIns,
     target::{SyncTarget, TargetId, TargetPlace},
     visit::{SessionOwner, Visit},
 };
@@ -70,4 +78,5 @@ pub use keemesh_sync::{
     status::{Problem, Question, Status},
     summary::Summary,
     target::TargetError,
+    tls::{Certificate, CertificateFingerprint},
 };

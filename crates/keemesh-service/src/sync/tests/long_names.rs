@@ -87,7 +87,7 @@ fn everything_works_with_the_longest_names() {
                 folder: data.clone(),
             };
             let load = LoadJob {
-                central: central.clone(),
+                central: crate::Central::File(central.clone()),
                 working_copy: look.run().unwrap(),
             };
             load.run_in(&paths).unwrap();

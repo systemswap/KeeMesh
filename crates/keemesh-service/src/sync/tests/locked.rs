@@ -126,7 +126,9 @@ fn unlocking_ends_the_sending() {
     let family = Family::new();
     let mut one = locked(&family);
     let targets = one.config.sync_targets(&one.session);
-    let job = one.session.catch_up_job(targets, Arc::new(NoRules));
+    let job = one
+        .session
+        .catch_up_job(targets, Arc::new(NoRules), testing::no_sign_ins());
     let job = job.unwrap();
     assert!(one.session.is_syncing());
     one.unlock();

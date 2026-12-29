@@ -7,8 +7,9 @@ use std::{io, sync::Arc};
 
 use chrono::{Local, TimeZone};
 use keemesh_platform::{
-    AppPaths, Clipboard, FileDialog, Moment, SystemEvents, Trash, WebAddress, open_web_address,
-    system_clipboard, system_events, system_file_dialog, system_language, system_trash,
+    AppPaths, Clipboard, FileDialog, Moment, SecretStore, SystemEvents, Trash, WebAddress,
+    open_web_address, system_clipboard, system_events, system_file_dialog, system_language,
+    system_secret_store, system_trash,
 };
 
 /// How far the local time is ahead of UTC.
@@ -27,6 +28,8 @@ pub struct System {
     pub dialog: Arc<dyn FileDialog>,
     /// Takes files that the user can bring back.
     pub trash: Arc<dyn Trash>,
+    /// Keeps the passwords for servers (SEC-43).
+    pub secrets: Arc<dyn SecretStore>,
     /// Opens an address in the browser. Runs in a thread of its own.
     pub open_address: fn(&WebAddress) -> io::Result<()>,
     /// Tells when the screen is locked, the computer goes to standby and so on.
@@ -45,6 +48,7 @@ impl System {
     pub fn real(paths: AppPaths) -> Self {
         Self {
             trash: Arc::from(system_trash(&paths, offset_at)),
+            secrets: Arc::from(system_secret_store()),
             paths,
             clipboard: system_clipboard().unwrap_or_else(|_| Box::new(NoClipboard)),
             dialog: Arc::from(system_file_dialog()),

@@ -4,7 +4,7 @@
 //! The configuration can hold several targets. The page has one, the first.
 
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -13,8 +13,7 @@ use keemesh_service::{
     Error,
     config::Target,
     sync::{
-        CheckedPlace, Expected, FollowUp, PlaceJob, Question as SyncQuestion, Status, TargetPlace,
-        TargetState,
+        CheckedPlace, Expected, FollowUp, PlaceJob, Question as SyncQuestion, Status, TargetState,
     },
 };
 use slint::ComponentHandle;
@@ -51,13 +50,6 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         };
         on_solve => |desk| desk.ask_about_sync();
         on_forget_central => |desk| desk.ask_to_forget_central();
-    }
-}
-
-pub(super) fn path_of(target: &Target) -> Option<&Path> {
-    match target.place() {
-        TargetPlace::LocalPath(path) => Some(path),
-        _ => None,
     }
 }
 
@@ -145,9 +137,7 @@ impl Desk {
         };
         SyncInfo {
             has_central: true,
-            path: path_of(target)
-                .map(|path| path.to_string_lossy().as_ref().into())
-                .unwrap_or_default(),
+            path: target.place().shown().into(),
             state: self.sync_state(tab).into(),
             reason: tab.sync.problem.unwrap_or_default().into(),
             syncing: tab.session.is_syncing(),
@@ -193,7 +183,7 @@ impl Desk {
             problem: "",
         };
         let job = PlaceJob {
-            place: TargetPlace::LocalPath(path),
+            path,
             expected,
             working_copy: tab.session.path().to_owned(),
         };
@@ -275,9 +265,8 @@ impl Desk {
         let Some(id) = self.usable_tab() else { return };
         let target = self.tab(id).and_then(|tab| self.central(tab));
         let Some(target) = target else { return };
-        let path = path_of(target).unwrap_or(Path::new(""));
         let file = FileFacts {
-            path: path.to_string_lossy().into_owned(),
+            path: target.place().shown(),
             ..FileFacts::default()
         };
         self.ask(Pending::about(question, Subject::Tab(id)).with_file(file));

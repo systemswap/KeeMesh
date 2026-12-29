@@ -6,6 +6,7 @@ use keemesh_core::{
     crypto::Control,
     kdbx::{Confirmed, Limits},
 };
+use keemesh_platform::Asking;
 use keemesh_sync::{
     procedure,
     status::{Problem, Status},
@@ -13,9 +14,9 @@ use keemesh_sync::{
 };
 
 use super::{
-    NetworkRules, SessionOwner, SyncDone, SyncResult, SyncTarget, TargetState,
+    NetworkRules, SessionOwner, SignIns, SyncDone, SyncResult, SyncTarget, TargetState,
     side::{Notes, Side},
-    stop::Stop,
+    stop::{Stop, Travel},
     visit::Visitor,
 };
 use crate::{
@@ -32,6 +33,11 @@ pub struct SyncRequest {
     pub targets: Vec<SyncTarget>,
     /// Which targets may be asked.
     pub rules: Arc<dyn NetworkRules>,
+    /// The passwords for the servers.
+    pub sign_ins: Arc<SignIns>,
+    /// Whether the user has asked for this sync. Only then a server that has
+    /// refused the login is asked once more (NET-24).
+    pub is_by_hand: bool,
     /// The costs of key derivations to which the user has agreed (KDBX-07).
     pub confirmed: Confirmed,
     /// Whether the user has agreed that a working copy of version 3 becomes one
@@ -83,10 +89,19 @@ impl SyncJob {
         // of the user do not wait for it.
         let failed = TargetState::Asked(Status::Failed(Problem::WorkingCopy));
         let is_saved = side.settle().is_ok();
-        let rules = &*self.request.rules;
+        let travel = Travel {
+            working_copy: &self.path,
+            rules: &*self.request.rules,
+            watch: &self.watch,
+            sign_ins: &self.request.sign_ins,
+            // The user has just unlocked the database or works with it.
+            asking: Asking::Allowed,
+            is_by_hand: self.request.is_by_hand,
+            control: &*self.control,
+        };
         let find = |target| {
             if is_saved {
-                Stop::find(target, &self.path, rules, &self.watch, &*self.control)
+                Stop::find(target, &travel)
             } else {
                 // Nothing is sent, so it would be asked for nothing.
                 Stop::skip(target, failed.clone())

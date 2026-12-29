@@ -217,7 +217,7 @@ fn only_one_sync_runs_at_a_time() {
             assert!(session.sync_job(request).unwrap().is_none());
             assert!(
                 session
-                    .catch_up_job(Vec::new(), Arc::new(NoRules))
+                    .catch_up_job(Vec::new(), Arc::new(NoRules), testing::no_sign_ins())
                     .is_none()
             );
             others += 1;

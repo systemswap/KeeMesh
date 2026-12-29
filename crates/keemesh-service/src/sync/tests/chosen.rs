@@ -6,7 +6,7 @@ use crate::{Error, Result, testing::OLD_FORMAT};
 /// Looks at a place for a device.
 fn look(device: &Device, path: &Path, expected: Expected) -> Result<CheckedPlace> {
     let job = PlaceJob {
-        place: TargetPlace::LocalPath(path.to_owned()),
+        path: path.to_owned(),
         expected,
         working_copy: device.path.clone(),
     };
@@ -26,7 +26,7 @@ fn code(result: Result<CheckedPlace>) -> &'static str {
 }
 
 /// The next start of the program knows what this one knew.
-fn restart(device: &mut Device, family: &Family) {
+pub(super) fn restart(device: &mut Device, family: &Family) {
     let folder = family.folder.path();
     let paths = keemesh_platform::AppPaths {
         config: folder.join("config"),

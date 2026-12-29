@@ -11,7 +11,7 @@ use smb2::{
     types::flags::FileAccessMask as Access,
 };
 
-use crate::support::control::User;
+use super::support::control::User;
 
 /// The time of the server at the beginning: 2027-01-31 14:05:59 UTC.
 pub(crate) const NOW: u64 = 116_444_736_000_000_000 + 1_801_404_359 * SECOND;

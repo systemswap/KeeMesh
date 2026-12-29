@@ -1,6 +1,15 @@
 //! Small databases for the tests of this crate. Everything in them is
 //! invented.
 
+#[allow(clippy::expect_used, clippy::panic, clippy::print_stderr)]
+pub(crate) mod smb;
+/// What the servers have in common.
+#[allow(clippy::expect_used, clippy::panic, clippy::print_stdout)]
+#[path = "../../../keemesh-sync/tests/support/mod.rs"]
+pub(crate) mod support;
+#[allow(clippy::expect_used, clippy::panic, clippy::print_stderr)]
+pub(crate) mod webdav;
+
 use std::{fs, path::Path, sync::Arc};
 
 use keemesh_core::{
@@ -10,11 +19,13 @@ use keemesh_core::{
     model::{Database, Time},
     secret::SecretText,
 };
+use keemesh_platform::testing::MemorySecrets;
 
 use crate::{
     Credentials, Session, Unlocked,
     jobs::Content,
     storage::{create_new, no_watch},
+    sync::SignIns,
 };
 
 pub(crate) const PASSWORD: &str = "one two three";
@@ -27,6 +38,11 @@ pub(crate) const UNPROVEN: &[u8] = include_bytes!("unproven.kdbx");
 pub(crate) const OLD_FORMAT: &[u8] =
     include_bytes!("../../../../tests/corpus/files/kdbx31-password.kdbx");
 pub(crate) const OLD_FORMAT_PASSWORD: &str = "Invented corpus passphrase ä€ 1";
+
+/// For a test without servers.
+pub(crate) fn no_sign_ins() -> Arc<SignIns> {
+    Arc::new(SignIns::new(Arc::new(MemorySecrets::default())))
+}
 
 pub(crate) fn credentials(password: &str) -> Credentials {
     Credentials {

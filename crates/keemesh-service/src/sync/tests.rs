@@ -13,6 +13,7 @@ mod locked;
 mod long_names;
 mod places;
 mod random;
+mod servers;
 mod visits;
 
 use std::{
@@ -37,7 +38,7 @@ use crate::{
     config::Config,
     control::breaks,
     storage::StepWatch,
-    testing::{PASSWORD, add, add_to, create, credentials, titles, titles_in, unlock_with},
+    testing::{self, PASSWORD, add, add_to, create, credentials, titles, titles_in, unlock_with},
 };
 
 /// Passes the visits to the thread of the test.
@@ -56,6 +57,8 @@ struct Device {
     password: &'static str,
     session: Session,
     config: Config,
+    sign_ins: Arc<SignIns>,
+    is_by_hand: bool,
     /// `None` is the real one.
     clock: Option<breaks::Skipped>,
     /// The answers of the user for the next syncs.
@@ -132,6 +135,8 @@ impl Device {
             agreed: Agreed::default(),
             may_convert: false,
             watch: None,
+            sign_ins: testing::no_sign_ins(),
+            is_by_hand: false,
         }
     }
 
@@ -165,6 +170,8 @@ impl Device {
         SyncRequest {
             targets,
             rules: Arc::new(NoRules),
+            sign_ins: Arc::clone(&self.sign_ins),
+            is_by_hand: self.is_by_hand,
             confirmed: Confirmed::nothing(),
             may_convert: self.may_convert,
         }
@@ -220,7 +227,9 @@ impl Device {
     /// Sends the working copy of the locked database.
     fn catch_up(&mut self) -> SyncResult {
         let targets = self.config.sync_targets(&self.session);
-        let job = self.session.catch_up_job(targets, Arc::new(NoRules));
+        let job = self
+            .session
+            .catch_up_job(targets, Arc::new(NoRules), Arc::clone(&self.sign_ins));
         let mut job = job.unwrap();
         if let Some(watch) = &self.watch {
             job.watch = Arc::clone(watch);

@@ -7,7 +7,7 @@ use std::{
 };
 
 use keemesh_service::{
-    Error, LoadJob, LookAtCentralJob,
+    Central, Error, LoadJob, LookAtCentralJob,
     config::Registered,
     sync::{CheckedPlace, TargetPlace},
 };
@@ -25,7 +25,7 @@ use crate::{
 /// What has been chosen so far.
 #[derive(Debug, Default)]
 pub(super) struct LoadDialog {
-    central: PathBuf,
+    central: Option<Central>,
     /// Where the working copy is to be.
     path: String,
     path_problem: PathProblem,
@@ -76,7 +76,7 @@ impl Desk {
         }
         let token = Arc::new(());
         self.open_dialog = OpenDialog::LoadCentral(LoadDialog {
-            central: central.clone(),
+            central: Some(Central::File(central.clone())),
             job: Some(Arc::clone(&token)),
             ..LoadDialog::default()
         });
@@ -151,10 +151,13 @@ impl Desk {
             }
         };
         dialog.path_problem = PathProblem::default();
+        let Some(central) = dialog.central.clone() else {
+            return;
+        };
         let token = Arc::new(());
         dialog.job = Some(Arc::clone(&token));
         let job = LoadJob {
-            central: dialog.central.clone(),
+            central,
             working_copy: path.clone(),
         };
         self.jobs.run(
@@ -201,7 +204,12 @@ impl Desk {
             return;
         };
         let page = window.global::<generated::LoadCentral>();
-        page.set_central(dialog.central.to_string_lossy().as_ref().into());
+        let central = match &dialog.central {
+            Some(Central::File(path)) => path.to_string_lossy().into_owned(),
+            Some(Central::Server(setup)) => setup.place().shown(),
+            None => String::new(),
+        };
+        page.set_central(central.into());
         page.set_busy(dialog.job.is_some());
         page.set_path_problem(dialog.path_problem.code.into());
         page.set_path_problem_detail(dialog.path_problem.detail.as_str().into());

@@ -7,7 +7,7 @@ use std::{
 
 use keemesh_sync::target::{Control, Moment};
 
-use crate::{
+use super::{
     server::Server,
     support::{
         control::User,
@@ -77,6 +77,8 @@ pub(crate) struct Disk {
     number: u32,
     /// If it is there, the time goes on as it does for this user.
     pub(crate) clock: Option<User>,
+    /// If it is there, it gives the time instead.
+    pub(crate) time: Option<Arc<dyn Fn() -> i64 + Send + Sync>>,
 }
 
 impl Disk {
@@ -89,6 +91,9 @@ impl Disk {
 
     /// The time in seconds.
     fn now(&self) -> i64 {
+        if let Some(time) = &self.time {
+            return time();
+        }
         let passed = self.clock.as_ref().map(|user| user.uptime().as_secs());
         NOW + passed.map_or(0, |passed| i64::try_from(passed).unwrap())
     }

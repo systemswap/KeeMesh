@@ -8,7 +8,10 @@ use std::path::PathBuf;
 use keemesh_core::model::Uuid;
 use keemesh_sync::{
     fingerprint::{Checksum, Fingerprint, Known},
+    smb,
     target::{Attributes, Look, Moment, Version},
+    tls::{CertificateFingerprint, Trust},
+    webdav,
 };
 use serde_json::Value;
 
@@ -16,10 +19,12 @@ use super::{
     Target,
     document::{Field, Object, get, set},
 };
-use crate::sync::{TargetId, TargetPlace};
+use crate::sync::{Addresses, ServerKind, ServerPlace, TargetId, TargetPlace};
 
 const TARGETS: &str = "targets";
 const FINGERPRINT: &str = "fingerprint";
+const ADDRESSES: &str = "addresses";
+const ADDRESS: &str = "address";
 
 /// The kind of a target for a file in the file system.
 const LOCAL: &str = "local";
@@ -69,13 +74,14 @@ fn targets(database: &Object) -> impl Iterator<Item = &Value> {
 
 fn read_target(value: &Value) -> Option<Target> {
     let object = value.as_object()?;
-    if object.get("kind")?.as_str()? != LOCAL {
-        return None;
-    }
+    let place = match object.get("kind")?.as_str()? {
+        LOCAL => TargetPlace::LocalPath(PathBuf::read(object.get("path")?)?),
+        kind => TargetPlace::Server(read_server(object, kind)?),
+    };
     let status: Option<String> = get(object, "status", None);
     Some(Target {
         id: TargetId(Uuid::read(object.get("id")?)?),
-        place: TargetPlace::LocalPath(PathBuf::read(object.get("path")?)?),
+        place,
         overwrites_directly: get(object, "overwrite_directly", false),
         allows_other_clock: get(object, "allow_other_clock", false),
         allows_conversion: get(object, "allow_conversion", false),
@@ -86,11 +92,120 @@ fn read_target(value: &Value) -> Option<Target> {
     })
 }
 
+/// A file on a server. If one of its addresses cannot be read, this is none: with
+/// the rest alone, it could be another file, or one address would have lost its
+/// certificate.
+fn read_server(object: &Object, kind: &str) -> Option<ServerPlace> {
+    let kind = ServerKind::ALL.into_iter().find(|it| it.code() == kind)?;
+    let addresses = object.get(ADDRESSES)?.as_array()?;
+    let addresses = match kind {
+        ServerKind::Smb => {
+            let read = |value: &Value| smb::Address::parse(value.get(ADDRESS)?.as_str()?);
+            Addresses::Smb(addresses.iter().map(read).collect::<Option<_>>()?)
+        }
+        ServerKind::WebDav | ServerKind::Nextcloud | ServerKind::OwnCloud => {
+            Addresses::WebDav(addresses.iter().map(read_route).collect::<Option<_>>()?)
+        }
+    };
+    let is_empty = match &addresses {
+        Addresses::WebDav(routes) => routes.is_empty(),
+        Addresses::Smb(addresses) => addresses.is_empty(),
+    };
+    if is_empty {
+        return None;
+    }
+    // What the user has agreed to is only there if the document says so clearly.
+    Some(ServerPlace {
+        kind,
+        addresses,
+        user: object.get("user")?.as_str()?.to_owned(),
+        secret: get(object, "secret", None),
+        allows_unencrypted: get(object, "allow_unencrypted", false),
+        allows_readable_password: get(object, "allow_readable_password", false),
+        allows_old_versions: get(object, "allow_old_smb", false),
+    })
+}
+
+fn read_route(value: &Value) -> Option<webdav::Route> {
+    let object = value.as_object()?;
+    // A certificate that is there and cannot be read is not the same as none.
+    let trust = match object.get("certificate_sha256") {
+        None | Some(Value::Null) => Trust::Authorities,
+        Some(value) => Trust::Exactly(CertificateFingerprint::parse(value.as_str()?)?),
+    };
+    Some(webdav::Route {
+        address: webdav::Address::parse(object.get(ADDRESS)?.as_str()?)?,
+        trust,
+        checks_versions: get(object, "checks_versions", false),
+    })
+}
+
+fn write_server(object: &mut Object, server: &ServerPlace) {
+    // Names every part, so that a new one cannot be forgotten here.
+    let ServerPlace {
+        kind,
+        addresses,
+        user,
+        secret,
+        allows_unencrypted,
+        allows_readable_password,
+        allows_old_versions,
+    } = server;
+    object.insert("kind".to_owned(), kind.code().into());
+    let old = object.remove(ADDRESSES);
+    let mut old = match old {
+        Some(Value::Array(old)) => old,
+        _ => Vec::new(),
+    };
+    // What a newer version has noted about an address stays with it.
+    let mut with = |address: String| {
+        let is_it = |value: &Value| value.get(ADDRESS).and_then(Value::as_str) == Some(&address);
+        let found = old.iter().position(is_it).map(|place| old.remove(place));
+        let mut object = match found {
+            Some(Value::Object(object)) => object,
+            _ => Object::new(),
+        };
+        object.insert(ADDRESS.to_owned(), address.into());
+        object
+    };
+    let new: Vec<Value> = match addresses {
+        Addresses::Smb(all) => all.iter().map(|it| with(it.shown()).into()).collect(),
+        Addresses::WebDav(routes) => {
+            let write = |route: &webdav::Route| {
+                let mut object = with(route.address.to_url());
+                let certificate = match route.trust {
+                    Trust::Authorities => Value::Null,
+                    Trust::Exactly(certificate) => certificate.to_string().into(),
+                };
+                object.insert("certificate_sha256".to_owned(), certificate);
+                object.insert("checks_versions".to_owned(), route.checks_versions.into());
+                object.into()
+            };
+            routes.iter().map(write).collect()
+        }
+    };
+    object.insert(ADDRESSES.to_owned(), new.into());
+    object.insert("user".to_owned(), user.as_str().into());
+    set(object, "secret", secret, None);
+    set(object, "allow_unencrypted", allows_unencrypted, false);
+    set(
+        object,
+        "allow_readable_password",
+        allows_readable_password,
+        false,
+    );
+    set(object, "allow_old_smb", allows_old_versions, false);
+}
+
 fn write_target(object: &mut Object, target: &Target) {
-    let TargetPlace::LocalPath(path) = &target.place;
     set(object, "id", &target.id.0, Uuid::from_bytes([0; 16]));
-    object.insert("kind".to_owned(), LOCAL.into());
-    set(object, "path", path, PathBuf::new());
+    match &target.place {
+        TargetPlace::LocalPath(path) => {
+            object.insert("kind".to_owned(), LOCAL.into());
+            set(object, "path", path, PathBuf::new());
+        }
+        TargetPlace::Server(server) => write_server(object, server),
+    }
     let directly = target.overwrites_directly;
     set(object, "overwrite_directly", &directly, false);
     set(

@@ -37,7 +37,10 @@ use keemesh_sync::{
 
 use crate::{
     raw::Raw,
-    support::real::{Run, Watched, difference, note, variable},
+    support::{
+        login_file,
+        real::{Run, Watched, difference, note, variable},
+    },
 };
 
 const FOLDER: &str = "KEEMESH_WEBDAV_FOLDER";
@@ -63,51 +66,6 @@ fn parts(address: &str) -> (&str, &str) {
     let rest = address.split_once("://").map(|(_, rest)| rest);
     let rest = rest.expect("NOT RUN: the folder is no address");
     rest.split_at(rest.find('/').unwrap_or(rest.len()))
-}
-
-/// Reads the words of a file in the format netrc. Some are in quotation marks.
-fn words(text: &str) -> Vec<String> {
-    let lines = text.lines().filter(|line| !line.starts_with('#'));
-    let mut words = Vec::new();
-    for line in lines {
-        let mut letters = line.chars().peekable();
-        while let Some(first) = letters.next() {
-            if first.is_whitespace() {
-                continue;
-            }
-            let is_quoted = first == '"';
-            let mut word = String::new();
-            if !is_quoted {
-                word.push(first);
-            }
-            while let Some(letter) = letters.next() {
-                match letter {
-                    '"' if is_quoted => break,
-                    '\\' if is_quoted => word.extend(letters.next()),
-                    letter if letter.is_whitespace() && !is_quoted => break,
-                    letter => word.push(letter),
-                }
-            }
-            words.push(word);
-        }
-    }
-    words
-}
-
-/// The login for this host, and for no other one.
-fn login_in(text: &str, host: &str) -> Option<(String, String)> {
-    let words = words(text);
-    let (mut user, mut password) = (None, None);
-    let mut is_here = false;
-    for pair in words.windows(2) {
-        match pair[0].as_str() {
-            "machine" => is_here = pair[1].eq_ignore_ascii_case(host),
-            "login" if is_here => user = user.or_else(|| Some(pair[1].clone())),
-            "password" if is_here => password = password.or_else(|| Some(pair[1].clone())),
-            _ => {}
-        }
-    }
-    user.zip(password)
 }
 
 impl Scene {
@@ -180,7 +138,7 @@ fn against_a_real_server() {
     };
     let (host, _) = parts(&folder);
     let host = host.rsplit_once(':').map_or(host, |(host, _)| host);
-    let Some(login) = login_in(&text, host) else {
+    let Some(login) = login_file::netrc(&text, host) else {
         panic!("NOT RUN: the file has no login for this host");
     };
     run(&Scene::new(&folder, login, std::env::var(CERTIFICATE).ok()));
@@ -460,12 +418,12 @@ mod with_our_own_server {
         let text = "# comment\nmachine other login a password b\n\
                     machine nas.local\n  login \"some body\"\n\tpassword \"a \\\"b\\\\\" port 1\n\
                     machine third password c login d\ndefault login e password f\n";
-        let login = |host| login_in(text, host);
+        let login = |host| login_file::netrc(text, host);
         let pair = |user: &str, password: &str| Some((user.to_owned(), password.to_owned()));
         assert_eq!(login("NAS.local"), pair("some body", "a \"b\\"));
         assert_eq!(login("other"), pair("a", "b"));
         assert_eq!(login("third"), pair("d", "c"));
         assert_eq!(login("unknown"), None);
-        assert_eq!(login_in("machine a login b", "a"), None);
+        assert_eq!(login_file::netrc("machine a login b", "a"), None);
     }
 }

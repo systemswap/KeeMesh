@@ -23,7 +23,8 @@ use crate::{
     error::Result,
     storage::{Journal, Replacement},
     sync::{
-        CheckedPlace, Expected, Status, SyncResult, SyncTarget, TargetId, TargetPlace, TargetState,
+        CheckedPlace, Expected, ServerPlace, Status, SyncResult, SyncTarget, TargetError, TargetId,
+        TargetPlace, TargetState,
     },
 };
 
@@ -94,6 +95,12 @@ impl Target {
         self.last
     }
 
+    fn note_user_has_acted(&mut self) {
+        if self.status.is_some() {
+            self.status = Some(Status::Pending.code().to_owned());
+        }
+    }
+
     /// Notes what the working copy has replaced. Everything stays true whatever
     /// has happened since then, so this may come late and more than once.
     fn follow(&mut self, journal: Option<&Journal>) {
@@ -125,11 +132,8 @@ impl Config {
     /// leads to.
     pub(crate) fn local_targets(&self) -> Vec<PathBuf> {
         let targets = self.notes.values().flat_map(|notes| &notes.targets);
-        let paths = targets.map(|target| {
-            let TargetPlace::LocalPath(path) = &target.place;
-            path.clone()
-        });
-        paths.collect()
+        let paths = targets.filter_map(|target| target.place.path());
+        paths.map(Path::to_owned).collect()
     }
 
     /// Adds a target. Its file need not exist yet (SYNC-32). Nothing is done with
@@ -143,9 +147,10 @@ impl Config {
     /// [`keemesh_core::Error::NoRandomNumbers`].
     pub fn add_target(&mut self, database: &Path, place: TargetPlace) -> Result<TargetId> {
         let id = TargetId(Uuid::new_random()?);
-        let TargetPlace::LocalPath(path) = &place;
         let notes = self.notes_of(database);
-        notes.forget_former_at(path);
+        if let Some(path) = place.path() {
+            notes.forget_former_at(path);
+        }
         notes.targets.push(Target::new(id, place));
         Ok(id)
     }
@@ -168,6 +173,7 @@ impl Config {
         let id = self.add_target(database, checked.place)?;
         self.change_target(database, id, |target| {
             target.mount_point = checked.mount_point;
+            target.overwrites_directly = checked.overwrites_directly;
             if checked.expected == Expected::Database {
                 target.known.fingerprint = Some(unread_file());
             }
@@ -186,6 +192,40 @@ impl Config {
         if let Some(target) = targets.iter_mut().find(|target| target.id == id) {
             change(target);
         }
+    }
+
+    /// Changes what is known of the server of a target: the user, the certificate,
+    /// or where the password is. It is the same file as before.
+    ///
+    /// If the server has refused the login or has shown another certificate, that
+    /// is over: the user has acted (NET-14, NET-24).
+    pub fn change_server(
+        &mut self,
+        database: &Path,
+        id: TargetId,
+        change: impl FnOnce(&mut ServerPlace),
+    ) {
+        self.change_target(database, id, |target| {
+            let TargetPlace::Server(server) = &mut target.place else {
+                return;
+            };
+            let before = server.clone();
+            change(server);
+            // Where the password is kept says nothing about whether it is right.
+            let is_new = ServerPlace {
+                secret: before.secret,
+                ..server.clone()
+            } != before;
+            if is_new {
+                target.note_user_has_acted();
+            }
+        });
+    }
+
+    /// The user has entered the password for a target once more, so the server may
+    /// be asked again (NET-24).
+    pub fn note_new_password(&mut self, database: &Path, id: TargetId) {
+        self.change_target(database, id, Target::note_user_has_acted);
     }
 
     /// Forgets a target. Its file stays (DB-10).
@@ -210,6 +250,7 @@ impl Config {
                     ..Agreed::default()
                 },
                 overwrites_directly: target.overwrites_directly,
+                is_refused: target.status.as_deref() == Some(TargetError::SignInRefused.code()),
                 known: target.known,
                 mount_point: target.mount_point,
             }

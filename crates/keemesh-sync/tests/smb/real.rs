@@ -29,7 +29,10 @@ use keemesh_sync::{
     target::{Control, Place, Target},
 };
 
-use crate::support::real::{Run, Watched, note, variable};
+use crate::support::{
+    login_file,
+    real::{Run, Watched, note, variable},
+};
 
 const SERVER: &str = "KEEMESH_SMB_SERVER";
 const SHARE: &str = "KEEMESH_SMB_SHARE";
@@ -50,17 +53,8 @@ fn login() -> Login {
     let Ok(text) = std::fs::read_to_string(variable(LOGIN)) else {
         panic!("NOT RUN: the file with the login cannot be read");
     };
-    let line = |name: &str| {
-        let mut lines = text.lines().filter_map(|line| line.split_once('='));
-        let line = lines.find(|(key, _)| key.trim().eq_ignore_ascii_case(name));
-        line.map(|(_, value)| value.trim_start().to_owned())
-    };
-    let (Some(user), Some(password)) = (line("username"), line("password")) else {
+    let Some((user, password)) = login_file::lines(&text) else {
         panic!("NOT RUN: the file has no line \"username = \" or \"password = \"");
-    };
-    let user = match line("domain") {
-        Some(domain) if !domain.is_empty() => format!("{domain}\\{user}"),
-        _ => user,
     };
     let login = Login::new(&user, password.into());
     login.expect("NOT RUN: the name of the user is none")

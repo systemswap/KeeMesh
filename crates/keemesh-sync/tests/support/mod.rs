@@ -8,6 +8,7 @@ pub(crate) mod certificate;
 pub(crate) mod control;
 pub(crate) mod device;
 pub(crate) mod http;
+pub(crate) mod login_file;
 pub(crate) mod nowhere;
 mod play;
 pub(crate) mod plays;

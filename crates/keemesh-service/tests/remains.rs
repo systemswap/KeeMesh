@@ -29,11 +29,11 @@ use keemesh_core::{
     model::Database,
     secret::{SecretBytes, SecretText},
 };
-use keemesh_platform::testing::TestFolder;
+use keemesh_platform::testing::{MemorySecrets, TestFolder};
 use keemesh_service::{
     CreateJob, Credentials, JobControl, Session,
     config::Config,
-    sync::{NoRules, SessionOwner, SyncRequest, TargetPlace, Visit},
+    sync::{NoRules, SessionOwner, SignIns, SyncRequest, TargetPlace, Visit},
 };
 use sha2::{Digest, Sha256};
 
@@ -122,6 +122,8 @@ fn sync(session: &mut Session) {
     let request = SyncRequest {
         targets: config.sync_targets(session),
         rules: Arc::new(NoRules),
+        sign_ins: Arc::new(SignIns::new(Arc::new(MemorySecrets::default()))),
+        is_by_hand: false,
         confirmed: Confirmed::nothing(),
         may_convert: false,
     };

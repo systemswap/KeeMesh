@@ -15,7 +15,7 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use keemesh_core::model::{Database, Time};
 use keemesh_platform::{
     AppPaths, Moment, SystemNews, WebAddress,
-    testing::{AnswerDialog, FolderTrash, MemoryClipboard, TestFolder},
+    testing::{AnswerDialog, FolderTrash, MemoryClipboard, MemorySecrets, TestFolder},
 };
 use slint::{
     ComponentHandle, LogicalPosition, SharedString,
@@ -92,6 +92,8 @@ pub(super) struct Setup {
     pub(super) clipboard: MemoryClipboard,
     /// A folder that is the trash. There is no trash without one.
     pub(super) trash: Option<PathBuf>,
+    /// The store of the system for passwords.
+    pub(super) secrets: MemorySecrets,
 }
 
 /// There is a folder for documents if the test has made one.
@@ -193,6 +195,7 @@ impl Bench {
                     .trash
                     .map_or_else(FolderTrash::default, FolderTrash::new),
             ),
+            secrets: Arc::new(setup.secrets.clone()),
             open_address: open_nothing,
             events: events.into(),
             clock: Box::new(move || Moment::from_start(time.get())),

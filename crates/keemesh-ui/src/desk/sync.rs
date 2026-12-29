@@ -161,6 +161,8 @@ impl Desk {
             targets,
             // A folder needs no permission of the network.
             rules: Arc::new(NoRules),
+            sign_ins: Arc::clone(&self.sign_ins),
+            is_by_hand: tab.sync.schedule.is_by_hand(),
             confirmed: Confirmed::values(tab.sync.agreed_costs.clone()),
             may_convert: consent.may_convert,
         };
@@ -261,7 +263,11 @@ impl Desk {
             return;
         }
         let targets = self.config.sync_targets(&tab.session);
-        let Some(job) = tab.session.catch_up_job(targets, Arc::new(NoRules)) else {
+        let sign_ins = Arc::clone(&self.sign_ins);
+        let job = tab
+            .session
+            .catch_up_job(targets, Arc::new(NoRules), sign_ins);
+        let Some(job) = job else {
             return;
         };
         self.jobs.run(
