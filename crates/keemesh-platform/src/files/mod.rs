@@ -202,7 +202,8 @@ mod tests {
         let folder = TestFolder::new();
         let path = folder.path().join("file");
         fs::write(&path, vec![7; 100_000]).unwrap();
-        let file = File::open(&path).unwrap();
+        // Windows writes to the medium only what may be written.
+        let file = File::options().append(true).open(&path).unwrap();
         file.sync_all().unwrap();
         forget_cached(&file);
         assert_eq!(fs::read(&path).unwrap(), vec![7; 100_000]);

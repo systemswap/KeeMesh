@@ -47,9 +47,18 @@ pub(crate) fn follow_links(path: &Path) -> io::Result<PathBuf> {
 fn end_of_links(path: &Path) -> io::Result<PathBuf> {
     let mut current = path.to_owned();
     for _ in 0..MAX_LINKS {
+        // Asking a file that is no link for its end is an error with another
+        // number on every system, so the kind of the file is asked first.
+        match fs::symlink_metadata(&current) {
+            Ok(found) if !found.is_symlink() => return Ok(current),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(current),
+            Err(error) => return Err(error),
+            Ok(_) => {}
+        }
         match fs::read_link(&current) {
             // A relative link starts in the folder where it lies.
             Ok(next) => current = folder_of(&current).join(next),
+            // Another program has replaced or removed the link in between.
             Err(error)
                 if matches!(
                     error.kind(),

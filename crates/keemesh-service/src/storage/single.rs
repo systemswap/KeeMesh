@@ -64,7 +64,7 @@ fn create(
 pub(crate) fn replace_any(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
     let target = follow_links(path)?;
     let old = open_file(&target).ok().flatten();
-    replace(&target, old.as_ref(), content, watch)
+    replace(&target, old, content, watch)
 }
 
 /// Writes a file for the user, who has agreed that a file with this name is
@@ -84,7 +84,7 @@ pub(crate) fn export(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Resul
     let target = follow_links(path)?;
     match open_file(&target) {
         Ok(Some(old)) if !begins_like_a_database(&old)? => {
-            replace(&target, Some(&old), content, watch)
+            replace(&target, Some(old), content, watch)
         }
         Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
         // Nobody has agreed to replace a file that appears now.
@@ -102,8 +102,10 @@ fn begins_like_a_database(file: &File) -> io::Result<bool> {
     Ok(is_database(&start))
 }
 
-fn replace(target: &Path, old: Option<&File>, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
-    let rights = old.and_then(|file| Some(FileRights::of(file, &file.metadata().ok()?)));
+/// `old` is the file that is replaced. It is closed before: not every file
+/// system lets Windows replace a file that is open.
+fn replace(target: &Path, old: Option<File>, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
+    let rights = old.and_then(|file| Some(FileRights::of(&file, &file.metadata().ok()?)));
     let access = rights.as_ref().map_or(Access::Private, Access::Like);
     let mut new = Temporary::write(target, content, access, watch)?;
     watch(Step::Rename)?;

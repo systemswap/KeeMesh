@@ -61,28 +61,45 @@ fn by_second_name(from: &Path, to: &Path) -> io::Result<()> {
 
 /// Reserves the name with an empty file and replaces that one.
 fn by_placeholder(from: &Path, to: &Path) -> io::Result<()> {
-    let placeholder = File::create_new(to)?;
-    let result = replace_placeholder(&placeholder, from, to);
-    if result.is_err() && is_still(&placeholder, to) {
+    let placeholder = Placeholder::new(to)?;
+    let result = placeholder.replace(from, to);
+    if result.is_err() && placeholder.is_still(to) {
         let _ = fs::remove_file(to);
     }
     result
 }
 
-fn replace_placeholder(placeholder: &File, from: &Path, to: &Path) -> io::Result<()> {
-    if !is_still(placeholder, to) {
-        return Err(io::ErrorKind::AlreadyExists.into());
-    }
-    fs::rename(from, to)
+/// An empty file that holds a name free.
+struct Placeholder {
+    stamp: FileStamp,
+    /// As long as it is open, no other file gets its number. Windows does not
+    /// replace a file that is open, and does not tell the number anyway.
+    _open: Option<File>,
 }
 
-/// Whether the name still stands for this empty file.
-fn is_still(placeholder: &File, name: &Path) -> bool {
-    let (Ok(ours), Ok(found)) = (placeholder.metadata(), fs::symlink_metadata(name)) else {
-        return false;
-    };
-    let is_same_file = FileStamp::of(&ours).is_same_file(&FileStamp::of(&found));
-    found.len() == 0 && is_same_file != Some(false)
+impl Placeholder {
+    fn new(name: &Path) -> io::Result<Self> {
+        let file = File::create_new(name)?;
+        Ok(Self {
+            stamp: FileStamp::of(&file.metadata()?),
+            _open: cfg!(unix).then_some(file),
+        })
+    }
+
+    fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
+        if !self.is_still(to) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        fs::rename(from, to)
+    }
+
+    /// Whether the name still stands for this empty file.
+    fn is_still(&self, name: &Path) -> bool {
+        fs::symlink_metadata(name).is_ok_and(|found| {
+            let is_same_file = self.stamp.is_same_file(&FileStamp::of(&found));
+            found.len() == 0 && is_same_file != Some(false)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -157,9 +174,9 @@ mod tests {
         let folder = TestFolder::new();
         let (from, to) = (folder.path().join("from"), folder.path().join("to"));
         fs::write(&from, "new").unwrap();
-        let placeholder = File::create_new(&to).unwrap();
+        let placeholder = Placeholder::new(&to).unwrap();
         fs::write(&to, "other").unwrap();
-        let error = replace_placeholder(&placeholder, &from, &to).unwrap_err();
+        let error = placeholder.replace(&from, &to).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read(&to).unwrap(), b"other");
     }

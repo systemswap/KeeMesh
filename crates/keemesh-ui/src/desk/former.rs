@@ -28,7 +28,7 @@ pub(super) enum AboutFormer {
     /// A job looks at the file, or deletes it.
     Working,
     /// The question is there.
-    Asked(Former, Option<Doomed>),
+    Asked(Former, Option<Box<Doomed>>),
 }
 
 /// The file, as far as it can be deleted with the next answer.
@@ -140,7 +140,7 @@ impl Desk {
             link: shown(former.new_path()),
             ..FileFacts::default()
         };
-        self.former = AboutFormer::Asked(former, file);
+        self.former = AboutFormer::Asked(former, file.map(Box::new));
         self.ask(Pending::about(question, Subject::Tab(id)).with_file(facts));
     }
 
@@ -153,7 +153,7 @@ impl Desk {
             question,
             Question::FormerFileAsCentral | Question::FormerFileOnlyAsCentral
         );
-        match (answer, file) {
+        match (answer, file.map(|file| *file)) {
             (Answer::Yes, _) if is_for_central => {
                 // The page says how it goes on. As a target, the file is a former
                 // one no longer; if it cannot become one, it is still undecided.
