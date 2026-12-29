@@ -1,8 +1,9 @@
 // Movable divider between two areas (UI-11).
 //
-// The drawn line stays a hairline; the area that reacts to the mouse is wider. The owner of
-// the divider places it at `position` and gives it to the areas as their size. The divider
-// must be declared after the areas so that its grab area lies on top of them.
+// The drawn line stays a hairline; the area that reacts to the mouse is wider. A handle in its
+// middle tells it from the lines that cannot be moved. The owner of the divider places it at
+// `position` and gives it to the areas as their size. The divider must be declared after the
+// areas so that its grab area lies on top of them.
 
 import { Metrics, Theme } from "../theme/theme.slint";
 
@@ -23,6 +24,8 @@ export component Divider inherits FocusScope {
 
     property <length> grab: 9px;
     property <length> key-step: 16px;
+    property <length> handle-length: min(36px, root.extent / 2);
+    property <length> handle-width: 5px;
 
     function move-to(target: length) {
         root.position = max(root.minimum, min(root.maximum, target));
@@ -60,7 +63,15 @@ export component Divider inherits FocusScope {
     Rectangle {
         width: root.vertical ? Metrics.hairline : parent.width;
         height: root.vertical ? parent.height : Metrics.hairline;
-        background: root.active ? Theme.accent : Theme.line;
+        background: root.active ? Theme.accent : Theme.outline;
+        animate background { duration: Metrics.fast; }
+    }
+
+    Rectangle {
+        width: root.vertical ? root.handle-width : root.handle-length;
+        height: root.vertical ? root.handle-length : root.handle-width;
+        border-radius: root.handle-width / 2;
+        background: root.active ? Theme.accent : Theme.handle;
         animate background { duration: Metrics.fast; }
     }
 
