@@ -35,6 +35,45 @@ fn black_on_white_has_the_highest_contrast() {
     assert!((contrast(white, white) - 1.0).abs() < 1e-9);
 }
 
+/// How far two colours are from each other, over all three channels.
+fn distance(one: Color, other: Color) -> u32 {
+    let channels = |color: Color| [color.red(), color.green(), color.blue()];
+    let pairs = channels(one).into_iter().zip(channels(other));
+    pairs
+        .map(|(one, other)| u32::from(one.abs_diff(other)))
+        .sum()
+}
+
+/// A stripe is hardly to be seen, and nobody takes it for a row that is
+/// selected or below the mouse.
+#[test]
+fn a_stripe_is_much_fainter_than_a_row_in_use() {
+    let bench = Bench::new();
+    let theme = bench.window.global::<Theme>();
+    for choice in [ThemeChoice::Light, ThemeChoice::Dark] {
+        bench
+            .window
+            .global::<Preferences>()
+            .invoke_set_theme(choice);
+        bench.redraw();
+        for (ground, stripe) in [
+            (theme.get_surface(), theme.get_surface_stripe()),
+            (theme.get_background(), theme.get_background_stripe()),
+        ] {
+            let faint = distance(ground, stripe);
+            assert!((1..=30).contains(&faint), "{choice:?}: {faint}");
+            for strong in [
+                theme.get_hover(),
+                theme.get_pressed(),
+                theme.get_accent_surface(),
+            ] {
+                let strong = distance(ground, strong);
+                assert!(strong >= 2 * faint, "{choice:?}: {strong}, {faint}");
+            }
+        }
+    }
+}
+
 #[test]
 fn text_contrast() {
     let bench = Bench::new();
@@ -52,8 +91,13 @@ fn text_contrast() {
             ("hover", theme.get_hover()),
             ("pressed", theme.get_pressed()),
         ];
+        let coloured = [
+            ("band", theme.get_band()),
+            ("surface-stripe", theme.get_surface_stripe()),
+            ("background-stripe", theme.get_background_stripe()),
+        ];
         let mut pairs = Vec::new();
-        for surface in plain {
+        for surface in plain.into_iter().chain(coloured) {
             pairs.push(("text", theme.get_text(), surface));
             pairs.push(("text-muted", theme.get_text_muted(), surface));
             pairs.push(("group", theme.get_group(), surface));

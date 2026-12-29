@@ -1,6 +1,7 @@
 //! The program from the outside: a test uses the window as a person with a
 //! screen reader does, and looks at the files on the disk.
 
+mod accents;
 mod back;
 mod bench;
 mod beside;

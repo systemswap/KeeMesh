@@ -27,6 +27,13 @@ export global Theme {
     // asks for nothing, so it is no second accent colour.
     out property <color> group: dark ? #9DBEDD : #2F5D88;
 
+    // Behind what names the things below it: the titles of the columns, the head of the details.
+    out property <color> band: dark ? #28342B : #DFE8E1;
+    // Every second row of a list, on each of the two grounds that a list can have. Much fainter
+    // than the colours of a row that is selected or below the mouse.
+    out property <color> surface-stripe: dark ? #1F241F : #F8FAF8;
+    out property <color> background-stripe: dark ? #171B17 : #F5F8F5;
+
     // Text and icons on a surface filled with the accent or the error colour.
     out property <color> on-accent: dark ? #0D2414 : #FFFFFF;
     out property <color> on-error: dark ? #3A0B07 : #FFFFFF;
@@ -123,6 +130,8 @@ export global Metrics {
     out property <length> icon-tile: scaled(37px);
     // What stands for a character of a hidden text.
     out property <length> dot: scaled(6px);
+    // How far the coloured bar behind the head of an entry reaches beyond what is in it.
+    out property <length> band-edge: 5px;
     // One stroke width for all icons and all icon sizes (UI-07).
     out property <length> icon-stroke: 1.25px;
     // The coloured surface behind the icon of an object, with this icon in it.

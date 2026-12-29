@@ -2,6 +2,7 @@
 // the editor.
 
 import { Chip } from "../blocks/chip.slint";
+import { HeadBar } from "../blocks/head_bar.slint";
 import { Caption, Heading, Label, Paragraph } from "../blocks/label.slint";
 import { ScrollArea } from "../blocks/scroll_area.slint";
 import { AttachmentRowView, CodeRowView, DetailRow, FieldRow, TextRow, ValueCell } from "../main/detail_rows.slint";
@@ -98,18 +99,14 @@ export component EntryPage inherits Rectangle {
                 padding-top: 12px;
                 spacing: 12px;
 
-                header := HorizontalLayout {
-                    padding-left: 4px;
-                    padding-bottom: 4px;
+                header := HeadBar {
                     spacing: 14px;
-                    vertical-stretch: 0;
-                    cross-axis-alignment: center;
 
-                    Rectangle {
+                    tile := Rectangle {
                         width: Metrics.icon-surface-large;
                         height: self.width;
                         border-radius: Metrics.card-radius;
-                        background: Theme.accent-surface;
+                        background: Theme.surface;
 
                         ObjectIconView {
                             icon: Details.icon;

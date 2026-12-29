@@ -1,0 +1,21 @@
+// The coloured bar behind the icon, the names and the buttons of an entry, above what is known of
+// it (UI-50).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component HeadBar inherits Rectangle {
+    // Between the things that are in it.
+    in property <length> spacing;
+
+    border-radius: Metrics.card-radius;
+    background: Theme.band;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        padding: Metrics.band-edge;
+        spacing: root.spacing;
+        cross-axis-alignment: center;
+
+        @children
+    }
+}

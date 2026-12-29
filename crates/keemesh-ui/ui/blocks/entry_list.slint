@@ -91,6 +91,7 @@ export component EntryList inherits Rectangle {
         if !root.two-lines: Rectangle {
             height: Metrics.title-row;
             vertical-stretch: 0;
+            background: Theme.band;
 
             HorizontalLayout {
                 padding-left: RowMetrics.entry-text;
@@ -119,11 +120,6 @@ export component EntryList inherits Rectangle {
                     descending: root.descending;
                     clicked => { root.sort(EntryColumn.modified); }
                 }
-            }
-            Rectangle {
-                y: parent.height - self.height;
-                height: Metrics.hairline;
-                background: Theme.line;
             }
         }
 

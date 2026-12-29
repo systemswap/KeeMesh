@@ -12,7 +12,7 @@ use std::{
 };
 
 use slint::{
-    PhysicalSize, Rgba8Pixel, SharedPixelBuffer, Window,
+    Color, PhysicalSize, Rgba8Pixel, SharedPixelBuffer, Window,
     platform::{
         Platform, PlatformError, WindowAdapter, WindowEvent,
         software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType},
@@ -100,6 +100,19 @@ impl Stage {
             *target = Rgba8Pixel::new(source.red, source.green, source.blue, u8::MAX);
         }
         (image, took)
+    }
+
+    /// The colours of these places, in physical pixels.
+    pub(super) fn colors_at(&self, places: &[(f32, f32)]) -> Vec<Color> {
+        let (image, _) = self.draw();
+        let (width, pixels) = (image.width(), image.as_slice());
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let color = |&(x, y): &(f32, f32)| {
+            let place = y as usize * width as usize + x as usize;
+            let pixel = pixels[place];
+            Color::from_rgb_u8(pixel.r, pixel.g, pixel.b)
+        };
+        places.iter().map(color).collect()
     }
 
     /// Writes a picture of the window into a file.

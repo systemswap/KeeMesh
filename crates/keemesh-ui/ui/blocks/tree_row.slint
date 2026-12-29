@@ -60,6 +60,8 @@ export component TreeRowView inherits Rectangle {
     }
 
     height: root.two-lines ? Metrics.finger-row : Metrics.row-height;
+    // As in the entry list. The tree beside a list has none.
+    background: root.two-lines && Math.mod(root.index, 2) == 1 ? Theme.background-stripe : Theme.none;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
     accessible-description: !root.item.attached ? root.state : root.state == "" ? @tr("With attachments") : root.state + ", " + @tr("With attachments");

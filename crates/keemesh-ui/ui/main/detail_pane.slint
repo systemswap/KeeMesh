@@ -3,6 +3,7 @@
 
 import { Button } from "../blocks/button.slint";
 import { Chip } from "../blocks/chip.slint";
+import { HeadBar } from "../blocks/head_bar.slint";
 import { Heading, Label } from "../blocks/label.slint";
 import { ScrollArea } from "../blocks/scroll_area.slint";
 import { Browser, Details } from "../state/browser.slint";
@@ -26,45 +27,48 @@ export component DetailPane inherits Rectangle {
 
     if Details.has-entry: VerticalLayout {
         HorizontalLayout {
-            padding: 14px;
-            padding-left: 20px;
+            padding-left: 20px - Metrics.band-edge;
+            padding-right: 20px - Metrics.band-edge;
+            padding-top: 14px - Metrics.band-edge;
             padding-bottom: 8px;
-            spacing: 12px;
-            cross-axis-alignment: center;
             vertical-stretch: 0;
 
-            Rectangle {
-                width: Metrics.icon-surface;
-                height: self.width;
-                border-radius: 8px;
-                background: Theme.accent-surface;
+            HeadBar {
+                spacing: 12px;
 
-                ObjectIconView {
-                    icon: Details.icon;
-                    size: Metrics.icon-heading;
-                    tint: Theme.accent;
+                tile := Rectangle {
+                    width: Metrics.icon-surface;
+                    height: self.width;
+                    border-radius: 8px;
+                    background: Theme.surface;
+
+                    ObjectIconView {
+                        icon: Details.icon;
+                        size: Metrics.icon-heading;
+                        tint: Theme.accent;
+                    }
                 }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 1px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
 
-                Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; }
-                Label { text: Details.path; muted: true; font-size: Metrics.font-small; }
-            }
-            // One click leads to the history (UI-54).
-            if Details.earlier-versions > 0: Button {
-                text: @tr("History ({})", Details.earlier-versions);
-                has-icon: true;
-                icon: Details.merged ? IconName.two-devices : IconName.history;
-                clicked => { Commands.run(Command.history); }
-            }
-            if !Browser.read-only: Button {
-                text: @tr("Edit");
-                has-icon: true;
-                icon: IconName.pencil;
-                clicked => { Commands.run(Command.edit-entry); }
+                    Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; }
+                    Label { text: Details.path; muted: true; font-size: Metrics.font-small; }
+                }
+                // One click leads to the history (UI-54).
+                if Details.earlier-versions > 0: Button {
+                    text: @tr("History ({})", Details.earlier-versions);
+                    has-icon: true;
+                    icon: Details.merged ? IconName.two-devices : IconName.history;
+                    clicked => { Commands.run(Command.history); }
+                }
+                if !Browser.read-only: Button {
+                    text: @tr("Edit");
+                    has-icon: true;
+                    icon: IconName.pencil;
+                    clicked => { Commands.run(Command.edit-entry); }
+                }
             }
         }
 
