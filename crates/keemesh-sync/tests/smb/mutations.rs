@@ -326,6 +326,9 @@ fn alter(answer: &mut Answer, rng: &mut Rng) {
 /// more, and `KEEMESH_FIRST_SEED` others.
 #[test]
 fn a_server_that_talks_nonsense() {
+    // There are only so many ways to alter a short answer. Of 100,000 altered
+    // answers a third has been there before, so not all of them are compared.
+    const COMPARED: u64 = 10_000;
     let first = number("KEEMESH_FIRST_SEED").unwrap_or(0);
     let seeds = first..first + number("KEEMESH_ANSWERS").unwrap_or(1500);
     let plans = ALL.map(|call| settings().map(|settings| plan(call, settings)));
@@ -357,7 +360,9 @@ fn a_server_that_talks_nonsense() {
         let mut target = server.target().with_direct_overwriting();
         let result = make(call, &mut target, &User::new());
         let ((status, command, body), is_status) = altered.lock().unwrap().take().unwrap();
-        inputs.insert((status, format!("{command:?}"), body, one, other, number));
+        if seed - first < COMPARED {
+            inputs.insert((status, format!("{command:?}"), body, one, other, number));
+        }
 
         // What has happened is known, or it is said that it is not.
         let is_same = server.state().disk.contents() == before;
@@ -376,9 +381,14 @@ fn a_server_that_talks_nonsense() {
         *results.entry(result).or_default() += 1;
         drop(target);
     }
-    let count = usize::try_from(seeds.end - seeds.start).unwrap();
+    let count = seeds.end - seeds.start;
     // The answers really differ, and they lead to more than one result.
-    assert!(inputs.len() * 10 > count * 8, "{} of {count}", inputs.len());
+    let compared = usize::try_from(count.min(COMPARED)).unwrap();
+    assert!(
+        inputs.len() * 10 > compared * 8,
+        "{} of {compared}",
+        inputs.len()
+    );
     assert!(results.len() > 4 || count < 1000, "{results:?}");
     println!("{results:?}");
 }
