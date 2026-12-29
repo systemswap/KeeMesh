@@ -242,7 +242,7 @@ impl Walk {
         path.pop();
     }
 
-    /// What a number of a content stands for in unknown content (K-073). The
+    /// What a number of a content stands for in unknown content. The
     /// numbers are assigned anew at every save, the content stays the same. A
     /// number that leads nowhere has to lead nowhere afterwards.
     fn referenced(&self, number: u64) -> String {

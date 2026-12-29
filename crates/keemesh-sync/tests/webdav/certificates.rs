@@ -3,7 +3,6 @@
 
 use std::{
     io::{Read, Write},
-    process::Command,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -206,22 +205,22 @@ fn an_unknown_issuer_is_not_trusted() {
     }
 }
 
-/// The variable names a file with the authorities. It is read by the program
-/// itself, so a second one is started for this test.
-const AUTHORITIES: &str = "SSL_CERT_FILE";
-const IS_CHILD: &str = "KEEMESH_TEST_IS_CHILD";
-
 /// The normal check with an authority that the system trusts: the name and the
 /// time count now.
 #[cfg(target_os = "linux")]
 #[test]
 fn the_normal_check() {
+    // The variable names a file with the authorities. It is read by the program
+    // itself, so a second one is started for this test.
+    const AUTHORITIES: &str = "SSL_CERT_FILE";
+    const IS_CHILD: &str = "KEEMESH_TEST_IS_CHILD";
+
     if std::env::var_os(IS_CHILD).is_none() {
         let folder = std::env::temp_dir().join(format!("keemesh-authority-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         // The second program makes the authority and puts it there before it
         // connects for the first time.
-        let output = Command::new(std::env::current_exe().unwrap())
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "certificates::the_normal_check"])
             .env(AUTHORITIES, folder.join("authority.pem"))
             .env("SSL_CERT_DIR", &folder)

@@ -1,0 +1,38 @@
+# Licences and known vulnerabilities of the dependencies. A new problem can appear without
+# a change here, so it can also be started by hand.
+name: Dependencies
+
+on:
+  push:
+    paths: [Cargo.lock, deny.toml, .github/workflows/dependencies.yml]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  dependencies:
+    name: Licences and known vulnerabilities
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install cargo-deny and cargo-audit
+        run: cargo install --locked cargo-deny@0.22.3 cargo-audit@0.23.0
+      - name: The list of third-party components is up to date
+        run: cargo fetch --locked && python3 tools/third-party-notices.py --check
+      - name: Licences, banned crates and sources
+        run: cargo deny check
+      # Also if the step before has failed, or it would hide a vulnerability.
+      - name: Known vulnerabilities
+        if: ${{ !cancelled() }}
+        run: cargo audit

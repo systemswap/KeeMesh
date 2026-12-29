@@ -142,7 +142,7 @@ impl StoredFile {
     }
 
     /// From now on, the folder seems to be on another device.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn move_to_another_device(&mut self) {
         self.device = self.device.map(|device| device + 1);
     }

@@ -1,8 +1,12 @@
+# A push to the main branch is checked completely under Linux before it leaves the
+# computer where it was made. Here only Windows is missing. A change from somebody else,
+# or a run that is started by hand, is checked under both.
 name: CI
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,6 +14,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # The disk of the runner is too small for the debug information of all tests.
+  CARGO_PROFILE_DEV_DEBUG: "0"
   DO_NOT_TRACK: "1"
 
 jobs:
@@ -18,7 +24,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: >-
+          ${{ fromJSON(github.event_name == 'push' && '["windows-2025"]'
+          || '["ubuntu-24.04", "windows-2025"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +44,7 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
       # Other programs that read what KeeMesh writes, and the schema of the
       # format. A test that cannot find one of them fails here and does not
       # pass over it. The original is not among them yet.
@@ -55,7 +63,9 @@ jobs:
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
+      # Also if Clippy has failed: one run takes an hour, so it should tell all.
       - name: Tests
+        if: ${{ !cancelled() }}
         run: >-
           cargo test --workspace --locked --
           --skip tests::disks:: --skip the_clock_counts_standby
@@ -91,23 +101,3 @@ jobs:
             --ignored --exact peak::memory_of_opening_and_saving |
             tee "$RUNNER_TEMP/peak.txt"
           grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/peak.txt"
-
-  dependencies:
-    name: Licences and known vulnerabilities
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned toolchain
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Install cargo-deny and cargo-audit
-        run: cargo install --locked cargo-deny@0.22.3 cargo-audit@0.23.0
-      - name: The list of third-party components is up to date
-        run: cargo fetch --locked && python3 tools/third-party-notices.py --check
-      - name: Licences, banned crates and sources
-        run: cargo deny check
-      # Also if the step before has failed, or it would hide a vulnerability.
-      - name: Known vulnerabilities
-        if: ${{ !cancelled() }}
-        run: cargo audit
