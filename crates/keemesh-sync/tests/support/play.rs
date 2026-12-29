@@ -59,6 +59,10 @@ pub(super) struct Party {
     refusals: usize,
     /// Whether the target knows that.
     is_told: bool,
+    /// Whether something of it is still on its way that it could not take back: the
+    /// server has refused the next login, and nothing more is sent after that
+    /// (NET-24).
+    has_left_something: bool,
     /// What the user has entered here.
     entered: Vec<String>,
 }
@@ -115,6 +119,7 @@ impl Play {
                 target: None,
                 refusals: 0,
                 is_told: false,
+                has_left_something: false,
                 entered: Vec::new(),
             }
         };
@@ -199,6 +204,8 @@ impl Play {
         ));
         let loss = plan.filter(|(_, event)| event.loses_something());
         let has_lost_something = loss.is_some() && !one.wire.is_planned();
+        let is_late = has_lost_something && matches!(plan, Some((_, Break::Late)));
+        one.has_left_something |= is_late && status == REFUSED;
         // Another device can be refused at the same time, or only now for something
         // that it has sent before its connection broke.
         let refusals = site.refused_logins().split_off(refused);
@@ -222,6 +229,11 @@ impl Play {
 
     /// Whether everything is as it always has to be.
     pub(super) fn judge(&mut self) -> Result<()> {
+        self.judge_after(false)
+    }
+
+    /// `is_replaced`: a late request can have put an older version there.
+    fn judge_after(&mut self, is_replaced: bool) -> Result<()> {
         self.witness.look();
         if let Some(problem) = self.witness.problem.lock().unwrap().take() {
             return Err(problem);
@@ -231,7 +243,7 @@ impl Play {
             Some(file) => whole_titles_in(&file).unwrap().into_iter().collect(),
             None => BTreeSet::new(),
         };
-        let may_lose = self.was_crowded && !site.checks_versions();
+        let may_lose = (self.was_crowded || is_replaced) && !site.checks_versions();
         if !may_lose && !self.was_there.is_subset(&now) {
             let lost: Vec<_> = self.was_there.difference(&now).collect();
             return Err(format!("the server has lost {lost:?}"));
@@ -250,10 +262,19 @@ impl Play {
     }
 
     /// What was still on its way arrives now.
+    ///
+    /// Without a check at the server nobody can keep a late renaming from replacing
+    /// what another device has written since then, if the device it comes from was
+    /// not let in again to end it (SYNC-29b). The other device still has its entries
+    /// and brings them back with its next sync, which [`Play::rest`] checks.
     pub(super) fn deliver(&mut self) -> Result<()> {
         self.parties.iter().for_each(|party| party.wire.deliver());
         self.trace.push("late requests arrive".to_owned());
-        self.judge()
+        let mut is_replaced = false;
+        for party in &mut self.parties {
+            is_replaced |= std::mem::take(&mut party.has_left_something);
+        }
+        self.judge_after(is_replaced)
     }
 
     /// The program of a device starts again, or the user has entered the password
