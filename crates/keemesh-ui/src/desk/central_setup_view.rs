@@ -8,13 +8,26 @@ use slint::{ComponentHandle, Model};
 
 use super::{
     Desk,
-    central_setup::{Goal, SetupDialog, places},
+    central_setup::places,
+    convert::index,
     dialogs::OpenDialog,
+    setup_dialog::{Goal, SetupDialog},
 };
 use crate::{
-    generated::{CentralSetup, MainWindow, SecretInput, SetupConcern},
+    generated::{CentralSetup, MainWindow, SecretInput, ServerItem, SetupConcern, SetupStep},
     presenter::date,
 };
+
+/// Where a problem with the file is shown. Before the folders are there, the file is
+/// a part of the address. One that was chosen in the list has no field.
+fn path_field(dialog: &SetupDialog) -> &'static str {
+    match &dialog.folders {
+        _ if dialog.step != SetupStep::Folders => "address",
+        Some(folders) if folders.is_typed => "path",
+        _ if dialog.goal.expected() == Expected::Nothing => "name",
+        _ => "",
+    }
+}
 
 impl Desk {
     /// What the window shows of a certificate.
@@ -90,10 +103,14 @@ impl Desk {
             let places: Vec<slint::SharedString> = places().map(Into::into).collect();
             page.set_places(places.as_slice().into());
         }
-        page.set_creates(dialog.expected() == Expected::Nothing);
+        page.set_creates(dialog.goal.expected() == Expected::Nothing);
+        page.set_uses_present_file(dialog.uses_present_file());
         page.set_loads(dialog.goal == Goal::Load);
         page.set_place(dialog.kind.map_or("", ServerKind::code).into());
-        page.set_shown(dialog.typed.address.as_str().into());
+        page.set_shown(match dialog.step {
+            SetupStep::Folders => dialog.name_of_top().into(),
+            _ => dialog.typed.address.as_str().into(),
+        });
         page.set_busy(dialog.is_busy());
         page.set_further(dialog.typed.has_further);
         page.set_user_fixed(
@@ -110,14 +127,44 @@ impl Desk {
             _ if !dialog.has_field => "",
             EntryField::Address => "address",
             EntryField::OtherAddress => "other-address",
-            EntryField::Path => "path",
+            EntryField::Path => path_field(dialog),
             EntryField::User => "user",
         };
         page.set_problem_field(field.into());
         page.set_problem(dialog.problem.code.into());
         page.set_problem_detail(dialog.problem.detail.as_str().into());
         page.set_concern(self.concern_to_show(dialog));
+        self.show_server_folder(&page, dialog);
         page.set_step(dialog.step);
+    }
+
+    fn show_server_folder(&self, page: &CentralSetup<'_>, dialog: &SetupDialog) {
+        let folders = dialog.folders.as_ref().filter(|folders| folders.is_shown());
+        let Some(folders) = folders else {
+            return self.clear_server_folder(page);
+        };
+        let way = folders.path.iter().map(|name| name.as_str().into());
+        self.lists.server_way.set(way.collect());
+        let items = folders.shown.items.iter().map(|item| ServerItem {
+            name: item.name.as_str().into(),
+            is_folder: item.is_folder,
+        });
+        self.lists.server_items.set(items.collect());
+        page.set_has_more(folders.shown.has_more);
+        page.set_takes_files(folders.shown.takes_files);
+        page.set_failure(folders.failure.into());
+        page.set_current_item(index(folders.current));
+        page.set_path_open(folders.is_open);
+        page.set_path_typed(folders.is_typed);
+        page.set_has_choice(dialog.choice().is_some());
+        page.set_visits(folders.visits);
+    }
+
+    fn clear_server_folder(&self, page: &CentralSetup<'_>) {
+        self.lists.server_way.set(Vec::new());
+        self.lists.server_items.set(Vec::new());
+        page.set_failure("".into());
+        page.set_visits(0);
     }
 
     /// Nothing of a server stays in the window. The fields are kept while the
@@ -127,8 +174,10 @@ impl Desk {
         page.set_address("".into());
         page.set_other_address("".into());
         page.set_path("".into());
+        page.set_name("".into());
         page.set_user("".into());
         page.set_shown("".into());
+        self.clear_server_folder(&page);
         page.set_concern(SetupConcern::default());
         page.set_problem("".into());
         page.set_problem_detail("".into());

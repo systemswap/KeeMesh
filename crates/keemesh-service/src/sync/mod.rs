@@ -46,6 +46,7 @@ mod rules;
 mod schedule;
 mod server;
 mod server_entry;
+mod server_folders;
 mod server_setup;
 mod side;
 mod sign_ins;
@@ -66,6 +67,7 @@ pub use self::{
     schedule::{AFTER_SAVE, LOCK_WAITS_AT_MOST, LOOK_AGAIN_AFTER, RETRIES, Schedule, Scope},
     server::{Addresses, ServerKind, ServerPlace},
     server_entry::{EntryField, EntryProblem, ServerEntry},
+    server_folders::{ServerBrowser, ServerFolder, ServerItem, ends_the_way},
     server_setup::{Concern, SeenCertificate, ServerSetup, SetupError, look_at_certificate},
     sign_ins::SignIns,
     target::{SyncTarget, TargetId, TargetPlace},

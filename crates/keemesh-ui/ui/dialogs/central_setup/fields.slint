@@ -12,17 +12,18 @@ import { SecretFields, SecretInput } from "../../state/secret_fields.slint";
 import { IconName } from "../../theme/icons.slint";
 import { Metrics, Theme } from "../../theme/theme.slint";
 
-component Advice inherits Paragraph {
+export component Advice inherits Paragraph {
     muted: true;
     font-size: Metrics.font-small;
 }
 
 // A field with an example above it.
-component Entry inherits FormField {
+export component Entry inherits FormField {
     in property <string> field;
     in property <string> example;
     in property <bool> enabled: true;
     in-out property <string> text <=> input.text;
+    callback edited();
     callback accepted();
 
     property <bool> is-wrong: CentralSetup.problem-field == root.field;
@@ -36,7 +37,7 @@ component Entry inherits FormField {
         name: root.caption;
         problem: root.is-wrong;
         enabled: root.enabled && !CentralSetup.busy;
-        edited => { CentralSetup.edited(); }
+        edited => { root.edited(); }
         accepted => { root.accepted(); }
     }
 }
@@ -61,6 +62,7 @@ export component LoginFields inherits VerticalLayout {
         field: "user";
         text <=> CentralSetup.user;
         enabled: !CentralSetup.user-fixed;
+        edited => { CentralSetup.edited(); }
         accepted => { root.accepted(); }
     }
     FormField {
@@ -126,6 +128,7 @@ export component Fields inherits VerticalLayout {
         field: "address";
         example: PlaceTexts.address-example(CentralSetup.place);
         text <=> CentralSetup.address;
+        edited => { CentralSetup.edited(); }
         accepted => { root.connect(); }
     }
     if PlaceTexts.is-web(CentralSetup.place): Switch {
@@ -140,13 +143,6 @@ export component Fields inherits VerticalLayout {
         kind: BannerKind.warning;
         radius: Metrics.control-radius;
         text: @tr("Without encryption, others in the network can read along, perhaps also the password for the server. Use it only if the server cannot do HTTPS.");
-    }
-    Entry {
-        caption: CentralSetup.creates ? @tr("Place of the new central KDBX") : @tr("Place of the central KDBX");
-        field: "path";
-        example: PlaceTexts.path-example(CentralSetup.place);
-        text <=> CentralSetup.path;
-        accepted => { root.connect(); }
     }
     LoginFields {
         accepted => { root.connect(); }
@@ -171,6 +167,7 @@ export component Fields inherits VerticalLayout {
         caption: @tr("Another address of the same server");
         field: "other-address";
         text <=> CentralSetup.other-address;
+        edited => { CentralSetup.edited(); }
         accepted => { root.connect(); }
     }
     if CentralSetup.further: Advice { text: @tr("KeeMesh tries it if the first one does not answer, for example when you are away from home."); }

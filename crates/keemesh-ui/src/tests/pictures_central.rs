@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc};
 
 use super::{
     central::{FILE, choose_central, create_central, state},
@@ -15,7 +15,7 @@ use super::{
         support::certificate::{Identity, Text},
     },
 };
-use crate::generated::{CentralSetup, Command, DatabaseSettings};
+use crate::generated::{CentralSetup, Command, DatabaseSettings, ServerItem, SetupStep};
 
 fn central(look: &Look) {
     let tour = Tour::new(look, &[]);
@@ -65,12 +65,18 @@ fn setup(look: &Look) {
     let dav = Dav::new(Some(&identity), Quirks::default(), || Duration::ZERO);
     let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
-    let picture = |name: &str| {
+    let picture_as = |name: &str, change: &dyn Fn(&CentralSetup<'_>)| {
         for (size, layout) in [((360, 1_160), "narrow"), ((1100, 900), "wide")] {
             bench.resize(size);
+            let page = bench.window.global::<CentralSetup>();
+            if page.get_step() == SetupStep::Folders {
+                page.set_shown("192.168.1.10:5006/home".into());
+            }
+            change(&page);
             tour.picture(&format!("{name}-{layout}"));
         }
     };
+    let picture = |name: &str| picture_as(name, &|_| {});
     tour.open_family();
     bench.unlock();
     bench.run(Command::DatabaseSettings);
@@ -89,7 +95,6 @@ fn setup(look: &Look) {
     let address = format!("{}/dav", dav.typed(""));
     bench.enter("Address of the server", &address);
     let path = tour.name("Family.kdbx", "Familie.kdbx");
-    bench.enter("Place of the new central KDBX", path);
     bench.enter("User name", USER);
     bench.type_password("Password", LOGIN);
     bench.press("Connect");
@@ -98,13 +103,73 @@ fn setup(look: &Look) {
     concern.address = format!("https://192.168.1.10:5006/home/{path}").into();
     page.set_concern(concern);
     picture("g4-certificate");
+    let folders = |parts: &[(&'static str, &'static str)]| {
+        let mut disk = dav.disk.lock().unwrap();
+        for (english, german) in parts {
+            disk.folders
+                .insert(format!("{}/", tour.name(english, german)));
+        }
+    };
+    folders(&[
+        ("Backups", "Sicherungen"),
+        ("Documents", "Dokumente"),
+        ("Music", "Musik"),
+        ("Pictures", "Bilder"),
+        ("Documents/Contracts", "Dokumente/Verträge"),
+        ("Documents/Passwords", "Dokumente/Passwörter"),
+        ("Documents/School", "Dokumente/Schule"),
+    ]);
+    let present = tour.name("Documents/Holiday.kdbx", "Dokumente/Ferienhaus.kdbx");
+    dav.disk.lock().unwrap().put(present, b"not looked at");
     bench.press("Use this certificate");
+    picture("g5-folders");
+    bench.select_on_top(tour.name("Documents", "Dokumente"));
+    picture("g5a-folder");
+    bench.resize((700, 430));
+    bench.settle();
+    let page = bench.window.global::<CentralSetup>();
+    page.set_shown("192.168.1.10:5006/home".into());
+    tour.picture("g5a-folder-low");
+    bench.resize(DESKTOP);
+    bench.select_on_top(tour.name("Holiday.kdbx", "Ferienhaus.kdbx"));
+    bench.press("Enter the path directly");
+    picture("g5b-file-that-is-there");
+    let name = "Name of the new central KDBX";
+    bench.enter(name, tour.name("Family?", "Familie?"));
+    bench.press("Create it here");
+    picture("g5c-wrong-name");
+    bench.enter(name, path);
+    dav.disk.lock().unwrap().quirks.hides_content = true;
+    bench.select_on_top(tour.name("Passwords", "Passwörter"));
+    picture("g5d-hidden");
+    dav.disk.lock().unwrap().quirks.hides_content = false;
+    bench.press("One level up");
+    bench.press("Enter the path directly");
+    // What a server for SMB says, which these tests do not have.
+    let page = bench.window.global::<CentralSetup>();
+    let lists = (page.get_items(), page.get_way());
+    picture_as("g5e-shares", &|page| {
+        let shares = [("Family", "Familie"), ("home", "home"), ("Media", "Medien")];
+        let shares = shares.map(|(english, german)| ServerItem {
+            name: tour.name(english, german).into(),
+            is_folder: true,
+        });
+        page.set_items(shares.as_slice().into());
+        page.set_way(ModelRc::default());
+        page.set_shown("192.168.1.10".into());
+        page.set_takes_files(false);
+        page.set_has_choice(false);
+    });
+    page.set_items(lists.0);
+    page.set_way(lists.1);
+    bench.press("Enter the path directly");
+    bench.press("Create it here");
     let page = bench.window.global::<DatabaseSettings>();
     let mut sync = page.get_sync();
     assert_eq!(sync.state, "synced");
     sync.path = format!("https://192.168.1.10:5006/home/{path}").into();
     page.set_sync(sync);
-    picture("g5-synced");
+    picture("g6-synced");
 }
 
 fn moving(look: &Look) {

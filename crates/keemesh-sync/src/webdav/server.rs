@@ -172,6 +172,19 @@ impl Server {
         self.ways.chosen().map(|way| &way.route.address)
     }
 
+    /// Goes to another folder of the same server. `find` gives the address there for
+    /// each address of now. What is known about the login stays.
+    ///
+    /// # Errors
+    ///
+    /// [`TargetError::Refused`] if `find` has none.
+    pub(super) fn go(&mut self, mut find: impl FnMut(usize) -> Option<Address>) -> Result<()> {
+        for (number, way) in self.ways.all_mut().iter_mut().enumerate() {
+            way.route.address = find(number).ok_or(TargetError::Refused)?;
+        }
+        Ok(())
+    }
+
     /// Asks something that changes nothing. The content of the answer is still
     /// to be read, with [`Server::read`].
     ///

@@ -186,10 +186,16 @@ impl Files<'_> {
         self.close(&file).await.map_err(|_| TargetError::Unknown)
     }
 
+    /// What is in the folder of the database.
     pub(super) async fn list(&mut self) -> Result<Listing> {
         let path = self.path(Resource::Folder)?;
+        self.list_at(&path).await
+    }
+
+    /// What is in the folder with this path in the share.
+    pub(super) async fn list_at(&mut self, path: &str) -> Result<Listing> {
         let now = self.control.uptime();
-        let folder = self.open(&path, Purpose::List).await;
+        let folder = self.open(path, Purpose::List).await;
         let folder = folder.map_err(|error| match error {
             TargetError::Missing => TargetError::NoFolder,
             error => error,

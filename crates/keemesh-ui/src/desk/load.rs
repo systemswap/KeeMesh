@@ -15,8 +15,8 @@ use keemesh_service::{
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, central_setup::Login, connect, convert::file_name, dialogs::OpenDialog,
-    files::Purpose, typed_path::new_database_path,
+    Desk, Handle, connect, convert::file_name, dialogs::OpenDialog, files::Purpose,
+    setup_dialog::Login, typed_path::new_database_path,
 };
 use crate::{
     generated::{self, MainWindow},

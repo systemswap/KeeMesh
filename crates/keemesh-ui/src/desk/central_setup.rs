@@ -1,20 +1,22 @@
 //! The setup of a central file: its place, how the server is reached, and what the
 //! user has to confirm (9.4). The steps are those of [`ServerSetup`]; here is what
-//! happens between them. `central_setup_view` shows it.
+//! happens between them. `server_folders` has the page on which the file is chosen,
+//! and `central_setup_view` shows everything.
 
-use std::{collections::VecDeque, sync::Arc};
+use std::sync::Arc;
 
-use keemesh_core::secret::SecretText;
 use keemesh_service::{
     Central, JobControl,
-    sync::{
-        Concern, EntryField, EntryProblem, Expected, SeenCertificate, ServerEntry, ServerKind,
-        ServerSetup, SetupError, TargetId,
-    },
+    sync::{EntryField, Expected, ServerKind, ServerSetup, SetupError},
 };
 use slint::ComponentHandle;
 
-use super::{Desk, Handle, connect, dialogs::OpenDialog, files::Purpose, tab::TabId};
+use super::{
+    Desk, Handle, connect,
+    dialogs::OpenDialog,
+    files::Purpose,
+    setup_dialog::{Goal, Login, Running, SetupDialog, Typed},
+};
 use crate::{
     generated::{CentralSetup, MainWindow, SecretInput, SetupStep},
     presenter::problem,
@@ -26,172 +28,6 @@ const FILE: &str = "file";
 /// The places in the order of the tiles.
 pub(super) fn places() -> impl Iterator<Item = &'static str> {
     core::iter::once(FILE).chain(ServerKind::ALL.iter().map(|kind| kind.code()))
-}
-
-/// What the dialog is open for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Goal {
-    /// The database in this tab gets a central file.
-    For(TabId, Expected),
-    /// A central file gets a local one on this device (DB-05).
-    Load,
-    /// The login or the certificate of the central file of this database.
-    Change(TabId, TargetId),
-}
-
-/// The login for a server, on its way to the target that will use it.
-pub(super) struct Login {
-    pub(super) password: SecretText,
-    /// Whether the store of the system is to keep it.
-    pub(super) is_kept: bool,
-}
-
-/// What was typed. The password is in its own field.
-#[derive(Default)]
-pub(super) struct Typed {
-    pub(super) address: String,
-    pub(super) other_address: String,
-    pub(super) path: String,
-    pub(super) user: String,
-    pub(super) is_encrypted: bool,
-    pub(super) remembers: bool,
-    pub(super) has_further: bool,
-}
-
-/// The question that runs. Its answer counts only for the same dialog.
-struct Running {
-    token: Arc<()>,
-    control: Arc<JobControl>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.control.cancel();
-    }
-}
-
-pub(super) struct SetupDialog {
-    pub(super) goal: Goal,
-    pub(super) step: SetupStep,
-    pub(super) kind: Option<ServerKind>,
-    pub(super) typed: Typed,
-    /// The setup, while no question runs.
-    pub(super) setup: Option<ServerSetup>,
-    /// What the user still has to agree to.
-    pub(super) concerns: VecDeque<Concern>,
-    /// What the user has agreed to for these addresses. It is not asked again
-    /// after a correction somewhere else.
-    agreed: Vec<Concern>,
-    /// The certificate of the central file that is in use.
-    pub(super) seen: Option<SeenCertificate>,
-    pub(super) problem: EntryProblem,
-    pub(super) has_field: bool,
-    running: Option<Running>,
-}
-
-impl SetupDialog {
-    pub(super) fn new(goal: Goal, step: SetupStep) -> Self {
-        Self {
-            goal,
-            step,
-            kind: None,
-            typed: Typed {
-                is_encrypted: true,
-                remembers: true,
-                ..Typed::default()
-            },
-            setup: None,
-            concerns: VecDeque::new(),
-            agreed: Vec::new(),
-            seen: None,
-            problem: no_problem(),
-            has_field: false,
-            running: None,
-        }
-    }
-
-    pub(super) fn tab(&self) -> Option<TabId> {
-        match self.goal {
-            Goal::For(id, _) | Goal::Change(id, _) => Some(id),
-            Goal::Load => None,
-        }
-    }
-
-    pub(super) fn expected(&self) -> Expected {
-        match self.goal {
-            Goal::For(_, expected) => expected,
-            Goal::Load | Goal::Change(..) => Expected::Database,
-        }
-    }
-
-    /// The problem is not about a field, or about none that is known.
-    pub(super) fn fail(&mut self, code: &'static str) {
-        self.problem = EntryProblem {
-            code,
-            ..no_problem()
-        };
-        self.has_field = false;
-    }
-
-    fn fail_at(&mut self, problem: EntryProblem) {
-        self.problem = problem;
-        self.has_field = true;
-    }
-
-    pub(super) fn is_busy(&self) -> bool {
-        self.running.is_some()
-    }
-
-    /// Whether the store of the system is to keep the password.
-    pub(super) fn remembers(&self) -> bool {
-        self.typed.remembers
-    }
-
-    fn is_web(&self) -> bool {
-        self.kind.is_some_and(|kind| kind != ServerKind::Smb)
-    }
-
-    /// What was typed, with the encryption that was chosen.
-    fn entry(&self) -> ServerEntry {
-        let with_scheme = |address: &str| {
-            let address = address.trim();
-            let has_none = self.is_web() && !address.is_empty() && !address.contains("://");
-            if has_none && !self.typed.is_encrypted {
-                format!("http://{address}")
-            } else {
-                address.to_owned()
-            }
-        };
-        let other = if self.typed.has_further {
-            with_scheme(&self.typed.other_address)
-        } else {
-            String::new()
-        };
-        ServerEntry {
-            address: with_scheme(&self.typed.address),
-            other_address: other,
-            path: self.typed.path.clone(),
-            user: self.typed.user.clone(),
-        }
-    }
-}
-
-fn no_problem() -> EntryProblem {
-    EntryProblem {
-        field: EntryField::Address,
-        code: "",
-        detail: String::new(),
-    }
-}
-
-/// The field to which an error of the server leads, if it is one of them.
-fn field_of(error: &SetupError) -> Option<EntryField> {
-    match error.code() {
-        "target-not-reachable" => Some(EntryField::Address),
-        "setup-exists" | "setup-missing" | "target-no-folder" => Some(EntryField::Path),
-        "setup-no-user-folder" => Some(EntryField::User),
-        _ => None,
-    }
 }
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
@@ -228,13 +64,15 @@ impl Desk {
         let window = self.window();
         let page = window.global::<CentralSetup>();
         let nothing = Typed::default();
-        let typed = match &self.open_dialog {
-            OpenDialog::CentralSetup(dialog) => &dialog.typed,
-            _ => &nothing,
+        let (typed, folders) = match &self.open_dialog {
+            OpenDialog::CentralSetup(dialog) => (&dialog.typed, dialog.folders.as_ref()),
+            _ => (&nothing, None),
         };
+        let name = folders.map_or("", |folders| &folders.name);
         page.set_address(typed.address.as_str().into());
         page.set_other_address(typed.other_address.as_str().into());
         page.set_path(typed.path.as_str().into());
+        page.set_name(name.into());
         page.set_user(typed.user.as_str().into());
         page.set_encrypted(typed.is_encrypted);
         page.set_remembers(typed.remembers);
@@ -252,7 +90,7 @@ impl Desk {
         let mut typed = Typed {
             address: page.get_address().into(),
             other_address: page.get_other_address().into(),
-            path: page.get_path().into(),
+            path: dialog.typed.path.clone(),
             user: page.get_user().into(),
             is_encrypted: page.get_encrypted(),
             remembers: page.get_remembers(),
@@ -277,6 +115,9 @@ impl Desk {
             && typed.is_encrypted == dialog.typed.is_encrypted;
         if !is_same_server {
             dialog.agreed.clear();
+            // Another server has other folders.
+            typed.path.clear();
+            page.set_path("".into());
         }
         dialog.typed = typed;
     }
@@ -284,7 +125,8 @@ impl Desk {
     fn edited_setup(&mut self) {
         self.read_setup();
         if let Some(dialog) = self.setup_dialog() {
-            dialog.problem = no_problem();
+            dialog.is_present = false;
+            dialog.forget_problem();
         }
     }
 
@@ -296,11 +138,12 @@ impl Desk {
         if let Some(kind) = kind {
             if dialog.kind != Some(*kind) {
                 dialog.agreed.clear();
+                dialog.typed.path.clear();
             }
             dialog.kind = Some(*kind);
-            dialog.problem = no_problem();
+            dialog.forget_problem();
             dialog.step = SetupStep::Fields;
-            return;
+            return self.fill_setup();
         }
         let purpose = match dialog.goal {
             Goal::Load => Purpose::CentralToLoad,
@@ -326,8 +169,15 @@ impl Desk {
             return;
         };
         let Some(kind) = dialog.kind else { return };
-        dialog.problem = no_problem();
-        let setup = match dialog.entry().read(kind, dialog.expected()) {
+        dialog.forget_problem();
+        let entry = dialog.entry();
+        // An address that somebody has copied can be that of the file itself.
+        let setup = if entry.has_file_in_address() {
+            entry.read(kind, dialog.expected())
+        } else {
+            entry.read_server(kind)
+        };
+        let setup = match setup {
             Ok(setup) => setup,
             Err(problem) => {
                 if problem.field == EntryField::OtherAddress {
@@ -340,6 +190,7 @@ impl Desk {
             return dialog.fail("setup-password-missing");
         }
         dialog.setup = Some(setup);
+        dialog.folders = None;
         dialog.concerns.clear();
         self.ask_server(
             |setup, control| setup.look(control),
@@ -352,23 +203,18 @@ impl Desk {
         );
     }
 
-    /// Lets a step of the setup run in a thread of its own.
+    /// Lets a step of the setup run in a thread of its own. Until it has ended, the
+    /// setup stays as it was before.
     fn ask_server<T: Send + 'static>(
         &mut self,
         ask: impl FnOnce(&mut ServerSetup, &JobControl) -> Result<T, SetupError> + Send + 'static,
         then: impl FnOnce(&mut Self, T) + Send + 'static,
     ) {
-        let Some(dialog) = self.setup_dialog() else {
+        let setup = self.setup_dialog().and_then(|dialog| dialog.setup.clone());
+        let Some(mut setup) = setup else { return };
+        let Some((token, control)) = self.begin_question() else {
             return;
         };
-        let Some(mut setup) = dialog.setup.take() else {
-            return;
-        };
-        let (token, control) = (Arc::new(()), Arc::new(JobControl::default()));
-        dialog.running = Some(Running {
-            token: Arc::clone(&token),
-            control: Arc::clone(&control),
-        });
         self.jobs.run(
             move || {
                 let result = ask(&mut setup, &control);
@@ -379,30 +225,14 @@ impl Desk {
                 let Some(dialog) = desk.setup_dialog_for(&token) else {
                     return;
                 };
-                let result = match done {
-                    Some((setup, result)) => {
-                        dialog.setup = Some(setup);
-                        result
-                    }
-                    None => {
-                        dialog.step = SetupStep::Fields;
-                        return dialog.fail(problem::JOB_LOST);
-                    }
+                let Some((setup, result)) = done else {
+                    dialog.leave_folders();
+                    return dialog.fail(problem::JOB_LOST);
                 };
+                dialog.setup = Some(setup);
                 match result {
                     Ok(value) => then(desk, value),
-                    Err(error) => {
-                        dialog.step = SetupStep::Fields;
-                        dialog.setup = None;
-                        match field_of(&error) {
-                            Some(field) => dialog.fail_at(EntryProblem {
-                                field,
-                                code: error.code(),
-                                detail: String::new(),
-                            }),
-                            None => dialog.fail(error.code()),
-                        }
-                    }
+                    Err(error) => dialog.fail_with(&error),
                 }
             },
         );
@@ -419,7 +249,7 @@ impl Desk {
         })
     }
 
-    /// A question about something else than a setup begins.
+    /// A question to the server begins.
     pub(super) fn begin_question(&mut self) -> Option<(Arc<()>, Arc<JobControl>)> {
         let dialog = self.setup_dialog()?;
         let (token, control) = (Arc::new(()), Arc::new(JobControl::default()));
@@ -431,7 +261,7 @@ impl Desk {
     }
 
     /// Asks the user the next question, or goes on with the next step.
-    fn go_on_with_setup(&mut self) {
+    pub(super) fn go_on_with_setup(&mut self) {
         let Some(dialog) = self.setup_dialog() else {
             return;
         };
@@ -446,9 +276,14 @@ impl Desk {
             setup.agree(concern);
             dialog.concerns.pop_front();
         }
-        dialog.step = SetupStep::Fields;
-        if setup.finish().is_some() {
+        let is_done = setup.finish().is_some();
+        dialog.step = dialog.page_of_choice();
+        if is_done {
             return self.finish_setup();
+        }
+        let is_chosen = dialog.folders.is_some() || dialog.entry().has_file_in_address();
+        if !is_chosen {
+            return self.ask_for_first_folder();
         }
         let password = self.secrets.copy(SecretInput::Server);
         self.ask_server(
@@ -513,12 +348,15 @@ impl Desk {
             return self.close_dialog();
         }
         let was_busy = dialog.running.take().is_some();
-        dialog.setup = None;
+        dialog.forget_problem();
         dialog.concerns.clear();
-        dialog.problem = no_problem();
-        dialog.step = match dialog.step {
-            SetupStep::Fields if !was_busy => SetupStep::Places,
-            _ => SetupStep::Fields,
-        };
+        let page = dialog.page_of_choice();
+        match (dialog.step, &mut dialog.folders) {
+            // What was shown before is still there, and the file can be another one.
+            (SetupStep::Folders, Some(folders)) if was_busy => folders.stop(),
+            (SetupStep::Concern, _) if page == SetupStep::Folders => dialog.step = page,
+            (SetupStep::Fields, _) if !was_busy => dialog.step = SetupStep::Places,
+            _ => dialog.leave_folders(),
+        }
     }
 }

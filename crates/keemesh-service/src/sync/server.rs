@@ -4,6 +4,7 @@ use core::fmt;
 
 use keemesh_core::{model::Uuid, secret::SecretText};
 use keemesh_sync::{
+    browse::Browse,
     smb::{self, Smb},
     target::{Target, TargetError},
     tls::{CertificateFingerprint, Trust},
@@ -82,6 +83,8 @@ pub(crate) enum NoAccess {
     Wrong(TargetError),
 }
 
+const WRONG: NoAccess = NoAccess::Wrong(TargetError::Refused);
+
 impl ServerPlace {
     /// The address that is shown to the user of this device.
     #[must_use]
@@ -152,18 +155,53 @@ impl ServerPlace {
         }
     }
 
-    /// The target at a WebDAV server. Nothing is sent yet.
-    pub(crate) fn web_dav(&self, password: &str) -> Result<WebDav, NoAccess> {
-        let wrong = NoAccess::Wrong(TargetError::Refused);
-        let Addresses::WebDav(routes) = &self.addresses else {
-            return Err(wrong);
-        };
+    /// The login for a WebDAV server, if the user has agreed to the connection.
+    fn web_login(&self, password: &str) -> Result<webdav::Login, NoAccess> {
         if self.is_unencrypted() && !self.allows_unencrypted {
             return Err(NoAccess::NotAgreed);
         }
         let password = SecretText::from(password.to_owned());
-        let login = webdav::Login::new(self.user.clone(), password).ok_or(wrong)?;
-        let target = WebDav::new(routes.clone(), Some(login)).map_err(|_| wrong)?;
+        webdav::Login::new(self.user.clone(), password).ok_or(WRONG)
+    }
+
+    fn smb_login(&self, password: &str) -> Result<smb::Login, NoAccess> {
+        let password = SecretText::from(password.to_owned());
+        smb::Login::new(&self.user, password).ok_or(WRONG)
+    }
+
+    /// The folders of the server, beginning in the one of the file, or for SMB with
+    /// the shares. Nothing is sent yet.
+    pub(crate) fn browse(&self, password: &str) -> Result<Box<dyn Browse>, NoAccess> {
+        Ok(match &self.addresses {
+            Addresses::WebDav(routes) => {
+                let login = self.web_login(password)?;
+                let server = webdav::Browser::new(routes.clone(), Some(login));
+                let server = server.map_err(|_| WRONG)?;
+                Box::new(if self.allows_readable_password {
+                    server.with_readable_password()
+                } else {
+                    server
+                })
+            }
+            Addresses::Smb(addresses) => {
+                let login = self.smb_login(password)?;
+                let server = smb::Browser::new(addresses.clone(), login).map_err(|_| WRONG)?;
+                Box::new(if self.allows_old_versions {
+                    server.with_old_versions()
+                } else {
+                    server
+                })
+            }
+        })
+    }
+
+    /// The target at a WebDAV server. Nothing is sent yet.
+    pub(crate) fn web_dav(&self, password: &str) -> Result<WebDav, NoAccess> {
+        let Addresses::WebDav(routes) = &self.addresses else {
+            return Err(WRONG);
+        };
+        let login = self.web_login(password)?;
+        let target = WebDav::new(routes.clone(), Some(login)).map_err(|_| WRONG)?;
         Ok(if self.allows_readable_password {
             target.with_readable_password()
         } else {
@@ -180,10 +218,8 @@ impl ServerPlace {
         Ok(match &self.addresses {
             Addresses::WebDav(_) => Box::new(self.web_dav(password)?),
             Addresses::Smb(addresses) => {
-                let wrong = NoAccess::Wrong(TargetError::Refused);
-                let password = SecretText::from(password.to_owned());
-                let login = smb::Login::new(&self.user, password).ok_or(wrong)?;
-                let mut target = Smb::new(addresses.clone(), login).map_err(|_| wrong)?;
+                let login = self.smb_login(password)?;
+                let mut target = Smb::new(addresses.clone(), login).map_err(|_| WRONG)?;
                 if self.allows_old_versions {
                     target = target.with_old_versions();
                 }

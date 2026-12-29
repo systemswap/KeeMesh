@@ -38,6 +38,7 @@ mod pictures_compact;
 mod reading;
 mod removal;
 mod sample;
+mod server_folders;
 mod server_layouts;
 mod server_setup;
 mod server_use;

@@ -85,6 +85,27 @@ impl Address {
         })
     }
 
+    /// The address of another file on the same server. `folder` leads to it from the
+    /// folder of this one, each piece as one name.
+    ///
+    /// Returns `None` if one of the names is none.
+    #[must_use]
+    pub fn of_file_below(&self, folder: &[String], name: &str) -> Option<Self> {
+        let names = folder.iter().map(String::as_str).chain([name]);
+        let names: Vec<Vec<u8>> = names.map(|name| name.as_bytes().to_vec()).collect();
+        if !names.iter().all(|name| is_name(name)) {
+            return None;
+        }
+        let mut folder = self.folder.clone();
+        folder.extend(names);
+        let name = folder.pop()?;
+        Some(Self {
+            folder,
+            name,
+            ..self.clone()
+        })
+    }
+
     /// Whether the connection is encrypted. If not, the name and the password of
     /// the user can be read on the way (NET-11).
     #[must_use]

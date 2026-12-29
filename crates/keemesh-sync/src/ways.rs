@@ -53,6 +53,11 @@ impl<T> Ways<T> {
         self.all.get(self.numbers()).unwrap_or_default()
     }
 
+    /// All ways, to change where they lead to at the server.
+    pub(crate) fn all_mut(&mut self) -> &mut [T] {
+        &mut self.all
+    }
+
     /// The way with this number.
     ///
     /// # Errors

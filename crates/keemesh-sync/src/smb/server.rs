@@ -40,6 +40,8 @@ pub(super) struct Server {
     /// The session before this one, if it did not end in the usual way. The server
     /// may not have noticed that it is over.
     broken: Option<SessionId>,
+    /// Whether a session is of use only if it is in the share of its address.
+    needs_share: bool,
     pub(super) allows_old_versions: bool,
     pub(super) patience: Patience,
 }
@@ -60,9 +62,17 @@ impl Server {
             is_refused: false,
             live: None,
             broken: None,
+            needs_share: true,
             allows_old_versions: false,
             patience: Patience::default(),
         }
+    }
+
+    /// The same server, but a new session is in no share yet. The share of the
+    /// address does not count.
+    pub(super) fn without_share(mut self) -> Self {
+        self.needs_share = false;
+        self
     }
 
     /// Does something with the files at the server. If there is no session, or if
@@ -169,11 +179,14 @@ impl Server {
                 }
             };
             self.addresses.choose(number);
-            let share = self.addresses.chosen()?.share();
-            let session = greeting.sign_in(&self.login, share, self.broken, control);
+            let session = greeting.sign_in(&self.login, self.broken, control);
             let session = engine.run(session);
             self.is_refused = matches!(session, Err(TargetError::SignInRefused));
-            let session = session?;
+            let mut session = session?;
+            if self.needs_share {
+                let share = self.addresses.chosen()?.share();
+                engine.run(session.enter(share, control))?;
+            }
             self.broken = None;
             return Ok(Live { session, engine });
         }

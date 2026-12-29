@@ -20,11 +20,10 @@ use keemesh_service::{
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle,
-    central_setup::{Goal, Login},
-    connect,
+    Desk, Handle, connect,
     files::Purpose,
     questions::{FileFacts, Pending, Subject},
+    setup_dialog::{Goal, Login},
     tab::{Tab, TabId},
 };
 use crate::{

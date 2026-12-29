@@ -112,7 +112,12 @@ pub fn check(file: &Path) -> Result<(), NameProblem> {
     check_text(name.to_str().ok_or(NameProblem::Unreadable)?)
 }
 
-fn check_text(name: &str) -> Result<(), NameProblem> {
+/// Checks a text as the name of a file. What separates folders is a mistake here.
+///
+/// # Errors
+///
+/// As [`check`].
+pub fn check_text(name: &str) -> Result<(), NameProblem> {
     if name.is_empty() {
         return Err(NameProblem::Missing);
     }

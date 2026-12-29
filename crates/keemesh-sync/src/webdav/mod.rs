@@ -24,6 +24,7 @@
 //! this was tried out with files made for it, see [`WebDav::examine`].
 
 mod address;
+mod browser;
 mod challenge;
 mod date;
 mod digest;
@@ -40,6 +41,7 @@ mod version;
 use core::fmt;
 
 pub use address::Address;
+pub use browser::Browser;
 pub use examine::Findings;
 pub use login::Login;
 

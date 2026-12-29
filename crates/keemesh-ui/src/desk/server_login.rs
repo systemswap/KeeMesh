@@ -8,8 +8,8 @@ use keemesh_service::sync::{ServerPlace, TargetId, look_at_certificate};
 
 use super::{
     Desk,
-    central_setup::{Goal, Login, SetupDialog},
     dialogs::OpenDialog,
+    setup_dialog::{Goal, Login, SetupDialog},
     tab::TabId,
 };
 use crate::{

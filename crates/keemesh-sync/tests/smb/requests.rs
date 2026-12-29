@@ -27,7 +27,8 @@ use smb2::{
 use super::{
     connection::{GUID, abilities, packed, refusal, unpacked},
     disk::{Done, status},
-    server::{Answer, SHARE, State},
+    server::{Answer, State},
+    shares::Shares,
 };
 
 /// Does what a request says.
@@ -59,11 +60,13 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
     let body = match command {
         Command::TreeConnect => {
             let request: TreeConnectRequest = unpacked(body);
-            if request.path != format!("\\\\127.0.0.1\\{SHARE}") {
-                return Err(status::BAD_NETWORK_NAME);
-            }
+            let has_pipes = state.shares.enter(&request.path)?;
             packed(&TreeConnectResponse {
-                share_type: ShareType::Disk,
+                share_type: if has_pipes {
+                    ShareType::Pipe
+                } else {
+                    ShareType::Disk
+                },
                 share_flags: ShareFlags::default(),
                 // A part of DFS. Nobody has to follow that.
                 capabilities: ShareCapabilities::new(ShareCapabilities::DFS),
@@ -100,6 +103,9 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
         Command::TreeDisconnect => vec![4, 0, 0, 0],
         Command::Create => {
             let request: CreateRequest = unpacked(body);
+            if let Some(pipe) = state.shares.open(&request.name) {
+                return Ok(opened(pipe?));
+            }
             let (handle, is_new) = disk.open(&request, session)?;
             let file = disk.opened(handle);
             let time = |time: fn(&super::disk::File) -> u64| FileTime(file.map_or(1, time));
@@ -127,6 +133,9 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
         }
         Command::Close => {
             let request: CloseRequest = unpacked(body);
+            if Shares::is_pipe(request.file_id) {
+                return Ok(closed());
+            }
             let handle = number(request.file_id)?;
             if disk.is_unfinished(handle) {
                 state
@@ -134,20 +143,15 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
                     .push("a file was closed without a flush".to_owned());
             }
             disk.close(handle)?;
-            packed(&CloseResponse {
-                flags: 0,
-                creation_time: FileTime(0),
-                last_access_time: FileTime(0),
-                last_write_time: FileTime(0),
-                change_time: FileTime(0),
-                allocation_size: 0,
-                end_of_file: 0,
-                file_attributes: 0,
-            })
+            closed()
         }
         Command::Read => {
             let request: ReadRequest = unpacked(body);
-            let data = disk.read(number(request.file_id)?, request.offset, request.length)?;
+            let data = if Shares::is_pipe(request.file_id) {
+                state.shares.say(request.length)
+            } else {
+                disk.read(number(request.file_id)?, request.offset, request.length)?
+            };
             packed(&ReadResponse {
                 data_offset: 0x50,
                 data_remaining: 0,
@@ -158,7 +162,12 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
         Command::Write => {
             let request: WriteRequest = unpacked(body);
             assert_eq!(request.data_offset, 0x70);
-            let count = disk.write(number(request.file_id)?, request.offset, &request.data)?;
+            let count = if Shares::is_pipe(request.file_id) {
+                state.shares.hear(&request.data);
+                request.data.len()
+            } else {
+                disk.write(number(request.file_id)?, request.offset, &request.data)?
+            };
             packed(&WriteResponse {
                 count: count.try_into().unwrap(),
                 remaining: 0,
@@ -222,4 +231,35 @@ fn done(state: &mut State, command: Command, body: &[u8], session: u64) -> Done<
         command => panic!("nobody needs {command:?}"),
     };
     Ok(body)
+}
+
+/// A pipe is open. It has no times and no size.
+fn opened(file_id: FileId) -> Vec<u8> {
+    packed(&CreateResponse {
+        oplock_level: OplockLevel::None,
+        flags: 0,
+        create_action: CreateAction::FileOpened,
+        creation_time: FileTime(0),
+        last_access_time: FileTime(0),
+        last_write_time: FileTime(0),
+        change_time: FileTime(0),
+        allocation_size: 0,
+        end_of_file: 0,
+        file_attributes: 0x80,
+        file_id,
+        create_contexts: vec![],
+    })
+}
+
+fn closed() -> Vec<u8> {
+    packed(&CloseResponse {
+        flags: 0,
+        creation_time: FileTime(0),
+        last_access_time: FileTime(0),
+        last_write_time: FileTime(0),
+        change_time: FileTime(0),
+        allocation_size: 0,
+        end_of_file: 0,
+        file_attributes: 0,
+    })
 }

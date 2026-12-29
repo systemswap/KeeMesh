@@ -18,6 +18,12 @@ use crate::file_name;
 /// The part that Nextcloud and ownCloud have in all their addresses.
 const CLOUD: &str = "/remote.php";
 
+/// What separates folders. In a share, people write both.
+const SEPARATORS: [char; 2] = ['/', '\\'];
+
+/// The place of a file as long as nobody has chosen one. Nothing asks for it.
+const NO_FILE: &str = "KeeMesh.kdbx";
+
 /// What the user has typed.
 #[derive(Debug, Clone, Default)]
 pub struct ServerEntry {
@@ -80,14 +86,87 @@ impl ServerEntry {
     ///
     /// The first thing that has to be corrected.
     pub fn read(&self, kind: ServerKind, expected: Expected) -> Result<ServerSetup> {
-        let user = self.user.trim();
-        if self.address.trim().is_empty() {
-            return Err(EntryProblem::new(
-                EntryField::Address,
-                "setup-address-missing",
-            ));
-        }
+        self.demand_address()?;
         let path = self.path_for(expected)?;
+        let (place, folders) = self.places(kind, &path)?;
+        Ok(ServerSetup::new(
+            self.clone(),
+            place,
+            folders,
+            Some(expected),
+        ))
+    }
+
+    /// Reads only how the server is reached and who signs in. The file is chosen
+    /// afterwards, see [`ServerSetup::browse`]. Nothing is sent.
+    ///
+    /// # Errors
+    ///
+    /// The first thing that has to be corrected.
+    pub fn read_server(&self, kind: ServerKind) -> Result<ServerSetup> {
+        self.demand_address()?;
+        let path = match kind {
+            ServerKind::Smb => format!("share/{NO_FILE}"),
+            _ => NO_FILE.to_owned(),
+        };
+        let places = self.places(kind, &path).map_err(|problem| {
+            // The path is all right, so it is what stands behind the server.
+            let is_path = problem.field == EntryField::Path;
+            if is_path {
+                EntryProblem::new(EntryField::Address, "setup-address")
+            } else {
+                problem
+            }
+        });
+        let (place, folders) = places?;
+        Ok(ServerSetup::new(self.clone(), place, folders, None))
+    }
+
+    /// Whether the address already leads to a file, so that there is nothing to
+    /// choose.
+    #[must_use]
+    pub fn has_file_in_address(&self) -> bool {
+        self.path.trim().is_empty() && is_database(self.address.trim())
+    }
+
+    /// The folder in which the typed path lies, for [`ServerBrowser::begin`]. It
+    /// begins where the lists of the server begin.
+    ///
+    /// [`ServerBrowser::begin`]: super::ServerBrowser::begin
+    #[must_use]
+    pub fn folder(&self, kind: ServerKind) -> Vec<String> {
+        let separators = match kind {
+            ServerKind::Smb => &SEPARATORS[..],
+            _ => &['/'],
+        };
+        // A share can also be a part of the address.
+        let address = self.address.trim();
+        let address = address.split_once("://").map_or(address, |(_, rest)| rest);
+        let address = address.trim_start_matches(separators);
+        let address = address.split_once(separators).map(|(_, rest)| rest);
+        let address = address.filter(|_| kind == ServerKind::Smb);
+        let path = self.path.trim().rsplit_once(separators);
+        let folders = [address, path.map(|(folder, _)| folder)];
+        let names = folders
+            .into_iter()
+            .flatten()
+            .flat_map(|it| it.split(separators));
+        let names = names.filter(|name| !name.is_empty());
+        names.map(str::to_owned).collect()
+    }
+
+    fn demand_address(&self) -> Result<()> {
+        if self.address.trim().is_empty() {
+            let problem = EntryProblem::new(EntryField::Address, "setup-address-missing");
+            return Err(problem);
+        }
+        Ok(())
+    }
+
+    /// The place of the file with this path. For Nextcloud and ownCloud also the
+    /// places in which it can be.
+    fn places(&self, kind: ServerKind, path: &str) -> Result<(ServerPlace, Vec<Vec<UserFolder>>)> {
+        let user = self.user.trim();
         if user.is_empty() {
             return Err(EntryProblem::new(EntryField::User, "setup-user-missing"));
         }
@@ -112,11 +191,11 @@ impl ServerEntry {
         let mut folders = Vec::new();
         let addresses = match kind {
             ServerKind::Smb => {
-                let read = |(field, text)| share(field, text, &path);
+                let read = |(field, text)| share(field, text, path);
                 Addresses::Smb(texts.into_iter().map(read).collect::<Result<_>>()?)
             }
             ServerKind::WebDav => {
-                let read = |(field, text)| Ok(route(web_address(field, text, &path)?));
+                let read = |(field, text)| Ok(route(web_address(field, text, path)?));
                 Addresses::WebDav(texts.into_iter().map(read).collect::<Result<_>>()?)
             }
             ServerKind::Nextcloud | ServerKind::OwnCloud => {
@@ -126,7 +205,7 @@ impl ServerEntry {
                     roots.push("remote.php/webdav".to_owned());
                 }
                 for root in roots {
-                    let read = |(field, text)| user_folder(field, text, &root, &path);
+                    let read = |(field, text)| user_folder(field, text, &root, path);
                     let all: Result<Vec<_>> = texts.iter().copied().map(read).collect();
                     folders.push(all?);
                 }
@@ -158,20 +237,16 @@ impl ServerEntry {
             allows_readable_password: false,
             allows_old_versions: false,
         };
-        Ok(ServerSetup::new(place, folders, expected))
+        Ok((place, folders))
     }
 
     /// The path of the file, or nothing if it is a part of the address.
     fn path_for(&self, expected: Expected) -> Result<String> {
         let wrong = |code| Err(EntryProblem::new(EntryField::Path, code));
         let path = self.path.trim();
-        let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
+        let name = path.rsplit(SEPARATORS).next().unwrap_or_default();
         if path.is_empty() {
-            let address = self.address.trim();
-            let has_file = Path::new(address)
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("kdbx"));
-            return if has_file {
+            return if self.has_file_in_address() {
                 Ok(String::new())
             } else {
                 wrong("setup-path-missing")
@@ -183,15 +258,27 @@ impl ServerEntry {
         if expected == Expected::Database {
             return Ok(path.to_owned());
         }
-        let with_extension = file_name::with_extension(name.into());
-        file_name::check(&with_extension).map_err(|problem| EntryProblem {
-            field: EntryField::Path,
-            code: problem.code(),
-            detail: problem.detail(),
-        })?;
         let folder = path.strip_suffix(name).unwrap_or_default();
-        Ok(format!("{folder}{}", with_extension.to_string_lossy()))
+        Ok(format!("{folder}{}", name_for_new(name)?))
     }
+}
+
+/// The name of a new file with its extension, if it is possible on every device
+/// (DB-11).
+pub(super) fn name_for_new(name: &str) -> Result<String> {
+    let name = file_name::with_extension(name.into());
+    let name = name.to_string_lossy().into_owned();
+    file_name::check_text(&name).map_err(|problem| EntryProblem {
+        field: EntryField::Path,
+        code: problem.code(),
+        detail: problem.detail(),
+    })?;
+    Ok(name)
+}
+
+fn is_database(file: &str) -> bool {
+    let extension = Path::new(file).extension();
+    extension.is_some_and(|extension| extension.eq_ignore_ascii_case("kdbx"))
 }
 
 /// The way to a file before anything is known about it.

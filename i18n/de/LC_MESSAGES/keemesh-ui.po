@@ -3006,6 +3006,14 @@ msgid "Where is the central KDBX?"
 msgstr "Wo liegt die zentrale KDBX?"
 
 #: ui/dialogs/central_setup/dialog.slint
+msgid "Choose the place for the central KDBX"
+msgstr "Ort für die zentrale KDBX wählen"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Choose the central KDBX"
+msgstr "Zentrale KDBX wählen"
+
+#: ui/dialogs/central_setup/dialog.slint
 msgid "Choose a place that all your devices can reach. KeeMesh creates the central KDBX there and keeps the local one on each device in sync with it."
 msgstr "Wählen Sie einen Ort, den alle Ihre Geräte erreichen. KeeMesh legt dort die zentrale KDBX an und gleicht die lokale auf jedem Gerät mit ihr ab."
 
@@ -3020,6 +3028,14 @@ msgstr "KeeMesh fragt den Server…"
 #: ui/dialogs/central_setup/dialog.slint
 msgid "Connect"
 msgstr "Verbinden"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Use this file"
+msgstr "Diese Datei verwenden"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Create it here"
+msgstr "Hier neu anlegen"
 
 #: ui/dialogs/central_setup/fields.slint
 msgid "For example {}"
@@ -3070,14 +3086,6 @@ msgid "Without encryption, others in the network can read along, perhaps also th
 msgstr "Ohne Verschlüsselung können andere im Netzwerk mitlesen, vielleicht auch das Passwort für den Server. Nur benutzen, wenn der Server kein HTTPS kann."
 
 #: ui/dialogs/central_setup/fields.slint
-msgid "Place of the new central KDBX"
-msgstr "Speicherort der neuen zentralen KDBX"
-
-#: ui/dialogs/central_setup/fields.slint
-msgid "Place of the central KDBX"
-msgstr "Speicherort der zentralen KDBX"
-
-#: ui/dialogs/central_setup/fields.slint
 msgid "Advanced"
 msgstr "Erweitert"
 
@@ -3088,6 +3096,66 @@ msgstr "Weitere Adresse desselben Servers"
 #: ui/dialogs/central_setup/fields.slint
 msgid "KeeMesh tries it if the first one does not answer, for example when you are away from home."
 msgstr "KeeMesh versucht sie, wenn die erste nicht antwortet, zum Beispiel unterwegs."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "KDBX file"
+msgstr "KDBX-Datei"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Share"
+msgstr "Freigabe"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Folder"
+msgstr "Ordner"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Shares of the server"
+msgstr "Freigaben des Servers"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Folders and KDBX files"
+msgstr "Ordner und KDBX-Dateien"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "One level up"
+msgstr "Eine Ebene höher"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Backspace"
+msgstr "Rücktaste"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "The server has no shares for this user."
+msgstr "Der Server hat keine Freigaben für diesen Benutzer."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "There are no folders and no KDBX files here."
+msgstr "Hier gibt es keine Ordner und keine KDBX-Dateien."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Only the first 1,000 are shown. What is missing can be reached by its path."
+msgstr "Nur die ersten 1.000 sind zu sehen. Was fehlt, erreichen Sie über den Pfad."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Open the share in which the central KDBX is to be."
+msgstr "Öffnen Sie die Freigabe, in der die zentrale KDBX liegen soll."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Name of the new central KDBX"
+msgstr "Name der neuen zentralen KDBX"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "This file is there already. KeeMesh does not replace it but uses it as the central KDBX."
+msgstr "Diese Datei gibt es schon. KeeMesh ersetzt sie nicht, sondern verwendet sie als zentrale KDBX."
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Enter the path directly"
+msgstr "Pfad direkt eingeben"
+
+#: ui/dialogs/central_setup/folders.slint
+msgid "Path of the central KDBX on the server"
+msgstr "Pfad der zentralen KDBX auf dem Server"
 
 #: ui/pages/database_page.slint
 msgid "The connection is not encrypted (HTTP). Others in the network can read along."
@@ -3140,6 +3208,22 @@ msgstr "Freigabe/Ordner/Familie.kdbx"
 #: ui/state/central_setup.slint
 msgid "Folder/Family.kdbx"
 msgstr "Ordner/Familie.kdbx"
+
+#: ui/state/central_setup.slint
+msgid "The server does not say which shares it has. Enter the path below. It begins with the name of the share."
+msgstr "Der Server nennt seine Freigaben nicht. Geben Sie den Pfad unten ein. Er beginnt mit dem Namen der Freigabe."
+
+#: ui/state/central_setup.slint
+msgid "The server does not let this user see what is in this folder. If you know the path of the file, enter it below."
+msgstr "Der Server zeigt diesem Benutzer nicht, was in diesem Ordner liegt. Wenn Sie den Pfad der Datei kennen, geben Sie ihn unten ein."
+
+#: ui/state/central_setup.slint
+msgid "The server has no folder at this address. Go back and check the address."
+msgstr "Unter dieser Adresse hat der Server keinen Ordner. Gehen Sie zurück und prüfen Sie die Adresse."
+
+#: ui/state/central_setup.slint
+msgid "This folder is no longer on the server."
+msgstr "Diesen Ordner gibt es auf dem Server nicht mehr."
 
 #: ui/state/central_setup.slint
 msgid "Do not use your usual password but an app password. You create it in Nextcloud under “Personal settings”, “Security”, “Devices & sessions”. It is best to have a user only for this folder."
@@ -3318,8 +3402,8 @@ msgid "Enter the password for the server."
 msgstr "Geben Sie das Passwort für den Server ein."
 
 #: ui/state/error_texts.slint
-msgid "There is already a file with this name on the server, and KeeMesh does not replace it. If it is your central KDBX, go back and choose the existing one."
-msgstr "Auf dem Server gibt es schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Ist sie Ihre zentrale KDBX, brechen Sie ab und wählen Sie die vorhandene."
+msgid "There is already a file with this name on the server, and KeeMesh does not replace it. If it is your central KDBX, use this file."
+msgstr "Auf dem Server gibt es schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Ist sie Ihre zentrale KDBX, verwenden Sie diese Datei."
 
 #: ui/state/error_texts.slint
 msgid "There is no file with this name on the server. Check the path, also upper and lower case."

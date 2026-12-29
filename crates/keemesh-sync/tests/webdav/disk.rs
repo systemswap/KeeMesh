@@ -58,6 +58,8 @@ pub(crate) struct Quirks {
     pub(crate) is_read_only: bool,
     /// Takes no file whose name does not end like that of a database.
     pub(crate) demands_extension: bool,
+    /// Tells nobody what is in a folder.
+    pub(crate) hides_content: bool,
 }
 
 struct File {
@@ -71,8 +73,8 @@ struct File {
 #[derive(Default)]
 pub(crate) struct Disk {
     files: BTreeMap<String, File>,
-    /// The names of the folders in the folder, with a slash at the end.
-    folders: BTreeSet<String>,
+    /// The paths of the folders below the folder, with a slash at the end.
+    pub(crate) folders: BTreeSet<String>,
     pub(crate) quirks: Quirks,
     number: u32,
     /// If it is there, the time goes on as it does for this user.
@@ -196,15 +198,25 @@ impl Disk {
         // Without a content everything is asked for (RFC 4918, section 9.1).
         assert!(text.is_empty() || text.contains("propfind") && text.contains("getetag"));
         let mut items = String::new();
-        if self.folders.contains(name) {
+        if self.quirks.hides_content && request.header("Depth") == Some("1") {
+            return Answer::new(403);
+        }
+        if name.is_empty() || self.folders.contains(name) {
             items += &self.describe(&format!("{FOLDER}{name}"), None);
-        } else if name.is_empty() {
-            items += &self.describe(FOLDER, None);
             if request.header("Depth") == Some("1") {
-                for (name, file) in &self.files {
-                    items += &self.describe(&format!("{FOLDER}{name}"), Some(file));
+                let is_in = |path: &str| {
+                    let rest = path.strip_prefix(name).map(|it| it.trim_end_matches('/'));
+                    rest.is_some_and(|rest| !rest.is_empty() && !rest.contains('/'))
+                };
+                for path in self.folders.iter().filter(|path| is_in(path)) {
+                    items += &self.describe(&format!("{FOLDER}{path}"), None);
+                }
+                for (path, file) in self.files.iter().filter(|(path, _)| is_in(path)) {
+                    items += &self.describe(&format!("{FOLDER}{path}"), Some(file));
                 }
             }
+        } else if name.ends_with('/') {
+            return Answer::new(404);
         } else {
             assert_eq!(request.header("Depth"), Some("0"));
             let Some(file) = self.files.get_mut(name) else {

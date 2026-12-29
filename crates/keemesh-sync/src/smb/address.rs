@@ -60,6 +60,22 @@ impl Address {
         Self::new(server, [share.to_owned()].into_iter().chain(path).collect())
     }
 
+    /// The address of another file on the same server. The first piece of `path` is
+    /// the share, the others lead to the folder.
+    ///
+    /// Returns `None` if there is no share or if one of the names is none.
+    #[must_use]
+    pub fn of_file_at(&self, path: &[String], name: &str) -> Option<Self> {
+        let (share, folder) = path.split_first()?;
+        let mut names = path.iter().map(String::as_str).chain([name]);
+        names.all(names::is_name).then(|| Self {
+            share: share.clone(),
+            folder: folder.to_vec(),
+            name: name.to_owned(),
+            ..self.clone()
+        })
+    }
+
     fn new(server: &str, pieces: Vec<String>) -> Option<Self> {
         // A slash at the end stands for a folder. The others that are too many do
         // no harm.

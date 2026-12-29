@@ -5,13 +5,19 @@
 //! 2. [`ServerSetup::look`] looks at the connection. No login is sent. It says what
 //!    the user has to agree to.
 //! 3. [`ServerSetup::agree`] notes that, for each point alone.
-//! 4. [`ServerSetup::sign_in`] signs in, finds the file and tries out what the
+//! 4. [`ServerSetup::browse`] shows the folders of the server, and
+//!    [`ServerSetup::choose`] takes the file that the user has found. A path can
+//!    also be typed, see [`ServerSetup::choose_typed`]. This step is not needed if
+//!    the entry has a path already.
+//! 5. [`ServerSetup::sign_in`] signs in, finds the file and tries out what the
 //!    server can do. After the first refusal nothing more is sent (NET-24).
-//! 5. [`ServerSetup::finish`] gives the place for the configuration.
+//! 6. [`ServerSetup::finish`] gives the place for the configuration.
 //!
 //! Every step can be cancelled, and the whole can be dropped at any time. Nothing
-//! is stored before the end. What was not agreed to makes the fourth step fail
-//! before the login is sent, so no step can be left out.
+//! is stored before the end. What was not agreed to makes the login fail before it
+//! is sent, so no step can be left out.
+
+mod choice;
 
 use core::fmt;
 use std::time::Duration;
@@ -28,7 +34,9 @@ use keemesh_sync::{
     webdav,
 };
 
-use super::{Addresses, CheckedPlace, Expected, ServerPlace, TargetPlace, server::NoAccess};
+use super::{
+    Addresses, CheckedPlace, Expected, ServerEntry, ServerPlace, TargetPlace, server::NoAccess,
+};
 use crate::{JobControl, error::Error};
 
 /// So long another address may take if one has answered already. It is usually one
@@ -109,12 +117,17 @@ impl From<TargetError> for SetupError {
 type Result<T> = core::result::Result<T, SetupError>;
 
 /// A setup that has begun. `Debug` shows no address, no user and no content.
+#[derive(Clone)]
 pub struct ServerSetup {
+    /// What the user has typed.
+    entry: ServerEntry,
     place: ServerPlace,
     /// For Nextcloud and ownCloud: the paths that are tried, each for every
     /// address.
     folders: Vec<Vec<UserFolder>>,
-    expected: Expected,
+    /// What is expected at the place of the file. `None` as long as nobody has
+    /// chosen one.
+    expected: Option<Expected>,
     /// The numbers of the addresses that have answered.
     reached: Vec<usize>,
     overwrites_directly: bool,
@@ -131,11 +144,13 @@ impl fmt::Debug for ServerSetup {
 
 impl ServerSetup {
     pub(super) fn new(
+        entry: ServerEntry,
         place: ServerPlace,
         folders: Vec<Vec<UserFolder>>,
-        expected: Expected,
+        expected: Option<Expected>,
     ) -> Self {
         Self {
+            entry,
             place,
             folders,
             expected,
@@ -249,7 +264,8 @@ impl ServerSetup {
     /// # Errors
     ///
     /// Every [`SetupError`]. After [`TargetError::SignInRefused`] nothing more was
-    /// sent, and nothing may be sent before the user has corrected the entry.
+    /// sent, and nothing may be sent before the user has corrected the entry. If
+    /// nobody has chosen a file, it is [`SetupError::Missing`], and nothing is sent.
     pub fn sign_in(
         &mut self,
         password: &SecretText,
@@ -257,6 +273,7 @@ impl ServerSetup {
     ) -> Result<Option<Concern>> {
         self.has_signed_in = false;
         self.content = None;
+        let expected = self.expected.ok_or(SetupError::Missing)?;
         let mut needs_overwriting = false;
         for (turn, number) in self.reached.clone().into_iter().enumerate() {
             if turn == 0 && !self.folders.is_empty() {
@@ -264,9 +281,9 @@ impl ServerSetup {
             }
             let place = self.only(number);
             let mut target = access(&place, password)?;
-            self.check_file(&mut *target, control)?;
+            self.check_file(&mut *target, expected, control)?;
             drop(target);
-            needs_overwriting |= self.examine(number, &place, password, control)?;
+            needs_overwriting |= self.examine(number, &place, expected, password, control)?;
         }
         self.has_signed_in = !self.reached.is_empty();
         let is_new = needs_overwriting && !self.overwrites_directly;
@@ -275,15 +292,8 @@ impl ServerSetup {
 
     /// The place with only one of its addresses.
     fn only(&self, number: usize) -> ServerPlace {
-        fn pick<T: Clone>(all: &[T], number: usize) -> Vec<T> {
-            all.get(number).cloned().into_iter().collect()
-        }
-        let addresses = match &self.place.addresses {
-            Addresses::WebDav(routes) => Addresses::WebDav(pick(routes, number)),
-            Addresses::Smb(addresses) => Addresses::Smb(pick(addresses, number)),
-        };
         ServerPlace {
-            addresses,
+            addresses: some_of(&self.place.addresses, &[number]),
             ..self.place.clone()
         }
     }
@@ -329,9 +339,14 @@ impl ServerSetup {
     }
 
     /// Whether the file is there as the user expects it.
-    fn check_file(&mut self, target: &mut dyn Target, control: &dyn Control) -> Result<()> {
+    fn check_file(
+        &mut self,
+        target: &mut dyn Target,
+        expected: Expected,
+        control: &dyn Control,
+    ) -> Result<()> {
         let is_there = target.look(Place::Database, control)?.is_some();
-        match (self.expected, is_there) {
+        match (expected, is_there) {
             (Expected::Nothing, false) => return Ok(()),
             (Expected::Nothing, true) => return Err(SetupError::Exists),
             (Expected::Database, false) => return Err(SetupError::Missing),
@@ -354,6 +369,7 @@ impl ServerSetup {
         &mut self,
         number: usize,
         place: &ServerPlace,
+        expected: Expected,
         password: &SecretText,
         control: &JobControl,
     ) -> Result<bool> {
@@ -365,7 +381,7 @@ impl ServerSetup {
         let findings = match target.examine(control) {
             Ok(findings) => findings,
             // This user may only read. Changes of others still come in.
-            Err(TargetError::NotAllowed) if self.expected == Expected::Database => {
+            Err(TargetError::NotAllowed) if expected == Expected::Database => {
                 return Ok(false);
             }
             Err(error) => return Err(error.into()),
@@ -392,12 +408,25 @@ impl ServerSetup {
     /// `None` if [`ServerSetup::sign_in`] has not succeeded yet.
     #[must_use]
     pub fn finish(&self) -> Option<CheckedPlace> {
-        self.has_signed_in.then(|| CheckedPlace {
+        let expected = self.expected.filter(|_| self.has_signed_in);
+        expected.map(|expected| CheckedPlace {
             place: TargetPlace::Server(self.place.clone()),
-            expected: self.expected,
+            expected,
             mount_point: None,
             overwrites_directly: self.overwrites_directly,
         })
+    }
+}
+
+/// The addresses with these numbers.
+fn some_of(addresses: &Addresses, numbers: &[usize]) -> Addresses {
+    fn pick<T: Clone>(all: &[T], numbers: &[usize]) -> Vec<T> {
+        let picked = numbers.iter().filter_map(|number| all.get(*number));
+        picked.cloned().collect()
+    }
+    match addresses {
+        Addresses::WebDav(routes) => Addresses::WebDav(pick(routes, numbers)),
+        Addresses::Smb(addresses) => Addresses::Smb(pick(addresses, numbers)),
     }
 }
 

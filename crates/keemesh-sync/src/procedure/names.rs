@@ -52,6 +52,13 @@ pub(super) fn is_temporary(name: &str, database: &str) -> bool {
     })
 }
 
+/// Whether a file could be a temporary one of this program, for whichever database.
+/// It is good enough to leave it out of a list, and never to delete it.
+#[must_use]
+pub fn looks_temporary(name: &str) -> bool {
+    name.starts_with('.') && name.contains(MARK)
+}
+
 /// What the temporary names for one database have in common, before and after the
 /// random part.
 struct Form<'a> {

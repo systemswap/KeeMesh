@@ -77,7 +77,8 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         LoadCentral: get_central get_path get_path_problem get_path_problem_detail
             get_problem;
         CentralSetup: get_places get_place get_shown get_address get_other_address get_path
-            get_user get_problem_field get_problem get_problem_detail get_concern;
+            get_user get_problem_field get_problem get_problem_detail get_concern get_way
+            get_items get_name get_failure;
         DatabaseSettings: get_path get_place_problem get_problem get_sync;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;

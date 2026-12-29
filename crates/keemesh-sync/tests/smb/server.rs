@@ -15,7 +15,7 @@ use std::{
 use keemesh_sync::smb::{Address, Login, Smb};
 use smb2::types::{Command, Dialect};
 
-use super::{connection::Connection, disk::Disk};
+use super::{connection::Connection, disk::Disk, shares::Shares};
 
 pub(crate) const SHARE: &str = "My Share";
 pub(crate) const FOLDER: &str = "Fächer & Co";
@@ -143,6 +143,7 @@ pub(crate) struct Late {
 pub(crate) struct State {
     pub(crate) settings: Settings,
     pub(crate) disk: Disk,
+    pub(crate) shares: Shares,
     pub(crate) script: Script,
     pub(crate) seen: Vec<Seen>,
     pub(crate) visits: Vec<Visit>,
@@ -221,6 +222,7 @@ impl Server {
         let state = State {
             settings,
             disk,
+            shares: Shares::new(),
             script: Box::new(|_, _| Act::Do),
             seen: Vec::new(),
             visits: Vec::new(),

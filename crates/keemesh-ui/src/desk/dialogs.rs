@@ -5,12 +5,12 @@ use slint::ComponentHandle;
 
 use super::{
     Desk,
-    central_setup::SetupDialog,
     generator::GeneratorDialog,
     groups::GroupDialog,
     icon_name::IconNameDialog,
     load::LoadDialog,
     questions::{Pending, Subject},
+    setup_dialog::SetupDialog,
     tab::TabId,
     target::TargetDialog,
     typed_path::PathRequest,

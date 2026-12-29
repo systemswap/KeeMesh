@@ -1,6 +1,7 @@
 //! Central files on servers: the setup step by step, and the syncs after it. The
 //! servers are those of the tests of `keemesh-sync`.
 
+mod choice;
 mod real;
 mod setup;
 mod smb;

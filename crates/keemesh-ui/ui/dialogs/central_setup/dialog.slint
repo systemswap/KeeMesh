@@ -8,6 +8,7 @@ import { CentralSetup, ConcernTexts, PlaceTexts, SetupStep } from "../../state/c
 import { Metrics, Theme } from "../../theme/theme.slint";
 import { ConcernView } from "concern.slint";
 import { Fields, LoginFields } from "fields.slint";
+import { Folders } from "folders.slint";
 import { Places } from "places.slint";
 
 export component CentralSetupDialog inherits Card {
@@ -17,6 +18,8 @@ export component CentralSetupDialog inherits Card {
     title: root.step == SetupStep.login ? @tr("Sign-in at the server")
         : root.step == SetupStep.concern ? ConcernTexts.title(CentralSetup.concern.kind)
         : root.step == SetupStep.fields ? PlaceTexts.name(CentralSetup.place)
+        : root.step == SetupStep.folders && CentralSetup.creates ? @tr("Choose the place for the central KDBX")
+        : root.step == SetupStep.folders ? @tr("Choose the central KDBX")
         : CentralSetup.creates ? @tr("Where should the central KDBX be?")
         : @tr("Where is the central KDBX?");
     card-width: root.step == SetupStep.places ? Metrics.scaled(830px) : Metrics.scaled(600px);
@@ -29,12 +32,14 @@ export component CentralSetupDialog inherits Card {
         }
         if root.step == SetupStep.places: Places { }
         if root.step == SetupStep.fields: Fields { }
+        if root.step == SetupStep.folders: Folders { }
         if root.step == SetupStep.login: Paragraph { text: CentralSetup.shown; wrap: char-wrap; }
         if root.step == SetupStep.login: LoginFields {
             accepted => { CentralSetup.save-login(); }
         }
         if root.step == SetupStep.concern && CentralSetup.concern.kind != "": ConcernView { }
-        if CentralSetup.busy: Label {
+        // The page with the folders has a line for it.
+        if CentralSetup.busy && root.step != SetupStep.folders: Label {
             text: @tr("KeeMesh is asking the server…");
             muted: true;
             accessible-live-region: AccessibleLiveness.polite;
@@ -57,15 +62,22 @@ export component CentralSetupDialog inherits Card {
                 }
             }
         }
-        if !CentralSetup.busy && (root.step == SetupStep.fields || (root.step == SetupStep.concern && root.agreement != "")): Button {
+        if !CentralSetup.busy && (root.step == SetupStep.fields || root.step == SetupStep.folders || (root.step == SetupStep.concern && root.agreement != "")): Button {
             text: @tr("Back");
             clicked => { CentralSetup.back(); }
         }
         if root.step == SetupStep.fields: Button {
-            text: @tr("Connect");
+            // The address can be that of the file.
+            text: CentralSetup.uses-present-file ? @tr("Use this file") : @tr("Connect");
             kind: ButtonKind.primary;
             enabled: !CentralSetup.busy;
             clicked => { CentralSetup.connect(); }
+        }
+        if root.step == SetupStep.folders: Button {
+            text: CentralSetup.creates && !CentralSetup.uses-present-file ? @tr("Create it here") : @tr("Use this file");
+            kind: ButtonKind.primary;
+            enabled: CentralSetup.has-choice && !CentralSetup.busy;
+            clicked => { CentralSetup.use-file(); }
         }
         if root.step == SetupStep.login: Button {
             text: @tr("Save");

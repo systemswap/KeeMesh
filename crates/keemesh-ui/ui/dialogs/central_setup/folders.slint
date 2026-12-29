@@ -1,0 +1,362 @@
+// The way through the folders of the server to the central file.
+//
+// Every name comes from the server. It is shown and never read as a path; the program knows
+// a folder by its row and by its place in the way.
+
+import { ListView } from "std-widgets.slint";
+import { Button, ButtonBase, ButtonKind, IconButton } from "../../blocks/button.slint";
+import { FocusRing } from "../../blocks/focus_ring.slint";
+import { FormField } from "../../blocks/form_field.slint";
+import { Label, Paragraph } from "../../blocks/label.slint";
+import { ScrollBar } from "../../blocks/scroll_bar.slint";
+import { TextField } from "../../blocks/text_field.slint";
+import { TreeMove } from "../../blocks/tree_list.slint";
+import { CentralSetup, FolderTexts, PlaceTexts, ServerItem } from "../../state/central_setup.slint";
+import { Icon, IconName } from "../../theme/icons.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+import { Advice, Entry } from "fields.slint";
+
+// A folder of the way. A click leads back to it.
+component WayPiece inherits ButtonBase {
+    in property <bool> is-first;
+    // The folder that is shown.
+    in property <bool> is-last;
+    // The room for all of them.
+    in property <length> widest;
+
+    // Whole pixels, so that rounding cuts nothing.
+    width: min(Math.ceil(content.preferred-width / 1px) * 1px, root.widest);
+    height: Metrics.inner-button;
+
+    FocusRing { active: root.has-focus; }
+
+    content := HorizontalLayout {
+        spacing: 2px;
+
+        if !root.is-first: VerticalLayout {
+            alignment: center;
+
+            Icon {
+                size: Metrics.icon-small;
+                name: IconName.chevron-right;
+                tint: Theme.text-muted;
+            }
+        }
+        Rectangle {
+            border-radius: Metrics.control-radius;
+            background: root.pressed ? Theme.pressed : root.hovered ? Theme.hover : Theme.none;
+
+            VerticalLayout {
+                alignment: center;
+                padding-left: 5px;
+                padding-right: 5px;
+
+                Label {
+                    text: root.name;
+                    muted: !root.is-last && !root.hovered;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
+        }
+    }
+}
+
+component ItemRow inherits Rectangle {
+    in property <ServerItem> item;
+    in property <bool> is-share;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> selected;
+    in property <bool> list-focused;
+    callback activated();
+    callback clicked(x: length, y: length);
+
+    height: Metrics.menu-row;
+    accessible-role: AccessibleRole.list-item;
+    accessible-label: root.item.name;
+    accessible-description: !root.item.is-folder ? @tr("KDBX file") : root.is-share ? @tr("Share") : @tr("Folder");
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    Rectangle {
+        x: 6px;
+        y: 1px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: Metrics.control-radius;
+        border-width: root.selected && root.list-focused ? Metrics.hairline : 0px;
+        border-color: Theme.accent;
+        background: root.selected ? Theme.accent-surface : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y); }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 18px;
+        spacing: 10px;
+
+        VerticalLayout {
+            alignment: center;
+
+            Icon {
+                size: Metrics.icon-text;
+                name: !root.item.is-folder ? IconName.database : root.is-share ? IconName.network-folder : IconName.folder;
+                tint: root.item.is-folder ? Theme.group : root.selected ? Theme.accent : Theme.text-muted;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.item.name;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
+
+// The folders and the databases in the folder that is shown.
+component ItemList inherits Rectangle {
+    property <bool> are-shares: !CentralSetup.takes-files;
+    property <length> last-x;
+    property <length> last-y;
+
+    function show-row(index: int) {
+        if (index >= 0) {
+            list.ensure-row-visible(index, ScrollBehavior.instant);
+        }
+    }
+
+    function step(move: TreeMove) {
+        root.show-row(CentralSetup.navigate(move, Math.max(1, Math.floor(root.height / Metrics.menu-row) - 1)));
+    }
+
+    property <int> visits: CentralSetup.visits;
+    property <int> current: CentralSetup.current-item;
+    changed visits => {
+        list.content-y = 0px;
+        root.show-row(root.current);
+    }
+    changed current => { root.show-row(root.current); }
+
+    forward-focus: keys;
+    clip: true;
+
+    // One click opens a folder. Who is used to two of them would open a second folder with the
+    // other one, whatever is now below the mouse.
+    double := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => { self.running = false; }
+    }
+
+    keys := FocusScope {
+        accessible-role: AccessibleRole.list;
+        accessible-label: root.are-shares ? @tr("Shares of the server") : @tr("Folders and KDBX files");
+        accessible-item-count: CentralSetup.items.length;
+        accessible-delegate-focus: root.current;
+
+        key-pressed(event) => {
+            if (event.modifiers.control || event.modifiers.alt) {
+                return reject;
+            }
+            if (event.text == Key.UpArrow) {
+                root.step(TreeMove.up);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.step(TreeMove.down);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.step(TreeMove.page-up);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.step(TreeMove.page-down);
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.step(TreeMove.home);
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.step(TreeMove.end);
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                CentralSetup.accept-item();
+                return accept;
+            }
+            if (event.text == Key.Backspace) {
+                CentralSetup.go-up();
+                return accept;
+            }
+            return reject;
+        }
+
+        list := ListView {
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+            mouse-drag-pan-enabled: Metrics.compact;
+
+            for item[index] in CentralSetup.items: ItemRow {
+                item: item;
+                is-share: root.are-shares;
+                index: index;
+                count: CentralSetup.items.length;
+                selected: index == root.current;
+                list-focused: keys.has-focus;
+                activated => { CentralSetup.open-item(index); }
+                clicked(x, y) => {
+                    keys.focus();
+                    if (double.running && abs(x - root.last-x) < 5px && abs(y - root.last-y) < 5px) {
+                        return;
+                    }
+                    root.last-x = x;
+                    root.last-y = y;
+                    // It begins if it does not run, and otherwise once more.
+                    double.running = true;
+                    double.restart();
+                    CentralSetup.open-item(index);
+                }
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width;
+            y: 4px;
+            height: parent.height - 8px;
+            content-height: list.content-height;
+            visible-height: list.visible-height;
+            content-y <=> list.content-y;
+        }
+    }
+}
+
+export component Folders inherits VerticalLayout {
+    property <bool> is-top: CentralSetup.way.length == 0;
+    // The user has just opened the field for the path.
+    property <bool> goes-to-path;
+    property <bool> is-name-wrong: CentralSetup.problem-field == "name";
+
+    spacing: 10px;
+
+    init => { list.focus(); }
+
+    way := FlexboxLayout {
+        spacing-horizontal: 0px;
+        spacing-vertical: 2px;
+        alignment: start;
+        cross-axis-alignment: center;
+        vertical-stretch: 0;
+
+        IconButton {
+            name: @tr("One level up");
+            shortcut: @tr("Backspace");
+            icon: IconName.arrow-up;
+            enabled: !root.is-top;
+            clicked => {
+                list.focus();
+                CentralSetup.go-up();
+            }
+        }
+        for level in CentralSetup.way.length + 1: WayPiece {
+            name: level == 0 ? CentralSetup.shown : CentralSetup.way[level - 1];
+            is-first: level == 0;
+            is-last: level == CentralSetup.way.length;
+            widest: root.width - 8px;
+            clicked => {
+                list.focus();
+                CentralSetup.go-to(level);
+            }
+        }
+    }
+    Rectangle {
+        // In a low window the list gets lower, and all of it is still reached.
+        min-height: max(Metrics.taller(120px, 3), message.text == "" ? 0px : message.preferred-height + 28px);
+        preferred-height: Metrics.taller(290px, 9);
+        vertical-stretch: 1;
+        border-radius: Metrics.control-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.outline;
+        clip: true;
+
+        list := ItemList {
+            x: 1px;
+            y: 5px;
+            width: parent.width - 2px;
+            height: parent.height - 10px;
+        }
+        message := Paragraph {
+            x: 16px;
+            y: 14px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            muted: CentralSetup.failure == "";
+            text: CentralSetup.failure != "" ? FolderTexts.failure(CentralSetup.failure, CentralSetup.place, root.is-top)
+                : CentralSetup.items.length == 0 && !CentralSetup.takes-files ? @tr("The server has no shares for this user.")
+                : CentralSetup.items.length == 0 ? @tr("There are no folders and no KDBX files here.")
+                : "";
+            accessible-live-region: AccessibleLiveness.polite;
+        }
+    }
+    // Always there, so that nothing moves while a folder opens.
+    Advice {
+        text: CentralSetup.busy ? @tr("KeeMesh is asking the server…")
+            : CentralSetup.has-more ? @tr("Only the first 1,000 are shown. What is missing can be reached by its path.")
+            : "";
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+    if CentralSetup.creates && !CentralSetup.takes-files && CentralSetup.failure == "": Paragraph {
+        text: @tr("Open the share in which the central KDBX is to be.");
+    }
+    if CentralSetup.creates && CentralSetup.takes-files: FormField {
+        caption: @tr("Name of the new central KDBX");
+        problem: root.is-name-wrong ? CentralSetup.problem : "";
+        problem-detail: root.is-name-wrong ? CentralSetup.problem-detail : "";
+
+        TextField {
+            name: @tr("Name of the new central KDBX");
+            text <=> CentralSetup.name;
+            problem: root.is-name-wrong;
+            enabled: !CentralSetup.path-typed && !CentralSetup.busy;
+            edited => { CentralSetup.name-edited(); }
+            accepted => { CentralSetup.use-file(); }
+        }
+        if CentralSetup.uses-present-file && !CentralSetup.path-typed && !root.is-name-wrong: Advice {
+            text: @tr("This file is there already. KeeMesh does not replace it but uses it as the central KDBX.");
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: @tr("Enter the path directly");
+            kind: ButtonKind.quiet;
+            has-icon: true;
+            icon: CentralSetup.path-open ? IconName.chevron-down : IconName.chevron-right;
+            checkable: true;
+            checked: CentralSetup.path-open;
+            clicked => {
+                root.goes-to-path = !CentralSetup.path-open;
+                CentralSetup.open-path(!CentralSetup.path-open);
+            }
+        }
+    }
+    if CentralSetup.path-open: Entry {
+        init => {
+            if (root.goes-to-path) {
+                self.focus();
+            }
+        }
+        caption: @tr("Path of the central KDBX on the server");
+        field: "path";
+        example: PlaceTexts.path-example(CentralSetup.place);
+        text <=> CentralSetup.path;
+        edited => { CentralSetup.path-edited(); }
+        accepted => { CentralSetup.use-file(); }
+    }
+}

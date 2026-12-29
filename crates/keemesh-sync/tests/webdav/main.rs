@@ -16,6 +16,7 @@
 )]
 
 mod answers;
+mod browser;
 mod certificates;
 mod changes;
 mod disk;

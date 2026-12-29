@@ -74,15 +74,12 @@ impl Home {
         });
     }
 
-    /// The fields for a file in the folder that the server has.
+    /// The fields for the folder that the server has.
     pub(super) fn fill(&self, bench: &Bench, password: &str) {
         bench.enter(
             "Address of the server",
             &format!("{}/dav", self.dav.typed("")),
         );
-        let place = ["Place of the new central KDBX", "Place of the central KDBX"];
-        let place = place.into_iter().find(|name| bench.has(name)).unwrap();
-        bench.enter(place, "Shared.kdbx");
         bench.enter("User name", USER);
         bench.type_password("Password", password);
     }
@@ -97,6 +94,7 @@ impl Home {
         bench.press("Connect");
         assert_eq!(step(bench), Some(SetupStep::Concern));
         bench.press("Use this certificate");
+        choose_file(bench);
         assert_eq!((step(bench), &*state(bench)), (None, "synced"));
         self.dav.logins();
     }
@@ -110,6 +108,18 @@ pub(super) fn open_fields(bench: &Bench, button: &str) {
     bench.run(Command::DatabaseSettings);
     bench.press(button);
     bench.press("WebDAV");
+}
+
+/// Chooses the file of these tests on the page with the folders, or creates it.
+pub(super) fn choose_file(bench: &Bench) {
+    assert_eq!(step(bench), Some(SetupStep::Folders));
+    if page(bench).get_creates() {
+        bench.enter("Name of the new central KDBX", "Shared.kdbx");
+        bench.press("Create it here");
+    } else {
+        bench.select_on_top("Shared.kdbx");
+        bench.press("Use this file");
+    }
 }
 
 pub(super) fn page(bench: &Bench) -> CentralSetup<'_> {
@@ -204,6 +214,7 @@ fn a_central_file_on_a_server_and_another_device() {
     assert!(bench.has_text(&home.fingerprint));
     assert!(concern.issuer.contains("Example") && !concern.valid_until.is_empty());
     bench.press("Use this certificate");
+    choose_file(&bench);
     assert_eq!((step(&bench), &*state(&bench)), (None, "synced"));
     let info = info(&bench);
     assert_eq!(info.place, "webdav");
@@ -236,6 +247,7 @@ fn a_central_file_on_a_server_and_another_device() {
         other.fill(bench, LOGIN);
         bench.press("Connect");
         bench.press("Use this certificate");
+        choose_file(bench);
         let shell = bench.window.global::<Shell>();
         assert_eq!(shell.get_dialog(), Dialog::LoadCentral);
         bench.press("Load");
@@ -252,6 +264,7 @@ fn a_central_file_on_a_server_and_another_device() {
         other.fill(bench, LOGIN);
         bench.press("Connect");
         bench.press("Use this certificate");
+        choose_file(bench);
         assert_eq!((step(bench), bench.page()), (None, Page::DatabaseSettings));
         // A database that is taken out of the list needs no password any more.
         bench.press("Done");
@@ -401,6 +414,7 @@ fn a_connection_without_encryption_is_marked() {
     bench.press("Connect");
     assert_eq!(page(&bench).get_concern().kind, "unencrypted");
     bench.press("Connect anyway");
+    choose_file(&bench);
     assert_eq!((step(&bench), &*state(&bench)), (None, "synced"));
     assert!(info(&bench).unencrypted && !info(&bench).has_certificate);
     assert!(bench.has_text("The connection is not encrypted (HTTP)"));

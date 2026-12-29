@@ -16,6 +16,7 @@
 )]
 
 mod breaks;
+mod browser;
 mod calls;
 mod connection;
 mod disk;
@@ -29,6 +30,7 @@ mod real;
 mod requests;
 mod server;
 mod sessions;
+mod shares;
 #[path = "../support/mod.rs"]
 mod support;
 mod whole;

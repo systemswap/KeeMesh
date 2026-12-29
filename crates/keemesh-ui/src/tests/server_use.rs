@@ -12,7 +12,7 @@ use slint::ComponentHandle;
 use super::{
     bench::{Bench, Setup},
     central::state,
-    server_setup::{Home, info, open_fields, page, problem, step},
+    server_setup::{Home, choose_file, info, open_fields, page, problem, step},
     webdav::{
         disk::Quirks,
         door::{LOGIN, USER},
@@ -41,6 +41,7 @@ fn a_refused_login_is_sent_once_and_can_be_corrected() {
     // With a wide font the dialog is higher than the window.
     bench.scroll_to("Connect");
     bench.press("Connect");
+    choose_file(&bench);
     assert_eq!((step(&bench), &*state(&bench)), (None, "synced"));
 
     // The password is changed at the server.

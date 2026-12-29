@@ -31,7 +31,6 @@ use super::{
     server::{Act, Answer, Late, Line, PASSWORD, Seen, Shared, State, Visit},
 };
 
-const TREE: u32 = 7;
 pub(crate) const GUID: Guid = Guid {
     data1: 0x1234_5678,
     data2: 0x9ABC,
@@ -120,6 +119,20 @@ impl Connection {
             let mut state = self.shared.lock();
             if header.flags.bits() & HeaderFlags::DFS_OPERATIONS != 0 {
                 state.faults.push(format!("{command:?} asks for referrals"));
+            }
+            let needs_share = !matches!(
+                command,
+                Command::Negotiate | Command::SessionSetup | Command::TreeConnect | Command::Echo
+            );
+            if needs_share {
+                let share = header.tree_id.map_or(0, |tree| tree.0);
+                if !state.shares.is_open(share) {
+                    let fault = format!("{command:?} is for a share that nobody is in");
+                    state.faults.push(fault);
+                }
+                if command == Command::TreeDisconnect {
+                    state.shares.leave(share);
+                }
             }
             state.seen.push(Seen {
                 command,
@@ -249,7 +262,7 @@ impl Connection {
             header.session_id = SessionId(number);
         }
         if answer.command == Command::TreeConnect {
-            header.tree_id = Some(TreeId(TREE));
+            header.tree_id = Some(TreeId(self.shared.lock().shares.last()));
         }
         let mut message = [packed(&header), answer.body].concat();
         let is_agreement = matches!(answer.command, Command::Negotiate)

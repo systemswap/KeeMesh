@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use smb2::{
-    client::{Connection, NegotiatedParams, Tree},
-    msg::echo::EchoRequest,
+    client::{Connection, NegotiatedParams, Tree, list_shares},
+    msg::{echo::EchoRequest, tree_disconnect::TreeDisconnectRequest},
     pack::Pack,
     types::{Command, CreditCharge, Dialect, SessionId, TreeId, flags::Capabilities},
 };
@@ -118,22 +118,22 @@ impl Greeting {
         self.offer.cipher.is_some()
     }
 
-    /// Signs in once and connects to the share. `broken` is a session whose end the
-    /// server may not have noticed. It ends it before it lets the user in, and
-    /// nothing that was sent in it is carried out any more (SYNC-29b).
+    /// Signs in once. `broken` is a session whose end the server may not have
+    /// noticed. It ends it before it lets the user in, and nothing that was sent in
+    /// it is carried out any more (SYNC-29b).
+    ///
+    /// Before anything is done with files, there has to be a
+    /// [share](Session::enter).
     ///
     /// # Errors
     ///
     /// * [`TargetError::SignInRefused`]. This must not be tried again (NET-24),
     /// * [`TargetError::Unprotected`] if the messages would not be signed, or if
     ///   somebody has interfered with the start of the connection,
-    /// * [`TargetError::NoFolder`] if there is no such share,
-    /// * [`TargetError::NotAllowed`],
     /// * the errors of the connection.
     pub(super) async fn sign_in(
         self,
         login: &Login,
-        share: &str,
         broken: Option<SessionId>,
         control: &dyn Control,
     ) -> Result<Session> {
@@ -165,17 +165,13 @@ impl Greeting {
             if !session.should_sign {
                 return Err(TargetError::Unprotected);
             }
-            let tree = Tree::connect(&mut connection, share).await;
-            let tree = tree.map_err(|error| failure(&notes, of_error(&error)))?;
-            Ok(tree.tree_id)
+            Ok(())
         };
-        let tree = watch.over(silence, work).await?;
-        // Every path is meant as it is, and no referral is asked for (NET-20a).
-        connection.deregister_dfs_tree(tree);
+        watch.over(silence, work).await?;
         meter.set_done(true);
         Ok(Session {
             connection,
-            tree,
+            share: None,
             limits: Limits::of(&offer),
             meter,
             notes,
@@ -209,10 +205,11 @@ impl Limits {
     }
 }
 
-/// A connection on which the user has signed in to the share.
+/// A connection on which the user has signed in.
 pub(super) struct Session {
     connection: Connection,
-    tree: TreeId,
+    /// Where the files are that the requests are about.
+    share: Option<Share>,
     limits: Limits,
     meter: Meter,
     notes: Notes,
@@ -223,6 +220,12 @@ pub(super) struct Session {
     is_sound: bool,
     /// When the last answer has arrived, by [`Control::uptime`].
     used: Duration,
+}
+
+/// A share to which there is access.
+struct Share {
+    name: String,
+    tree: TreeId,
 }
 
 /// The status and the content of an answer.
@@ -356,7 +359,8 @@ impl Session {
         let charge = u16::try_from(size.div_ceil(PER_CREDIT)).unwrap_or(u16::MAX);
         let charge = CreditCharge(charge.max(1));
         // The echo asks whether the server is there, not the share.
-        let tree = (command != Command::Echo).then_some(self.tree);
+        let share = self.share.as_ref().filter(|_| command != Command::Echo);
+        let tree = share.map(|share| share.tree);
         let work = async {
             let answer = self
                 .connection
@@ -382,6 +386,87 @@ impl Session {
             status: answer.header.status,
             content: answer.body,
         })
+    }
+
+    /// Goes to a share. The one before it is left. Nobody signs in for that.
+    ///
+    /// # Errors
+    ///
+    /// * [`TargetError::NoFolder`] if there is no such share,
+    /// * [`TargetError::NotAllowed`],
+    /// * the errors of the connection.
+    pub(super) async fn enter(&mut self, share: &str, control: &dyn Control) -> Result<()> {
+        if self.share.as_ref().is_some_and(|own| own.name == share) {
+            return Ok(());
+        }
+        if self.share.is_some() {
+            let leave = TreeDisconnectRequest;
+            self.ask(Command::TreeDisconnect, &leave, 0, control)
+                .await?;
+            self.share = None;
+        }
+        let tree = self.with_library(control, async |connection| {
+            let tree = Tree::connect(connection, share).await?;
+            // Every path is meant as it is, and no referral is asked for (NET-20a).
+            connection.deregister_dfs_tree(tree.tree_id);
+            Ok(tree.tree_id)
+        });
+        self.share = Some(Share {
+            tree: tree.await?,
+            name: share.to_owned(),
+        });
+        Ok(())
+    }
+
+    /// The names of the shares that a person is meant to see: no hidden ones, no
+    /// printers and nothing that the server needs for itself.
+    ///
+    /// # Errors
+    ///
+    /// * [`TargetError::NotAllowed`] and others if the server does not tell them,
+    /// * the errors of the connection.
+    pub(super) async fn shares(&mut self, control: &dyn Control) -> Result<Vec<String>> {
+        let shares = self.with_library(control, async |connection| list_shares(connection).await);
+        Ok(shares.await?.into_iter().map(|share| share.name).collect())
+    }
+
+    /// Lets the library do something that takes several requests. Together they get
+    /// as much [room](ROOM) as a single one.
+    ///
+    /// If the server refuses it, the session is still [sound](Session::is_sound).
+    async fn with_library<T>(
+        &mut self,
+        control: &dyn Control,
+        work: impl AsyncFnOnce(&mut Connection) -> smb2::Result<T>,
+    ) -> Result<T> {
+        if !self.is_sound {
+            return Err(TargetError::NotReachable);
+        }
+        self.is_sound = false;
+        self.meter.set_done(false);
+        self.meter.set_room(Some(ROOM));
+        let work = async {
+            let done = work(&mut self.connection).await;
+            done.map_err(|error| failure(&self.notes, of_error(&error)))
+        };
+        let watch = Watch {
+            control,
+            meter: &self.meter,
+        };
+        let done = watch.over(self.silence, work).await;
+        let is_answer = match &done {
+            Ok(_) => true,
+            Err(error) => matches!(
+                error,
+                TargetError::NotAllowed | TargetError::NoFolder | TargetError::Missing
+            ),
+        };
+        if is_answer {
+            self.is_sound = true;
+            self.meter.set_done(true);
+            self.used = control.uptime();
+        }
+        done
     }
 
     /// Gives the connection up, because an answer makes no sense or a file stays

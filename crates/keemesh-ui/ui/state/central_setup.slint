@@ -1,13 +1,17 @@
 // The setup of a central file: where it is, how it is reached, and what the user has to
 // confirm (9.4). The same dialog changes the login of a central file and shows its certificate.
 
+import { TreeMove } from "../blocks/tree_list.slint";
 import { IconName } from "../theme/icons.slint";
+import { ErrorTexts } from "error_texts.slint";
 
 export enum SetupStep {
     // Where is it? One tile for each kind.
     places,
     // What the user types about a server.
     fields,
+    // The way through the folders of the server to the file.
+    folders,
     // Something needs the consent of the user, or is only shown.
     concern,
     // Another user name or password for a central file that is in use.
@@ -27,6 +31,12 @@ export struct SetupConcern {
     fingerprint: string,
     // The one that was confirmed before.
     fingerprint-before: string,
+}
+
+// A folder or a database on the server.
+export struct ServerItem {
+    name: string,
+    is-folder: bool,
 }
 
 export global CentralSetup {
@@ -59,11 +69,48 @@ export global CentralSetup {
     in property <string> problem-detail;
     in property <SetupConcern> concern;
 
+    // The names of the folders from the top to the one that is shown.
+    in property <[string]> way;
+    in property <[ServerItem]> items;
+    // The server has more of them than are shown.
+    in property <bool> has-more;
+    // Files can be here. That is not so where the server only has its shares.
+    in property <bool> takes-files;
+    // Why it is not known what is in the folder, or empty.
+    in property <string> failure;
+    // The row with the keyboard. If it is a file, that one is chosen.
+    in property <int> current-item: -1;
+    // Counts the folders that were shown.
+    in property <int> visits;
+    // The name of a new file.
+    in-out property <string> name;
+    // The field for the path is open.
+    in property <bool> path-open;
+    // What is in that field was typed. It counts then, and not the list.
+    in property <bool> path-typed;
+    in property <bool> has-choice;
+    // A file was to be created, but it is there already. It is used and not replaced.
+    in property <bool> uses-present-file;
+
     callback choose(place: string);
     // Something was typed.
     callback edited();
     callback generate();
     callback connect();
+    // A click on a row: a folder opens, a file is chosen.
+    callback open-item(index: int);
+    // A key moves to another row. Returns the index of the row to show.
+    callback navigate(move: TreeMove, page: int) -> int;
+    // Enter on the current row.
+    callback accept-item();
+    callback go-up();
+    // Opens the folder of the way with so many folders before it.
+    callback go-to(level: int);
+    callback name-edited();
+    callback open-path(open: bool);
+    callback path-edited();
+    // Goes on with the file that was chosen.
+    callback use-file();
     callback agree();
     callback save-login();
     // One step back. While the server is asked, that stops.
@@ -123,6 +170,18 @@ export global PlaceTexts {
         if (place == "nextcloud") { return @tr("Do not use your usual password but an app password. You create it in Nextcloud under “Personal settings”, “Security”, “Devices & sessions”. It is best to have a user only for this folder."); }
         if (place == "owncloud") { return @tr("Do not use your usual password but an app password. You create it in ownCloud under “Settings”, “Security”, “App passwords”. It is best to have a user only for this folder."); }
         return @tr("It is best to have a user on the server that can only reach this folder, with a long password.");
+    }
+}
+
+// Why a folder of the server cannot be shown.
+export global FolderTexts {
+    // `top` is where the lists of the server begin.
+    public pure function failure(code: string, place: string, top: bool) -> string {
+        if (code == "target-not-allowed" && top && place == "smb") { return @tr("The server does not say which shares it has. Enter the path below. It begins with the name of the share."); }
+        if (code == "target-not-allowed") { return @tr("The server does not let this user see what is in this folder. If you know the path of the file, enter it below."); }
+        if (code == "target-no-folder" && top) { return @tr("The server has no folder at this address. Go back and check the address."); }
+        if (code == "target-no-folder") { return @tr("This folder is no longer on the server."); }
+        return ErrorTexts.text(code);
     }
 }
 

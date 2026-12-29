@@ -14,7 +14,7 @@ use super::{
 };
 use crate::generated::{
     CentralSetup, Dialog, Generator, GroupForm, IconRenaming, LoadCentral, PathDialog, Question,
-    Questions, SetupConcern, SetupStep, Shell, TargetGroup,
+    Questions, ServerItem, SetupConcern, SetupStep, Shell, TargetGroup,
 };
 
 /// The dialog after this one. A new one has to be added here, otherwise the
@@ -35,7 +35,8 @@ fn next_dialog(dialog: Dialog) -> Option<Dialog> {
 fn next_step(step: SetupStep) -> Option<SetupStep> {
     Some(match step {
         SetupStep::Places => SetupStep::Fields,
-        SetupStep::Fields => SetupStep::Concern,
+        SetupStep::Fields => SetupStep::Folders,
+        SetupStep::Folders => SetupStep::Concern,
         SetupStep::Concern => SetupStep::Login,
         SetupStep::Login => return None,
     })
@@ -87,7 +88,7 @@ const LONG_PATH: &str =
     "/home/user/Documents/Databases of the family/Common/Passwords of all of us.kdbx";
 
 impl Bench {
-    fn elements(&self, type_name: &str) -> Vec<ElementHandle> {
+    pub(super) fn elements(&self, type_name: &str) -> Vec<ElementHandle> {
         ElementHandle::find_by_element_type_name(&self.window, type_name).collect()
     }
 
@@ -189,6 +190,17 @@ impl Bench {
             fingerprint: "0F ".repeat(32).trim_end().into(),
             fingerprint_before: "A1 ".repeat(32).trim_end().into(),
         });
+        setup.set_creates(true);
+        setup.set_takes_files(true);
+        setup.set_uses_present_file(true);
+        setup.set_has_more(true);
+        setup.set_path_open(true);
+        setup.set_way(ModelRc::new(VecModel::from(vec![LONG_NAME.into(); 3])));
+        let items = (0..40).map(|number| ServerItem {
+            name: format!("{number} {LONG_NAME}").into(),
+            is_folder: number < 20,
+        });
+        setup.set_items(ModelRc::new(VecModel::from_iter(items)));
         setup.set_step(step);
         self.redraw();
     }

@@ -5,11 +5,11 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{
     generated::{
-        AttachmentRow, Browser, CalendarDay, Choice, CodeRow, Compact, ComparedPart, CostRow,
-        DatabaseRow, DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow,
+        AttachmentRow, Browser, CalendarDay, CentralSetup, Choice, CodeRow, Compact, ComparedPart,
+        CostRow, DatabaseRow, DatePicker, DetailField, Details, EditedField, EntryEditor, EntryRow,
         Generator, History, IconList, IconMenu, IconPicker, IconRemoval, IconRow, ImportNote,
-        MainWindow, MenuEntry, NamedIcon, Notice, Preferences, Shell, StartPage, TabInfo,
-        TargetGroup, TreeRow, Unlock, Unwatched, VersionRow,
+        MainWindow, MenuEntry, NamedIcon, Notice, Preferences, ServerItem, Shell, StartPage,
+        TabInfo, TargetGroup, TreeRow, Unlock, Unwatched, VersionRow,
     },
     rows::Rows,
 };
@@ -44,6 +44,8 @@ pub(super) struct Lists {
     pub(super) versions: Rows<VersionRow>,
     pub(super) compared: Rows<ComparedPart>,
     pub(super) target_groups: Rows<TreeRow>,
+    pub(super) server_way: Rows<SharedString>,
+    pub(super) server_items: Rows<ServerItem>,
     pub(super) days: Rows<CalendarDay>,
     pub(super) character_groups: Rows<bool>,
 }
@@ -79,6 +81,8 @@ impl Lists {
             versions: Rows::new(),
             compared: Rows::new(),
             target_groups: Rows::new(),
+            server_way: Rows::new(),
+            server_items: Rows::new(),
             days: Rows::new(),
             character_groups: Rows::new(),
         };
@@ -130,6 +134,9 @@ impl Lists {
         window
             .global::<TargetGroup>()
             .set_groups(lists.target_groups.model());
+        let setup = window.global::<CentralSetup>();
+        setup.set_way(lists.server_way.model());
+        setup.set_items(lists.server_items.model());
         window
             .global::<Generator>()
             .set_groups(lists.character_groups.model());

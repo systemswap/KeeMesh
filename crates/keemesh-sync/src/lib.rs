@@ -13,6 +13,8 @@
 //! * [`webdav`]: a file on a WebDAV server as a target.
 //! * [`tls`]: encrypted connections, and which certificate a server has to have.
 //! * [`setup`]: what the setup of the targets in a network has in common.
+//! * [`browse`]: the folders of a server, before it is known which file is the
+//!   target.
 //! * [`names`]: what no name of a file may contain.
 //!
 //! # Nothing gets lost
@@ -37,6 +39,7 @@
 #![forbid(unsafe_code)]
 
 mod address;
+pub mod browse;
 mod connection;
 pub mod decide;
 pub mod fingerprint;

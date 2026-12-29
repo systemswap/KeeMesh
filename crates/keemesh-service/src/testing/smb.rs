@@ -15,3 +15,5 @@ pub(crate) mod ntlm;
 pub(crate) mod requests;
 #[path = "../../../keemesh-sync/tests/smb/server.rs"]
 pub(crate) mod server;
+#[path = "../../../keemesh-sync/tests/smb/shares.rs"]
+pub(crate) mod shares;

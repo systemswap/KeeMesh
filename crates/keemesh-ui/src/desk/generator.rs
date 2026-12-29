@@ -7,7 +7,7 @@ use keemesh_core::{
 use slint::{ComponentHandle, SharedString};
 
 use super::{
-    Desk, Handle, central_setup::SetupDialog, connect, convert, dialogs::OpenDialog, tab::TabId,
+    Desk, Handle, connect, convert, dialogs::OpenDialog, setup_dialog::SetupDialog, tab::TabId,
 };
 use crate::{
     generated::{self, MainWindow},

@@ -5,6 +5,7 @@
 //! * [`protection_of`]: what a server can do to protect a connection, before
 //!   anybody signs in.
 //! * [`Smb`]: the target.
+//! * [`Browser`]: the shares and folders of a server, before there is a target.
 //!
 //! # What is certain
 //!
@@ -34,6 +35,7 @@
 //! leave these messages out of the program (SEC-43).
 
 mod address;
+mod browser;
 mod clock;
 mod directory;
 mod files;
@@ -49,6 +51,7 @@ mod transport;
 use core::fmt;
 
 pub use address::Address;
+pub use browser::Browser;
 pub use login::Login;
 
 use self::{server::Server, session::Greeting};

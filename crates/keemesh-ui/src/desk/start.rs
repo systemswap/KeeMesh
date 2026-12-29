@@ -13,12 +13,11 @@ use keemesh_service::{
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, Place,
-    central_setup::Goal,
-    connect,
+    Desk, Handle, Place, connect,
     convert::{self, file_name},
     files::Purpose,
     questions::{FileFacts, Pending, Subject},
+    setup_dialog::Goal,
     tab::{Tab, TabId},
     typed_path::new_database_path,
     unlock::UnlockForm,
