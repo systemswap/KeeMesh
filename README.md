@@ -36,7 +36,10 @@ the application menu and makes it the default program for `.kdbx` files,
 without root rights; other programs stay available under "Open with ...".
 `./entfernen.sh` removes all of it again. KeeMesh needs glibc 2.39 or newer
 (Debian 13, Ubuntu 24.04, Fedora 40 and everything after them). Fontconfig and
-FUSE, which it needs as well, come with every usual desktop.
+FUSE, which it needs as well, come with every usual desktop. If it does not
+start on a desktop with X11, a small library is missing: `sudo apt install
+libxkbcommon-x11-0 libxcursor1 libxi6` (Debian, Ubuntu) or `sudo dnf install
+libxkbcommon-x11 libXcursor libXi` (Fedora).
 
 ## Building
 

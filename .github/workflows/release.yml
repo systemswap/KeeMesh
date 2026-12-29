@@ -68,7 +68,7 @@ jobs:
           retention-days: 1
 
   pack:
-    name: Pack, and try the AppImage
+    name: Pack
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -87,18 +87,36 @@ jobs:
           tar -xf "$RUNNER_TEMP/windows.tar"
           tools/pack-release.sh release
           cat release/SHA256SUMS
-      - name: The AppImage opens its window
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends xvfb xdotool fuse3 libfontconfig1 fonts-dejavu-core
-          mkdir "$RUNNER_TEMP/try"
-          tar -xzf release/KeeMesh-*-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
-          tools/window-appears.sh "$RUNNER_TEMP"/try/*/KeeMesh-x86_64.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: release/
           if-no-files-found: error
+
+  linux:
+    name: Try the AppImage
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: The AppImage opens its window
+        run: |
+          sudo apt-get update
+          # The second line is what every desktop has.
+          sudo apt-get install --yes --no-install-recommends xvfb xdotool \
+            fuse3 fonts-dejavu-core libfontconfig1 libgl1 libxcursor1 libxi6 libxkbcommon-x11-0
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf release/KeeMesh-*-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
+          tools/window-appears.sh "$RUNNER_TEMP"/try/*/KeeMesh-x86_64.AppImage \
+            > "$RUNNER_TEMP/try.txt" 2>&1 ||
+            { tools/say-what-failed.sh "$RUNNER_TEMP/try.txt"; exit 1; }
 
   # The program is built under Linux, so this is where it meets Windows.
   windows:
@@ -115,6 +133,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          trap { "::error title=What has failed::$_"; exit 1 }
           Expand-Archive (Get-Item release/KeeMesh-*-windows-x64.zip) -DestinationPath try
           $program = (Get-Item try/*/KeeMesh.exe).FullName
           (Get-Item $program).VersionInfo | Format-List ProductName, ProductVersion, FileVersion
@@ -147,7 +166,7 @@ jobs:
   draft:
     name: Draft of the release
     if: github.ref_type == 'tag'
-    needs: [pack, windows]
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

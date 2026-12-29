@@ -18,7 +18,7 @@ The first public release of KeeMesh: one KeePass database for the whole family, 
 
 **Windows:** unpack the ZIP file and start `KeeMesh.exe`. The program is not signed yet, so Windows warns of an unknown publisher at the first start: choose "More info", then "Run anyway".
 
-**Linux:** unpack the archive and start `KeeMesh-x86_64.AppImage`. `./einrichten.sh` adds it to the application menu and makes it the default program for `.kdbx` files, `./entfernen.sh` undoes that.
+**Linux:** unpack the archive and start `KeeMesh-x86_64.AppImage`. `./einrichten.sh` adds it to the application menu and makes it the default program for `.kdbx` files, `./entfernen.sh` undoes that. If it does not start on a desktop with X11, install `libxkbcommon-x11-0` (Debian, Ubuntu) or `libxkbcommon-x11` (Fedora).
 
 **Good to know**
 

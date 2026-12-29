@@ -68,10 +68,17 @@ jobs:
       # Also if Clippy has failed, and all of them if one has: a run takes an hour, so it
       # should tell everything.
       - name: Tests
+        id: tests
         if: ${{ !cancelled() }}
-        run: >-
-          cargo test --workspace --locked --no-fail-fast --
-          --skip tests::disks:: --skip the_clock_counts_standby
+        shell: bash
+        run: |
+          cargo test --workspace --locked --no-fail-fast -- \
+            --skip tests::disks:: --skip the_clock_counts_standby 2>&1 |
+            tee "$RUNNER_TEMP/tests.txt"
+      - name: Say which tests have failed
+        if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
+        shell: bash
+        run: tools/say-what-failed.sh "$RUNNER_TEMP/tests.txt"
       # Six tests mount a small disk, to fill it and to take it away, and one
       # sets a clock as after a long standby. The system lets a user without
       # rights do that only during this step. The numbers make sure that the
