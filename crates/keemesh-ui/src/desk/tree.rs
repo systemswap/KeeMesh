@@ -16,10 +16,11 @@ use super::{
     view::{Content, View},
 };
 use crate::{
-    generated::{Browser, Command, DropMark, ListContent, MainWindow, Page, TreeMove},
+    generated::{Browser, Command, DropMark, ListContent, MainWindow, Page, StrongLine, TreeMove},
     presenter::{
         drop_place::{DropPlace, Pointer, drop_place},
         tree::{self, Outcome, Step},
+        tree_lines::{self, Highlight},
     },
 };
 
@@ -278,6 +279,7 @@ impl Desk {
             self.lists.tree.set(rows.collect());
         }
         browser.set_current_row(index(marked));
+        browser.set_strong_line(strong_line(tree_lines::highlight(&view.tree, marked)));
         if self.shown.tree == 0 {
             self.show_search_text();
         }
@@ -321,6 +323,21 @@ impl Desk {
         browser.set_expired_count(0);
         browser.set_attached_count(0);
         self.shown.tree = 0;
+    }
+}
+
+/// The line that stands out as the window draws it.
+fn strong_line(highlight: Option<Highlight>) -> StrongLine {
+    match highlight {
+        Some(Highlight { level, rows }) => StrongLine {
+            level: int(level),
+            first: int(*rows.start()),
+            last: int(*rows.end()),
+        },
+        None => StrongLine {
+            level: index(None),
+            ..StrongLine::default()
+        },
     }
 }
 

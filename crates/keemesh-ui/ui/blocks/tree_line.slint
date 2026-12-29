@@ -1,0 +1,18 @@
+// A piece of the line that shows what belongs to a group of the tree (UI-15). Every row beside the
+// line draws its own piece.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { RowMetrics } from "row_text.slint";
+
+export component TreeLine inherits Rectangle {
+    // The level of the group.
+    in property <int> level;
+    // It belongs to what is selected.
+    in property <bool> strong;
+
+    // Exactly on pixels of the screen: between two of them a fine line would be blurred.
+    width: max(1phx, Math.round((root.strong ? Metrics.tree-line-strong : Metrics.hairline) / 1phx) * 1phx);
+    // Below the middle of the arrow.
+    x: Math.round((RowMetrics.indent(root.level) + RowMetrics.tree-arrow + RowMetrics.arrow-middle - Metrics.hairline / 2) / 1phx) * 1phx;
+    background: root.strong ? Theme.accent : Theme.tree-line;
+}

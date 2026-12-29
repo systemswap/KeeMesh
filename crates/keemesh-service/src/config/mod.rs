@@ -66,6 +66,8 @@ pub struct Settings {
     /// By how many pixels texts are larger than usual, and icons and rows with
     /// them (UI-05a). The possible values are [`Settings::TEXT_SIZE_OFFSET`].
     pub text_size_offset: i32,
+    /// Whether lines in the tree show what belongs to a group (UI-15).
+    pub tree_lines: bool,
 }
 
 impl Settings {
@@ -88,6 +90,7 @@ impl Default for Settings {
             clear_clipboard_after_seconds: 12,
             save_automatically: true,
             text_size_offset: 0,
+            tree_lines: true,
         }
     }
 }

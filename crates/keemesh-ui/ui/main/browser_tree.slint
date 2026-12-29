@@ -16,6 +16,8 @@ export component BrowserTree inherits TreeList {
     name: @tr("Groups and entries");
     rows: Browser.tree;
     current: Browser.current-row;
+    lines: Browser.tree-lines;
+    strong-line: Browser.strong-line;
     activated(index) => { Browser.select-row(index); }
     opened(index) => { Browser.open-row(index); }
     toggled(index) => { Browser.toggle-row(index); }

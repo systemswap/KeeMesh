@@ -33,6 +33,8 @@ export global Theme {
     // than the colours of a row that is selected or below the mouse.
     out property <color> surface-stripe: dark ? #1F241F : #F8FAF8;
     out property <color> background-stripe: dark ? #171B17 : #F5F8F5;
+    // Beside the rows of a group in the tree, also where such a row is selected.
+    out property <color> tree-line: dark ? #39433B : #CBD5CD;
 
     // Text and icons on a surface filled with the accent or the error colour.
     out property <color> on-accent: dark ? #0D2414 : #FFFFFF;
@@ -118,6 +120,8 @@ export global Metrics {
     out property <length> hairline: 1px;
     // The frame around what has the keyboard.
     out property <length> focus-line: 1.5px;
+    // The line of the tree that belongs to what is selected.
+    out property <length> tree-line-strong: 2px;
 
     // Icons: arrows and crosses, marks beside a name, in buttons and before a text, of rows and
     // buttons that have nothing else, beside a heading, of a single object, of a choice.

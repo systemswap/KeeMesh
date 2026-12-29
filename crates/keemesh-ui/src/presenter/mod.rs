@@ -20,6 +20,7 @@ pub(crate) mod problem;
 pub(crate) mod size;
 pub(crate) mod strength;
 pub(crate) mod tree;
+pub(crate) mod tree_lines;
 
 use keemesh_core::{
     Result,

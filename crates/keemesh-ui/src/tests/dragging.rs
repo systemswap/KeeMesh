@@ -131,7 +131,7 @@ impl Bench {
 /// 10   Mail
 /// 11   Zoo
 /// ```
-fn with_groups() -> (Bench, PathBuf) {
+pub(super) fn with_groups() -> (Bench, PathBuf) {
     let opened = open_filled_on_shelf(Vec::new(), |database, now| {
         let root = database.root.uuid;
         let shops = sample::group(database, root, "Shops", 1, now)?;

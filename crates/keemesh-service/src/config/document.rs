@@ -209,6 +209,7 @@ fn read_settings(object: &Object) -> Settings {
         clear_clipboard_after_seconds: within(seconds, Settings::CLEAR_CLIPBOARD_AFTER_SECONDS),
         save_automatically: get(object, "save_automatically", default.save_automatically),
         text_size_offset: within(text_size, Settings::TEXT_SIZE_OFFSET),
+        tree_lines: get(object, "tree_lines", default.tree_lines),
     }
 }
 
@@ -252,6 +253,8 @@ fn write_settings(object: &mut Object, settings: &Settings) {
         &text_size,
         default.text_size_offset,
     );
+    let lines = settings.tree_lines;
+    set(object, "tree_lines", &lines, default.tree_lines);
 }
 
 fn read_window(object: &Object) -> Window {

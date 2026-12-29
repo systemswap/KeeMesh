@@ -28,11 +28,22 @@ export struct DropMark {
     level: int,
 }
 
+// The line of a group that stands out, with the rows beside which it runs.
+export struct StrongLine {
+    // The level of the group. -1: no line stands out.
+    level: int,
+    first: int,
+    last: int,
+}
+
 export component TreeList inherits Rectangle {
     in property <string> name;
     in property <[TreeRow]> rows;
     in property <int> current: -1;
     in property <bool> two-lines;
+    // Lines show what belongs to a group.
+    in property <bool> lines;
+    in property <StrongLine> strong-line: { level: -1, first: 0, last: 0 };
     callback activated(index: int);
     callback toggled(index: int);
     // Double-click on an entry, or a tap in the compact layout.
@@ -55,6 +66,9 @@ export component TreeList inherits Rectangle {
     in-out property <length> content-y <=> list.content-y;
 
     property <length> row-height: root.two-lines ? Metrics.finger-row : Metrics.row-height;
+    // The pieces of a line in two rows meet without a gap, also if the edge between the rows is
+    // not on a pixel of the screen.
+    property <length> line-overlap: Math.mod(root.row-height / 1phx, 1) == 0 && Math.mod(list.content-y / 1phx, 1) == 0 ? 0px : 1phx;
     // Where something is held, as a position of the window.
     property <length> held-x;
     property <length> held-y;
@@ -189,6 +203,9 @@ export component TreeList inherits Rectangle {
                 target: index == root.target;
                 target-around: root.mark.gap >= 0 && index == root.mark.group;
                 tree-focused: keys.has-focus;
+                lines: root.lines;
+                strong-level: index >= root.strong-line.first && index <= root.strong-line.last ? root.strong-line.level : -1;
+                line-overlap: root.line-overlap;
                 two-lines: root.two-lines;
                 activated => {
                     keys.focus();

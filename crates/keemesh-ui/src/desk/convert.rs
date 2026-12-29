@@ -10,6 +10,7 @@ use crate::{
     presenter::{
         strength::{self, Level},
         tree::{Kind, TreeRow},
+        tree_lines,
     },
 };
 
@@ -82,11 +83,14 @@ pub(super) fn part_kind(part: &EntryPart) -> (PartKind, &str) {
 
 /// A row of the tree as the window draws it.
 pub(super) fn tree_row(row: &TreeRow, pictures: &Pictures) -> generated::TreeRow {
+    let lines = tree_lines::lines(row);
     let common = generated::TreeRow {
         level: int(row.level),
         title: row.title.as_str().into(),
         icon: pictures.icon(row.icon),
         expired: row.is_expired,
+        lines: int(lines.passing),
+        begins_line: lines.has_beginning,
         ..generated::TreeRow::default()
     };
     match &row.kind {

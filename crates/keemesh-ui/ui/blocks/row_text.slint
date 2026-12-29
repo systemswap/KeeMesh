@@ -9,6 +9,8 @@ export global RowMetrics {
     // From the left edge of a row of the tree to its arrow, to the icon of the topmost level and to
     // the name of it.
     out property <length> tree-arrow: 12px;
+    // From the left edge of the arrow to its middle.
+    out property <length> arrow-middle: Metrics.icon-small * 7.5 / 16;
     out property <length> tree-icon: root.tree-arrow + Metrics.icon-small + (Metrics.compact ? 10px : 6px);
     out property <length> tree-text: root.tree-icon + Metrics.icon + (Metrics.compact ? 14px : 8px);
 

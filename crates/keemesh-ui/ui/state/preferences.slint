@@ -16,6 +16,8 @@ export global Preferences {
     in property <LayoutChoice> layout;
     // By how many pixels texts are larger than usual (UI-05a).
     in property <int> text-size;
+    // Lines in the tree (UI-15).
+    in property <bool> tree-lines: true;
     in property <bool> save-automatically: true;
     in property <bool> locks-automatically: true;
     in property <int> lock-after-minutes: 5;
@@ -32,6 +34,7 @@ export global Preferences {
     // Takes effect at once, and stays when `keep-text-size` follows.
     callback set-text-size(pixels: int);
     callback keep-text-size();
+    callback set-tree-lines(on: bool);
     callback set-save-automatically(on: bool);
     callback set-locks-automatically(on: bool);
     callback set-lock-after-minutes(minutes: int);

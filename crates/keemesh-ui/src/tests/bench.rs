@@ -516,6 +516,12 @@ impl Bench {
         self.settle();
     }
 
+    /// Turns a switch on or off.
+    #[track_caller]
+    pub(super) fn switch(&self, name: &str) {
+        self.act_on(name, &[AccessibleRole::Switch]);
+    }
+
     #[track_caller]
     pub(super) fn select_tab(&self, name: &str) {
         self.act_on(name, &[AccessibleRole::Tab]);

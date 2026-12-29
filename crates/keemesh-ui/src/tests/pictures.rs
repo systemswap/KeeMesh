@@ -252,6 +252,7 @@ fn browsing(look: &Look) {
     bench.unlock();
     // The most rows in the list that a group of the sample has.
     bench.select(tour.name("Home", "Zuhause"));
+    tour.picture("16-main-group");
     bench.select(tour.name("Heating", "Heizung"));
     tour.picture("29-main-rows");
     bench.select(tour.name("Money", "Geld"));

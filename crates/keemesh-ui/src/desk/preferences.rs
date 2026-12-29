@@ -49,6 +49,9 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         });
         on_set_text_size => |desk, pixels| desk.set_text_size(pixels);
         on_keep_text_size => |desk| desk.save_config();
+        on_set_tree_lines => |desk, is_on| desk.change_settings(|settings| {
+            settings.tree_lines = is_on;
+        });
         on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
         on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
         on_set_lock_after_minutes => |desk, minutes| desk.set_lock_minutes(minutes);
@@ -141,6 +144,8 @@ impl Desk {
         // Within its range, so it is exact.
         #[allow(clippy::cast_precision_loss)]
         metrics.set_extra(self.config.settings.text_size_offset as f32);
+        let browser = window.global::<Browser>();
+        browser.set_tree_lines(self.config.settings.tree_lines);
         // English is the language of the source.
         let language = if self.is_german() { "de" } else { "" };
         // It is unknown only if the translation is not part of the program.
@@ -239,6 +244,7 @@ impl Desk {
         });
         page.set_layout(layout_choice(settings.layout));
         page.set_text_size(settings.text_size_offset);
+        page.set_tree_lines(settings.tree_lines);
         page.set_save_automatically(settings.save_automatically);
         page.set_locks_automatically(settings.lock_after_minutes.is_some());
         let minutes = settings.lock_after_minutes.unwrap_or(USUAL_MINUTES);

@@ -6,6 +6,7 @@ import { ObjectIcon, ObjectIconView } from "../theme/standard_icons.slint";
 import { Label } from "label.slint";
 import { AttachedMark, ExpiredMark, RowMetrics, RowName, TwoLines } from "row_text.slint";
 import { RowTouchArea } from "row_touch_area.slint";
+import { TreeLine } from "tree_line.slint";
 
 export struct TreeRow {
     // 0 for the topmost group.
@@ -22,6 +23,10 @@ export struct TreeRow {
     expandable: bool,
     expanded: bool,
     expired: bool,
+    // How many lines of groups around it pass the row, from level 0 on.
+    lines: int,
+    // The line of the group itself begins in the row.
+    begins-line: bool,
 }
 
 export component TreeRowView inherits Rectangle {
@@ -36,6 +41,12 @@ export component TreeRowView inherits Rectangle {
     // What is dragged would fall into this group: on the row itself, or at a line in the group.
     in property <bool> target;
     in property <bool> target-around;
+    // The lines are drawn.
+    in property <bool> lines;
+    // The level of the line that stands out in this row. -1: none does.
+    in property <int> strong-level: -1;
+    // By how much a line reaches into the next row.
+    in property <length> line-overlap;
     callback activated();
     callback toggled();
     callback opened();
@@ -89,6 +100,19 @@ export component TreeRowView inherits Rectangle {
         border-width: root.target ? Metrics.focus-line : root.target-around || (root.selected && root.tree-focused) ? Metrics.hairline : 0px;
         border-color: root.target-around ? Theme.outline-hover : Theme.accent;
         background: root.selected || root.target || root.target-around ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
+    }
+
+    for level in root.lines ? root.item.lines : 0: TreeLine {
+        level: level;
+        strong: level == root.strong-level;
+        y: 0px;
+        height: parent.height + root.line-overlap;
+    }
+    if root.lines && root.item.begins-line: TreeLine {
+        level: root.item.level;
+        strong: root.item.level == root.strong-level;
+        y: Math.round((parent.height / 2 + Metrics.icon-small * 0.4) / 1phx) * 1phx;
+        height: parent.height + root.line-overlap - self.y;
     }
 
     touch := RowTouchArea {
