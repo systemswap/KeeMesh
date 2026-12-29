@@ -33,10 +33,12 @@ jobs:
       - name: Build
         env:
           CARGO_PROFILE_RELEASE_STRIP: none
+        # With the names of the functions the program contains paths as well, so it is not published.
         run: |
-          ./publish.sh windows
+          ./publish.sh windows || test -f target/publish/x86_64-pc-windows-gnu/release/keemesh.exe
           mkdir crash
-          cp published/windows-x64/KeeMesh.exe tools/windows-crash/symbols.py crash/
+          cp target/publish/x86_64-pc-windows-gnu/release/keemesh.exe crash/KeeMesh.exe
+          cp tools/windows-crash/symbols.py crash/
           x86_64-w64-mingw32-nm --defined-only --numeric-sort --demangle crash/KeeMesh.exe > crash/names
           x86_64-w64-mingw32-gcc -municode -O1 -static -o crash/where.exe \
             tools/windows-crash/where.c -ldbghelp -lpsapi
