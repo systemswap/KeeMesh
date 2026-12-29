@@ -8,12 +8,12 @@ use std::{
 
 use keemesh_core::{kdbx::Attachment, model::Time, secret::SecretBytes};
 use keemesh_platform::{DialogRequest, FileFilter};
-use keemesh_service::{Error, ExportJob, sync::Expected};
+use keemesh_service::{Error, ExportJob, file_name as names, sync::Expected};
 use slint::ComponentHandle;
 
-use super::{Desk, Handle, connect, convert::file_name, icon_files::Goal, tab::TabId};
+use super::{Desk, convert::file_name, icon_files::Goal, tab::TabId};
 use crate::{
-    generated::{FileDialogTexts, FilePurpose, MainWindow, Notice, PathDialog, Topic},
+    generated::{FileDialogTexts, FilePurpose, Notice, Topic},
     presenter::{
         date::{self, DateForm},
         problem,
@@ -58,23 +58,8 @@ pub(super) enum Purpose {
     Icons(Goal),
 }
 
-/// The place for a path that the user types, because the system has no dialog
-/// for files.
-pub(super) struct PathRequest {
-    purpose: Purpose,
-    tab: Option<TabId>,
-    problem: &'static str,
-}
-
-impl PathRequest {
-    /// The database that was shown when the file was asked for.
-    pub(super) fn tab(&self) -> Option<TabId> {
-        self.tab
-    }
-}
-
 impl Purpose {
-    fn text(&self) -> FilePurpose {
+    pub(super) fn text(&self) -> FilePurpose {
         match self {
             Self::OpenDatabase => FilePurpose::OpenDatabase,
             Self::NewDatabase => FilePurpose::NewDatabase,
@@ -96,7 +81,7 @@ impl Purpose {
     }
 
     /// Whether a new file is written.
-    fn is_saving(&self) -> bool {
+    pub(super) fn is_saving(&self) -> bool {
         matches!(
             self,
             Self::NewDatabase
@@ -106,6 +91,12 @@ impl Purpose {
                 | Self::NewPlace
                 | Self::SaveAttachment { .. }
         )
+    }
+
+    /// Whether the new file is a database. Its name has to be possible on every
+    /// device then (DB-11).
+    pub(super) fn creates_database(&self) -> bool {
+        self.is_saving() && self.is_database()
     }
 
     fn is_database(&self) -> bool {
@@ -120,13 +111,6 @@ impl Purpose {
                 | Self::WorkingCopy
                 | Self::NewPlace
         )
-    }
-}
-
-pub(super) fn connect(window: &MainWindow, handle: &Handle) {
-    connect! { handle, window.global::<PathDialog>();
-        on_accept => |desk| desk.accept_path();
-        on_cancel => |desk| desk.cancel_path();
     }
 }
 
@@ -230,8 +214,19 @@ impl Desk {
         }
     }
 
-    /// The folder and the name that a dialog suggests.
-    fn suggested_file(&self, purpose: &Purpose) -> (Option<PathBuf>, Option<String>) {
+    /// The folder and the name that a dialog suggests. A new database gets a name
+    /// that is possible on every device, also if the present file has another one.
+    pub(super) fn suggested_file(&self, purpose: &Purpose) -> (Option<PathBuf>, Option<String>) {
+        let (folder, mut name) = self.usual_file(purpose);
+        if purpose.creates_database()
+            && let Some(name) = name.as_mut().filter(|name| !name.is_empty())
+        {
+            *name = names::suggestion(Path::new(name), "");
+        }
+        (folder, name)
+    }
+
+    fn usual_file(&self, purpose: &Purpose) -> (Option<PathBuf>, Option<String>) {
         let tab = self.noticed_tab().and_then(|id| self.tab(id));
         let folder = tab
             .and_then(|tab| tab.session.path().parent())
@@ -243,14 +238,14 @@ impl Desk {
             }
             Purpose::Copy => {
                 let path = tab.map(|tab| tab.session.path()).unwrap_or(Path::new(""));
-                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
                 // With the time, so that one copy after the other gets a name of
                 // its own. A colon is not possible in every file system.
                 let now = Time::now();
                 let form = DateForm::International;
                 let time = date::moment_text(now, form, self.local_time.as_ref());
                 let time = time.replace(':', "-");
-                (folder, Some(format!("{stem} {time}.kdbx")))
+                let path = path.with_extension("kdbx");
+                (folder, Some(names::suggestion(&path, &format!(" {time}"))))
             }
             // Not the folder: this file belongs to another one.
             Purpose::NewCentralFile => (None, tab.map(|tab| file_name(tab.session.path()))),
@@ -264,52 +259,25 @@ impl Desk {
         }
     }
 
-    fn ask_for_path(&mut self, purpose: Purpose, tab: Option<TabId>) {
-        let (folder, name) = self.suggested_file(&purpose);
-        let path = name
-            .map(|name| folder.unwrap_or_default().join(name))
-            .unwrap_or_default();
-        let window = self.window();
-        window
-            .global::<PathDialog>()
-            .set_path(path.to_string_lossy().as_ref().into());
-        self.path_request = Some(PathRequest {
-            purpose,
-            tab,
-            problem: "",
-        });
-    }
-
-    fn accept_path(&mut self) {
-        let text = self.window().global::<PathDialog>().get_path();
-        let path = PathBuf::from(text.trim());
-        let Some(request) = &mut self.path_request else {
-            return;
-        };
-        request.problem = if path.as_os_str().is_empty() {
-            problem::PATH_MISSING
-        } else if path.is_relative() {
-            problem::PATH_RELATIVE
-        } else if request.purpose.is_saving() && path.symlink_metadata().is_ok() {
-            // Here nobody has asked whether the file may be replaced.
-            match request.purpose {
-                Purpose::Copy => problem::COPY_EXISTS,
-                _ => problem::PATH_EXISTS,
-            }
-        } else {
-            ""
-        };
-        if !request.problem.is_empty() {
-            return;
-        }
-        let (purpose, tab) = (request.purpose.clone(), request.tab);
-        self.path_request = None;
-        let _ = self.chosen(&purpose, tab, vec![path]);
-    }
-
     /// Does what the file was chosen for. `None` if that is not possible any
     /// more, for example because the database was locked.
-    fn chosen(&mut self, purpose: &Purpose, tab: Option<TabId>, paths: Vec<PathBuf>) -> Option<()> {
+    ///
+    /// Every path that was chosen or typed comes through here. If a database is to
+    /// be created, it goes on only with a name that is possible on every device.
+    pub(super) fn chosen(
+        &mut self,
+        purpose: &Purpose,
+        tab: Option<TabId>,
+        mut paths: Vec<PathBuf>,
+    ) -> Option<()> {
+        if purpose.creates_database() {
+            let path = names::with_extension(paths.pop()?);
+            if let Err(problem) = names::check(&path) {
+                self.ask_for_another_name(purpose, tab, &path, problem.into());
+                return Some(());
+            }
+            paths.push(path);
+        }
         let mut paths = paths.into_iter();
         match purpose {
             Purpose::OpenDatabase => self.open_database(paths.next()?),
@@ -344,17 +312,11 @@ impl Desk {
     }
 
     /// The user does not want a file after all.
-    fn not_chosen(&mut self, purpose: &Purpose, tab: Option<TabId>) {
+    pub(super) fn not_chosen(&mut self, purpose: &Purpose, tab: Option<TabId>) {
         if let Purpose::SaveAttachment { number, .. } = purpose
             && let Some(tab) = tab.and_then(|id| self.tab_mut(id))
         {
             tab.take_outgoing(*number);
-        }
-    }
-
-    pub(super) fn cancel_path(&mut self) {
-        if let Some(request) = self.path_request.take() {
-            self.not_chosen(&request.purpose, request.tab);
         }
     }
 
@@ -378,10 +340,7 @@ impl Desk {
         }
     }
 
-    fn write_copy(&mut self, id: TabId, mut path: PathBuf) {
-        if path.extension().is_none() {
-            path.set_extension("kdbx");
-        }
+    fn write_copy(&mut self, id: TabId, path: PathBuf) {
         let Some(tab) = self.tab(id) else { return };
         let job = match tab.session.copy_job(path.clone()) {
             Ok(job) => job,
@@ -463,22 +422,5 @@ impl Desk {
                 desk.report(id, result);
             },
         );
-    }
-
-    pub(super) fn show_path_request(&self, window: &MainWindow) {
-        let page = window.global::<PathDialog>();
-        let Some(request) = &self.path_request else {
-            if page.get_open() {
-                // It can hold the name of an attachment.
-                page.set_path("".into());
-                page.set_open(false);
-            }
-            return;
-        };
-        let texts = window.global::<FileDialogTexts>();
-        page.set_title(texts.invoke_title(request.purpose.text()));
-        page.set_saving(request.purpose.is_saving());
-        page.set_problem(request.problem.into());
-        page.set_open(true);
     }
 }

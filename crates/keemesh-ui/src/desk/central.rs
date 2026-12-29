@@ -54,7 +54,7 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     }
 }
 
-fn path_of(target: &Target) -> Option<&Path> {
+pub(super) fn path_of(target: &Target) -> Option<&Path> {
     match target.place() {
         TargetPlace::LocalPath(path) => Some(path),
         _ => None,
@@ -91,7 +91,7 @@ impl Desk {
         }
     }
 
-    fn central(&self, tab: &Tab) -> Option<&Target> {
+    pub(super) fn central(&self, tab: &Tab) -> Option<&Target> {
         self.config.targets(tab.session.path()).first()
     }
 
@@ -183,10 +183,7 @@ impl Desk {
 
     /// The user has chosen a place. It is looked at before anything changes, and
     /// what is there stays as it is.
-    pub(super) fn choose_central(&mut self, id: TabId, mut path: PathBuf, expected: Expected) {
-        if expected == Expected::Nothing && path.extension().is_none() {
-            path.set_extension("kdbx");
-        }
+    pub(super) fn choose_central(&mut self, id: TabId, path: PathBuf, expected: Expected) {
         let Some(tab) = self.tab_mut(id).filter(|tab| tab.has_content()) else {
             return;
         };
@@ -243,6 +240,7 @@ impl Desk {
         tab.sync.forget_states();
         tab.sync.schedule.triggered(now);
         self.config.note_saves(&tab.session, SystemTime::now());
+        self.point_out_central_name(id);
         self.tell_what_sync_asks(id);
         self.save_config();
         self.start_due_sync(id);
@@ -342,6 +340,7 @@ impl Desk {
         tab.session.cancel_sync();
         tab.sync.forget_states();
         self.config.note_saves(&tab.session, SystemTime::now());
+        self.point_out_central_name(id);
         self.tell_what_sync_asks(id);
         self.save_config();
     }

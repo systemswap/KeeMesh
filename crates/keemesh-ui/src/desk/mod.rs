@@ -22,6 +22,7 @@ mod editor;
 mod editor_input;
 mod entered;
 mod events;
+mod file_names;
 mod files;
 mod former;
 mod forms;
@@ -52,6 +53,7 @@ mod sync;
 mod tab;
 mod target;
 mod tree;
+mod typed_path;
 mod unlock;
 mod view;
 
@@ -67,6 +69,7 @@ use keemesh_platform::{AppPaths, FileDialog, Moment, Trash, WebAddress};
 use keemesh_service::{
     AutoLock, SecretClipboard,
     config::{Config, ConfigStore},
+    file_name,
 };
 use slint::ComponentHandle;
 
@@ -74,7 +77,6 @@ use self::{
     calendar::Calendar,
     dialogs::OpenDialog,
     events::Announced,
-    files::PathRequest,
     former::AboutFormer,
     icon_list::IconList,
     icon_removal::IconRemoval,
@@ -85,9 +87,10 @@ use self::{
     shell::Shown,
     start::NewDatabase,
     tab::{Tab, TabId},
+    typed_path::PathRequest,
 };
 use crate::{
-    generated::{CompactMenu, MainWindow, Notice, PreferencesSection, Shell},
+    generated::{CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Shell},
     jobs::Jobs,
     presenter::date::DateForm,
     system::{LocalTime, System},
@@ -216,6 +219,9 @@ impl Desk {
         window
             .global::<Shell>()
             .set_version(env!("CARGO_PKG_VERSION").into());
+        window
+            .global::<ErrorTexts>()
+            .set_forbidden_characters(file_name::listed(&file_name::FORBIDDEN).into());
         let (store, config, notice) = ConfigStore::open(&system.paths);
         let weak = window.as_weak();
         let jobs = Jobs::new(move || {
@@ -299,7 +305,7 @@ impl Desk {
         target::connect(window, &handle);
         generator::connect(window, &handle);
         questions::connect(window, &handle);
-        files::connect(window, &handle);
+        typed_path::connect(window, &handle);
         central::connect(window, &handle);
         load::connect(window, &handle);
         preferences::connect(window, &handle);

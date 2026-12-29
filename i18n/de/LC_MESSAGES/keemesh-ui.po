@@ -2878,3 +2878,57 @@ msgstr "Zentrale KDBX anlegen…"
 
 msgid "Later"
 msgstr "Später"
+
+#: ui/dialogs/path_dialog.slint
+msgid "This file name does not work on every device. Change it, so that the database can be used on Windows, Linux and Android."
+msgstr "Dieser Dateiname geht nicht auf jedem Gerät. Ändern Sie ihn, damit sich die Datenbank unter Windows, Linux und Android benutzen lässt."
+
+#: ui/state/error_texts.slint
+msgid "This character is not possible in a file name:  {0}  – Not allowed are  {1}"
+msgid_plural "These characters are not possible in a file name:  {0}  – Not allowed are  {1}"
+msgstr[0] "Dieses Zeichen geht im Dateinamen nicht:  {0}  – Nicht erlaubt sind  {1}"
+msgstr[1] "Diese Zeichen gehen im Dateinamen nicht:  {0}  – Nicht erlaubt sind  {1}"
+
+#: ui/state/error_texts.slint
+msgid "The file name contains invisible control characters, such as a line break or a tab. They are not allowed, and neither are  {}"
+msgstr "Im Dateinamen stecken unsichtbare Steuerzeichen, zum Beispiel ein Zeilenumbruch oder ein Tabulator. Sie sind nicht erlaubt, ebenso wenig wie  {}"
+
+#: ui/state/error_texts.slint
+msgid "These characters are not possible in a file name:  {0} and invisible control characters, such as a line break or a tab  – Not allowed are  {1}"
+msgstr "Diese Zeichen gehen im Dateinamen nicht:  {0} und unsichtbare Steuerzeichen, zum Beispiel ein Zeilenumbruch oder ein Tabulator  – Nicht erlaubt sind  {1}"
+
+#: ui/state/error_texts.slint
+msgid "Windows keeps the name “{}” for itself. Choose another name."
+msgstr "Windows behält den Namen „{}“ für sich. Wählen Sie einen anderen Namen."
+
+#: ui/state/error_texts.slint
+msgid "The name of the file is missing."
+msgstr "Der Name der Datei fehlt."
+
+#: ui/state/error_texts.slint
+msgid "The file name contains characters that cannot be read. Enter it anew."
+msgstr "Der Dateiname enthält Zeichen, die sich nicht lesen lassen. Geben Sie ihn neu ein."
+
+#: ui/state/error_texts.slint
+msgid "A file name cannot begin with a space."
+msgstr "Ein Dateiname darf nicht mit einem Leerzeichen beginnen."
+
+#: ui/state/error_texts.slint
+msgid "A file name cannot end with a space."
+msgstr "Ein Dateiname darf nicht mit einem Leerzeichen enden."
+
+#: ui/state/error_texts.slint
+msgid "A file name cannot end with a dot."
+msgstr "Ein Dateiname darf nicht mit einem Punkt enden."
+
+#: ui/state/error_texts.slint
+msgid "The file name is too long. It can have 255 characters at most, and letters such as “ä” count twice or more."
+msgstr "Der Dateiname ist zu lang. Er darf höchstens 255 Zeichen haben, und Buchstaben wie „ä“ zählen doppelt oder mehr."
+
+#: ui/pages/notices.slint
+msgid "The file name “{}” does not work on every device (Windows, Linux, Android). To change it, use “Change place…” in the settings of the database."
+msgstr "Der Dateiname „{}“ geht nicht auf jedem Gerät (Windows, Linux, Android). Ändern können Sie ihn mit „Speicherort ändern…“ in den Einstellungen der Datenbank."
+
+#: ui/pages/notices.slint
+msgid "The name of the central file “{}” does not work on every device (Windows, Linux, Android). KeeMesh does not rename it, because other devices use it."
+msgstr "Der Name der zentralen KDBX „{}“ geht nicht auf jedem Gerät (Windows, Linux, Android). KeeMesh benennt sie nicht um, weil andere Geräte sie benutzen."

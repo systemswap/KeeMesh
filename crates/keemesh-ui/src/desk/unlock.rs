@@ -327,6 +327,7 @@ impl Desk {
             self.save_config();
         }
         self.tell_of_rescued_copies(id);
+        self.point_out_file_name(id);
         self.remember_formers(id);
         self.start_browsing(id);
         self.sync_after_opening(id);

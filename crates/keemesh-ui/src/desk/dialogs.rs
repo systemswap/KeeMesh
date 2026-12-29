@@ -4,7 +4,6 @@ use slint::ComponentHandle;
 
 use super::{
     Desk,
-    files::PathRequest,
     generator::GeneratorDialog,
     groups::GroupDialog,
     icon_name::IconNameDialog,
@@ -12,6 +11,7 @@ use super::{
     questions::{Pending, Subject},
     tab::TabId,
     target::TargetDialog,
+    typed_path::PathRequest,
 };
 use crate::generated::{Dialog, MainWindow, Question, Shell};
 

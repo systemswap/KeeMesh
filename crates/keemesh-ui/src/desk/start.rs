@@ -8,7 +8,7 @@ use std::{
 use keemesh_service::{
     CreateJob, Credentials, Error, JobControl, Session,
     config::{ConfigNotice, Registered},
-    read_key_file,
+    file_name as names, read_key_file,
 };
 use slint::ComponentHandle;
 
@@ -18,6 +18,7 @@ use super::{
     files::Purpose,
     questions::{FileFacts, Pending, Subject},
     tab::{Tab, TabId},
+    typed_path::new_database_path,
     unlock::UnlockForm,
 };
 use crate::{
@@ -25,7 +26,7 @@ use crate::{
         self, DatabaseRow, FileDialogTexts, MainWindow, Notice, Question, SecretInput, StartPage,
         Topic,
     },
-    presenter::problem,
+    presenter::problem::{self, PathProblem},
 };
 
 /// What has been entered for a new database. The passwords are in the fields
@@ -39,7 +40,7 @@ pub(super) struct NewDatabase {
     is_path_chosen: bool,
     key_file: Option<PathBuf>,
     name_problem: &'static str,
-    path_problem: &'static str,
+    path_problem: PathProblem,
     password_problem: &'static str,
     problem: &'static str,
     job: Option<Arc<JobControl>>,
@@ -99,14 +100,11 @@ fn shown_folder(path: &Path) -> String {
     text.trim_end_matches('/').to_owned()
 }
 
-/// The name without what a file system does not take.
-fn as_file_name(name: &str) -> String {
-    let is_bad = |c: char| c.is_control() || "/\\:*?\"<>|".contains(c);
-    let clean: String = name
-        .chars()
-        .map(|c| if is_bad(c) { ' ' } else { c })
-        .collect();
-    clean.trim().trim_matches('.').to_owned()
+/// The name of the file for a database with this name. `None` if nothing of the
+/// name can be used.
+fn as_file_name(name: &str) -> Option<String> {
+    // A dot at the start would hide the file.
+    names::fitting(name.trim_start_matches(['.', ' ']), names::EXTENSION)
 }
 
 impl Desk {
@@ -259,11 +257,12 @@ impl Desk {
     fn name_edited(&mut self, name: &str) {
         name.clone_into(&mut self.new_database.name);
         self.new_database.name_problem = "";
-        let file = as_file_name(name);
-        if !self.new_database.is_path_chosen && !file.is_empty() {
-            let path = self.new_database_folder().join(format!("{file}.kdbx"));
+        if !self.new_database.is_path_chosen
+            && let Some(file) = as_file_name(name)
+        {
+            let path = self.new_database_folder().join(file);
             self.new_database.path = path.to_string_lossy().into_owned();
-            self.new_database.path_problem = "";
+            self.new_database.path_problem = PathProblem::default();
             self.fill_new_database();
         }
     }
@@ -272,7 +271,7 @@ impl Desk {
     pub(super) fn set_new_path(&mut self, path: &str) {
         path.clone_into(&mut self.new_database.path);
         self.new_database.is_path_chosen = true;
-        self.new_database.path_problem = "";
+        self.new_database.path_problem = PathProblem::default();
         self.fill_new_database();
     }
 
@@ -299,8 +298,8 @@ impl Desk {
         self.new_database.key_file = Some(path);
     }
 
-    /// Whether everything is there that a new database needs.
-    fn check_new_database(&mut self) -> bool {
+    /// The path of the new database, if everything is there that it needs.
+    fn check_new_database(&mut self) -> Option<PathBuf> {
         let form = &mut self.new_database;
         form.name_problem = if form.name.trim().is_empty() {
             problem::NAME_MISSING
@@ -309,16 +308,10 @@ impl Desk {
         } else {
             ""
         };
-        let path = Path::new(form.path.trim());
-        form.path_problem = if form.path.trim().is_empty() {
-            problem::PATH_MISSING
-        } else if path.is_relative() {
-            problem::PATH_RELATIVE
-        } else if path.symlink_metadata().is_ok() {
-            problem::PATH_EXISTS
-        } else {
-            ""
-        };
+        let path = new_database_path(&form.path).and_then(|path| {
+            let is_free = path.symlink_metadata().is_err();
+            is_free.then_some(path).ok_or(problem::PATH_EXISTS.into())
+        });
         let is_empty = self.secrets.is_empty(SecretInput::NewPassword);
         form.password_problem = if !self.secrets.is_repeated() {
             problem::NOT_EQUAL
@@ -328,19 +321,26 @@ impl Desk {
             ""
         };
         form.problem = "";
-        [form.name_problem, form.path_problem, form.password_problem]
-            .iter()
-            .all(|p| p.is_empty())
+        let is_complete = form.name_problem.is_empty() && form.password_problem.is_empty();
+        match path {
+            Ok(path) => {
+                form.path_problem = PathProblem::default();
+                is_complete.then_some(path)
+            }
+            Err(problem) => {
+                form.path_problem = problem;
+                None
+            }
+        }
     }
 
     fn create_database(&mut self) {
-        if self.new_database.job.is_some() || !self.check_new_database() {
+        if self.new_database.job.is_some() {
             return;
         }
-        let mut path = PathBuf::from(self.new_database.path.trim());
-        if path.extension().is_none() {
-            path.set_extension("kdbx");
-        }
+        let Some(path) = self.check_new_database() else {
+            return;
+        };
         let name = self.new_database.name.trim().to_owned();
         let password = self.secrets.take(SecretInput::NewPassword);
         self.secrets.clear();
@@ -390,7 +390,7 @@ impl Desk {
                     }
                 }
                 Some(Err(Error::Write(std::io::ErrorKind::AlreadyExists))) => {
-                    desk.new_database.path_problem = problem::PATH_EXISTS;
+                    desk.new_database.path_problem = problem::PATH_EXISTS.into();
                 }
                 Some(Err(error)) => desk.new_database.problem = error.code(),
                 None => desk.new_database.problem = problem::JOB_LOST,
@@ -452,7 +452,8 @@ impl Desk {
         page.set_strength(convert::strength(self.secrets.strength()));
         page.set_busy(form.job.is_some());
         page.set_name_problem(form.name_problem.into());
-        page.set_path_problem(form.path_problem.into());
+        page.set_path_problem(form.path_problem.code.into());
+        page.set_path_problem_detail(form.path_problem.detail.as_str().into());
         page.set_password_problem(form.password_problem.into());
         page.set_problem(form.problem.into());
     }

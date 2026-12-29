@@ -68,7 +68,8 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
         Compact: get_menu_title get_menu_entries;
-        LoadCentral: get_central get_path get_path_problem get_problem;
+        LoadCentral: get_central get_path get_path_problem get_path_problem_detail
+            get_problem;
         DatabaseSettings: get_path get_place_problem get_problem get_sync;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;
@@ -81,18 +82,18 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         TargetGroup: get_object get_groups;
         Generator: get_password get_groups get_also_include get_exclude get_problem;
         Questions: get_name get_error get_time get_path get_link get_rescued;
-        PathDialog: get_title get_path get_problem;
+        PathDialog: get_title get_path get_problem get_problem_detail;
         EntryEditor: get_group get_name get_title get_user_name get_password get_address
             get_tags get_expiry get_notes get_fields get_attachments get_large_attachment
             get_code_key get_expiry_problem get_code_problem get_problem get_icon;
         DatePicker: get_days;
-        ErrorTexts: get_date_example;
+        ErrorTexts: get_date_example get_forbidden_characters;
         History: get_title get_versions get_parts get_problem;
         Preferences: get_unwatched;
         Shell: get_version get_window_title get_tabs get_notices;
         StartPage: get_databases;
         NewDatabase: get_name get_path get_key_file get_name_problem get_path_problem
-            get_password_problem get_problem;
+            get_path_problem_detail get_password_problem get_problem;
         Unlock: get_name get_path get_key_file get_problem get_costs get_rescued_path
             get_rescued_because get_waiting_because;
     }

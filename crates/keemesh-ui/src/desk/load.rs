@@ -13,10 +13,13 @@ use keemesh_service::{
 };
 use slint::ComponentHandle;
 
-use super::{Desk, Handle, connect, convert::file_name, dialogs::OpenDialog, files::Purpose};
+use super::{
+    Desk, Handle, connect, convert::file_name, dialogs::OpenDialog, files::Purpose,
+    typed_path::new_database_path,
+};
 use crate::{
     generated::{self, MainWindow},
-    presenter::problem,
+    presenter::problem::{self, PathProblem},
 };
 
 /// What has been chosen so far.
@@ -25,7 +28,7 @@ pub(super) struct LoadDialog {
     central: PathBuf,
     /// Where the working copy is to be.
     path: String,
-    path_problem: &'static str,
+    path_problem: PathProblem,
     problem: &'static str,
     /// The job that runs. Its result counts only for the same dialog.
     job: Option<Arc<()>>,
@@ -113,7 +116,7 @@ impl Desk {
     fn set_working_copy(&mut self, path: &str) {
         if let Some(dialog) = self.load_dialog() {
             path.clone_into(&mut dialog.path);
-            dialog.path_problem = "";
+            dialog.path_problem = PathProblem::default();
         }
     }
 
@@ -139,21 +142,15 @@ impl Desk {
         let Some(dialog) = self.load_dialog().filter(|dialog| dialog.job.is_none()) else {
             return;
         };
-        let mut path = PathBuf::from(dialog.path.trim());
         dialog.problem = "";
-        dialog.path_problem = if path.as_os_str().is_empty() {
-            problem::PATH_MISSING
-        } else if path.is_relative() {
-            problem::PATH_RELATIVE
-        } else {
-            ""
+        let path = match new_database_path(&dialog.path) {
+            Ok(path) => path,
+            Err(problem) => {
+                dialog.path_problem = problem;
+                return;
+            }
         };
-        if !dialog.path_problem.is_empty() {
-            return;
-        }
-        if path.extension().is_none() {
-            path.set_extension("kdbx");
-        }
+        dialog.path_problem = PathProblem::default();
         let token = Arc::new(());
         dialog.job = Some(Arc::clone(&token));
         let job = LoadJob {
@@ -171,7 +168,7 @@ impl Desk {
                 match result {
                     Some(Ok(checked)) => desk.loaded(path, checked),
                     Some(Err(error @ (Error::Write(_) | Error::IsWorkingCopy))) => {
-                        dialog.path_problem = error.code();
+                        dialog.path_problem = error.code().into();
                     }
                     Some(Err(error)) => dialog.problem = error.code(),
                     None => dialog.problem = problem::JOB_LOST,
@@ -192,8 +189,10 @@ impl Desk {
         self.save_config();
         self.open_dialog = OpenDialog::None;
         self.open_database(path);
-        if let (Err(error), Some(id)) = (result, self.current_tab()) {
-            self.report_problem(Some(id), error.code());
+        let Some(id) = self.current_tab() else { return };
+        match result {
+            Ok(_) => self.point_out_central_name(id),
+            Err(error) => self.report_problem(Some(id), error.code()),
         }
     }
 
@@ -204,7 +203,8 @@ impl Desk {
         let page = window.global::<generated::LoadCentral>();
         page.set_central(dialog.central.to_string_lossy().as_ref().into());
         page.set_busy(dialog.job.is_some());
-        page.set_path_problem(dialog.path_problem.into());
+        page.set_path_problem(dialog.path_problem.code.into());
+        page.set_path_problem_detail(dialog.path_problem.detail.as_str().into());
         page.set_problem(dialog.problem.into());
     }
 
@@ -215,5 +215,6 @@ impl Desk {
         page.set_path("".into());
         page.set_problem("".into());
         page.set_path_problem("".into());
+        page.set_path_problem_detail("".into());
     }
 }

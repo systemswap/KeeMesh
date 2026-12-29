@@ -1,4 +1,5 @@
-// Asks for the path of a file where the system has no dialog for it.
+// Asks for the path of a file where the system has no dialog for it, or for another name if the
+// one from there is not possible on every device (DB-11).
 
 import { Button } from "../blocks/button.slint";
 import { Card, CardButtons } from "../blocks/card.slint";
@@ -16,12 +17,13 @@ export component PathDialogView inherits Card {
     init => { path.to-end(); }
 
     Paragraph {
-        text: @tr("This system offers no dialog for choosing files. Enter the path instead.");
+        text: PathDialog.correcting ? @tr("This file name does not work on every device. Change it, so that the database can be used on Windows, Linux and Android.") : @tr("This system offers no dialog for choosing files. Enter the path instead.");
         muted: true;
     }
     FormField {
         caption: @tr("Path");
         problem: PathDialog.problem;
+        problem-detail: PathDialog.problem-detail;
 
         path := TextField {
             name: @tr("Path");

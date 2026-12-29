@@ -70,6 +70,12 @@ export global ErrorTexts {
         if (code == "date") { return @tr("Enter the date like this: {}", root.date-example); }
         if (code == "name-missing") { return @tr("Enter a name."); }
         if (code == "path-missing") { return @tr("Choose where the file is to be saved."); }
+        if (code == "file-name-missing") { return @tr("The name of the file is missing."); }
+        if (code == "file-name-unreadable") { return @tr("The file name contains characters that cannot be read. Enter it anew."); }
+        if (code == "file-name-space-at-start") { return @tr("A file name cannot begin with a space."); }
+        if (code == "file-name-space-at-end") { return @tr("A file name cannot end with a space."); }
+        if (code == "file-name-dot-at-end") { return @tr("A file name cannot end with a dot."); }
+        if (code == "file-name-too-long") { return @tr("The file name is too long. It can have 255 characters at most, and letters such as “ä” count twice or more."); }
         if (code == "path-relative") { return @tr("Enter the whole path, starting with the topmost folder."); }
         if (code == "not-equal") { return @tr("The two passwords are not the same."); }
         if (code == "attachment-too-large") { return @tr("The file is too large for an attachment."); }
@@ -86,6 +92,18 @@ export global ErrorTexts {
         return @tr("Something went wrong. ({})", code);
     }
 
+    // The same for a code whose text names a detail: the characters of a file name that are
+    // not possible, with a space between them, or a name that is reserved.
+    public pure function text-with(code: string, detail: string) -> string {
+        if (code == "file-name-characters") { return @tr("This character is not possible in a file name:  {0}  – Not allowed are  {1}" | "These characters are not possible in a file name:  {0}  – Not allowed are  {1}" % (detail.character-count + 1) / 2, detail, root.forbidden-characters); }
+        if (code == "file-name-control") { return @tr("The file name contains invisible control characters, such as a line break or a tab. They are not allowed, and neither are  {}", root.forbidden-characters); }
+        if (code == "file-name-characters-and-control") { return @tr("These characters are not possible in a file name:  {0} and invisible control characters, such as a line break or a tab  – Not allowed are  {1}", detail, root.forbidden-characters); }
+        if (code == "file-name-reserved") { return @tr("Windows keeps the name “{}” for itself. Choose another name.", detail); }
+        return root.text(code);
+    }
+
+    // The characters that no file name can have, with a space between them. Set by the program.
+    in property <string> forbidden-characters;
     // A date in the form of the selected language (I18N-14).
     in property <string> date-example;
 }

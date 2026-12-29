@@ -7,6 +7,8 @@ export component FormField inherits VerticalLayout {
     in property <string> caption;
     // Code for `ErrorTexts`, or empty.
     in property <string> problem;
+    // What the text for it names, or empty.
+    in property <string> problem-detail;
 
     spacing: 5px;
     vertical-stretch: 0;
@@ -17,5 +19,5 @@ export component FormField inherits VerticalLayout {
         accessible-role: AccessibleRole.none;
     }
     @children
-    if root.problem != "": Problem { code: root.problem; }
+    if root.problem != "": Problem { code: root.problem; detail: root.problem-detail; }
 }

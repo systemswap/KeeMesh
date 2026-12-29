@@ -45,6 +45,8 @@ export global LoadCentral {
     in property <bool> busy;
     // Codes for `ErrorTexts`.
     in property <string> path-problem;
+    // What the text for it names.
+    in property <string> path-problem-detail;
     in property <string> problem;
 
     callback edited(path: string);
@@ -185,14 +187,19 @@ export global Questions {
     callback answered(answer: Answer);
 }
 
-// Asks for the path of a file where the system has no dialog for it.
+// Asks for the path of a file where the system has no dialog for it, or for another name if
+// the one from there is not possible on every device (DB-11).
 export global PathDialog {
     in property <bool> open;
+    // The user has chosen a path already and corrects its name.
+    in property <bool> correcting;
     // A new file is written instead of an existing one read.
     in property <bool> saving;
     in property <string> title;
     in-out property <string> path;
+    // Code for `ErrorTexts`, and what the text for it names.
     in property <string> problem;
+    in property <string> problem-detail;
 
     callback accept();
     callback cancel();

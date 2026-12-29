@@ -1,6 +1,35 @@
 //! Codes of problems that arise in the user interface itself. The codes of
 //! the core and of the service are used as they are.
 
+use keemesh_service::file_name::NameProblem;
+
+/// What is wrong with a path that was typed or chosen.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct PathProblem {
+    /// Empty if nothing is wrong.
+    pub(crate) code: &'static str,
+    /// What the text for the code has to name, such as characters of the file name.
+    pub(crate) detail: String,
+}
+
+impl From<&'static str> for PathProblem {
+    fn from(code: &'static str) -> Self {
+        Self {
+            code,
+            detail: String::new(),
+        }
+    }
+}
+
+impl From<NameProblem> for PathProblem {
+    fn from(problem: NameProblem) -> Self {
+        Self {
+            code: problem.code(),
+            detail: problem.detail(),
+        }
+    }
+}
+
 /// The date cannot be read.
 pub(crate) const DATE: &str = "date";
 /// A name is empty.

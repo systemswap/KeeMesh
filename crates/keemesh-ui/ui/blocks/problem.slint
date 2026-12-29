@@ -7,8 +7,10 @@ import { Paragraph } from "label.slint";
 export component Problem inherits Paragraph {
     // Code for `ErrorTexts`, or empty.
     in property <string> code;
+    // What the text for the code names, or empty.
+    in property <string> detail;
 
-    text: ErrorTexts.text(root.code);
+    text: ErrorTexts.text-with(root.code, root.detail);
     color: Theme.error;
     font-size: Metrics.font-small;
     accessible-live-region: AccessibleLiveness.polite;

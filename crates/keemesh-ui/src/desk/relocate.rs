@@ -64,10 +64,7 @@ pub(super) fn shown(path: &Path) -> String {
 
 impl Desk {
     /// The user has chosen a new place for the file of a database.
-    pub(super) fn relocate(&mut self, id: TabId, mut to: PathBuf) {
-        if to.extension().is_none() {
-            to.set_extension("kdbx");
-        }
+    pub(super) fn relocate(&mut self, id: TabId, to: PathBuf) {
         let Some(tab) = self.tab_mut(id).filter(|tab| tab.has_content()) else {
             return;
         };
@@ -232,6 +229,7 @@ impl Desk {
             return;
         }
         self.remember_formers(id);
+        self.point_out_file_name(id);
         self.relocation_ended(id);
     }
 

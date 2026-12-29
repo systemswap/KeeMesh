@@ -102,8 +102,36 @@ fn new_database(out: &Path, is_german: bool, is_dark: bool) {
     }
 }
 
+/// A name that is not possible on every device: the one that was chosen for a new
+/// place, and the one of the file that is there.
+fn file_name(out: &Path, is_german: bool, is_dark: bool) {
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    let picture = |name: &str| {
+        for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
+            bench.resize(size);
+            tour.picture(&format!("{name}-{layout}"));
+        }
+    };
+    let local = tour.open_family();
+    bench.unlock();
+    bench.run(Command::DatabaseSettings);
+    let wrong = tour.name("Family: new?.kdbx", "Familie: neu?.kdbx");
+    bench.dialog.answer_later(vec![local.with_file_name(wrong)]);
+    bench.press("Change place…");
+    picture("h0-file-name");
+    bench.press_on_top("Cancel");
+    bench.run(Command::CloseTab);
+    let old = local.with_file_name(tour.name("Family?.kdbx", "Familie?.kdbx"));
+    std::fs::rename(&local, &old).unwrap();
+    bench.desk.borrow_mut().open_at_start(old);
+    bench.settle();
+    bench.unlock();
+    picture("h1-file-name-that-is-there");
+}
+
 #[test]
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_central_file() {
-    take(&[central, moving, new_database]);
+    take(&[central, moving, new_database, file_name]);
 }
