@@ -8,6 +8,7 @@ use std::{
 };
 
 use keemesh_core::model::Uuid;
+use keemesh_platform::files::real_path;
 
 /// Longest name of a file in bytes. It is the limit of the usual file
 /// systems. Windows counts characters of 16 bits, so a name within this limit is
@@ -38,7 +39,7 @@ pub(crate) fn follow_links(path: &Path) -> io::Result<PathBuf> {
     if end == path {
         return Ok(end);
     }
-    let folder = fs::canonicalize(folder_of(&end));
+    let folder = real_path(folder_of(&end));
     Ok(match (folder, end.file_name()) {
         (Ok(folder), Some(name)) => folder.join(name),
         _ => end,

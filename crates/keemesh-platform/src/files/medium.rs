@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{FileStamp, device_of};
+use super::{FileStamp, device_of, real_path};
 
 /// Who sets the times of the files in a folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,19 +29,7 @@ pub fn medium_of(path: &Path) -> io::Result<Medium> {
     #[cfg(target_os = "linux")]
     return Ok(linux::medium(rustix::fs::statfs(path)?.f_type));
     #[cfg(windows)]
-    {
-        use std::path::{Component, Prefix};
-        // A letter that stands for a folder of a server is resolved as well.
-        let path = fs::canonicalize(path)?;
-        Ok(match path.components().next() {
-            Some(Component::Prefix(prefix)) => match prefix.kind() {
-                Prefix::VerbatimDisk(_) | Prefix::Disk(_) => Medium::ThisDevice,
-                Prefix::VerbatimUNC(..) | Prefix::UNC(..) => Medium::Server,
-                _ => Medium::Unknown,
-            },
-            _ => Medium::Unknown,
-        })
-    }
+    return crate::windows::medium_of(path);
     #[cfg(not(any(target_os = "linux", windows)))]
     fs::metadata(path).map(|_| Medium::Unknown)
 }
@@ -128,7 +116,7 @@ mod linux {
 ///
 /// The errors of the system.
 pub fn mount_point_of(folder: &Path) -> io::Result<Option<PathBuf>> {
-    let mut place = fs::canonicalize(folder)?;
+    let mut place = real_path(folder)?;
     let Some(device) = device_of(&place)? else {
         return Ok(None);
     };
@@ -217,7 +205,7 @@ mod tests {
         assert_eq!(medium_of(Path::new("/proc")).unwrap(), Medium::Unknown);
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     #[test]
     fn all_folders_of_a_drive_have_the_same_place() {
         let folder = TestFolder::new();
@@ -225,8 +213,16 @@ mod tests {
         fs::create_dir_all(&below).unwrap();
         let place = mount_point_of(folder.path()).unwrap().unwrap();
         assert_eq!(mount_point_of(&below).unwrap().unwrap(), place);
-        assert!(fs::canonicalize(&below).unwrap().starts_with(&place));
+        assert!(real_path(&below).unwrap().starts_with(&place));
         assert!(mount_point_of(&below.join("missing")).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_disk_of_the_computer_is_this_device() {
+        let folder = TestFolder::new();
+        assert_eq!(medium_of(folder.path()).unwrap(), Medium::ThisDevice);
+        assert!(medium_of(&folder.path().join("missing")).is_err());
     }
 
     #[test]

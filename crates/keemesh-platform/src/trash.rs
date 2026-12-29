@@ -28,17 +28,18 @@ pub fn system_trash(paths: &AppPaths, offset_at: fn(i64) -> i32) -> Box<dyn Tras
     #[cfg(target_os = "linux")]
     return Box::new(crate::linux::SystemTrash::new(paths, offset_at));
     #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (paths, offset_at);
-        Box::new(NoTrash)
-    }
+    let _ = (paths, offset_at);
+    #[cfg(windows)]
+    return Box::new(crate::windows::RecycleBin);
+    #[cfg(not(any(target_os = "linux", windows)))]
+    Box::new(NoTrash)
 }
 
 /// Stands in on a platform without an implementation.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 struct NoTrash;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 impl Trash for NoTrash {
     fn take(&self, _: &Path, _: &File) -> io::Result<()> {
         Err(io::ErrorKind::Unsupported.into())

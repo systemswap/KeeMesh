@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 
-use keemesh_platform::files::FileStamp;
+use keemesh_platform::files::{FileStamp, from_medium};
 
 use super::compare::open_only_file;
 
@@ -73,7 +73,8 @@ pub(crate) fn read_settled(
     }
 }
 
-/// Reads a file without ever asking for memory that may not be there.
+/// Reads a file without ever asking for memory that may not be there. What is read
+/// comes from the medium: for what was just written, it is the proof.
 fn read_content(
     file: &File,
     metadata: &Metadata,
@@ -83,7 +84,7 @@ fn read_content(
     let most = limit.saturating_add(1);
     let mut content = Vec::new();
     reserve(&mut content, metadata.len().min(most))?;
-    let mut file = file.take(most);
+    let mut file = from_medium(file).take(most);
     loop {
         next()?;
         let room = content.capacity().saturating_sub(content.len());

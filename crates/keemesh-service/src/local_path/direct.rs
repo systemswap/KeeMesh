@@ -11,7 +11,7 @@ use std::{
 };
 
 use keemesh_platform::files::{
-    FileStamp, Medium, check_writable, forget_cached, is_same_file, medium_of, mount_point_of,
+    FileStamp, Medium, check_writable, is_same_file, medium_of, mount_point_of, real_path,
 };
 use keemesh_sync::{
     procedure::temporary_name,
@@ -136,7 +136,7 @@ impl Direct {
     /// elsewhere.
     pub(super) fn new(destination: Destination, watch: Arc<StepWatch>) -> Self {
         let found = follow_links(&destination.path).map(|path| {
-            let folder = fs::canonicalize(folder_of(&path));
+            let folder = real_path(folder_of(&path));
             match (folder, path.file_name()) {
                 (Ok(folder), Some(name)) => folder.join(name),
                 // Whoever looks for the file finds out what is wrong.
@@ -333,9 +333,6 @@ impl Direct {
         if size > limit {
             return Err(TargetError::TooLarge);
         }
-        // What was written has to come from the medium, or reading it back would
-        // prove nothing.
-        forget_cached(&file);
         drop(file);
         let next = || check(control);
         let read = read_settled(&path, limit, &next, &|| {

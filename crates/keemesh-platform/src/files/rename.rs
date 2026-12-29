@@ -6,10 +6,12 @@ use std::{
     path::Path,
 };
 
-use super::{FileStamp, is_not_supported};
+use super::{FileStamp, is_not_supported, when_free};
 
 /// Gives a file another name in the same folder or file system, but never the
 /// name of a file that exists, also if it appears at the same moment.
+///
+/// Another program that has the file open is waited for, for a moment.
 ///
 /// # Errors
 ///
@@ -20,7 +22,7 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     // The first way that the file system knows decides. All of them refuse a
     // name that is taken.
     for rename in [in_one_step, by_second_name, by_placeholder] {
-        match rename(from, to) {
+        match when_free(|| rename(from, to)) {
             Err(error) if is_not_supported(&error) => {}
             result => return result,
         }
@@ -39,9 +41,8 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
 /// Everything that can go wrong with renaming. A file [is in use](super::is_in_use) if
 /// another program has it open and the system does not replace it because of that.
 pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
-    let result = fs::rename(from, to);
     #[cfg(windows)]
-    return result.map_err(|error| {
+    return crate::windows::replace(from, to).map_err(|error| {
         // Windows does not say which file it means, and for the replaced one not
         // even that this is the reason. Who may write the file and add one to the
         // folder has the rights for it, so somebody has it open.
@@ -59,7 +60,7 @@ pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
         }
     });
     #[cfg(not(windows))]
-    result
+    fs::rename(from, to)
 }
 
 /// The system does it. Not every file system can; network file systems often
@@ -70,7 +71,9 @@ fn in_one_step(from: &Path, to: &Path) -> io::Result<()> {
         use rustix::fs::{CWD, RenameFlags, renameat_with};
         Ok(renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return crate::windows::rename_new(from, to);
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         let _ = (from, to);
         Err(io::ErrorKind::Unsupported.into())
@@ -143,7 +146,7 @@ mod tests {
 
     fn ways() -> Vec<Way> {
         let mut ways: Vec<Way> = vec![rename_new, by_second_name, by_placeholder];
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", windows)) {
             ways.push(in_one_step);
         }
         ways

@@ -13,8 +13,8 @@ use std::{
 };
 
 use keemesh_platform::files::{
-    FileRights, FileStamp, forget_cached, is_in_use, open_to_overwrite, rename_new, replace_file,
-    sync_folder, when_free,
+    FileRights, FileStamp, is_in_use, open_to_overwrite, rename_new, replace_file, sync_folder,
+    when_free,
 };
 
 use super::{
@@ -134,7 +134,6 @@ pub(crate) fn overwrite(path: &Path, content: &[u8], watch: Watch<'_>) -> Result
         })?;
         file.set_len(size)?;
         file.sync_all()?;
-        forget_cached(&file);
         holds(&File::open(path)?, content, &|step| {
             let _ = watch(step);
             Ok(())
@@ -167,7 +166,7 @@ pub(crate) fn rename(
     let renamed = if replaces {
         replace_seen(to, || replace_file(from, to))
     } else {
-        when_free(|| rename_new(from, to))
+        rename_new(from, to)
     };
     if let Err(error) = renamed {
         // A server can have carried out a request whose answer got lost. The

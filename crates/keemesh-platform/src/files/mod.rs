@@ -11,7 +11,11 @@ mod rename;
 mod rights;
 mod stamp;
 
-use std::{fs::File, io, path::Path};
+use std::{
+    fs::File,
+    io,
+    path::{Path, PathBuf},
+};
 
 pub use in_use::{is_in_use, open_to_overwrite, open_unwritten, when_free};
 pub use kept_in_sync::is_kept_in_sync;
@@ -28,33 +32,59 @@ pub use stamp::{FileStamp, device_of};
 ///
 /// # Errors
 ///
-/// The medium has reported an error.
+/// The medium has reported an error, or there is no such folder.
 pub fn sync_folder(folder: &Path) -> io::Result<()> {
-    // Elsewhere a folder cannot be opened as a file.
-    #[cfg(unix)]
-    return match File::open(folder)?.sync_all() {
+    #[cfg(windows)]
+    return crate::windows::sync_folder(folder);
+    #[cfg(not(windows))]
+    match File::open(folder)?.sync_all() {
         Err(error) if is_not_supported(&error) => Ok(()),
         result => result,
-    };
-    #[cfg(not(unix))]
-    {
-        let _ = folder;
-        Ok(())
     }
 }
 
-/// Asks the system to forget what it keeps of the content of a file, so that
-/// the next reading comes from the medium. Best effort.
-pub fn forget_cached(file: &File) {
-    #[cfg(target_os = "linux")]
-    let _ = rustix::fs::fadvise(file, 0, None, rustix::fs::Advice::DontNeed);
-    #[cfg(not(target_os = "linux"))]
-    let _ = file;
+/// The content of a file from the beginning on, as the medium has it and not what the
+/// system keeps of it in memory. What was just written proves nothing otherwise.
+///
+/// Best effort: not every system and every file system can do it.
+pub fn from_medium(file: &File) -> impl io::Read + '_ {
+    #[cfg(windows)]
+    return crate::windows::FromMedium::new(file);
+    #[cfg(not(windows))]
+    {
+        #[cfg(target_os = "linux")]
+        let _ = rustix::fs::fadvise(file, 0, None, rustix::fs::Advice::DontNeed);
+        file
+    }
+}
+
+/// The path of an existing file or folder without links and detours, as it can be
+/// shown to the user.
+///
+/// # Errors
+///
+/// The errors of the system.
+pub fn real_path(path: &Path) -> io::Result<PathBuf> {
+    let real = path.canonicalize()?;
+    #[cfg(windows)]
+    return Ok(crate::windows::without_prefix(real));
+    #[cfg(not(windows))]
+    Ok(real)
 }
 
 /// Whether the file system does not know an operation, in contrast to an
 /// operation that has failed.
 fn is_not_supported(error: &io::Error) -> bool {
+    /// "Invalid function" and "not supported", for which the standard library has no
+    /// kind.
+    const OF_WINDOWS: [i32; 2] = [1, 50];
+    if cfg!(windows)
+        && error
+            .raw_os_error()
+            .is_some_and(|number| OF_WINDOWS.contains(&number))
+    {
+        return true;
+    }
     // A call with valid arguments is "invalid" for a file system that does
     // not implement it.
     matches!(
@@ -67,25 +97,40 @@ fn is_not_supported(error: &io::Error) -> bool {
 mod tests {
     use super::*;
     use crate::testing::TestFolder;
-    use std::fs;
+    use std::{
+        fs,
+        io::{Read, Write},
+    };
 
     #[test]
     fn a_folder_can_be_made_permanent() {
         let folder = TestFolder::new();
         sync_folder(folder.path()).unwrap();
-        #[cfg(unix)]
         assert!(sync_folder(&folder.path().join("missing")).is_err());
     }
 
     #[test]
-    fn a_forgotten_file_keeps_its_content() {
+    fn the_medium_has_what_was_written() {
         let folder = TestFolder::new();
         let path = folder.path().join("file");
-        fs::write(&path, vec![7; 100_000]).unwrap();
-        // Windows writes to the medium only what may be written.
-        let file = File::options().append(true).open(&path).unwrap();
+        let mut file = File::create(&path).unwrap();
+        file.write_all(&[7; 100_000]).unwrap();
         file.sync_all().unwrap();
-        forget_cached(&file);
-        assert_eq!(fs::read(&path).unwrap(), vec![7; 100_000]);
+        // Also as long as somebody has it open for writing.
+        let mut content = Vec::new();
+        let written = File::open(&path).unwrap();
+        from_medium(&written).read_to_end(&mut content).unwrap();
+        assert_eq!(content, vec![7; 100_000]);
+    }
+
+    #[test]
+    fn a_real_path_has_no_detours() {
+        let folder = TestFolder::new();
+        let real = real_path(folder.path()).unwrap();
+        assert!(!real.to_str().unwrap().starts_with(r"\\?\"));
+        fs::create_dir(folder.path().join("a")).unwrap();
+        let detour = folder.path().join("a").join("..");
+        assert_eq!(real_path(&detour).unwrap(), real);
+        assert!(real_path(&folder.path().join("missing")).is_err());
     }
 }

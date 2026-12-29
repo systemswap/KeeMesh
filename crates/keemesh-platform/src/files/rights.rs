@@ -25,13 +25,16 @@ pub struct FileRights {
     /// and what other programs have noted.
     #[cfg(target_os = "linux")]
     attributes: Vec<(std::ffi::CString, Vec<u8>)>,
+    /// What the file has not got from its folder. `None` if there is nothing.
+    #[cfg(windows)]
+    list: Option<crate::windows::AccessList>,
 }
 
 impl FileRights {
     /// The rights of an open file.
     #[must_use]
     pub fn of(file: &File, metadata: &Metadata) -> Self {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         let _ = file;
         #[cfg(not(unix))]
         let _ = metadata;
@@ -46,15 +49,22 @@ impl FileRights {
             group: metadata.gid(),
             #[cfg(target_os = "linux")]
             attributes: attributes::read(file),
+            #[cfg(windows)]
+            list: crate::windows::AccessList::of(file),
         }
     }
 
     /// Gives a file these rights. The file belongs to the user who runs the
-    /// program and is closed to everybody else until then.
+    /// program. Until then it is closed to everybody else or, under Windows, has the
+    /// rights that its folder passes on.
     pub fn apply(&self, file: &File) {
         #[cfg(unix)]
         self.apply_unix(file);
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        if let Some(list) = &self.list {
+            let _ = list.apply(file);
+        }
+        #[cfg(not(any(unix, windows)))]
         let _ = file;
     }
 

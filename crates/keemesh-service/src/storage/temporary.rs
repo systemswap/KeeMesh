@@ -7,7 +7,7 @@ use std::{
 };
 
 use keemesh_platform::files::{
-    FileRights, FileStamp, forget_cached, rename_new, replace_file, when_free,
+    FileRights, FileStamp, from_medium, rename_new, replace_file, when_free,
 };
 
 use super::{
@@ -87,7 +87,6 @@ impl Temporary {
         }
         watch(Step::Flush)?;
         file.sync_all()?;
-        forget_cached(&file);
         drop(file);
         if holds(&File::open(&new.path)?, content, watch)? {
             Ok(new)
@@ -112,7 +111,7 @@ impl Temporary {
     /// Takes a name that is free. If it is not, the error is
     /// [`io::ErrorKind::AlreadyExists`], and another name can be tried.
     pub(super) fn place_new(&mut self, target: &Path) -> io::Result<()> {
-        when_free(|| rename_new(&self.path, target))?;
+        rename_new(&self.path, target)?;
         self.is_placed = true;
         Ok(())
     }
@@ -165,8 +164,9 @@ pub(super) fn write_pieces(
     Ok(())
 }
 
-/// Whether a file has exactly this content from the current position on.
-pub(super) fn holds(mut file: &File, content: &[u8], watch: Watch<'_>) -> io::Result<bool> {
+/// Whether the medium has exactly this content of a file.
+pub(super) fn holds(file: &File, content: &[u8], watch: Watch<'_>) -> io::Result<bool> {
+    let mut file = from_medium(file);
     let mut piece = vec![0; PIECE.min(content.len())];
     watch(Step::ReadBack)?;
     for (number, expected) in content.chunks(PIECE).enumerate() {

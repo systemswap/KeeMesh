@@ -6,7 +6,10 @@
 pub fn system_language() -> Option<String> {
     #[cfg(unix)]
     return by_environment(|name| std::env::var(name).ok());
-    #[cfg(not(unix))]
+    // Windows writes the country with another sign.
+    #[cfg(windows)]
+    return crate::windows::language_of_user().map(|language| language.replace('-', "_"));
+    #[cfg(not(any(unix, windows)))]
     None
 }
 
@@ -36,6 +39,13 @@ fn language_of(locale: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_language_of_windows_has_the_same_form() {
+        let language = system_language().unwrap();
+        assert!(!language.contains('-') && language.len() >= 2, "{language}");
+    }
 
     fn language(variables: &[(&str, &str)]) -> Option<String> {
         by_environment(|name| {

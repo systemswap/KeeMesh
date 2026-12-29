@@ -42,6 +42,30 @@ pub(crate) fn check_writable(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Writes the names in a folder to its medium. Whoever renames a file has done that
+/// already, so this is for the files that were created or deleted.
+///
+/// # Errors
+///
+/// There is no such folder, or the medium has reported an error. A folder that cannot
+/// be opened for this, or a file system that cannot do it, is no error.
+pub(crate) fn sync_folder(folder: &Path) -> io::Result<()> {
+    /// Not ready, damaged, no longer connected, full, or a server that is gone. Every
+    /// other error says that it cannot be done, and not that something is lost.
+    const OF_THE_MEDIUM: [i32; 17] = [
+        2, 3, 21, 23, 25, 27, 29, 30, 31, 59, 64, 112, 121, 1112, 1117, 1167, 1392,
+    ];
+    let mut options = File::options();
+    options
+        .write(true)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0);
+    let result = options.open(folder).and_then(|folder| folder.sync_all());
+    result.or_else(|error| match error.raw_os_error() {
+        Some(number) if OF_THE_MEDIUM.contains(&number) => Err(error),
+        _ => Ok(()),
+    })
+}
+
 /// Opens a file for reading if nobody has it open for writing. Until it is closed,
 /// nobody can.
 pub(crate) fn open_unwritten(path: &Path) -> io::Result<File> {

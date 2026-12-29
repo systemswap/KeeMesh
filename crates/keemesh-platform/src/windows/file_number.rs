@@ -68,11 +68,16 @@ fn is_unknown_call(error: &io::Error) -> bool {
     .any(|WIN32_ERROR(number)| error.raw_os_error() == Some(number.cast_signed()))
 }
 
-fn information<T: Default>(file: &File, class: FILE_INFO_BY_HANDLE_CLASS) -> io::Result<T> {
+/// What the system knows of an open file. `T` has to be the structure that belongs to
+/// the class.
+pub(super) fn information<T: Default>(
+    file: &File,
+    class: FILE_INFO_BY_HANDLE_CLASS,
+) -> io::Result<T> {
     let mut found = T::default();
     let size = u32::try_from(size_of::<T>()).map_err(|_| io::ErrorKind::InvalidInput)?;
     // SAFETY: The handle belongs to `file` and is open. The system writes at most
-    // `size` bytes to the place, and that is its size. Both callers name the class
+    // `size` bytes to the place, and that is its size. All callers name the class
     // whose structure `T` is, and it consists of numbers only.
     #[allow(unsafe_code)]
     unsafe {

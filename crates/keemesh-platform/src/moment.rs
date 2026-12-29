@@ -38,8 +38,13 @@ fn since_start() -> Duration {
     Duration::try_from(clock_gettime(ClockId::Boottime)).unwrap_or_default()
 }
 
+#[cfg(windows)]
+fn since_start() -> Duration {
+    crate::windows::since_start()
+}
+
 /// The time since the first call. Standby does not count everywhere.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 fn since_start() -> Duration {
     use std::{sync::OnceLock, time::Instant};
     static START: OnceLock<Instant> = OnceLock::new();
@@ -50,12 +55,15 @@ fn since_start() -> Duration {
 mod tests {
     use super::*;
 
+    /// The clock of Windows goes on in steps of this length.
+    const STEP: Duration = Duration::from_millis(if cfg!(windows) { 16 } else { 0 });
+
     #[test]
     fn the_clock_goes_on() {
         let first = Moment::now();
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(40));
         let second = Moment::now();
-        assert!(second.since(first) >= Duration::from_millis(20));
+        assert!(second.since(first) + STEP >= Duration::from_millis(40));
         assert_eq!(first.since(second), Duration::ZERO);
     }
 

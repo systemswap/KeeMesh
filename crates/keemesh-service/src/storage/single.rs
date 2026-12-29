@@ -118,9 +118,7 @@ fn replace(target: &Path, old: Option<File>, content: &[u8], watch: Watch<'_>) -
 /// written. Returns the name.
 pub(crate) fn move_aside(path: &Path) -> io::Result<PathBuf> {
     let target = follow_links(path)?;
-    let name = free_name(&target, damaged_name, |name| {
-        when_free(|| rename_new(&target, name))
-    })?;
+    let name = free_name(&target, damaged_name, |name| rename_new(&target, name))?;
     sync_folder(folder_of(&name))?;
     Ok(name)
 }

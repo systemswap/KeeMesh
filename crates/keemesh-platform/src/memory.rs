@@ -60,7 +60,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for WipingAllocator<A> {
 }
 
 /// Keeps the system from writing the memory of the program into a file if it
-/// crashes.
+/// crashes, and from sending parts of it to somebody.
 ///
 /// # Errors
 ///
@@ -85,7 +85,9 @@ pub fn forbid_memory_dumps() -> io::Result<()> {
         setrlimit(Resource::Core, none)?;
         Ok(())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return crate::windows::forbid_memory_dumps();
+    #[cfg(not(any(target_os = "linux", windows)))]
     Err(io::ErrorKind::Unsupported.into())
 }
 

@@ -1,6 +1,11 @@
 //! Whether other programs take a file to other devices.
 
-use std::{ffi::OsStr, fs, path::Path};
+use std::{
+    env,
+    ffi::{OsStr, OsString},
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// Files and folders that a sync program puts into the topmost folder that it
 /// keeps in sync.
@@ -25,7 +30,20 @@ const LISTS: ([&str; 2], &str) = ([".sync_", "._sync_"], ".db");
 pub fn is_kept_in_sync(file: &Path) -> bool {
     // What a link leads to is what other devices see.
     let file = file.canonicalize().unwrap_or_else(|_| file.to_owned());
-    file.ancestors().skip(1).any(has_mark)
+    file.ancestors().skip(1).any(has_mark) || is_in_one_drive(&file, |name| env::var_os(name))
+}
+
+/// Whether a file lies in the folder of OneDrive, which has no mark. For its folders,
+/// private and at work, it sets variables of the environment.
+fn is_in_one_drive(file: &Path, variable: impl Fn(&str) -> Option<OsString>) -> bool {
+    ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+        .iter()
+        .filter_map(|name| variable(name))
+        .filter(|folder| !folder.is_empty())
+        .any(|folder| {
+            let folder = PathBuf::from(folder);
+            file.starts_with(folder.canonicalize().unwrap_or(folder))
+        })
 }
 
 fn has_mark(folder: &Path) -> bool {
@@ -53,6 +71,25 @@ fn is_list(name: &OsStr) -> bool {
 mod tests {
     use super::*;
     use crate::testing::TestFolder;
+
+    #[test]
+    fn the_folder_of_one_drive_is_known_by_a_variable() {
+        let folder = TestFolder::new();
+        let file = folder
+            .path()
+            .canonicalize()
+            .unwrap()
+            .join("a")
+            .join("b.kdbx");
+        let is_in = |name: &str, value: &Path| {
+            is_in_one_drive(&file, |it| (it == name).then(|| value.into()))
+        };
+        assert!(is_in("OneDrive", folder.path()));
+        assert!(is_in("OneDriveCommercial", folder.path()));
+        assert!(!is_in("OneDrive", &folder.path().join("other")));
+        assert!(!is_in("OneDrive", Path::new("")));
+        assert!(!is_in("Other", folder.path()));
+    }
 
     #[test]
     fn a_mark_counts_for_everything_below_it() {

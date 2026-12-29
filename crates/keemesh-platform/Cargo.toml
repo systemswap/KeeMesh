@@ -26,7 +26,24 @@ zbus = { version = "5.19.0", default-features = false, features = ["async-io", "
 # The interface of Windows. Every part of it that is used has its feature here.
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
+    # The language of the user.
+    "Win32_Globalization",
+    # The rights of a file.
+    "Win32_Security",
     "Win32_Storage_FileSystem",
+    # The recycle bin and the browser.
+    "Win32_System_Com",
+    # No memory dumps and no reports to the vendor.
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_ErrorReporting",
+    # Only because the description of a program to start can name a key of it.
+    "Win32_System_Registry",
+    # Only the test asks for the flags of its own process.
+    "Win32_System_Threading",
+    # The clock.
+    "Win32_System_SystemInformation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

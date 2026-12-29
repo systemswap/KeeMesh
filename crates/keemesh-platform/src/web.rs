@@ -53,7 +53,9 @@ impl core::fmt::Debug for WebAddress {
 pub fn open_web_address(address: &WebAddress) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     return crate::linux::open_web_address(address);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return crate::windows::open_web_address(address);
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         let _ = address;
         Err(io::ErrorKind::Unsupported.into())

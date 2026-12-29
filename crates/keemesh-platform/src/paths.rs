@@ -6,8 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The name of the folders of the program.
-const FOLDER: &str = "keemesh";
+/// The name of the folders of the program, as is usual on the platform.
+const FOLDER: &str = if cfg!(windows) { "KeeMesh" } else { "keemesh" };
 
 /// The folders of the program. They may not exist yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +40,17 @@ impl AppPaths {
             ..paths
         })
         .ok_or_else(|| io::ErrorKind::NotFound.into());
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        {
+            use crate::windows::{Folder, folder_of_user};
+            let documents = folder_of_user(Folder::Documents).ok();
+            Ok(Self {
+                config: folder_of_user(Folder::Settings)?.join(FOLDER),
+                data: folder_of_user(Folder::Data)?.join(FOLDER),
+                documents: documents.filter(|folder| folder.is_dir()),
+            })
+        }
+        #[cfg(not(any(target_os = "linux", windows)))]
         Err(io::ErrorKind::Unsupported.into())
     }
 
@@ -98,6 +108,21 @@ fn documents_folder(file: &str, home: &Path) -> Option<PathBuf> {
     }
     let folder = folder.join(path);
     (folder.is_absolute() && folder != home).then_some(folder)
+}
+
+#[cfg(test)]
+mod tests_everywhere {
+    use super::*;
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn the_system_has_folders_for_the_program() {
+        let paths = AppPaths::of_system().unwrap();
+        assert!(paths.config.is_absolute() && paths.data.is_absolute());
+        assert_ne!(paths.config, paths.data);
+        assert!(paths.config.ends_with(FOLDER) && paths.data.ends_with(FOLDER));
+        assert!(paths.documents.is_none_or(|folder| folder.is_dir()));
+    }
 }
 
 // The paths of the test are absolute only where XDG applies.
