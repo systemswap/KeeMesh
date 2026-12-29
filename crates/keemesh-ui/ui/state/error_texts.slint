@@ -27,6 +27,7 @@ export global ErrorTexts {
         if (code == "read-not-allowed") { return @tr("You have no permission to read the file."); }
         if (code == "read-no-file") { return @tr("This is a folder, not a file."); }
         if (code == "read-failed") { return @tr("The file cannot be read."); }
+        if (code == "read-in-use" || code == "write-in-use" || code == "delete-in-use") { return @tr("Another program has the file open at the moment. Try again in a moment."); }
         if (code == "write-not-found") { return @tr("The folder is not there. Is the drive connected?"); }
         if (code == "write-not-allowed") { return @tr("You have no permission to write to this folder."); }
         if (code == "write-full") { return @tr("The drive is full."); }

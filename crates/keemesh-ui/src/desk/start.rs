@@ -85,20 +85,20 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     }
 }
 
-/// The start of a path in the home folder, as people write it.
-fn shown_folder(path: &Path) -> String {
-    let folder = path.parent().unwrap_or(Path::new(""));
+/// A path as people write it, with `~` for the home folder.
+fn shown(path: &Path) -> String {
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let below_home = home.filter(|home| home.is_absolute()).and_then(|home| {
-        let rest = folder.strip_prefix(&home).ok()?;
-        Some(Path::new("~").join(rest))
-    });
-    let text = below_home
-        .as_deref()
-        .unwrap_or(folder)
-        .to_string_lossy()
-        .into_owned();
-    text.trim_end_matches('/').to_owned()
+    shown_with(home.as_deref(), path)
+}
+
+fn shown_with(home: Option<&Path>, path: &Path) -> String {
+    let home = home.filter(|home| home.is_absolute());
+    match home.and_then(|home| path.strip_prefix(home).ok()) {
+        // Joining nothing would leave a separator at the end.
+        Some(rest) if rest == Path::new("") => "~".to_owned(),
+        Some(rest) => Path::new("~").join(rest).to_string_lossy().into_owned(),
+        None => path.to_string_lossy().into_owned(),
+    }
 }
 
 /// The name of the file for a database with this name. `None` if nothing of the
@@ -432,8 +432,8 @@ impl Desk {
             let tab = tabs.find(|tab| tab.session.path() == listed.path && !tab.is_locked());
             DatabaseRow {
                 name: listed.name.as_str().into(),
-                folder: shown_folder(&listed.path).into(),
-                file_name: file_name(&listed.path).into(),
+                folder: shown(listed.path.parent().unwrap_or(Path::new(""))).into(),
+                path: shown(&listed.path).into(),
                 missing: self.missing.contains(&listed.path),
                 open: tab.is_some(),
                 unsaved: tab.is_some_and(|tab| !tab.session.is_saved()),
@@ -458,5 +458,26 @@ impl Desk {
         page.set_path_problem_detail(form.path_problem.detail.as_str().into());
         page.set_password_problem(form.password_problem.into());
         page.set_problem(form.problem.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_shown_with_the_separators_of_the_system() {
+        let root = std::env::temp_dir();
+        let home = root.join("home");
+        let file = home.join("Documents").join("Family.kdbx");
+        let separator = std::path::MAIN_SEPARATOR;
+        let short = format!("~{separator}Documents{separator}Family.kdbx");
+        assert_eq!(shown_with(Some(&home), &file), short);
+        assert_eq!(shown_with(Some(&home), &home), "~");
+        // Another folder that only starts with the same letters.
+        let other = root.join("homes").join("Family.kdbx");
+        for home in [Some(home.as_path()), Some(Path::new("")), None] {
+            assert_eq!(shown_with(home, &other), other.to_str().unwrap());
+        }
     }
 }

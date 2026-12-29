@@ -5,7 +5,8 @@ import { Strength } from "../blocks/strength_bar.slint";
 export struct DatabaseRow {
     name: string,
     folder: string,
-    file-name: string,
+    // The whole path, as people write it.
+    path: string,
     // The file is not where it was.
     missing: bool,
     open: bool,

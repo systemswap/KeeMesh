@@ -96,7 +96,7 @@ impl RemovalJob {
         };
         file.as_known(|_| ())?;
         let writable = file.candidate.check_writable();
-        writable.map_err(|error| Error::Delete(error.kind()))?;
+        writable.map_err(|error| Error::delete(&error))?;
         Ok(if is_link {
             Removal::BehindLink(LinkedFile(file))
         } else {
@@ -227,7 +227,7 @@ impl From<NotDeleted> for Error {
     fn from(error: NotDeleted) -> Self {
         match error {
             NotDeleted::Changed => Self::Changed,
-            NotDeleted::Refused(error) | NotDeleted::Failed(error) => Self::Delete(error.kind()),
+            NotDeleted::Refused(error) | NotDeleted::Failed(error) => Self::delete(&error),
         }
     }
 }

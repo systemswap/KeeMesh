@@ -69,7 +69,7 @@ component DatabaseCard inherits FocusScope {
                     Label { text: root.database.name; font-weight: 500; accessible-role: AccessibleRole.none; }
                     // On a phone there is one line for both, and the state is more important.
                     Label {
-                        text: root.narrow && root.state != "" ? root.state : root.database.folder + "/" + root.database.file-name;
+                        text: root.narrow && root.state != "" ? root.state : root.database.path;
                         wrap: root.narrow && root.state != "" ? word-wrap : no-wrap;
                         muted: true;
                         font-size: Metrics.font-small;

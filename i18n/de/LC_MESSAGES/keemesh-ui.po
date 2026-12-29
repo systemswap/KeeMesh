@@ -1770,6 +1770,10 @@ msgid "The file cannot be read."
 msgstr "Die Datei lässt sich nicht lesen."
 
 #: ui/state/error_texts.slint
+msgid "Another program has the file open at the moment. Try again in a moment."
+msgstr "Ein anderes Programm hat die Datei gerade geöffnet. Versuchen Sie es gleich noch einmal."
+
+#: ui/state/error_texts.slint
 msgid "The folder is not there. Is the drive connected?"
 msgstr "Der Ordner ist nicht da. Ist das Laufwerk verbunden?"
 

@@ -147,7 +147,7 @@ pub(super) fn read_chosen(
     match read_file(path, limit) {
         Ok(Some(content)) => Ok(content),
         Ok(None) => Err(too_large),
-        Err(error) => Err(Error::Read(error.kind()).code()),
+        Err(error) => Err(Error::read(&error).code()),
     }
 }
 

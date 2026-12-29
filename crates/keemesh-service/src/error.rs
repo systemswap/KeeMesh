@@ -2,11 +2,16 @@
 
 use std::io;
 
+use keemesh_platform::files::is_in_use;
+
 /// The result of the application logic.
 pub type Result<T, E = Error> = core::result::Result<T, E>;
 
 /// An error of the application logic. The user interface turns it into a text
 /// (ARC-06). It never contains a secret, and no path either (SEC-43).
+///
+/// [`io::ErrorKind::ResourceBusy`] with a file means that another program has it
+/// open and does not let anybody else in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
@@ -66,6 +71,7 @@ impl Error {
                 io::ErrorKind::PermissionDenied => "read-not-allowed",
                 io::ErrorKind::IsADirectory | io::ErrorKind::InvalidInput => "read-no-file",
                 io::ErrorKind::OutOfMemory => "out-of-memory",
+                io::ErrorKind::ResourceBusy => "read-in-use",
                 _ => "read-failed",
             },
             Self::Write(kind) => match kind {
@@ -76,12 +82,14 @@ impl Error {
                 io::ErrorKind::AlreadyExists => "write-exists",
                 io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "write-full",
                 io::ErrorKind::InvalidData => "write-not-proven",
+                io::ErrorKind::ResourceBusy => "write-in-use",
                 _ => "write-failed",
             },
             Self::Delete(kind) => match kind {
                 io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
                     "delete-not-allowed"
                 }
+                io::ErrorKind::ResourceBusy => "delete-in-use",
                 _ => "delete-failed",
             },
             Self::Changed => "file-changed",
@@ -97,12 +105,28 @@ impl Error {
         }
     }
 
-    pub(crate) fn read(error: &io::Error) -> Self {
-        Self::Read(error.kind())
+    /// The error for a file that could not be read.
+    #[must_use]
+    pub fn read(error: &io::Error) -> Self {
+        Self::Read(kind_of(error))
     }
 
     pub(crate) fn write(error: &io::Error) -> Self {
-        Self::Write(error.kind())
+        Self::Write(kind_of(error))
+    }
+
+    pub(crate) fn delete(error: &io::Error) -> Self {
+        Self::Delete(kind_of(error))
+    }
+}
+
+/// The kind of an error of the system. The standard library knows none for a file
+/// that another program has open under Windows.
+fn kind_of(error: &io::Error) -> io::ErrorKind {
+    if is_in_use(error) {
+        io::ErrorKind::ResourceBusy
+    } else {
+        error.kind()
     }
 }
 
@@ -122,3 +146,29 @@ impl core::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// All that can be done with a file, and the names of its errors.
+    type Act = (fn(&io::Error) -> Error, &'static str, &'static str);
+    const ACTS: [Act; 3] = [
+        (Error::read, "read-in-use", "read-failed"),
+        (Error::write, "write-in-use", "write-failed"),
+        (Error::delete, "delete-in-use", "delete-failed"),
+    ];
+
+    #[test]
+    fn a_file_that_another_program_has_open_is_said_to_be_so() {
+        for (error, in_use, failed) in ACTS {
+            assert_eq!(error(&io::ErrorKind::ResourceBusy.into()).code(), in_use);
+            // The numbers of Windows, which mean something else anywhere else.
+            for number in [32, 33, 1224] {
+                let code = error(&io::Error::from_raw_os_error(number)).code();
+                assert_eq!(code == in_use, cfg!(windows), "{number}: {code}");
+            }
+            assert_eq!(error(&io::ErrorKind::Other.into()).code(), failed);
+        }
+    }
+}
