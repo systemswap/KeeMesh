@@ -33,6 +33,7 @@ fn known() -> Known {
                 },
                 clock: moment(1_800_000_001, 120_000_000),
             },
+            seen_at: moment(1_799_999_998, 7),
             checksum: sum(1),
             is_old_format: true,
         }),
@@ -143,7 +144,7 @@ fn what_a_target_does_not_tell_comes_back() {
 }
 
 /// A part of a fingerprint is none. Every part, missing and with every kind of
-/// wrong value.
+/// wrong value. Only the time of this device may be missing.
 #[test]
 fn an_incomplete_fingerprint_says_nothing() {
     let (place, document) = document();
@@ -153,7 +154,7 @@ fn an_incomplete_fingerprint_says_nothing() {
         .keys()
         .cloned()
         .collect();
-    assert_eq!(names.len(), 9);
+    assert_eq!(names.len(), 10);
     let wrong = [
         json!([]),
         json!({}),
@@ -183,12 +184,57 @@ fn an_incomplete_fingerprint_says_nothing() {
                 continue;
             }
             let what = format!("{name}: {variant:?}");
+            if name == "seen_at" {
+                assert_only_the_time_is_missing(known, &what);
+                continue;
+            }
             assert!(known.fingerprint.is_none(), "{what}");
             // They belong to it.
             assert!(known.arrived.is_none() && known.includes.is_none());
             // The target itself is still there.
             assert_eq!(target.status(), Some("synced"));
         }
+    }
+}
+
+/// Without the time of this device the attributes prove nothing. Everything else is
+/// still known: that there was a file, and which working copy includes it.
+fn assert_only_the_time_is_missing(read: &Known, what: &str) {
+    let mut expected = known();
+    let fingerprint = expected.fingerprint.as_mut().unwrap();
+    fingerprint.seen_at = None;
+    assert_eq!(format!("{read:?}"), format!("{expected:?}"), "{what}");
+}
+
+/// Written by an earlier version, which did not note the time of this device, or by
+/// a later one, which notes more.
+#[test]
+fn a_fingerprint_of_another_version_is_read() {
+    let (place, document) = document();
+    let database = Path::new(DATABASE);
+    for is_earlier in [true, false] {
+        let mut changed = document.clone();
+        let fingerprint = &mut changed["databases"][0]["targets"][0]["fingerprint"];
+        let fingerprint = fingerprint.as_object_mut().unwrap();
+        if is_earlier {
+            fingerprint.remove("seen_at").unwrap();
+        } else {
+            fingerprint.insert("later".to_owned(), json!({ "a": [1] }));
+        }
+        place.put("config.json", &changed.to_string());
+        let (mut store, mut config, _) = place.open();
+        let target = only_target(&config);
+        let id = target.id();
+        if is_earlier {
+            assert_only_the_time_is_missing(&target.known, "an earlier version");
+        } else {
+            assert_eq!(format!("{:?}", target.known), format!("{:?}", known()));
+        }
+        // With the next sync it is known. What the later version has noted belonged
+        // to the look before.
+        config.change_target(database, id, |target| target.known = known());
+        store.save_job(&config).run().unwrap();
+        assert_eq!(place.json(), document);
     }
 }
 
@@ -373,7 +419,7 @@ fn with_same_id(id: TargetId) -> Config {
 #[test]
 fn targets_differ_in_everything() {
     let (config, id) = with_target();
-    let changes: [fn(&mut Target); 11] = [
+    let changes: [fn(&mut Target); 12] = [
         |it| it.place = TargetPlace::LocalPath("/other".into()),
         |it| it.overwrites_directly = false,
         |it| it.allows_other_clock = false,
@@ -383,6 +429,7 @@ fn targets_differ_in_everything() {
         |it| it.known.includes = Some(sum(9)),
         |it| it.known.fingerprint = None,
         |it| it.known.fingerprint.as_mut().unwrap().is_old_format = false,
+        |it| it.known.fingerprint.as_mut().unwrap().seen_at = None,
         |it| it.status = None,
         |it| it.last = None,
     ];

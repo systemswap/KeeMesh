@@ -139,6 +139,10 @@ fn read_known(object: &Object) -> Known {
 /// Reads a fingerprint. Every value has to be there and to make sense. `null`
 /// says that the target does not tell it, which is not the same as a value that
 /// is missing: with one attribute less, a change could go unnoticed.
+///
+/// The exception is the time of this device, which older documents lack. Without it
+/// the attributes prove nothing, so no change goes unnoticed. The rest still says
+/// that there was a file, and which one.
 fn read_fingerprint(value: &Value) -> Option<Fingerprint> {
     let object = value.as_object()?;
     let version: Option<String> = whole(object, "version")?;
@@ -154,6 +158,7 @@ fn read_fingerprint(value: &Value) -> Option<Fingerprint> {
             },
             clock: whole(object, "clock")?,
         },
+        seen_at: get(object, "seen_at", None),
         checksum: whole(object, "sha256")?,
         is_old_format: whole(object, "old_format")?,
     })
@@ -167,6 +172,7 @@ fn write_fingerprint(fingerprint: &Fingerprint) -> Value {
     // Names every part, so that a new one cannot be forgotten here.
     let Fingerprint {
         look: Look { attributes, clock },
+        seen_at,
         checksum,
         is_old_format,
     } = fingerprint;
@@ -187,6 +193,7 @@ fn write_fingerprint(fingerprint: &Fingerprint) -> Value {
         ("version", text.write()),
         ("weak", is_weak.write()),
         ("clock", clock.write()),
+        ("seen_at", seen_at.write()),
         ("sha256", checksum.write()),
         ("old_format", is_old_format.write()),
     ];

@@ -1,5 +1,6 @@
 //! Single cases, each with a script of what goes wrong when.
 
+mod clocks;
 mod locked;
 mod order;
 mod rules;

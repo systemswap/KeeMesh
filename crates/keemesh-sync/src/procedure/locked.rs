@@ -8,12 +8,12 @@ use super::{
 };
 use crate::{
     decide::{
-        AfterLook, BeforeLook, BeforeWrite, LockedLoad, after_load_while_locked, after_look,
+        AfterLook, BeforeLook, BeforeWrite, LockedLoad, after_load_while_locked,
         before_look_while_locked, is_unchanged,
     },
     fingerprint::Checksum,
     local::WorkingCopy,
-    target::{Control, Place},
+    target::Control,
 };
 
 /// The working copy of a locked database.
@@ -67,17 +67,8 @@ pub fn send_while_locked<'t>(
 
 impl Run<'_> {
     fn try_to_send_locked(&mut self, copy: Sendable<'_>) -> Step<()> {
-        let look = self.access.look(Place::Database)?;
-        let after = after_look(
-            look.as_ref(),
-            &self.known,
-            copy.checksum,
-            self.access.capabilities(),
-            self.agreed,
-            self.access.control().now(),
-        );
-        let look = match (after, look) {
-            (AfterLook::Load, Some(look)) => look,
+        let seen = match self.look(copy.checksum)? {
+            (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(()),
             (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
             (AfterLook::Create | AfterLook::Load, _) => return self.send(None, copy),
@@ -85,11 +76,11 @@ impl Run<'_> {
         let fingerprint = self.known.fingerprint.as_ref();
         let checksum = match fingerprint {
             // The attributes are enough.
-            Some(known) if is_unchanged(&look, &self.known) => known.checksum,
+            Some(known) if is_unchanged(&seen.look, &self.known, seen.at) => known.checksum,
             _ => Checksum::of(&self.access.load()?),
         };
         let is_old_format = fingerprint.is_some_and(|known| known.is_old_format);
-        let basis = Basis { look, checksum };
+        let basis = Basis { seen, checksum };
         match after_load_while_locked(checksum, &self.known, copy.checksum) {
             LockedLoad::UpToDate => {
                 let copy = WorkingCopy {

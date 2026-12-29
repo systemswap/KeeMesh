@@ -6,7 +6,7 @@ use keemesh_sync::{
     status::Status,
 };
 
-use crate::{NOTHING_TOLD, check, sum};
+use crate::{NOTHING_TOLD, NOW, at, check, sum};
 
 /// Contents are numbers. The working copy is always number 1.
 #[derive(Debug)]
@@ -40,6 +40,7 @@ impl Case {
         Known {
             fingerprint: self.fingerprint.map(|number| Fingerprint {
                 look: NOTHING_TOLD,
+                seen_at: Some(at(NOW)),
                 checksum: sum(number),
                 is_old_format: false,
             }),

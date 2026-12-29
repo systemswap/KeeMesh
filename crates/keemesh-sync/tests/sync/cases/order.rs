@@ -175,6 +175,40 @@ fn a_file_that_has_waited_too_long_is_written_again() {
     }
 }
 
+/// The same at a target that does not tell its time. Nobody knows there how old the
+/// file is, and another device may learn it in another way. So the time counts from
+/// the start of the attempt.
+#[test]
+fn a_file_of_unknown_age_is_not_taken_for_a_new_one() {
+    for link in [PLAIN, SHARE] {
+        let link = Link {
+            has_clock: false,
+            ..link
+        };
+        for (seconds, naps, uploads, status) in [
+            (290, 1, 1, Status::Synced),
+            (301, 1, 2, Status::Synced),
+            (301, 2, 2, Status::Pending),
+        ] {
+            let scene = Scene::in_sync(link);
+            scene.enter(0, "from device 0");
+            for _ in 0..naps {
+                let sleeps = move |world: &mut World| world.now += seconds * 1000;
+                scene.script([
+                    Scripted::After(Call::WriteBeside, Box::new(sleeps)),
+                    Scripted::Nothing(Call::LookBeside),
+                ]);
+            }
+            assert_eq!(scene.sync(0)[0], status, "{link:?} {seconds}");
+            scene.assert_script_is_over();
+            assert_eq!(scene.count(Call::WriteBeside), uploads, "{seconds}");
+            assert_eq!(scene.others(0), [""; 0]);
+            assert_eq!(scene.sync(0), [Status::Synced]);
+            assert!(scene.has_target(0, "from device 0"));
+        }
+    }
+}
+
 /// The files of a server have the time of another computer than its answers. A
 /// file that was just sent is not old because of that.
 #[test]

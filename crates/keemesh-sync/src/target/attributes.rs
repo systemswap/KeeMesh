@@ -32,6 +32,19 @@ pub const WRITTEN_BEFORE: Duration = Duration::from_secs(10 * 60);
 /// itself, and for a clock that does not run at the same speed.
 pub const RENAMED_WITHIN: Duration = Duration::from_secs(WRITTEN_BEFORE.as_secs() / 2);
 
+/// How far the clock of a target and the one of this device may move apart between
+/// two looks (SYNC-10).
+///
+/// If they do so by more, somebody has set one of them, and the target may have
+/// had the same time twice. The limit is far above what an answer usually needs on
+/// its way, and far below [`WRITTEN_BEFORE`]: a smaller step back never gives a new
+/// file the time of one that is that old.
+///
+/// Where [`SETTLED_AFTER`] counts, a step between both limits can stay unnoticed.
+/// It matters only if somebody writes into the file itself, in the same step of the
+/// clock and with the same size: a file that takes its place has another number.
+pub const CLOCKS_MAY_PART: Duration = Duration::from_secs(30);
+
 /// What a target tells about a file without giving its content.
 ///
 /// Everything counts that changes when somebody writes the file, and nothing
@@ -114,8 +127,9 @@ impl Look {
     /// Whether every later change of the file changes the attributes as well.
     ///
     /// If so and the attributes are still the same later, the content is as
-    /// well. Only the clock of the target counts. If it does not tell its time,
-    /// or if the file comes from the future, nothing is proven.
+    /// well, unless the clock was set in between: see
+    /// [`Look::proves_unchanged`]. Only the clock of the target counts. If it does
+    /// not tell its time, or if the file comes from the future, nothing is proven.
     #[must_use]
     pub fn is_proof(&self) -> bool {
         let tells_replacement = self.attributes.changed.is_some() || self.attributes.id.is_some();
@@ -127,6 +141,36 @@ impl Look {
         let change = self.attributes.last_change();
         let age = change.and_then(|change| self.clock?.since(change));
         age.is_some_and(|age| age >= needed)
+    }
+
+    /// Whether the file certainly has the same content at a `later` look (SYNC-10).
+    /// `then` and `now` are the times of both looks by the clock of this device.
+    #[must_use]
+    pub fn proves_unchanged(&self, then: Moment, later: &Self, now: Moment) -> bool {
+        self.is_proof()
+            && self.attributes.is_same(&later.attributes)
+            && self.is_clock_steady(then, later, now)
+    }
+
+    /// Whether the clock of the target has gone on until a `later` look like the one
+    /// of this device, which showed `then` and `now`.
+    ///
+    /// If not, one of them was set. When the clock of the target goes back, it gives
+    /// the same time a second time, and a file from then can look like the one
+    /// before. That the clock is behind shows this only until it has caught up.
+    /// Without a time nobody knows.
+    #[must_use]
+    pub fn is_clock_steady(&self, then: Moment, later: &Self, now: Moment) -> bool {
+        let passed_there = later.clock.zip(self.clock);
+        let Some(there) = passed_there.and_then(|(later, earlier)| later.since(earlier)) else {
+            return false;
+        };
+        let apart = match now.since(then) {
+            Some(here) => there.abs_diff(here),
+            // The clock of the device was set back.
+            None => there.saturating_add(then.distance(now)),
+        };
+        apart <= CLOCKS_MAY_PART
     }
 
     /// How long ago the file was written, or `None` if the target does not say
@@ -285,6 +329,75 @@ mod tests {
             assert!(!is_proof(at(9, 0)));
             assert!(!is_proof(None));
         }
+    }
+
+    /// Both clocks go on by the same time, with 30 seconds more or less.
+    #[test]
+    fn a_clock_that_was_set_is_noticed() {
+        // What has passed by the clock of the target, and by the one of the device.
+        for (there, here, expected) in [
+            (0, 0, true),
+            (1000, 1000, true),
+            (1029, 1000, true),
+            (1030, 1000, true),
+            (1031, 1000, false),
+            (971, 1000, true),
+            (970, 1000, true),
+            (969, 1000, false),
+            (7200, 0, false),
+            (0, 7200, false),
+            // The one of the device was set back.
+            (0, -30, true),
+            (0, -31, false),
+            (10, -20, true),
+            (10, -21, false),
+            // The one of the target is behind, whatever the other one says.
+            (-1, 0, false),
+            (-1, -1, false),
+            (-7200, -7200, false),
+            (i64::MAX - 10, i64::MIN + 10, false),
+        ] {
+            let first = look(at(10, 0), Some(5), None);
+            let later = look(at(10 + there, 0), Some(5), None);
+            let then = Moment::from_seconds(0);
+            let is_steady = first.is_clock_steady(then, &later, Moment::from_seconds(here));
+            assert_eq!(is_steady, expected, "{there} {here}");
+            assert_eq!(
+                first.proves_unchanged(then, &later, Moment::from_seconds(here)),
+                expected,
+                "{there} {here}"
+            );
+        }
+        // One step beyond the limit, in both directions.
+        let then = Moment::from_seconds(0);
+        let now = Moment::from_seconds(1000);
+        let first = look(at(10, 0), Some(5), None);
+        for clock in [at(1040, 1), at(979, 999_999_999)] {
+            assert!(!first.is_clock_steady(then, &look(clock, Some(5), None), now));
+        }
+    }
+
+    /// If a target does not tell its time at one of the looks, nobody knows whether
+    /// its clock was set.
+    #[test]
+    fn without_a_clock_nothing_is_proven() {
+        let now = Moment::from_seconds(100);
+        let with_clock = || look(at(100, 0), Some(10), Some(10));
+        let without = || look(None, Some(10), Some(10));
+        assert!(with_clock().proves_unchanged(now, &with_clock(), now));
+        for (first, later) in [
+            (with_clock(), without()),
+            (without(), with_clock()),
+            (without(), without()),
+        ] {
+            assert!(!first.is_clock_steady(now, &later, now));
+            assert!(!first.proves_unchanged(now, &later, now));
+        }
+    }
+
+    #[test]
+    fn a_step_that_stays_unnoticed_is_far_smaller_than_the_age_that_counts() {
+        assert!(RENAMED_WITHIN + CLOCKS_MAY_PART + SETTLED_AFTER < WRITTEN_BEFORE);
     }
 
     #[test]

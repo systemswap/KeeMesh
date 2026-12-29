@@ -8,7 +8,7 @@ use core::fmt;
 
 use sha2::{Digest as _, Sha256};
 
-use crate::target::Look;
+use crate::target::{Look, Moment};
 
 /// The SHA-256 of a file. Two files with the same one have the same content.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,6 +75,9 @@ pub struct Fingerprint {
     /// attributes are those of the old one, and the next look finds a change
     /// that is none. The other way round it would miss one.
     pub look: Look,
+    /// The time of that look by the clock of this device. If it is not known,
+    /// nothing is proven: the file is loaded once, and then it is.
+    pub seen_at: Option<Moment>,
     /// What was read.
     pub checksum: Checksum,
     /// Whether the file is of KDBX 3.1. It must not be replaced by a newer one
@@ -84,16 +87,12 @@ pub struct Fingerprint {
 }
 
 impl Fingerprint {
-    /// Whether the file is certainly still the one that was read (SYNC-10).
+    /// Whether the file is certainly still the one that was read (SYNC-10). `now` is
+    /// the time of the present `look` by the clock of this device.
     #[must_use]
-    pub fn proves_unchanged(&self, look: &Look) -> bool {
-        // If the clock of the target was set back, it gives the same time a
-        // second time.
-        let is_clock_set_back = match (self.look.clock, look.clock) {
-            (Some(then), Some(now)) => now < then,
-            _ => false,
-        };
-        self.look.is_proof() && !is_clock_set_back && self.look.attributes.is_same(&look.attributes)
+    pub fn proves_unchanged(&self, look: &Look, now: Moment) -> bool {
+        self.seen_at
+            .is_some_and(|then| self.look.proves_unchanged(then, look, now))
     }
 }
 
@@ -194,38 +193,60 @@ mod tests {
         }
     }
 
+    /// The clock of this device is always 500 seconds ahead of the one of the target.
+    fn seen_at(clock: i64) -> Moment {
+        Moment::from_seconds(clock + 500)
+    }
+
+    fn fingerprint(clock: i64) -> Fingerprint {
+        Fingerprint {
+            look: look(10, clock),
+            seen_at: Some(seen_at(clock)),
+            checksum: Checksum::of(b""),
+            is_old_format: false,
+        }
+    }
+
     /// The time of the first look counts. The time of the second one proves
     /// nothing about what was there at the first one.
     #[test]
     fn a_fingerprint_that_was_taken_too_early_never_proves_anything() {
-        let fingerprint = |clock| Fingerprint {
-            look: look(10, clock),
-            checksum: Checksum::of(b""),
-            is_old_format: false,
-        };
-        assert!(!fingerprint(12).proves_unchanged(&look(10, 12)));
-        assert!(!fingerprint(12).proves_unchanged(&look(10, 1000)));
-        assert!(fingerprint(13).proves_unchanged(&look(10, 13)));
-        assert!(fingerprint(13).proves_unchanged(&look(10, 1000)));
-        assert!(!fingerprint(13).proves_unchanged(&look(11, 1000)));
+        for (then, modified, now, expected) in [
+            (12, 10, 12, false),
+            (12, 10, 1000, false),
+            (13, 10, 13, true),
+            (13, 10, 1000, true),
+            (13, 11, 1000, false),
+        ] {
+            let later = look(modified, now);
+            let is_proven = fingerprint(then).proves_unchanged(&later, seen_at(now));
+            assert_eq!(is_proven, expected, "{then} {modified} {now}");
+        }
     }
 
-    /// After the clock was set back, a second file can get the time of the
-    /// first one.
+    /// A target whose clock was set can have had the same time twice. Nobody can
+    /// tell without the time of this device, which an earlier version of the
+    /// program has not noted.
     #[test]
-    fn nothing_is_proven_while_the_clock_of_the_target_is_behind() {
-        let fingerprint = Fingerprint {
-            look: look(10, 20),
-            checksum: Checksum::of(b""),
-            is_old_format: false,
+    fn a_fingerprint_proves_nothing_if_a_clock_was_set() {
+        let later = look(10, 1000);
+        let is_proven = |fingerprint: &Fingerprint, seconds| {
+            fingerprint.proves_unchanged(&later, Moment::from_seconds(seconds))
         };
-        assert!(!fingerprint.proves_unchanged(&look(10, 19)));
-        assert!(fingerprint.proves_unchanged(&look(10, 20)));
-        let without_clock = Look {
-            clock: None,
-            ..look(10, 0)
+        for (now, expected) in [
+            (1500, true),
+            (1530, true),
+            (1531, false),
+            (1470, true),
+            (1469, false),
+        ] {
+            assert_eq!(is_proven(&fingerprint(20), now), expected, "{now}");
+        }
+        let without_time = Fingerprint {
+            seen_at: None,
+            ..fingerprint(20)
         };
-        assert!(fingerprint.proves_unchanged(&without_clock));
+        assert!(!is_proven(&without_time, 1500));
     }
 
     /// What is saved after an older working copy was put back does not contain

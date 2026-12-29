@@ -6,7 +6,7 @@ use crate::{
     decide::{AfterCall, after_error},
     status::{Problem, Status},
     target::{
-        Capabilities, Condition, Control, Existing, Folder, Listing, Look, Place, Result,
+        Capabilities, Condition, Control, Existing, Folder, Listing, Look, Moment, Place, Result,
         SETTLED_AFTER, Target, TargetError,
     },
 };
@@ -26,6 +26,28 @@ pub(super) enum Halt {
 }
 
 pub(super) type Step<T> = core::result::Result<T, Halt>;
+
+/// A look at the database, and when it was taken.
+#[derive(Debug, Clone)]
+pub(super) struct Seen {
+    pub(super) look: Look,
+    /// The time by the clock of this device, immediately after the answer: the
+    /// target may have been silent for long before it.
+    pub(super) at: Moment,
+}
+
+impl Seen {
+    /// Whether nobody has written until a `later` look, as far as the attributes
+    /// can prove that (SYNC-10).
+    pub(super) fn proves_unchanged(&self, later: &Self) -> bool {
+        self.look.proves_unchanged(self.at, &later.look, later.at)
+    }
+
+    /// Whether no clock was set until a `later` look.
+    pub(super) fn is_clock_steady(&self, later: &Self) -> bool {
+        self.look.is_clock_steady(self.at, &later.look, later.at)
+    }
+}
 
 /// A target that is not asked any more once that would be wrong.
 pub(super) struct Access<'a> {
@@ -103,6 +125,12 @@ impl<'a> Access<'a> {
         self.ask(|target, control| target.look(place, control))
     }
 
+    pub(super) fn look_at_database(&mut self) -> Step<Option<Seen>> {
+        let look = self.look(Place::Database)?;
+        let at = self.control.now();
+        Ok(look.map(|look| Seen { look, at }))
+    }
+
     /// The content of the database.
     pub(super) fn load(&mut self) -> Step<Vec<u8>> {
         let limit = self.limit;
@@ -135,28 +163,30 @@ impl<'a> Access<'a> {
         self.call(|target, control| target.delete(place, control))
     }
 
-    /// Takes another look and compares it with an earlier one. `None` stands for
-    /// no file.
-    pub(super) fn look_again(&mut self, before: Option<&Look>) -> Step<Option<Look>> {
-        let look = self.look(Place::Database)?;
-        let is_same = match (before, &look) {
-            (Some(before), Some(look)) => before.attributes.is_same(&look.attributes),
-            (None, None) => true,
-            _ => false,
-        };
-        is_same.then_some(look).ok_or(Halt::Restart)
+    /// Takes another look at the database, which has to look like `before`.
+    pub(super) fn look_again(&mut self, before: &Seen) -> Step<Seen> {
+        let before = &before.look.attributes;
+        let seen = self.look_at_database()?;
+        let same = seen.filter(|seen| before.is_same(&seen.look.attributes));
+        same.ok_or(Halt::Restart)
+    }
+
+    /// Makes sure that there is still no database.
+    pub(super) fn look_for_nothing(&mut self) -> Step<()> {
+        let seen = self.look_at_database()?;
+        seen.is_none().then_some(()).ok_or(Halt::Restart)
     }
 
     /// Waits until nobody can write in the same moment as the last writer any
     /// more, for three seconds at most. A target that does not tell its time or
     /// tells a wrong one has had the time then as well.
-    pub(super) fn wait_until_settled(&mut self, before: &Look) -> Step<Look> {
+    pub(super) fn wait_until_settled(&mut self, before: &Seen) -> Step<Seen> {
         let mut rest = SETTLED_AFTER;
         loop {
-            let look = self.look_again(Some(before))?.ok_or(Halt::Restart)?;
-            let missing = look.time_to_settle().unwrap_or(SETTLED_AFTER);
+            let seen = self.look_again(before)?;
+            let missing = seen.look.time_to_settle().unwrap_or(SETTLED_AFTER);
             if missing.is_zero() || rest.is_zero() {
-                return Ok(look);
+                return Ok(seen);
             }
             // Not less than a moment, or a clock that stands still would keep
             // the loop going.

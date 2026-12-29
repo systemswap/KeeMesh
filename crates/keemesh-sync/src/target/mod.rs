@@ -30,7 +30,9 @@ mod moment;
 
 use std::time::Duration;
 
-pub use attributes::{Attributes, Look, RENAMED_WITHIN, SETTLED_AFTER, Version, WRITTEN_BEFORE};
+pub use attributes::{
+    Attributes, CLOCKS_MAY_PART, Look, RENAMED_WITHIN, SETTLED_AFTER, Version, WRITTEN_BEFORE,
+};
 pub use error::TargetError;
 pub use moment::Moment;
 

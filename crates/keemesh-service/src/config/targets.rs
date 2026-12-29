@@ -332,6 +332,7 @@ fn unread_file() -> Fingerprint {
             },
             clock: None,
         },
+        seen_at: None,
         checksum: Checksum::from_bytes([0; 32]),
         is_old_format: false,
     }

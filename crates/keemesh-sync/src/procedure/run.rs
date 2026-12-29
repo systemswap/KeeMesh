@@ -2,14 +2,14 @@
 
 use super::{
     ATTEMPTS, Job, RESTARTS, Report,
-    access::{Access, Halt, Step},
+    access::{Access, Halt, Seen, Step},
     leftovers, names,
     sending::{Basis, Sending, confirmed},
 };
 use crate::{
     decide::{
-        AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, after_load, after_look, after_open,
-        because_of, before_write,
+        AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, about_clocks, after_load, after_look,
+        after_open, because_of, before_write,
     },
     fingerprint::{Checksum, Fingerprint, Known},
     local::{Local, Opened, Revision, WorkingCopy},
@@ -109,23 +109,29 @@ impl<'t> Run<'t> {
         self.go_on(result);
     }
 
+    /// Looks at the target, and decides what follows for this working copy.
+    pub(super) fn look(&mut self, working_copy: Checksum) -> Step<(AfterLook, Option<Seen>)> {
+        let seen = self.access.look_at_database()?;
+        let now = self.access.control().now();
+        let after = after_look(
+            seen.as_ref().map(|seen| &seen.look),
+            &self.known,
+            working_copy,
+            self.access.capabilities(),
+            self.agreed,
+            seen.as_ref().map_or(now, |seen| seen.at),
+        );
+        Ok((after, seen))
+    }
+
     fn try_collect<L: Local>(
         &mut self,
         local: &mut L,
         working_copy: WorkingCopy,
         summary: &mut Summary,
     ) -> Step<State> {
-        let look = self.access.look(Place::Database)?;
-        let after = after_look(
-            look.as_ref(),
-            &self.known,
-            working_copy.checksum,
-            self.access.capabilities(),
-            self.agreed,
-            self.access.control().now(),
-        );
-        let look = match (after, look) {
-            (AfterLook::Load, Some(look)) => look,
+        let seen = match self.look(working_copy.checksum)? {
+            (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(State::Done(working_copy.checksum)),
             (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
             (AfterLook::Create | AfterLook::Load, _) => return Ok(State::Waiting(Waiting::Create)),
@@ -134,8 +140,16 @@ impl<'t> Run<'t> {
         let file = self.access.load()?;
         let checksum = Checksum::of(&file);
         let merged = self.merged.as_ref().map(|merged| merged.checksum);
-        let basis = Basis { look, checksum };
-        match after_load(checksum, &self.known, working_copy.checksum, merged) {
+        let after = after_load(checksum, &self.known, working_copy.checksum, merged);
+        // The look has asked this already, unless the file seemed to be the known
+        // one.
+        if after != AfterLoad::UpToDate
+            && let Some(status) = about_clocks(&seen.look, self.agreed, seen.at)
+        {
+            return Err(Halt::Stop(status));
+        }
+        let basis = Basis { seen, checksum };
+        match after {
             AfterLoad::UpToDate => {
                 self.note_up_to_date(basis, working_copy);
                 Ok(State::Done(working_copy.checksum))
@@ -248,7 +262,8 @@ impl<'t> Run<'t> {
     /// had arrived earlier does not count any more: it was in another file.
     fn note_merged(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
         self.known.fingerprint = Some(Fingerprint {
-            look: basis.look,
+            look: basis.seen.look,
+            seen_at: Some(basis.seen.at),
             checksum: basis.checksum,
             is_old_format,
         });
@@ -285,10 +300,10 @@ impl<'t> Run<'t> {
             checksum: copy.checksum,
             overwrites_directly: self.overwrites_directly,
         };
-        let look = sending.send(&mut self.access, basis)?;
+        let seen = sending.send(&mut self.access, basis)?;
         self.has_written = true;
         let basis = Basis {
-            look,
+            seen,
             checksum: copy.checksum,
         };
         self.note_synced(basis, copy.is_old_format, copy.checksum);

@@ -33,6 +33,7 @@ impl Loaded {
         Known {
             fingerprint: self.fingerprint.map(|number| Fingerprint {
                 look: NOTHING_TOLD,
+                seen_at: Some(at(NOW)),
                 checksum: sum(number),
                 is_old_format: false,
             }),

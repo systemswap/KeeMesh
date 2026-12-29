@@ -77,23 +77,37 @@ pub fn after_look(
             AfterLook::Create
         };
     };
-    if is_unchanged(look, known) && !known.is_pending(working_copy) {
+    let is_pending = known.is_pending(working_copy);
+    if is_unchanged(look, known, now) && !is_pending {
         return AfterLook::Nothing;
     }
-    match look.clock {
-        Some(target) if target.distance(now) > CLOCKS_MAY_DIFFER && !agreed.other_clock => {
-            let device = now;
-            AfterLook::Stop(Status::Confirm(Question::Clocks { device, target }))
-        }
+    // Only the proof is missing, for example because a clock was set. Most likely
+    // nothing is new, and then the clocks do not matter: the content decides first
+    // whether somebody has to be asked.
+    let fingerprint = known.fingerprint.as_ref();
+    let looks_same = fingerprint.is_some_and(|it| it.look.attributes.is_same(&look.attributes));
+    match about_clocks(look, agreed, now) {
+        Some(status) if is_pending || !looks_same => AfterLook::Stop(status),
         _ => AfterLook::Load,
     }
 }
 
-/// Whether the target certainly still has the file that is known (SYNC-10).
+/// Whether the target certainly still has the file that is known (SYNC-10). `now` is
+/// the time of the look by the clock of this device.
 #[must_use]
-pub fn is_unchanged(look: &Look, known: &Known) -> bool {
+pub fn is_unchanged(look: &Look, known: &Known, now: Moment) -> bool {
     let fingerprint = known.fingerprint.as_ref();
-    fingerprint.is_some_and(|fingerprint| fingerprint.proves_unchanged(look))
+    fingerprint.is_some_and(|fingerprint| fingerprint.proves_unchanged(look, now))
+}
+
+/// The question that the user has to answer before a merge if the clocks differ
+/// (SYNC-24), or `None` if there is none.
+#[must_use]
+pub fn about_clocks(look: &Look, agreed: Agreed, now: Moment) -> Option<Status> {
+    let target = look.clock?;
+    let is_open = target.distance(now) > CLOCKS_MAY_DIFFER && !agreed.other_clock;
+    let device = now;
+    is_open.then_some(Status::Confirm(Question::Clocks { device, target }))
 }
 
 /// What follows from the content of the file at the target.

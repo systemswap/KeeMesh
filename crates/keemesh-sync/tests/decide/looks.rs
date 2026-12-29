@@ -26,6 +26,10 @@ enum Remembered {
     Nothing,
     /// The fingerprint was taken directly after the file was written.
     Unproven,
+    /// An earlier version of the program did not note the time of the device.
+    WithoutTime,
+    /// The clocks differed by something else then.
+    OtherClock,
     Proven,
 }
 
@@ -69,7 +73,7 @@ fn look(size: u64, clock: Option<Moment>) -> Look {
 }
 
 fn all_cases() -> Vec<Case> {
-    use Remembered::{Nothing, Proven, Unproven};
+    use Remembered::{Nothing, OtherClock, Proven, Unproven, WithoutTime};
     let clocks = [
         None,
         Some(0),
@@ -80,7 +84,7 @@ fn all_cases() -> Vec<Case> {
     ];
     let mut cases = Vec::new();
     for found in [Found::NoFile, Found::Same, Found::Different] {
-        for remembered in [Nothing, Unproven, Proven] {
+        for remembered in [Nothing, Unproven, WithoutTime, OtherClock, Proven] {
             for has_arrived in BOTH {
                 for clock in clocks {
                     for agreed in all_permissions() {
@@ -111,14 +115,24 @@ impl Case {
     }
 
     fn known(&self) -> Known {
-        let clock = match self.remembered {
-            Remembered::Nothing => None,
-            Remembered::Unproven => Some(WRITTEN + 2),
-            Remembered::Proven => Some(WRITTEN + 3),
+        let age = if self.remembered == Remembered::Unproven {
+            2
+        } else {
+            3
         };
+        let clock = (WRITTEN - NOW + age) * SECOND;
+        // The clocks differed then by as much as they do now.
+        let seen_at = clock - self.clock.unwrap_or_default();
+        let seen_at = match self.remembered {
+            Remembered::WithoutTime => None,
+            Remembered::OtherClock => Some(seen_at + 31 * SECOND),
+            _ => Some(seen_at),
+        };
+        let is_known = self.remembered != Remembered::Nothing;
         Known {
-            fingerprint: clock.map(|clock| Fingerprint {
-                look: look(1, Some(at(clock))),
+            fingerprint: is_known.then(|| Fingerprint {
+                look: look(1, Some(moment(clock))),
+                seen_at: seen_at.map(moment),
                 checksum: sum(9),
                 is_old_format: false,
             }),
@@ -135,9 +149,19 @@ impl Case {
         self.found == Found::NoFile && self.remembered == Remembered::Nothing
     }
 
-    /// Whether the target is known to be as it was, and has everything.
+    /// Whether the target is known to be as it was.
+    fn is_proven(&self) -> bool {
+        self.found == Found::Same && self.remembered == Remembered::Proven && self.clock.is_some()
+    }
+
+    /// Whether it has everything as well.
     fn is_done(&self) -> bool {
-        self.found == Found::Same && self.remembered == Remembered::Proven && self.has_arrived
+        self.is_proven() && self.has_arrived
+    }
+
+    /// Whether most likely there is nothing to do.
+    fn seems_done(&self) -> bool {
+        self.found == Found::Same && self.remembered != Remembered::Nothing && self.has_arrived
     }
 
     fn has_work(&self) -> bool {
@@ -217,8 +241,19 @@ fn after_every_look() {
             ("everybody has everything", Case::is_done, Then::Nothing),
             (
                 "there is something to do, and a clock is wrong",
-                |it| it.has_work() && it.is_clock_wrong() && !it.agreed.other_clock,
+                |it| {
+                    let is_question = it.is_clock_wrong() && !it.agreed.other_clock;
+                    it.has_work() && !it.seems_done() && is_question
+                },
                 Then::AskAboutClocks,
+            ),
+            (
+                "a clock is wrong, and only the proof is missing that nothing is to be done",
+                |it| {
+                    let is_question = it.is_clock_wrong() && !it.agreed.other_clock;
+                    it.has_work() && it.seems_done() && is_question
+                },
+                Then::Load,
             ),
             (
                 "there is something to do, and the user knows about the clock",
@@ -240,21 +275,17 @@ fn after_every_look() {
 fn only_a_proven_fingerprint_says_that_nothing_has_changed() {
     let decide = |case: &Case| {
         case.look()
-            .is_some_and(|it| is_unchanged(&it, &case.known()))
+            .is_some_and(|it| is_unchanged(&it, &case.known(), at(NOW)))
     };
     check(
         &all_cases(),
         &[
             (
-                "the same as at a time when that proved something",
-                |it| it.found == Found::Same && it.remembered == Remembered::Proven,
+                "the same as at a time when that proved something, and no clock was set",
+                Case::is_proven,
                 true,
             ),
-            (
-                "anything else",
-                |it| it.found != Found::Same || it.remembered != Remembered::Proven,
-                false,
-            ),
+            ("anything else", |it| !it.is_proven(), false),
         ],
         decide,
     );
