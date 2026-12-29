@@ -173,7 +173,10 @@ impl Play {
                         other.wire.begin(None);
                         let address = other.wire.address();
                         let target = other.target.get_or_insert_with(|| site.target(address));
-                        in_between = Some(other.device.sync(&mut **target, user));
+                        let (device, wire) = (&mut other.device, &other.wire);
+                        // Its connection can be silent since the end of its last sync.
+                        let sync = || device.sync(&mut **target, user);
+                        in_between = Some(user.hurry(|| wire.is_silent(), sync));
                     }
                     Break::Restarts => {
                         site.forget_everybody();
