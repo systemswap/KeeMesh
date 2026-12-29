@@ -318,20 +318,21 @@ fn a_closed_group_opens_below_the_mouse() {
     let (bench, file) = with_groups();
     bench.toggle("Bank");
     let rest = |part| {
-        bench.carry(&bench.row("Zoo", TREE), bench.beside("Bank", part, 1));
-        for _ in 0..5 {
-            bench.redraw();
-        }
+        bench.carry(&bench.row("Books", TREE), bench.beside("Bank", part, 1));
+        // Longer than it takes until a group opens.
+        bench.rest(1_000);
+        bench.settle();
         bench.rows(TREE).contains(&"Cards".to_owned())
     };
     // Beside the group is not on it.
     assert!(!rest(Lower));
+    assert_eq!(bench.line(), Some((7, 1)));
     bench.let_go(bench.beside("Bank", Lower, 1));
     assert!(rest(Middle));
     let to = bench.beside("Cards", Middle, 1);
     bench.send(WindowEvent::PointerMoved { position: to });
     bench.let_go(to);
-    assert_eq!(inside(&file, "Cards"), "Credit Zoo");
+    assert_eq!(inside(&file, "Cards"), "Credit Books");
 }
 
 #[test]
