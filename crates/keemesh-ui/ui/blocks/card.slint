@@ -1,4 +1,4 @@
-// Surface of a dialog above the dimmed window.
+// Surface of a dialog above the dimmed window: its title, a `CardContent` and `CardButtons`.
 
 import { FocusMemory } from "../state/focus_memory.slint";
 import { Shell } from "../state/shell.slint";
@@ -7,6 +7,10 @@ import { IconName } from "../theme/icons.slint";
 import { IconButton } from "button.slint";
 import { Heading } from "label.slint";
 import { ScrollArea } from "scroll_area.slint";
+
+global CardMetrics {
+    out property <length> padding: 20px;
+}
 
 export component Card inherits Rectangle {
     in property <string> title;
@@ -69,37 +73,33 @@ export component Card inherits Rectangle {
             accessible-role: AccessibleRole.groupbox;
             accessible-label: root.title;
 
-            // In a low window the content first becomes smaller, as far as it can. Then it can be
-            // moved, so that the buttons are never out of reach.
-            ScrollArea {
-                content-height: content.height;
-
-                content := VerticalLayout {
-                    y: 0px;
-                    width: surface.width;
-                    height: max(surface.height, self.min-height);
-                    padding: 20px;
+            content := VerticalLayout {
+                HorizontalLayout {
+                    padding: CardMetrics.padding;
                     padding-top: 16px;
-                    spacing: 14px;
+                    padding-bottom: 10px;
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+                    vertical-stretch: 0;
 
-                    HorizontalLayout {
-                        spacing: 8px;
-                        cross-axis-alignment: center;
-                        vertical-stretch: 0;
-
-                        Heading {
-                            text: root.title;
-                            wrap: word-wrap;
-                            horizontal-stretch: 1;
-                        }
-                        if root.closable: IconButton {
-                            name: @tr("Close");
-                            icon: IconName.close;
-                            clicked => { root.closed(); }
-                        }
+                    Heading {
+                        text: root.title;
+                        // It can contain a long name. In a low window that must not push the
+                        // buttons out.
+                        property <length> highest: max(Metrics.taller(60px, 2), root.height * 0.25);
+                        min-height: min(self.preferred-height, self.highest);
+                        max-height: self.highest;
+                        wrap: word-wrap;
+                        overflow: elide;
+                        horizontal-stretch: 1;
                     }
-                    @children
+                    if root.closable: IconButton {
+                        name: @tr("Close");
+                        icon: IconName.close;
+                        clicked => { root.closed(); }
+                    }
                 }
+                @children
             }
         }
 
@@ -112,12 +112,60 @@ export component Card inherits Rectangle {
     }
 }
 
-// The row of buttons at the lower end of a card. Give the most important button last. On a
-// phone, buttons for which there is no room get a second row.
-export component CardButtons inherits FlexboxLayout {
-    flex-wrap: wrap;
-    spacing: 8px;
-    alignment: end;
+// What a card shows between its title and its buttons. In a low window it first becomes smaller,
+// as far as it can. Then it can be moved, while the title and the buttons stay where they are.
+// A control in it that gets the keyboard comes into sight by itself.
+export component CardContent inherits Rectangle {
+    preferred-height: content.preferred-height;
+    // At least a control or two lines of a text.
+    min-height: min(content.min-height, Metrics.taller(48px, 1));
+    vertical-stretch: 1;
+
+    area := ScrollArea {
+        content-height: content.height;
+
+        content := VerticalLayout {
+            y: 0px;
+            width: root.width;
+            height: max(root.height, self.min-height);
+            // Inside of the area, so that the frame of a control with the keyboard is not cut.
+            padding: CardMetrics.padding;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 14px;
+
+            @children
+        }
+    }
+    // Something is hidden below the title or the buttons.
+    Rectangle {
+        y: 0px;
+        height: Metrics.hairline;
+        background: Theme.line;
+        visible: area.content-y < -0.5px;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: Metrics.hairline;
+        background: Theme.line;
+        visible: content.height + area.content-y > root.height + 0.5px;
+    }
+}
+
+// The row of buttons at the lower end of a card, below its `CardContent`. Give the most important
+// button last. On a phone, buttons for which there is no room get a second row.
+export component CardButtons inherits VerticalLayout {
+    padding-left: CardMetrics.padding;
+    padding-right: CardMetrics.padding;
+    padding-top: 14px;
+    padding-bottom: CardMetrics.padding;
     vertical-stretch: 0;
-    padding-top: 4px;
+
+    FlexboxLayout {
+        flex-wrap: wrap;
+        spacing: 8px;
+        alignment: end;
+
+        @children
+    }
 }

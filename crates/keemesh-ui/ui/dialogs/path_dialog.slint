@@ -2,7 +2,7 @@
 // one from there is not possible on every device (DB-11).
 
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { Paragraph } from "../blocks/label.slint";
 import { TextField } from "../blocks/text_field.slint";
@@ -17,20 +17,22 @@ export component PathDialogView inherits Card {
     // The suggested path is changed at its end.
     init => { path.to-end(); }
 
-    Paragraph {
-        text: PathDialog.correcting ? @tr("This file name does not work on every device. Change it, so that the database can be used on Windows, Linux and Android.") : @tr("This system offers no dialog for choosing files. Enter the path instead.");
-        muted: true;
-    }
-    FormField {
-        caption: @tr("Path");
-        problem: PathDialog.problem;
-        problem-detail: PathDialog.problem-detail;
+    CardContent {
+        Paragraph {
+            text: PathDialog.correcting ? @tr("This file name does not work on every device. Change it, so that the database can be used on Windows, Linux and Android.") : @tr("This system offers no dialog for choosing files. Enter the path instead.");
+            muted: true;
+        }
+        FormField {
+            caption: @tr("Path");
+            problem: PathDialog.problem;
+            problem-detail: PathDialog.problem-detail;
 
-        path := TextField {
-            name: @tr("Path");
-            problem: PathDialog.problem != "";
-            text <=> PathDialog.path;
-            accepted => { PathDialog.accept(); }
+            path := TextField {
+                name: @tr("Path");
+                problem: PathDialog.problem != "";
+                text <=> PathDialog.path;
+                accepted => { PathDialog.accept(); }
+            }
         }
     }
     CardButtons {

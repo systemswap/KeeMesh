@@ -2,7 +2,7 @@
 
 import { AboutSlint, Palette } from "std-widgets.slint";
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { Heading, Label, Paragraph } from "../blocks/label.slint";
 import { Logo } from "../pages/logo.slint";
 import { Shell } from "../state/shell.slint";
@@ -15,38 +15,40 @@ export component AboutDialog inherits Card {
 
     init => { close.focus(); }
 
-    HorizontalLayout {
-        spacing: 16px;
-        cross-axis-alignment: center;
+    CardContent {
+        HorizontalLayout {
+            spacing: 16px;
+            cross-axis-alignment: center;
 
-        Logo { size: Metrics.scaled(55px); }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: 2px;
+            Logo { size: Metrics.scaled(55px); }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
 
-            Heading { text: "KeeMesh"; }
-            Label { text: @tr("Version {}", Shell.version); muted: true; font-size: Metrics.font-small; }
+                Heading { text: "KeeMesh"; }
+                Label { text: @tr("Version {}", Shell.version); muted: true; font-size: Metrics.font-small; }
+            }
         }
-    }
-    Paragraph {
-        text: @tr("Password manager for KeePass databases. It sends no data about you and what you do to anybody.");
-    }
-    Paragraph {
-        text: @tr("KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program.");
-        muted: true;
-        font-size: Metrics.font-small;
-    }
-    HorizontalLayout {
-        alignment: center;
+        Paragraph {
+            text: @tr("Password manager for KeePass databases. It sends no data about you and what you do to anybody.");
+        }
+        Paragraph {
+            text: @tr("KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program.");
+            muted: true;
+            font-size: Metrics.font-small;
+        }
+        HorizontalLayout {
+            alignment: center;
 
-        // It takes its colours from the system and not from the choice in the settings, so
-        // it gets the background that goes with them.
-        Rectangle {
-            border-radius: Metrics.card-radius;
-            background: Palette.background;
+            // It takes its colours from the system and not from the choice in the settings, so
+            // it gets the background that goes with them.
+            Rectangle {
+                border-radius: Metrics.card-radius;
+                background: Palette.background;
 
-            AboutSlint { }
+                AboutSlint { }
+            }
         }
     }
     CardButtons {

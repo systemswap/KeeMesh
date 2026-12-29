@@ -1,7 +1,7 @@
 // Another name for an icon of the database (ICON-21).
 
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { TextField } from "../blocks/text_field.slint";
 import { IconRenaming } from "../state/dialogs.slint";
@@ -15,24 +15,26 @@ export component IconNameDialog inherits Card {
 
     init => { name.select-all(); }
 
-    FormField {
-        caption: @tr("Name");
-        problem: IconRenaming.problem;
+    CardContent {
+        FormField {
+            caption: @tr("Name");
+            problem: IconRenaming.problem;
 
-        HorizontalLayout {
-            spacing: 10px;
-            cross-axis-alignment: center;
+            HorizontalLayout {
+                spacing: 10px;
+                cross-axis-alignment: center;
 
-            ObjectIconView {
-                icon: IconRenaming.icon;
-                size: Metrics.icon-large;
-            }
-            name := TextField {
-                name: @tr("Name");
-                problem: IconRenaming.problem != "";
-                text <=> IconRenaming.name;
-                edited(text) => { IconRenaming.edited(text); }
-                accepted => { IconRenaming.save(); }
+                ObjectIconView {
+                    icon: IconRenaming.icon;
+                    size: Metrics.icon-large;
+                }
+                name := TextField {
+                    name: @tr("Name");
+                    problem: IconRenaming.problem != "";
+                    text <=> IconRenaming.name;
+                    edited(text) => { IconRenaming.edited(text); }
+                    accepted => { IconRenaming.save(); }
+                }
             }
         }
     }

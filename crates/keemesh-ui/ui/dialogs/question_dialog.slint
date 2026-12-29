@@ -5,7 +5,7 @@
 
 import { ConcernTexts } from "../state/central_setup.slint";
 import { Button, ButtonKind } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
 import { Answer, Question, Questions } from "../state/dialogs.slint";
@@ -175,17 +175,19 @@ export component QuestionDialog inherits Card {
     property <int> number: Questions.number;
     changed number => { root.take-focus(); }
 
-    if Questions.error != "": Problem {
-        text: ErrorTexts.text(Questions.error);
-        font-size: Metrics.font-body;
-    }
-    if root.open != Question.remove-icons: Paragraph { text: QuestionTexts.text(root.open); }
-    if root.open == Question.remove-icons: IconRemovalView { }
-    if QuestionTexts.is-about-a-file(root.open): Paragraph {
-        text: @tr("If the folder is kept in sync with other devices, the file disappears there as well.");
-    }
-    if Questions.rescued != "": Paragraph {
-        text: @tr("There is also a copy with changes that could not be saved in the database. It stays, but KeeMesh will not remind you of it any more:\n{}", Questions.rescued);
+    CardContent {
+        if Questions.error != "": Problem {
+            text: ErrorTexts.text(Questions.error);
+            font-size: Metrics.font-body;
+        }
+        if root.open != Question.remove-icons: Paragraph { text: QuestionTexts.text(root.open); }
+        if root.open == Question.remove-icons: IconRemovalView { }
+        if QuestionTexts.is-about-a-file(root.open): Paragraph {
+            text: @tr("If the folder is kept in sync with other devices, the file disappears there as well.");
+        }
+        if Questions.rescued != "": Paragraph {
+            text: @tr("There is also a copy with changes that could not be saved in the database. It stays, but KeeMesh will not remind you of it any more:\n{}", Questions.rescued);
+        }
     }
     CardButtons {
         back := Button {

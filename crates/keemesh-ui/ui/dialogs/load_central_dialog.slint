@@ -1,7 +1,7 @@
 // Where the working copy of a central file is to be on this device (DB-05).
 
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
@@ -17,45 +17,47 @@ export component LoadCentralDialog inherits Card {
     // The dialog before this one had the keyboard.
     init => { before.focus(); }
 
-    before := FocusScope {
-        focus-on-click: false;
-        focus-on-tab-navigation: false;
-        vertical-stretch: 0;
+    CardContent {
+        before := FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            vertical-stretch: 0;
 
-        VerticalLayout {
-            Paragraph { text: @tr("KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."); color: Theme.text-muted; }
-        }
-    }
-    FormField {
-        caption: @tr("Central file");
-
-        Paragraph { text: LoadCentral.central; wrap: char-wrap; }
-    }
-    FormField {
-        caption: @tr("Place of the local KDBX database");
-        problem: LoadCentral.path-problem;
-        problem-detail: LoadCentral.path-problem-detail;
-
-        HorizontalLayout {
-            spacing: 8px;
-
-            TextField {
-                name: @tr("Place of the local KDBX database");
-                text <=> LoadCentral.path;
-                problem: LoadCentral.path-problem != "";
-                enabled: !LoadCentral.busy;
-                edited(text) => { LoadCentral.edited(text); }
-                accepted => { LoadCentral.load(); }
-            }
-            Button {
-                text: @tr("Choose…");
-                height: Metrics.field-height;
-                enabled: !LoadCentral.busy;
-                clicked => { LoadCentral.choose-path(); }
+            VerticalLayout {
+                Paragraph { text: @tr("KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."); color: Theme.text-muted; }
             }
         }
+        FormField {
+            caption: @tr("Central file");
+
+            Paragraph { text: LoadCentral.central; wrap: char-wrap; }
+        }
+        FormField {
+            caption: @tr("Place of the local KDBX database");
+            problem: LoadCentral.path-problem;
+            problem-detail: LoadCentral.path-problem-detail;
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                TextField {
+                    name: @tr("Place of the local KDBX database");
+                    text <=> LoadCentral.path;
+                    problem: LoadCentral.path-problem != "";
+                    enabled: !LoadCentral.busy;
+                    edited(text) => { LoadCentral.edited(text); }
+                    accepted => { LoadCentral.load(); }
+                }
+                Button {
+                    text: @tr("Choose…");
+                    height: Metrics.field-height;
+                    enabled: !LoadCentral.busy;
+                    clicked => { LoadCentral.choose-path(); }
+                }
+            }
+        }
+        if LoadCentral.problem != "": Problem { code: LoadCentral.problem; font-size: Metrics.font-body; }
     }
-    if LoadCentral.problem != "": Problem { code: LoadCentral.problem; font-size: Metrics.font-body; }
     CardButtons {
         Button {
             text: @tr("Cancel");

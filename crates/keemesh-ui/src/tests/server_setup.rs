@@ -325,8 +325,6 @@ fn nothing_stays_of_a_setup_that_is_cancelled() {
     });
     bench.start_to_press("Use this certificate");
     assert!(page(&bench).get_busy());
-    // With a wide font the dialog is higher than the window.
-    bench.scroll_to("Connect");
     assert!(!bench.is_enabled("Connect"));
     // The server is still silent, so it is the question that ends.
     let start = Instant::now();

@@ -2,7 +2,7 @@
 // that are too long for dragging (UI-15).
 
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { TreeList } from "../blocks/tree_list.slint";
 import { TargetGroup } from "../state/dialogs.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
@@ -17,27 +17,32 @@ export component TargetDialog inherits Card {
         tree.show-row(TargetGroup.current);
     }
 
-    Rectangle {
-        height: Metrics.taller(350px, 10);
-        border-radius: Metrics.control-radius;
-        border-width: Metrics.hairline;
-        border-color: Theme.outline;
-        clip: true;
+    CardContent {
+        Rectangle {
+            // In a low window the tree gets lower, and all of it is still reached.
+            min-height: Metrics.taller(120px, 3);
+            preferred-height: Metrics.taller(350px, 10);
+            vertical-stretch: 1;
+            border-radius: Metrics.control-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.outline;
+            clip: true;
 
-        tree := TreeList {
-            x: 1px;
-            y: 5px;
-            width: parent.width - 2px;
-            height: parent.height - 10px;
-            name: @tr("Groups");
-            rows: TargetGroup.groups;
-            current: TargetGroup.current;
-            activated(index) => { TargetGroup.select(index); }
-            toggled(index) => { TargetGroup.toggle(index); }
-            navigate(move, page) => { return TargetGroup.navigate(move, page); }
-            accepted => {
-                if (TargetGroup.possible) {
-                    TargetGroup.move();
+            tree := TreeList {
+                x: 1px;
+                y: 5px;
+                width: parent.width - 2px;
+                height: parent.height - 10px;
+                name: @tr("Groups");
+                rows: TargetGroup.groups;
+                current: TargetGroup.current;
+                activated(index) => { TargetGroup.select(index); }
+                toggled(index) => { TargetGroup.toggle(index); }
+                navigate(move, page) => { return TargetGroup.navigate(move, page); }
+                accepted => {
+                    if (TargetGroup.possible) {
+                        TargetGroup.move();
+                    }
                 }
             }
         }

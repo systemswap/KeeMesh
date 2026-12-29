@@ -1,7 +1,7 @@
 // The password generator (UI-51).
 
 import { Button, IconButton } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { Label } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
@@ -40,11 +40,12 @@ global GeneratorTexts {
     }
 }
 
-component GroupSwitch inherits HorizontalLayout {
+component GroupSwitch inherits FlexboxLayout {
     in property <int> index;
     in property <bool> selected;
 
-    spacing: 8px;
+    spacing-horizontal: 8px;
+    spacing-vertical: 0px;
     alignment: start;
     cross-axis-alignment: center;
 
@@ -69,131 +70,134 @@ export component GeneratorDialog inherits Card {
 
     init => { action.focus(); }
 
-    HorizontalLayout {
-        spacing: 6px;
-        vertical-stretch: 0;
+    CardContent {
+        HorizontalLayout {
+            spacing: 6px;
+            vertical-stretch: 0;
 
-        Rectangle {
-            horizontal-stretch: 1;
-            min-height: Metrics.taller(58px, 2);
-            border-radius: Metrics.control-radius;
-            background: Theme.background;
-            border-width: Metrics.hairline;
-            border-color: Theme.line;
+            Rectangle {
+                horizontal-stretch: 1;
+                min-height: Metrics.taller(58px, 2);
+                border-radius: Metrics.control-radius;
+                background: Theme.background;
+                border-width: Metrics.hairline;
+                border-color: Theme.line;
 
+                VerticalLayout {
+                    padding: 10px;
+                    padding-left: 14px;
+                    alignment: center;
+
+                    // Four rows at most: a long password is not read anyway.
+                    Label {
+                        text: Generator.password;
+                        max-height: Metrics.taller(86px, 4);
+                        font-size: Metrics.font-password;
+                        font-family: Metrics.font-secret;
+                        wrap: char-wrap;
+                        overflow: elide;
+                        accessible-label: @tr("Generated password");
+                        accessible-value: self.text;
+                    }
+                }
+            }
             VerticalLayout {
-                padding: 10px;
-                padding-left: 14px;
                 alignment: center;
+                spacing: 2px;
 
-                // Four rows at most: a long password is not read anyway.
-                Label {
-                    text: Generator.password;
-                    max-height: Metrics.taller(86px, 4);
-                    font-size: Metrics.font-password;
-                    font-family: Metrics.font-secret;
-                    wrap: char-wrap;
-                    overflow: elide;
-                    accessible-label: @tr("Generated password");
-                    accessible-value: self.text;
+                IconButton {
+                    name: @tr("Another password");
+                    icon: IconName.dice;
+                    clicked => { Generator.again(); }
+                }
+            }
+        }
+        StrengthBar { strength: Generator.strength; }
+        if Generator.problem != "": Problem { code: Generator.problem; font-size: Metrics.font-body; }
+
+        FlexboxLayout {
+            spacing-horizontal: 12px;
+            spacing-vertical: 4px;
+            alignment: start;
+            cross-axis-alignment: center;
+            vertical-stretch: 0;
+
+            Label { text: @tr("Length"); accessible-role: AccessibleRole.none; }
+            Stepper {
+                name: @tr("Length");
+                minimum: 1;
+                maximum: Generator.maximum-length;
+                value: Generator.length;
+                changed-to(value) => { Generator.set-length(value); }
+            }
+        }
+        groups := HorizontalLayout {
+            property <int> columns: self.width < Metrics.scaled(420px) ? 1 : 2;
+
+            vertical-stretch: 0;
+
+            for column in self.columns: VerticalLayout {
+                width: groups.width / groups.columns;
+                alignment: start;
+
+                // The distance belongs to the rows: every column also has an empty place for
+                // each row of the other one.
+                for selected[index] in Generator.groups: VerticalLayout {
+                    padding-bottom: Math.mod(index, groups.columns) == column ? 4px : 0px;
+
+                    if Math.mod(index, groups.columns) == column: GroupSwitch {
+                        index: index;
+                        selected: selected;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            vertical-stretch: 0;
+
+            FormField {
+                caption: @tr("Also include");
+                horizontal-stretch: 1;
+
+                TextField {
+                    name: @tr("Also include");
+                    monospace: true;
+                    text <=> Generator.also-include;
+                    edited(text) => { Generator.set-also-include(text); }
+                }
+            }
+            FormField {
+                caption: @tr("Never include");
+                horizontal-stretch: 1;
+
+                TextField {
+                    name: @tr("Never include");
+                    monospace: true;
+                    text <=> Generator.exclude;
+                    edited(text) => { Generator.set-exclude(text); }
                 }
             }
         }
         VerticalLayout {
-            alignment: center;
-            spacing: 2px;
+            spacing: 4px;
+            vertical-stretch: 0;
 
-            IconButton {
-                name: @tr("Another password");
-                icon: IconName.dice;
-                clicked => { Generator.again(); }
+            Switch {
+                text: @tr("Without characters that look alike (O 0, I l 1 |)");
+                checked: Generator.exclude-look-alikes;
+                toggled(on) => { Generator.set-exclude-look-alikes(on); }
             }
-        }
-    }
-    StrengthBar { strength: Generator.strength; }
-    if Generator.problem != "": Problem { code: Generator.problem; font-size: Metrics.font-body; }
-
-    HorizontalLayout {
-        spacing: 12px;
-        cross-axis-alignment: center;
-        vertical-stretch: 0;
-
-        Label { text: @tr("Length"); accessible-role: AccessibleRole.none; }
-        Stepper {
-            name: @tr("Length");
-            minimum: 1;
-            maximum: Generator.maximum-length;
-            value: Generator.length;
-            changed-to(value) => { Generator.set-length(value); }
-        }
-        Rectangle { horizontal-stretch: 1; }
-    }
-    groups := HorizontalLayout {
-        property <int> columns: self.width < Metrics.scaled(420px) ? 1 : 2;
-
-        vertical-stretch: 0;
-
-        for column in self.columns: VerticalLayout {
-            width: groups.width / groups.columns;
-            alignment: start;
-
-            // The distance belongs to the rows: every column also has an empty place for
-            // each row of the other one.
-            for selected[index] in Generator.groups: VerticalLayout {
-                padding-bottom: Math.mod(index, groups.columns) == column ? 4px : 0px;
-
-                if Math.mod(index, groups.columns) == column: GroupSwitch {
-                    index: index;
-                    selected: selected;
-                }
+            Switch {
+                text: @tr("At least one character of every group");
+                checked: Generator.every-group;
+                toggled(on) => { Generator.set-every-group(on); }
             }
-        }
-    }
-    HorizontalLayout {
-        spacing: 12px;
-        vertical-stretch: 0;
-
-        FormField {
-            caption: @tr("Also include");
-            horizontal-stretch: 1;
-
-            TextField {
-                name: @tr("Also include");
-                monospace: true;
-                text <=> Generator.also-include;
-                edited(text) => { Generator.set-also-include(text); }
+            Switch {
+                text: @tr("Every character only once");
+                checked: Generator.no-repetition;
+                toggled(on) => { Generator.set-no-repetition(on); }
             }
-        }
-        FormField {
-            caption: @tr("Never include");
-            horizontal-stretch: 1;
-
-            TextField {
-                name: @tr("Never include");
-                monospace: true;
-                text <=> Generator.exclude;
-                edited(text) => { Generator.set-exclude(text); }
-            }
-        }
-    }
-    VerticalLayout {
-        spacing: 4px;
-        vertical-stretch: 0;
-
-        Switch {
-            text: @tr("Without characters that look alike (O 0, I l 1 |)");
-            checked: Generator.exclude-look-alikes;
-            toggled(on) => { Generator.set-exclude-look-alikes(on); }
-        }
-        Switch {
-            text: @tr("At least one character of every group");
-            checked: Generator.every-group;
-            toggled(on) => { Generator.set-every-group(on); }
-        }
-        Switch {
-            text: @tr("Every character only once");
-            checked: Generator.no-repetition;
-            toggled(on) => { Generator.set-no-repetition(on); }
         }
     }
     CardButtons {

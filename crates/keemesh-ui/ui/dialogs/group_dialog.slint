@@ -2,7 +2,7 @@
 
 import { Banner, BannerKind } from "../blocks/banner.slint";
 import { Button } from "../blocks/button.slint";
-import { Card, CardButtons } from "../blocks/card.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
 import { DateField } from "../blocks/date_field.slint";
 import { FormField } from "../blocks/form_field.slint";
 import { IconPickerView } from "../blocks/icon_picker.slint";
@@ -22,75 +22,77 @@ export component GroupDialog inherits Card {
 
     init => { name.select-all(); }
 
-    FormField {
-        caption: @tr("Name");
-        problem: GroupForm.name-problem;
+    CardContent {
+        FormField {
+            caption: @tr("Name");
+            problem: GroupForm.name-problem;
 
-        HorizontalLayout {
-            spacing: 10px;
-            cross-axis-alignment: center;
+            HorizontalLayout {
+                spacing: 10px;
+                cross-axis-alignment: center;
 
-            // The chosen one can be outside of the list below.
-            ObjectIconView {
-                icon: GroupForm.icon;
-                size: Metrics.icon-large;
+                // The chosen one can be outside of the list below.
+                ObjectIconView {
+                    icon: GroupForm.icon;
+                    size: Metrics.icon-large;
+                }
+                name := TextField {
+                    name: @tr("Name");
+                    problem: GroupForm.name-problem != "";
+                    text <=> GroupForm.name;
+                    edited => { GroupForm.edited(); }
+                    accepted => { GroupForm.save(); }
+                }
             }
-            name := TextField {
-                name: @tr("Name");
-                problem: GroupForm.name-problem != "";
-                text <=> GroupForm.name;
+        }
+        FormField {
+            caption: @tr("Icon");
+
+            IconPickerView { framed: true; }
+        }
+        VerticalLayout {
+            spacing: 5px;
+            vertical-stretch: 0;
+
+            FlexboxLayout {
+                spacing-horizontal: 8px;
+                spacing-vertical: 2px;
+                alignment: start;
+                cross-axis-alignment: center;
+
+                Switch {
+                    text: @tr("Expires");
+                    checked: GroupForm.expires;
+                    toggled(on) => { GroupForm.set-expires(on); }
+                }
+                DateField {
+                    enabled: GroupForm.expires;
+                    name: @tr("Expiry date");
+                    owner: DateOwner.group;
+                    problem: GroupForm.expiry-problem != "";
+                    text <=> GroupForm.expiry;
+                    edited => { GroupForm.edited(); }
+                    accepted => { GroupForm.save(); }
+                }
+            }
+            if GroupForm.expiry-problem != "": Problem { code: GroupForm.expiry-problem; }
+        }
+        FormField {
+            caption: @tr("Notes");
+
+            TextArea {
+                name: @tr("Notes");
+                smallest: Metrics.taller(54px, 2);
+                tallest: Metrics.taller(158px, 6);
+                text <=> GroupForm.notes;
                 edited => { GroupForm.edited(); }
-                accepted => { GroupForm.save(); }
             }
         }
-    }
-    FormField {
-        caption: @tr("Icon");
-
-        IconPickerView { framed: true; }
-    }
-    VerticalLayout {
-        spacing: 5px;
-        vertical-stretch: 0;
-
-        FlexboxLayout {
-            spacing-horizontal: 8px;
-            spacing-vertical: 2px;
-            alignment: start;
-            cross-axis-alignment: center;
-
-            Switch {
-                text: @tr("Expires");
-                checked: GroupForm.expires;
-                toggled(on) => { GroupForm.set-expires(on); }
-            }
-            DateField {
-                enabled: GroupForm.expires;
-                name: @tr("Expiry date");
-                owner: DateOwner.group;
-                problem: GroupForm.expiry-problem != "";
-                text <=> GroupForm.expiry;
-                edited => { GroupForm.edited(); }
-                accepted => { GroupForm.save(); }
-            }
+        if GroupForm.problem != "": Banner {
+            kind: BannerKind.error;
+            radius: Metrics.control-radius;
+            text: ErrorTexts.text(GroupForm.problem);
         }
-        if GroupForm.expiry-problem != "": Problem { code: GroupForm.expiry-problem; }
-    }
-    FormField {
-        caption: @tr("Notes");
-
-        TextArea {
-            name: @tr("Notes");
-            smallest: Metrics.taller(54px, 2);
-            tallest: Metrics.taller(158px, 6);
-            text <=> GroupForm.notes;
-            edited => { GroupForm.edited(); }
-        }
-    }
-    if GroupForm.problem != "": Banner {
-        kind: BannerKind.error;
-        radius: Metrics.control-radius;
-        text: ErrorTexts.text(GroupForm.problem);
     }
     CardButtons {
         Button {

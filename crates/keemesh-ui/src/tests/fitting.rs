@@ -270,7 +270,8 @@ fn collisions(root: &ElementHandle, mut pieces: Vec<Piece>, out: &mut Vec<String
     }
 }
 
-/// What is outside of the window or its card, cut, or on something else.
+/// What is outside of the window or its card, cut, or on something else. The
+/// buttons of a dialog have to be in sight without moving it.
 pub(super) fn what_does_not_fit(bench: &Bench) -> Vec<String> {
     let ruler = bench.stage.apart(|| Ruler::new().unwrap());
     let wordings = wordings();
@@ -298,6 +299,7 @@ pub(super) fn what_does_not_fit(bench: &Bench) -> Vec<String> {
     if !is_covered(&bench.window) {
         collisions(&root, all, &mut out);
     }
+    out.extend(bench.hidden_parts());
     root.visit_descendants(|element| {
         let role = element.accessible_role();
         if role == Some(AccessibleRole::Groupbox) || role == Some(AccessibleRole::List) {

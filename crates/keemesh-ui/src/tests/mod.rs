@@ -26,6 +26,7 @@ mod icons;
 mod layouts;
 mod leaving;
 mod loading;
+mod low_window;
 mod meanwhile;
 mod moving;
 mod names;
