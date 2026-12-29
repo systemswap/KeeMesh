@@ -13,8 +13,11 @@ Android, written in Rust with Slint. iPhone and iPad may follow later.
 
 ## Status
 
-In development. There is a first version of the program for Linux, without
-the exchange with other devices. It is not ready for daily use yet.
+In development (beta). The program for Linux works, together with the exchange
+over a folder or a drive, WebDAV and SMB. Nextcloud and ownCloud are set up
+over WebDAV and still have to be tried with real servers. The program for
+Windows is being finished, the one for Android follows. Keep a copy of your
+database while KeeMesh is a beta.
 
 ## Building
 
@@ -65,7 +68,11 @@ not installed.
 
 ## Licence
 
-All rights reserved. A "source-available" model is planned: anyone may use
-the app and view the source code; making money with it is only permitted
-with the express approval of the rights holder. The licence text has not
-been finalised yet.
+MIT with the Commons Clause, see [LICENSE](LICENSE). Everyone may use KeeMesh
+free of charge, companies as well, read and change the source code and pass it
+on, with the copyright notice. Nobody may sell it, or a service that is
+essentially KeeMesh, without the permission of the rights holder. This is
+"source available", not "open source" in the sense of the Open Source
+Initiative.
+
+KeeMesh is not part of the KeePass project and not endorsed by it.
