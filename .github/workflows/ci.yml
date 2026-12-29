@@ -21,8 +21,8 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  check:
-    name: Format, Clippy and tests (${{ matrix.os }})
+  lint:
+    name: Format and Clippy (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -30,6 +30,7 @@ jobs:
           ${{ fromJSON(github.event_name == 'push' && '["windows-2025"]'
           || '["ubuntu-24.04", "windows-2025"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +48,34 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+
+  # In parts at the same time: one after the other they take more than an hour.
+  tests:
+    name: Tests of ${{ matrix.part }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(github.event_name == 'push' && '["windows-2025"]'
+          || '["ubuntu-24.04", "windows-2025"]') }}
+        part: [core, sync, service, ui, platform and app]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      PACKAGES: ${{ matrix.part == 'platform and app' && '-p keemesh-platform -p keemesh-app' || format('-p keemesh-{0}', matrix.part) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rustup installs the version and the components that rust-toolchain.toml names.
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      # The user interface finds the fonts of the system with it.
+      - name: Install what the program is built with
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libfontconfig-dev
       # Other programs that read what KeeMesh writes, and the schema of the
       # format. A test that cannot find one of them fails here and does not
       # pass over it. The original is not among them yet.
@@ -65,26 +94,25 @@ jobs:
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
-      # Also if Clippy has failed, and all of them if one has: a run takes an hour, so it
-      # should tell everything.
+      # All of them even if one has failed, so that a run tells everything. One that never ends
+      # is stopped, and the end of the output names it.
       - name: Tests
         id: tests
-        if: ${{ !cancelled() }}
+        timeout-minutes: 60
         shell: bash
         run: |
-          cargo test --workspace --locked --no-fail-fast -- \
+          cargo test $PACKAGES --locked --no-fail-fast -- \
             --skip tests::disks:: --skip the_clock_counts_standby 2>&1 |
             tee "$RUNNER_TEMP/tests.txt"
       - name: Say which tests have failed
         if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
         shell: bash
         run: tools/say-what-failed.sh "$RUNNER_TEMP/tests.txt"
-      # Six tests mount a small disk, to fill it and to take it away, and one
-      # sets a clock as after a long standby. The system lets a user without
-      # rights do that only during this step. The numbers make sure that the
-      # tests were there.
-      - name: Tests with a disk and a clock of their own
-        if: runner.os == 'Linux'
+      # Six tests mount a small disk, to fill it and to take it away. The system lets a user
+      # without rights do that only during this step. The number makes sure that the tests were
+      # there.
+      - name: Tests with a disk of their own
+        if: runner.os == 'Linux' && matrix.part == 'service'
         shell: bash
         run: |
           rule=kernel.apparmor_restrict_unprivileged_userns
@@ -93,19 +121,30 @@ jobs:
           cargo test -p keemesh-service --locked --lib tests::disks:: |
             tee "$RUNNER_TEMP/disks.txt"
           grep --quiet '^test result: ok. 6 passed' "$RUNNER_TEMP/disks.txt"
+      # The same for a clock as after a long standby.
+      - name: Test with a clock of its own
+        if: runner.os == 'Linux' && matrix.part == 'platform and app'
+        shell: bash
+        run: |
+          rule=kernel.apparmor_restrict_unprivileged_userns
+          trap 'sudo sysctl --write "$rule=1"' EXIT
+          sudo sysctl --write "$rule=0"
           cargo test -p keemesh-platform --locked --lib the_clock_counts_standby |
             tee "$RUNNER_TEMP/clock.txt"
           grep --quiet '^test result: ok. 1 passed' "$RUNNER_TEMP/clock.txt"
       # Only an optimised build says something about the program that is shipped.
-      - name: No secret stays in memory
-        if: runner.os == 'Linux'
+      - name: No secret of a file stays in memory
+        if: runner.os == 'Linux' && matrix.part == 'core'
         run: |
           cargo test --release -p keemesh-core --locked --test file_layer -- \
             --ignored --exact remains::remains_in_memory
+      - name: No secret stays in memory after locking
+        if: runner.os == 'Linux' && matrix.part == 'service'
+        run: |
           cargo test --release -p keemesh-service --locked --test remains -- \
             --ignored --exact remains_after_locking
       - name: No more memory is used than needed
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part == 'core'
         run: |
           cargo test --release -p keemesh-core --locked --test file_layer -- \
             --ignored --exact peak::memory_of_opening_and_saving |
