@@ -379,10 +379,15 @@ impl Drop for Server {
 fn listen(listener: &TcpListener, shared: &Shared, is_over: &AtomicBool) {
     let mut open: Vec<(TcpStream, JoinHandle<()>)> = Vec::new();
     loop {
-        let (stream, client) = listener.accept().unwrap();
+        let accepted = listener.accept();
         if is_over.load(Ordering::SeqCst) {
             break;
         }
+        // Windows counts it as an error if the client has gone by now. The next one is
+        // served all the same.
+        let Ok((stream, client)) = accepted else {
+            continue;
+        };
         stream.set_nodelay(true).unwrap();
         let settings = {
             let mut state = shared.lock();

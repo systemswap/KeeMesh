@@ -73,10 +73,15 @@ impl Server {
         let (act, shared) = (Arc::new(act), Arc::clone(&log));
         thread::spawn(move || {
             loop {
-                let (stream, client) = listener.accept().unwrap();
+                let accepted = listener.accept();
                 if shared.is_over.load(Ordering::SeqCst) {
                     break;
                 }
+                // Windows counts it as an error if the client has gone by now. The next
+                // one is served all the same.
+                let Ok((stream, client)) = accepted else {
+                    continue;
+                };
                 stream.set_nodelay(true).unwrap();
                 let number = shared.connections.fetch_add(1, Ordering::SeqCst);
                 let (act, log) = (Arc::clone(&act), Arc::clone(&shared));
