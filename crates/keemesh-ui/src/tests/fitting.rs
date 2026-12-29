@@ -9,7 +9,7 @@ use slint::{ComponentHandle, LogicalPosition, platform::WindowEvent};
 use super::{bench::Bench, catalogue::wordings, fingers::DESKTOP};
 use crate::generated::{
     Compact, CompactMenu, DateOwner, DatePicker, Dialog, IconRenaming, MainWindow, Metrics,
-    PathDialog, Question, Questions, Shell,
+    PathDialog, Preferences, Question, Questions, Shell,
 };
 
 slint::slint! {
@@ -51,8 +51,10 @@ pub(super) fn with_text_sizes(test: impl Fn(i32) + Sync) {
 impl Bench {
     /// Makes all texts larger by so many pixels.
     pub(super) fn enlarge(&self, pixels: i32) {
-        #[allow(clippy::cast_precision_loss)]
-        self.window.global::<Metrics>().set_extra(pixels as f32);
+        self.window
+            .global::<Preferences>()
+            .invoke_set_text_size(pixels);
+        self.settle();
         self.redraw();
     }
 

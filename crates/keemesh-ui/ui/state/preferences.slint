@@ -14,6 +14,8 @@ export global Preferences {
     in property <LanguageChoice> language;
     in property <ThemeChoice> theme;
     in property <LayoutChoice> layout;
+    // By how many pixels texts are larger than usual (UI-05a).
+    in property <int> text-size;
     in property <bool> save-automatically: true;
     in property <bool> locks-automatically: true;
     in property <int> lock-after-minutes: 5;
@@ -27,6 +29,9 @@ export global Preferences {
     callback set-language(language: LanguageChoice);
     callback set-theme(theme: ThemeChoice);
     callback set-layout(layout: LayoutChoice);
+    // Takes effect at once, and stays when `keep-text-size` follows.
+    callback set-text-size(pixels: int);
+    callback keep-text-size();
     callback set-save-automatically(on: bool);
     callback set-locks-automatically(on: bool);
     callback set-lock-after-minutes(minutes: int);

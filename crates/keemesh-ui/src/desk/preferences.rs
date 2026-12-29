@@ -47,6 +47,8 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
                 LayoutChoice::Wide => Layout::Wide,
             };
         });
+        on_set_text_size => |desk, pixels| desk.set_text_size(pixels);
+        on_keep_text_size => |desk| desk.save_config();
         on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
         on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
         on_set_lock_after_minutes => |desk, minutes| desk.set_lock_minutes(minutes);
@@ -115,6 +117,14 @@ impl Desk {
         self.save_config();
     }
 
+    /// Shows texts of this size. The file follows when the user has let go of the
+    /// slider: until then the value changes many times.
+    fn set_text_size(&mut self, pixels: i32) {
+        let range = Settings::TEXT_SIZE_OFFSET;
+        self.config.settings.text_size_offset = pixels.clamp(*range.start(), *range.end());
+        self.apply_preferences();
+    }
+
     /// Makes the settings take effect, without a restart (I18N-06).
     pub(super) fn apply_preferences(&mut self) {
         let window = self.window();
@@ -126,9 +136,11 @@ impl Desk {
                 Theme::Dark => ThemeChoice::Dark,
             });
         // The window then tells which layout that means, see `MainWindow`.
-        window
-            .global::<generated::Metrics>()
-            .set_layout(layout_choice(self.config.settings.layout));
+        let metrics = window.global::<generated::Metrics>();
+        metrics.set_layout(layout_choice(self.config.settings.layout));
+        // Within its range, so it is exact.
+        #[allow(clippy::cast_precision_loss)]
+        metrics.set_extra(self.config.settings.text_size_offset as f32);
         // English is the language of the source.
         let language = if self.is_german() { "de" } else { "" };
         // It is unknown only if the translation is not part of the program.
@@ -226,6 +238,7 @@ impl Desk {
             Theme::Dark => ThemeChoice::Dark,
         });
         page.set_layout(layout_choice(settings.layout));
+        page.set_text_size(settings.text_size_offset);
         page.set_save_automatically(settings.save_automatically);
         page.set_locks_automatically(settings.lock_after_minutes.is_some());
         let minutes = settings.lock_after_minutes.unwrap_or(USUAL_MINUTES);

@@ -63,6 +63,9 @@ pub struct Settings {
     /// Whether every change is saved at once (DB-08a), see
     /// [`crate::next_step`].
     pub save_automatically: bool,
+    /// By how many pixels texts are larger than usual, and icons and rows with
+    /// them (UI-05a). The possible values are [`Settings::TEXT_SIZE_OFFSET`].
+    pub text_size_offset: i32,
 }
 
 impl Settings {
@@ -70,6 +73,8 @@ impl Settings {
     pub const LOCK_AFTER_MINUTES: RangeInclusive<u32> = 1..=120;
     /// The range of [`Settings::clear_clipboard_after_seconds`] (SEC-10).
     pub const CLEAR_CLIPBOARD_AFTER_SECONDS: RangeInclusive<u32> = 5..=120;
+    /// The range of [`Settings::text_size_offset`] (UI-05a).
+    pub const TEXT_SIZE_OFFSET: RangeInclusive<i32> = -2..=6;
 }
 
 impl Default for Settings {
@@ -82,6 +87,7 @@ impl Default for Settings {
             lock_with_screen: true,
             clear_clipboard_after_seconds: 12,
             save_automatically: true,
+            text_size_offset: 0,
         }
     }
 }

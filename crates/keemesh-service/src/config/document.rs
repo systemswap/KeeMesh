@@ -199,6 +199,7 @@ fn read_settings(object: &Object) -> Settings {
         default.clear_clipboard_after_seconds,
     );
     let minutes = get(object, "lock_min", default.lock_after_minutes);
+    let text_size = get(object, "text_size_offset", default.text_size_offset);
     Settings {
         language: get(object, "language", default.language),
         theme: get(object, "theme", default.theme),
@@ -207,11 +208,12 @@ fn read_settings(object: &Object) -> Settings {
         lock_with_screen: get(object, "lock_with_screen", default.lock_with_screen),
         clear_clipboard_after_seconds: within(seconds, Settings::CLEAR_CLIPBOARD_AFTER_SECONDS),
         save_automatically: get(object, "save_automatically", default.save_automatically),
+        text_size_offset: within(text_size, Settings::TEXT_SIZE_OFFSET),
     }
 }
 
 /// The nearest value in a range.
-fn within(value: u32, range: std::ops::RangeInclusive<u32>) -> u32 {
+fn within<T: Copy + Ord>(value: T, range: std::ops::RangeInclusive<T>) -> T {
     value.clamp(*range.start(), *range.end())
 }
 
@@ -242,6 +244,13 @@ fn write_settings(object: &mut Object, settings: &Settings) {
         "save_automatically",
         &automatically,
         default.save_automatically,
+    );
+    let text_size = settings.text_size_offset;
+    set(
+        object,
+        "text_size_offset",
+        &text_size,
+        default.text_size_offset,
     );
 }
 
@@ -354,6 +363,20 @@ impl Field for bool {
 impl Field for u32 {
     fn read(value: &Value) -> Option<Self> {
         value.as_u64()?.try_into().ok()
+    }
+
+    fn write(&self) -> Value {
+        (*self).into()
+    }
+}
+
+impl Field for i32 {
+    /// A whole number that is too large is the largest one.
+    fn read(value: &Value) -> Option<Self> {
+        if value.is_u64() {
+            return Some(value.as_u64()?.try_into().unwrap_or(Self::MAX));
+        }
+        Some(value.as_i64()?.try_into().unwrap_or(Self::MIN))
     }
 
     fn write(&self) -> Value {

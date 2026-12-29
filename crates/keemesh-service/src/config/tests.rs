@@ -95,6 +95,7 @@ fn full() -> Config {
             lock_with_screen: false,
             clear_clipboard_after_seconds: 30,
             save_automatically: false,
+            text_size_offset: 4,
         },
         databases: vec![
             registered("/example/one.kdbx", "One"),
@@ -152,6 +153,7 @@ fn everything_comes_back() {
         content["settings"],
         json!({
             "language": "de", "theme": "dark", "layout": "wide", "lock_min": null,
+            "text_size_offset": 4,
             "lock_with_screen": false, "clear_clipboard_s": 30,
             "save_automatically": false,
         })
@@ -280,6 +282,33 @@ fn times_stay_in_their_range() {
         );
         assert_eq!(found, expected, "{settings}");
     }
+}
+
+#[test]
+fn the_size_of_the_texts_stays_in_its_range() {
+    for (written, expected) in [
+        (json!(-2), -2),
+        (json!(3), 3),
+        (json!(6), 6),
+        (json!(-3), -2),
+        (json!(7), 6),
+        (json!(u64::MAX), 6),
+        (json!(i64::MIN), -2),
+        // Makes no sense: the default.
+        (json!("2"), 0),
+        (json!(1.5), 0),
+        (json!(null), 0),
+    ] {
+        let settings = json!({ "text_size_offset": written });
+        let place = Place::with(&json!({ "schema": 1, "settings": settings }).to_string());
+        assert_eq!(
+            place.read().settings.text_size_offset,
+            expected,
+            "{written}"
+        );
+    }
+    let place = Place::with("{ \"schema\": 1 }");
+    assert_eq!(place.read().settings.text_size_offset, 0);
 }
 
 /// What a damaged file can look like.

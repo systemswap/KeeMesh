@@ -1,12 +1,65 @@
 // How the program looks and when it saves (UI-41, I18N-05, DB-08a).
 
+import { Button } from "../../blocks/button.slint";
 import { DropDown } from "../../blocks/drop_down.slint";
+import { Label } from "../../blocks/label.slint";
+import { Slider } from "../../blocks/slider.slint";
 import { Switch } from "../../blocks/switch.slint";
 import { LanguageChoice, Preferences } from "../../state/preferences.slint";
-import { LayoutChoice, ThemeChoice } from "../../theme/theme.slint";
+import { LayoutChoice, Metrics, ThemeChoice } from "../../theme/theme.slint";
 import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
 
+component ShownSize inherits Label {
+    horizontal-alignment: right;
+    accessible-role: AccessibleRole.none;
+}
+
+// How much larger than usual texts and icons are (UI-05a).
+component TextSize inherits VerticalLayout {
+    property <string> shown: Preferences.text-size == 0 ? @tr("Size of the texts" => "Normal") : @tr("{} px", (Preferences.text-size > 0 ? "+" : "−") + Math.abs(Preferences.text-size));
+    out property <bool> dragged: slider.dragged;
+
+    spacing: 4px;
+
+    // On a phone there is no room for it beside the slider.
+    if Metrics.compact: ShownSize { text: root.shown; }
+    HorizontalLayout {
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        slider := Slider {
+            name: @tr("Size of text and icons");
+            description: root.shown;
+            minimum: -2;
+            maximum: 6;
+            value: Preferences.text-size;
+            changed-to(value) => { Preferences.set-text-size(value); }
+            settled => { Preferences.keep-text-size(); }
+        }
+        if !Metrics.compact: ShownSize {
+            width: Metrics.scaled(72px);
+            text: root.shown;
+        }
+    }
+    // Below the slider, which stays where it is when the button comes.
+    if Preferences.text-size != 0: HorizontalLayout {
+        alignment: end;
+
+        Button {
+            text: @tr("Reset");
+            clicked => {
+                // The button goes away with the keyboard.
+                slider.focus();
+                Preferences.set-text-size(0);
+                Preferences.keep-text-size();
+            }
+        }
+    }
+}
+
 export component GeneralSection inherits CardColumn {
+    holds-still: text-size.dragged;
+
     SettingsCard {
         title: @tr("Appearance");
 
@@ -58,6 +111,11 @@ export component GeneralSection inherits CardColumn {
                     Preferences.set-layout(index == 1 ? LayoutChoice.compact : index == 2 ? LayoutChoice.wide : LayoutChoice.automatic);
                 }
             }
+        }
+        Setting {
+            text: @tr("Size of text and icons");
+
+            text-size := TextSize { }
         }
     }
     SettingsCard {

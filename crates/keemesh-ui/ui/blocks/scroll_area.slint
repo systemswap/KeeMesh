@@ -5,6 +5,8 @@ import { ScrollBar } from "scroll_bar.slint";
 
 export component ScrollArea inherits Rectangle {
     in property <length> content-height;
+    // A control in the content is being dragged: a finger moves that and not the page.
+    in property <bool> holds-still;
     in-out property <length> content-y <=> view.content-y;
     out property <length> content-width: view.width;
 
@@ -29,7 +31,7 @@ export component ScrollArea inherits Rectangle {
         content-width: self.width;
         content-height: max(self.height, root.content-height);
         // With a mouse, dragging selects text and moves dividers; it never moves the page.
-        interactive: true;
+        interactive: !root.holds-still;
 
         @children
     }

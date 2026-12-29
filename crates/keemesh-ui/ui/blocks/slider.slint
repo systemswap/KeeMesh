@@ -1,0 +1,145 @@
+// A knob on a line for a whole number between two limits.
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { FocusRing } from "focus_ring.slint";
+
+export component Slider inherits FocusScope {
+    in property <string> name;
+    // The value in words.
+    in property <string> description;
+    in property <int> minimum;
+    in property <int> maximum: 10;
+    in property <int> value;
+    // The page around it must not move in the meantime, see `ScrollArea.holds-still`.
+    out property <bool> dragged;
+    // While the knob moves, and before `settled`.
+    callback changed-to(value: int);
+    // The user has let go: time to remember the value.
+    callback settled();
+
+    // Not from the theme: the value may be the size of everything, and what is being dragged
+    // must not change its own length.
+    property <length> step: 20px;
+    property <length> knob: 20px;
+    property <length> start-x;
+    property <float> start-value;
+
+    pure function place-of(value: float) -> length {
+        return (value - root.minimum) * root.step;
+    }
+
+    pure function value-at(x: length) -> float {
+        return root.minimum + (x - root.knob / 2) / root.step;
+    }
+
+    function propose(value: float) {
+        if (Math.clamp(Math.round(value), root.minimum, root.maximum) != root.value) {
+            root.changed-to(Math.clamp(Math.round(value), root.minimum, root.maximum));
+        }
+    }
+
+    function set(value: float) {
+        root.propose(value);
+        root.settled();
+    }
+
+    width: (root.maximum - root.minimum) * root.step + root.knob;
+    height: max(Metrics.control-height, Metrics.tap-target);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.slider;
+    accessible-label: root.name;
+    accessible-description: root.description;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.set(root.value + 1); }
+    accessible-action-decrement => { root.set(root.value - 1); }
+    accessible-action-set-value(value) => {
+        if (value.is-float()) {
+            root.set(value.to-float());
+        }
+    }
+
+    key-pressed(event) => {
+        if (event.modifiers.control || event.modifiers.alt) {
+            return reject;
+        }
+        if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+            root.set(root.value - 1);
+            return accept;
+        }
+        if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+            root.set(root.value + 1);
+            return accept;
+        }
+        if (event.text == Key.Home) {
+            root.set(root.minimum);
+            return accept;
+        }
+        if (event.text == Key.End) {
+            root.set(root.maximum);
+            return accept;
+        }
+        return reject;
+    }
+
+    FocusRing { active: root.has-focus; }
+    Rectangle {
+        x: root.knob / 2;
+        width: parent.width - root.knob;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.outline;
+
+        Rectangle {
+            x: 0px;
+            width: root.place-of(root.value);
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    Rectangle {
+        x: root.place-of(root.value);
+        width: root.knob;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: touch.has-hover || root.dragged ? Theme.accent-surface : Theme.surface;
+    }
+
+    // The value follows the way across the window since the press, not the place on the line:
+    // the slider itself can move when the value changes the page around it.
+    touch := TouchArea {
+        property <length> window-x: self.absolute-position.x + self.mouse-x;
+
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.focus();
+                root.start-x = self.window-x;
+                root.start-value = root.value-at(self.mouse-x);
+            }
+            if (event.kind == PointerEventKind.up && !root.dragged) {
+                root.set(root.start-value);
+            }
+            if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                if (root.dragged) {
+                    root.dragged = false;
+                    root.settled();
+                }
+            }
+        }
+        moved => {
+            // A finger that moves the page goes a little sideways as well.
+            if (self.pressed && Math.abs((self.window-x - root.start-x) / 1px) > 4) {
+                root.dragged = true;
+            }
+            if (self.pressed && root.dragged) {
+                root.propose(root.start-value + (self.window-x - root.start-x) / root.step);
+            }
+        }
+    }
+}

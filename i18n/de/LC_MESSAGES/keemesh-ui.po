@@ -1191,6 +1191,23 @@ msgid "Colours"
 msgstr "Farben"
 
 #: ui/pages/preferences/general_section.slint
+msgctxt "Size of the texts"
+msgid "Normal"
+msgstr "Normal"
+
+#: ui/pages/preferences/general_section.slint
+msgid "{} px"
+msgstr "{} px"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Size of text and icons"
+msgstr "Größe von Schrift und Symbolen"
+
+#: ui/pages/preferences/general_section.slint
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: ui/pages/preferences/general_section.slint
 msgid "Layout"
 msgstr "Ansicht"
 

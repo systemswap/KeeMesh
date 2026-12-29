@@ -39,6 +39,7 @@ mod server_layouts;
 mod server_setup;
 mod server_use;
 mod sizes;
+mod slider;
 mod speed;
 mod stage;
 mod tips;
