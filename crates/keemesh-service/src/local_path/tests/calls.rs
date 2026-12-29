@@ -1,6 +1,8 @@
 //! What every call does, and what it says if that is not possible.
 
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::SystemTime;
 
 use keemesh_platform::files::Medium;
 use keemesh_sync::target::{Folder, Look, Moment, SETTLED_AFTER, TargetError, Version};

@@ -197,6 +197,7 @@ fn an_export_never_replaces_a_database() {
     let path = folder.path().join(NAME);
     crate::testing::create(&path);
     let content = fs::read(&path).unwrap();
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut names = vec![path.clone()];
     #[cfg(unix)]
     {

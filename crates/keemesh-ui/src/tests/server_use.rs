@@ -38,6 +38,8 @@ fn a_refused_login_is_sent_once_and_can_be_corrected() {
     let fields = bench.window.global::<SecretFields>();
     fields.invoke_erase_all(SecretInput::Server);
     bench.type_password("Password", LOGIN);
+    // With a wide font the dialog is higher than the window.
+    bench.scroll_to("Connect");
     bench.press("Connect");
     assert_eq!((step(&bench), &*state(&bench)), (None, "synced"));
 

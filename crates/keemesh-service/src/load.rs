@@ -277,12 +277,16 @@ mod tests {
         fs::write(place.local(), b"").unwrap();
         let second = place.paths.data.join("Family 2.kdbx");
         assert_eq!(look().run().unwrap(), second);
-        // A link that leads nowhere takes the name as well.
-        std::os::unix::fs::symlink("nowhere", &second).unwrap();
-        assert_eq!(
-            look().run().unwrap(),
-            place.paths.data.join("Family 3.kdbx")
-        );
+        // A link that leads nowhere takes the name as well. Windows lets only an
+        // administrator make one.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("nowhere", &second).unwrap();
+            assert_eq!(
+                look().run().unwrap(),
+                place.paths.data.join("Family 3.kdbx")
+            );
+        }
         fs::write(&place.central, b"no database, but long enough to be read").unwrap();
         assert_eq!(look().run().unwrap_err().code(), "not-kdbx");
     }

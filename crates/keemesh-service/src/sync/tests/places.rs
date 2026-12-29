@@ -97,6 +97,7 @@ fn every_name_works() {
     let family = Family::new();
     let mut one = family.device("first", &[]);
     let long = format!("{}.kdbx", "\u{E4}".repeat(125));
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut paths: Vec<PathBuf> = [&*long, "F\u{E4}milie.kdbx", "Fa\u{308}milie.kdbx", "-r"]
         .iter()
         .map(|name| family.folder.path().join("one").join(name))

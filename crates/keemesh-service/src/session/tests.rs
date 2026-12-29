@@ -416,6 +416,7 @@ fn a_copy_changes_nothing_in_the_session() {
     assert!(titles_in(&path).is_empty());
     // Neither an earlier copy nor the file that is open is replaced, whatever
     // the name for it is.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut names = vec![copy, path.clone()];
     #[cfg(unix)]
     {

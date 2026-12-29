@@ -107,23 +107,16 @@ fn what_cannot_be_a_target_is_refused_at_once() {
     let family = Family::new();
     let one = family.device("first", &[]);
     let folder = family.folder.path();
-    let link = folder.join("link.kdbx");
-    std::os::unix::fs::symlink(&one.path, &link).unwrap();
     let text = folder.join("text.kdbx");
     fs::write(&text, "no database").unwrap();
     let old = folder.join("old.kdbx");
     fs::write(&old, OLD_FORMAT).unwrap();
-    let nowhere = folder.join("nowhere.kdbx");
-    std::os::unix::fs::symlink(folder.join("gone"), &nowhere).unwrap();
     let (database, nothing) = (Expected::Database, Expected::Nothing);
     for (path, expected, refused) in [
         (one.path.clone(), database, "target-is-working-copy"),
         (one.path.clone(), nothing, "target-is-working-copy"),
-        (link.clone(), database, "target-is-working-copy"),
-        (link, nothing, "target-is-working-copy"),
         (text.clone(), database, "not-kdbx"),
         (text, nothing, "write-exists"),
-        (nowhere, nothing, "write-exists"),
         (family.target("one"), database, "read-not-found"),
         (family.target("one"), nothing, ""),
         (folder.join("no/folder.kdbx"), nothing, "write-not-found"),
@@ -136,6 +129,28 @@ fn what_cannot_be_a_target_is_refused_at_once() {
             refused,
             "{path:?} {expected:?}"
         );
+    }
+}
+
+/// A link is the file to which it leads, and takes its name also if it leads nowhere.
+/// Windows lets only an administrator make one.
+#[cfg(unix)]
+#[test]
+fn a_link_cannot_be_a_target_either() {
+    use std::os::unix::fs::symlink;
+
+    let family = Family::new();
+    let one = family.device("first", &[]);
+    let folder = family.folder.path();
+    let (link, nowhere) = (folder.join("link.kdbx"), folder.join("nowhere.kdbx"));
+    symlink(&one.path, &link).unwrap();
+    symlink(folder.join("gone"), &nowhere).unwrap();
+    for (path, expected, refused) in [
+        (&link, Expected::Database, "target-is-working-copy"),
+        (&link, Expected::Nothing, "target-is-working-copy"),
+        (&nowhere, Expected::Nothing, "write-exists"),
+    ] {
+        assert_eq!(code(look(&one, path, expected)), refused, "{expected:?}");
     }
 }
 
