@@ -4,6 +4,8 @@
 mod callers;
 pub(crate) mod disks;
 mod foreign;
+#[cfg(windows)]
+mod in_use;
 
 use std::{
     cell::{Cell, RefCell},
@@ -549,7 +551,6 @@ fn a_folder_that_is_gone_is_an_error() {
 }
 
 /// The folder where a drive appears is there without the drive as well.
-#[cfg(unix)]
 #[test]
 fn a_file_is_not_written_beside_its_drive() {
     let (folder, path, mut stored) = example();

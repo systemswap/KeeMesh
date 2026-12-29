@@ -11,7 +11,7 @@ use std::{
 };
 
 use keemesh_platform::files::{
-    Medium, check_writable, forget_cached, is_same_file, medium_of, mount_point_of,
+    FileStamp, Medium, check_writable, forget_cached, is_same_file, medium_of, mount_point_of,
 };
 use keemesh_sync::{
     procedure::temporary_name,
@@ -200,24 +200,24 @@ impl Direct {
         // younger than it is, and that is the safe side.
         self.enter_folder()?;
         let clock = self.time(control);
-        let mut found = metadata_of(&path);
+        let mut found = properties_of(&path);
         if is_database && is_missing(&found) {
             // Another program can be about to replace it.
             thread::sleep(GRACE);
-            found = metadata_of(&path);
+            found = properties_of(&path);
         }
         if is_database {
             self.learn(&path, found.is_ok())?;
         }
-        let metadata = match found {
-            Ok(metadata) => metadata,
+        let (metadata, stamp) = match found {
+            Ok(found) => found,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 self.enter_folder()?;
                 return Ok(None);
             }
             Err(error) => return Err(of_reading(&error)),
         };
-        let attributes = attributes(&metadata, self.medium != Some(Medium::Unknown));
+        let attributes = attributes(&metadata, &stamp, self.medium != Some(Medium::Unknown));
         Ok(Some(Look { attributes, clock }))
     }
 
@@ -242,7 +242,7 @@ impl Direct {
             .zip(mount_point.as_ref())
             .is_some_and(|(before, now)| before != now);
         // With the file it is the right folder, wherever it is now.
-        if is_elsewhere && is_missing(&metadata_of(&self.path)) {
+        if is_elsewhere && is_missing(&properties_of(&self.path)) {
             return Err(TargetError::NoFolder);
         }
         self.facts.mount_point = mount_point;
@@ -267,8 +267,7 @@ impl Direct {
             })
         };
         let needs_folder = !(is_there && self.destination.overwrites_directly);
-        // Elsewhere the mark at a folder does not mean that.
-        let refuses_folder = cfg!(unix) && needs_folder && refuses(self.folder());
+        let refuses_folder = needs_folder && refuses(self.folder());
         self.facts.is_read_only = refuses_folder || is_there && refuses(path);
         Ok(())
     }
@@ -481,11 +480,12 @@ fn is_missing<T>(found: &io::Result<T>) -> bool {
     matches!(found, Err(error) if error.kind() == io::ErrorKind::NotFound)
 }
 
-/// The metadata of a file that is open: a network file system asks the server
+/// The properties of a file that is open: a network file system asks the server
 /// when a file is opened, but may answer from memory when only its properties are
 /// asked for.
-fn metadata_of(path: &Path) -> io::Result<Metadata> {
-    open_only_file(path)?.metadata()
+fn properties_of(path: &Path) -> io::Result<(Metadata, FileStamp)> {
+    let file = open_only_file(path)?;
+    Ok((file.metadata()?, FileStamp::of(&file)?))
 }
 
 /// The attributes of a file.
@@ -494,25 +494,12 @@ fn metadata_of(path: &Path) -> io::Result<Metadata> {
 /// next start of the computer. Some programs that stand behind a folder make up a
 /// new number of the file for every look, so `has_numbers` has to say that they
 /// can be relied on.
-fn attributes(metadata: &Metadata, has_numbers: bool) -> Attributes {
-    #[cfg(unix)]
-    let (changed, id) = {
-        use std::os::unix::fs::MetadataExt;
-        let rest = u32::try_from(metadata.ctime_nsec()).ok();
-        let changed = rest.and_then(|rest| Moment::new(metadata.ctime(), rest));
-        let id = has_numbers.then(|| u128::from(metadata.ino()));
-        (changed, id)
-    };
-    #[cfg(not(unix))]
-    let (changed, id) = {
-        let _ = has_numbers;
-        (None, None)
-    };
+fn attributes(metadata: &Metadata, stamp: &FileStamp, has_numbers: bool) -> Attributes {
     Attributes {
         size: Some(metadata.len()),
         modified: metadata.modified().ok().map(Moment::from),
-        changed,
-        id,
+        changed: stamp.changed().map(Moment::from),
+        id: stamp.number().filter(|_| has_numbers),
         version: None,
     }
 }

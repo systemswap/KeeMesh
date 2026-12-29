@@ -7,7 +7,7 @@ use std::{
 };
 
 use keemesh_core::file::{SIGNATURE_LENGTH, is_database};
-use keemesh_platform::files::{FileRights, rename_new, sync_folder};
+use keemesh_platform::files::{FileRights, rename_new, sync_folder, when_free};
 
 use super::{
     Step, Watch,
@@ -109,7 +109,7 @@ fn replace(target: &Path, old: Option<File>, content: &[u8], watch: Watch<'_>) -
     let access = rights.as_ref().map_or(Access::Private, Access::Like);
     let mut new = Temporary::write(target, content, access, watch)?;
     watch(Step::Rename)?;
-    new.replace(target)?;
+    when_free(|| new.replace(target))?;
     watch(Step::FlushFolder)?;
     sync_folder(folder_of(target))
 }
@@ -118,7 +118,9 @@ fn replace(target: &Path, old: Option<File>, content: &[u8], watch: Watch<'_>) -
 /// written. Returns the name.
 pub(crate) fn move_aside(path: &Path) -> io::Result<PathBuf> {
     let target = follow_links(path)?;
-    let name = free_name(&target, damaged_name, |name| rename_new(&target, name))?;
+    let name = free_name(&target, damaged_name, |name| {
+        when_free(|| rename_new(&target, name))
+    })?;
     sync_folder(folder_of(&name))?;
     Ok(name)
 }

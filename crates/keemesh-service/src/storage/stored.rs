@@ -1,12 +1,12 @@
 //! A file that other programs may change as well.
 
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
     thread,
 };
 
-use keemesh_platform::files::{FileRights, check_writable, device_of, sync_folder};
+use keemesh_platform::files::{FileRights, check_writable, device_of, is_in_use, sync_folder};
 use keemesh_sync::fingerprint::Checksum;
 
 use super::{
@@ -88,7 +88,7 @@ impl StoredFile {
             path: path.to_owned(),
             journal: Journal::new(Checksum::of(&read.content)),
             rights: Some(FileRights::of(&read.file, &read.metadata)),
-            device: device_of(&fs::metadata(folder_of(&target))?),
+            device: device_of(folder_of(&target))?,
         };
         Ok((read.content, stored))
     }
@@ -100,12 +100,11 @@ impl StoredFile {
 
     /// A file that was seen with this content.
     pub(crate) fn with_content(path: &Path, content: Checksum) -> Self {
-        let folder = fs::metadata(folder_of(path));
         Self {
             path: path.to_owned(),
             journal: Journal::new(content),
             rights: None,
-            device: folder.ok().and_then(|folder| device_of(&folder)),
+            device: device_of(folder_of(path)).ok().flatten(),
         }
     }
 
@@ -142,7 +141,7 @@ impl StoredFile {
     }
 
     /// From now on, the folder seems to be on another device.
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     pub(super) fn move_to_another_device(&mut self) {
         self.device = self.device.map(|device| device + 1);
     }
@@ -151,7 +150,8 @@ impl StoredFile {
     ///
     /// # Errors
     ///
-    /// [`io::ErrorKind::NotFound`] if the folder is gone as well.
+    /// [`io::ErrorKind::NotFound`] if the folder is gone as well. Another program
+    /// can have [the file for itself](is_in_use).
     pub(crate) fn look(&self) -> io::Result<FileState> {
         let target = follow_links(&self.path)?;
         Ok(match compare(&target, self.journal.present()) {
@@ -161,6 +161,7 @@ impl StoredFile {
                 self.check_folder(&target)?;
                 FileState::Missing
             }
+            Found::InUse(error) => return Err(error),
         })
     }
 
@@ -213,7 +214,8 @@ impl StoredFile {
     ///
     /// # Errors
     ///
-    /// The errors of the system. The file on the medium is complete in every
+    /// The errors of the system, also if another program does not let go of [the
+    /// file](is_in_use). The file on the medium is complete in every
     /// case. It is the old one, except if only the last step has failed: then
     /// it is the new one, but could be the old one again after a power
     /// failure. The caller tries again.
@@ -288,7 +290,7 @@ impl StoredFile {
     /// often still there, empty. A file that is written there disappears
     /// under the drive as soon as that is back.
     fn check_folder(&self, target: &Path) -> io::Result<()> {
-        let device = device_of(&fs::metadata(folder_of(target))?);
+        let device = device_of(folder_of(target))?;
         if device.is_some() && device == self.device {
             Ok(())
         } else {
@@ -309,9 +311,21 @@ impl StoredFile {
             watch(Step::Rename)?;
             match found {
                 Found::Same(present) => {
-                    if present.is_still(target) {
-                        new.replace(target)?;
-                        return Ok(Some(Written::Replaced));
+                    let replaced = present.is_still(target).and_then(|is_still| {
+                        if is_still {
+                            new.replace(target)?;
+                        }
+                        Ok(is_still)
+                    });
+                    match replaced {
+                        Ok(true) => return Ok(Some(Written::Replaced)),
+                        Ok(false) => {}
+                        // It may be about to change the file, so that is
+                        // compared again afterwards.
+                        Err(error) if is_in_use(&error) && round + 1 < ROUNDS => {
+                            thread::sleep(GRACE);
+                        }
+                        Err(error) => return Err(error),
                     }
                 }
                 Found::Missing if round == 0 => thread::sleep(GRACE),
@@ -324,6 +338,8 @@ impl StoredFile {
                     }
                 }
                 Found::Changed => break,
+                // Not even that is known, and the comparison has waited already.
+                Found::InUse(error) => return Err(error),
             }
         }
         if otherwise == Otherwise::Nothing {

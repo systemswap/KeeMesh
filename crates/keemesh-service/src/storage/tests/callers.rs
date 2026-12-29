@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 /// Calls that change something on a medium: those of the system, and those of
 /// `storage` for everybody else.
-const CALLS: [&str; 28] = [
+const CALLS: [&str; 31] = [
     "fs::write(",
     "fs::copy(",
     "fs::rename(",
@@ -23,6 +23,9 @@ const CALLS: [&str; 28] = [
     "File::options(",
     "OpenOptions::new(",
     "set_len(",
+    "open_to_overwrite(",
+    "rename_new(",
+    "replace_file(",
     "file.write(",
     "create_new(",
     "create_beside(",
@@ -89,9 +92,10 @@ const KNOWN: [(&str, &[(&str, usize)]); 13] = [
         "storage/shared",
         &[
             ("File::create_new(", 1),
-            ("File::options(", 1),
             ("fs::remove_file(", 2),
-            ("fs::rename(", 1),
+            ("open_to_overwrite(", 1),
+            ("rename_new(", 1),
+            ("replace_file(", 1),
             ("set_len(", 1),
         ],
     ),
@@ -102,6 +106,7 @@ const KNOWN: [(&str, &[(&str, usize)]); 13] = [
             ("fs::remove_file(", 1),
             ("new.replace(", 1),
             ("place_new(", 2),
+            ("rename_new(", 1),
         ],
     ),
     // The working copy. All ways lead through `write_or`, which keeps the
@@ -117,7 +122,8 @@ const KNOWN: [(&str, &[(&str, usize)]); 13] = [
             ("OpenOptions::new(", 1),
             ("create_new(", 1),
             ("fs::remove_file(", 1),
-            ("fs::rename(", 1),
+            ("rename_new(", 1),
+            ("replace_file(", 1),
         ],
     ),
     // The working copy during a sync.

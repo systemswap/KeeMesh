@@ -7,7 +7,8 @@
 //! The crate can be built for every platform. Where a capability is not
 //! implemented yet, its function returns [`std::io::ErrorKind::Unsupported`].
 
-// Only the allocator is an exception.
+// The allocator and the calls of Windows are the exceptions. Each of them says
+// why it is safe.
 #![deny(unsafe_code)]
 
 mod clipboard;
@@ -24,6 +25,8 @@ mod secret_store;
 pub mod testing;
 mod trash;
 mod web;
+#[cfg(windows)]
+mod windows;
 
 pub use clipboard::{Clipboard, system_clipboard};
 pub use dialog::{DialogRequest, FileDialog, FileFilter, system_file_dialog};

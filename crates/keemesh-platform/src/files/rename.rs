@@ -28,6 +28,40 @@ pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
+/// Gives a file the name of another one in the same folder or file system, in one
+/// step. The other one is replaced if it is there. After an error both are as before.
+///
+/// This does not wait: if another program has one of them open, it can be changing
+/// it, and the caller has to look again whether it may still be replaced.
+///
+/// # Errors
+///
+/// Everything that can go wrong with renaming. A file [is in use](super::is_in_use) if
+/// another program has it open and the system does not replace it because of that.
+pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
+    let result = fs::rename(from, to);
+    #[cfg(windows)]
+    return result.map_err(|error| {
+        // Windows does not say which file it means, and for the replaced one not
+        // even that this is the reason. Who may write the file and add one to the
+        // folder has the rights for it, so somebody has it open.
+        let is_open = || {
+            to.is_file()
+                && super::check_writable(to).is_ok()
+                && to
+                    .parent()
+                    .is_some_and(|it| super::check_writable(it).is_ok())
+        };
+        if error.kind() == io::ErrorKind::PermissionDenied && is_open() {
+            io::ErrorKind::ResourceBusy.into()
+        } else {
+            error
+        }
+    });
+    #[cfg(not(windows))]
+    result
+}
+
 /// The system does it. Not every file system can; network file systems often
 /// cannot.
 fn in_one_step(from: &Path, to: &Path) -> io::Result<()> {
@@ -73,7 +107,7 @@ fn by_placeholder(from: &Path, to: &Path) -> io::Result<()> {
 struct Placeholder {
     stamp: FileStamp,
     /// As long as it is open, no other file gets its number. Windows does not
-    /// replace a file that is open, and does not tell the number anyway.
+    /// replace a file that is open, but it does not use a number again soon.
     _open: Option<File>,
 }
 
@@ -81,7 +115,7 @@ impl Placeholder {
     fn new(name: &Path) -> io::Result<Self> {
         let file = File::create_new(name)?;
         Ok(Self {
-            stamp: FileStamp::of(&file.metadata()?),
+            stamp: FileStamp::of(&file)?,
             _open: cfg!(unix).then_some(file),
         })
     }
@@ -90,15 +124,13 @@ impl Placeholder {
         if !self.is_still(to) {
             return Err(io::ErrorKind::AlreadyExists.into());
         }
-        fs::rename(from, to)
+        replace_file(from, to)
     }
 
     /// Whether the name still stands for this empty file.
     fn is_still(&self, name: &Path) -> bool {
-        fs::symlink_metadata(name).is_ok_and(|found| {
-            let is_same_file = self.stamp.is_same_file(&FileStamp::of(&found));
-            found.len() == 0 && is_same_file != Some(false)
-        })
+        FileStamp::of_name(name)
+            .is_ok_and(|found| found.is_empty() && self.stamp.is_same_file(&found) != Some(false))
     }
 }
 
@@ -144,6 +176,62 @@ mod tests {
                 assert_eq!(fs::read(&from).unwrap(), b"new");
             }
         }
+    }
+
+    #[test]
+    fn a_file_takes_the_place_of_another_one() {
+        let folder = TestFolder::new();
+        let (from, to) = (folder.path().join("from"), folder.path().join("to"));
+        for old in [None, Some("old")] {
+            fs::write(&from, "new").unwrap();
+            if let Some(old) = old {
+                fs::write(&to, old).unwrap();
+            }
+            replace_file(&from, &to).unwrap();
+            assert_eq!(fs::read(&to).unwrap(), b"new");
+            assert_eq!(folder.names(), ["to"]);
+        }
+        let error = replace_file(&from, &to).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(fs::read(&to).unwrap(), b"new");
+        fs::write(&from, "new").unwrap();
+        fs::create_dir(folder.path().join("folder")).unwrap();
+        let error = replace_file(&from, &folder.path().join("folder")).unwrap_err();
+        assert!(!crate::files::is_in_use(&error));
+        assert_eq!(folder.names(), ["folder", "from", "to"]);
+    }
+
+    /// Whichever of both files it is, and whatever is allowed to others.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_open_elsewhere_is_in_use() {
+        use std::os::windows::fs::OpenOptionsExt;
+        for (open, share) in [("to", 3), ("to", 1), ("to", 0), ("from", 3), ("from", 0)] {
+            let folder = TestFolder::new();
+            let (from, to) = (folder.path().join("from"), folder.path().join("to"));
+            fs::write(&from, "new").unwrap();
+            fs::write(&to, "old").unwrap();
+            let mut options = File::options();
+            let other = options.read(true).share_mode(share);
+            let other = other.open(folder.path().join(open)).unwrap();
+            let error = replace_file(&from, &to).unwrap_err();
+            assert!(crate::files::is_in_use(&error), "{open} {share}");
+            drop(other);
+            assert_eq!(fs::read(&to).unwrap(), b"old");
+            assert_eq!(fs::read(&from).unwrap(), b"new");
+            replace_file(&from, &to).unwrap();
+        }
+    }
+
+    /// That is no reason to try it again.
+    #[cfg(windows)]
+    #[test]
+    fn a_protected_file_is_not_in_use() {
+        let folder = TestFolder::new();
+        let from = folder.path().join("from");
+        fs::write(&from, "new").unwrap();
+        let error = replace_file(&from, Path::new(r"C:\Windows")).unwrap_err();
+        assert!(!crate::files::is_in_use(&error));
     }
 
     #[cfg(unix)]

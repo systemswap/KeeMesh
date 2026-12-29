@@ -85,7 +85,7 @@ impl TrashFolders {
             .mode(0o700)
             .create(&self.home)
             .ok()?;
-        let device = |folder: &Path| device_of(&fs::metadata(folder).ok()?);
+        let device = |folder: &Path| device_of(folder).ok()?;
         (device(&self.home)? == device(path.parent()?)?).then(|| Place {
             trash: self.home.clone(),
             noted: path.to_owned(),

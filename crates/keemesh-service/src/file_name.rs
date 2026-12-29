@@ -5,7 +5,10 @@
 //! more. They are for files that the program creates. One that is there already is
 //! used with every name.
 
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsStr,
+    path::{Component, Path, PathBuf},
+};
 
 pub use keemesh_sync::names::FORBIDDEN;
 use keemesh_sync::names::is_forbidden;
@@ -108,8 +111,22 @@ pub fn with_extension(mut file: PathBuf) -> PathBuf {
 ///
 /// What is wrong with the name. If there is more than one thing, it is one of them.
 pub fn check(file: &Path) -> Result<(), NameProblem> {
-    let name = file.file_name().ok_or(NameProblem::Missing)?;
+    let name = name_of(file).ok_or(NameProblem::Missing)?;
     check_text(name.to_str().ok_or(NameProblem::Unreadable)?)
+}
+
+/// The name of a file without the folders.
+///
+/// For Windows, `a:b` is the file `b` on the drive `a`, in whatever folder a program
+/// has used there last. Nobody means that, and the name can be one for a server. So
+/// the colon stays a part of it here, and is found as a character that is not
+/// possible.
+fn name_of(file: &Path) -> Option<&OsStr> {
+    let start = file.components().next();
+    if matches!(start, Some(Component::Prefix(_))) && !file.has_root() {
+        return Some(file.as_os_str());
+    }
+    file.file_name()
 }
 
 /// Checks a text as the name of a file. What separates folders is a mistake here.
@@ -196,7 +213,7 @@ pub fn fitting(text: &str, end: &str) -> Option<String> {
 /// `file`, made fitting if it has to be, with `mark` before the extension.
 #[must_use]
 pub fn suggestion(file: &Path, mark: &str) -> String {
-    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let name = name_of(file).unwrap_or_default().to_string_lossy();
     if mark.is_empty() && check(file).is_ok() {
         return name.into_owned();
     }
@@ -331,6 +348,27 @@ mod tests {
         }
         let wrong = characters("?", false);
         assert_eq!(check(Path::new("/a/Fam?ily.kdbx")), Err(wrong));
+    }
+
+    /// Windows takes the beginning for a drive and leaves it out of the name.
+    #[test]
+    fn a_colon_after_the_first_letter_is_a_part_of_the_name() {
+        let colon = characters(":", false);
+        assert_eq!(check(Path::new("N:w.kdbx")), Err(colon));
+        assert_eq!(suggestion(Path::new("N:w.kdbx"), ""), "N w.kdbx");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_is_no_part_of_the_name() {
+        for path in [
+            r"C:\Family.kdbx",
+            r"C:\a\Family.kdbx",
+            r"\\nas\a\Family.kdbx",
+        ] {
+            assert_eq!(check(Path::new(path)), Ok(()), "{path}");
+            assert_eq!(suggestion(Path::new(path), " 2"), "Family 2.kdbx");
+        }
     }
 
     #[cfg(unix)]

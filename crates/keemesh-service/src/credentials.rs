@@ -1,13 +1,16 @@
 //! What the user gives to unlock a database.
 
-use std::{fs::File, io, io::Read, path::Path};
+use std::{io, io::Read, path::Path};
 
 use keemesh_core::{
     key::{CompositeKey, KeyComponent, KeyFile, MAX_KEY_FILE_SIZE, PasswordKey},
     secret::{SecretBytes, SecretText},
 };
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    storage::open_only_file,
+};
 
 /// The content of a key file.
 pub type KeyFileContent = SecretBytes;
@@ -51,13 +54,11 @@ impl Credentials {
 /// the key is made.
 pub fn read_key_file(path: &Path) -> Result<KeyFileContent> {
     let read = || {
-        let file = File::open(path)?;
-        let metadata = file.metadata()?;
-        if metadata.is_dir() {
-            return Err(io::ErrorKind::IsADirectory.into());
-        }
+        let file = open_only_file(path)?;
         let limit = MAX_KEY_FILE_SIZE + 1;
-        let size = usize::try_from(metadata.len()).unwrap_or(limit).min(limit);
+        let size = usize::try_from(file.metadata()?.len())
+            .unwrap_or(limit)
+            .min(limit);
         // The buffer never moves its content as long as the file does not
         // grow, and overwrites the old place if it has to.
         let mut content = SecretBytes::with_capacity(size)
@@ -73,6 +74,7 @@ pub fn read_key_file(path: &Path) -> Result<KeyFileContent> {
 mod tests {
     use super::*;
     use keemesh_platform::testing::TestFolder;
+    use std::fs::File;
 
     #[test]
     fn a_key_file_is_read() {

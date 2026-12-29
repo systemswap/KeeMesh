@@ -1,10 +1,8 @@
 //! What every call does, and what it says if that is not possible.
 
-use std::time::Duration;
-#[cfg(unix)]
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
-use keemesh_platform::files::Medium;
+use keemesh_platform::files::{FileStamp, Medium};
 use keemesh_sync::target::{Folder, Look, Moment, SETTLED_AFTER, TargetError, Version};
 
 use super::*;
@@ -185,10 +183,8 @@ fn a_list_has_all_files_and_folders() {
 }
 
 /// Everything that tells one state of a file from another one is there.
-#[cfg(unix)]
 #[test]
 fn the_attributes_are_those_of_the_system() {
-    use std::os::unix::fs::MetadataExt;
     let example = Example::new();
     let mut target = example.target();
     let before = Moment::from(SystemTime::now());
@@ -199,10 +195,18 @@ fn the_attributes_are_those_of_the_system() {
     let found = &look.attributes;
     assert_eq!(found.size, Some(metadata.len()));
     assert_eq!(found.modified, metadata.modified().ok().map(Moment::from));
-    let changed = found.changed.unwrap();
-    assert_eq!(changed.seconds(), metadata.ctime());
-    assert_eq!(i64::from(changed.nanoseconds()), metadata.ctime_nsec());
-    assert_eq!(found.id, Some(metadata.ino().into()));
+    let stamp = FileStamp::at(&example.path(NAME)).unwrap();
+    assert!(found.changed.is_some() && found.id.is_some());
+    assert_eq!(found.changed, stamp.changed().map(Moment::from));
+    assert_eq!(found.id, stamp.number());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let changed = found.changed.unwrap();
+        assert_eq!(changed.seconds(), metadata.ctime());
+        assert_eq!(i64::from(changed.nanoseconds()), metadata.ctime_nsec());
+        assert_eq!(found.id, Some(metadata.ino().into()));
+    }
     assert!(found.version.is_none());
     // The folder for tests lies on this device.
     let clock = look.clock.unwrap();
@@ -220,7 +224,6 @@ fn look_at(target: &mut LocalPath, medium: Medium, control: &JobControl) -> Look
 }
 
 /// No call asks a server for its time, but a new file gets it.
-#[cfg(unix)]
 #[test]
 fn a_server_tells_its_time_with_a_new_file() {
     let example = Example::new();
@@ -261,8 +264,7 @@ fn a_file_that_is_old_enough_proves_that_nothing_has_changed() {
     assert!(!first.is_proof());
     std::thread::sleep(SETTLED_AFTER + Duration::from_millis(100));
     let second = look().unwrap().unwrap();
-    // Only the time says it, where files have no numbers.
-    assert_eq!(second.is_proof(), cfg!(unix));
+    assert!(second.is_proof());
     assert!(first.attributes.is_same(&second.attributes));
 }
 

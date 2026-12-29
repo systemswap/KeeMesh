@@ -10,7 +10,8 @@ use std::{
 use keemesh_core::model::Uuid;
 
 /// Longest name of a file in bytes. It is the limit of the usual file
-/// systems.
+/// systems. Windows counts characters of 16 bits, so a name within this limit is
+/// possible there as well.
 pub(crate) const MAX_NAME: usize = 255;
 
 /// The end of the name of every new file until it gets its real one. Sync
@@ -51,6 +52,10 @@ fn end_of_links(path: &Path) -> io::Result<PathBuf> {
         // number on every system, so the kind of the file is asked first.
         match fs::symlink_metadata(&current) {
             Ok(found) if !found.is_symlink() => return Ok(current),
+            // Not every system says that this is the reason.
+            Err(_) if is_too_long(&current) => {
+                return Err(io::ErrorKind::InvalidFilename.into());
+            }
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(current),
             Err(error) => return Err(error),
             Ok(_) => {}
@@ -71,6 +76,16 @@ fn end_of_links(path: &Path) -> io::Result<PathBuf> {
         }
     }
     Err(io::ErrorKind::InvalidInput.into())
+}
+
+/// Whether no file can have this name because it is too long.
+fn is_too_long(file: &Path) -> bool {
+    let name = file.file_name().unwrap_or_default();
+    #[cfg(windows)]
+    let length = std::os::windows::ffi::OsStrExt::encode_wide(name).count();
+    #[cfg(not(windows))]
+    let length = name.len();
+    length > MAX_NAME
 }
 
 /// The folder in which a file lies.
@@ -343,6 +358,8 @@ mod tests {
         let time = SystemTime::now() - hour;
         let handle = fs::File::options().write(true).open(&old).unwrap();
         handle.set_modified(time).unwrap();
+        // Windows keeps the name of a deleted file as long as somebody has it open.
+        drop(handle);
         for other in [
             temporary_name(Path::new("b.kdbx")).unwrap(),
             temporary_name(Path::new("a.kdbx.kdbx")).unwrap(),

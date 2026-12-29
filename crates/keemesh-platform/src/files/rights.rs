@@ -1,7 +1,9 @@
 //! Who may read and write a file.
 
+#[cfg(not(windows))]
+use std::fs;
 use std::{
-    fs::{self, File, Metadata},
+    fs::{File, Metadata},
     io,
     path::Path,
 };
@@ -77,7 +79,9 @@ impl FileRights {
     }
 }
 
-/// Checks whether the user may change a file, without touching it.
+/// Checks whether the user may change a file, without touching it. Of a folder it
+/// tells whether a file can be added to it, but on some platforms not every reason
+/// against it is known.
 ///
 /// A file can be replaced although it is write-protected, because only the
 /// rights of the folder count for that. Whoever has protected it does not
@@ -91,7 +95,9 @@ impl FileRights {
 pub fn check_writable(path: &Path) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     return Ok(rustix::fs::access(path, rustix::fs::Access::WRITE_OK)?);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return crate::windows::check_writable(path);
+    #[cfg(not(any(target_os = "linux", windows)))]
     if fs::metadata(path)?.permissions().readonly() {
         Err(io::ErrorKind::PermissionDenied.into())
     } else {
@@ -218,16 +224,58 @@ mod tests {
     }
 
     #[test]
-    fn a_protected_file_is_recognised() {
+    fn rights_are_recognised() {
         let folder = TestFolder::new();
         let path = folder.path().join("file");
-        assert!(check_writable(&path).is_err());
         fs::write(&path, "").unwrap();
-        check_writable(&path).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
         if fs::metadata(&path).unwrap().uid() != 0 {
             let error = check_writable(&path).unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_everywhere {
+    use super::*;
+    use crate::testing::TestFolder;
+    use std::fs;
+
+    #[test]
+    #[allow(clippy::permissions_set_readonly_false)]
+    fn a_protected_file_is_recognised() {
+        let folder = TestFolder::new();
+        let path = folder.path().join("file");
+        let missing = check_writable(&path).unwrap_err();
+        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+        fs::write(&path, "").unwrap();
+        check_writable(&path).unwrap();
+        check_writable(folder.path()).unwrap();
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions.clone()).unwrap();
+        // The administrator of a Unix may do it all the same.
+        if File::options().write(true).open(&path).is_err() {
+            let error = check_writable(&path).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        }
+        permissions.set_readonly(false);
+        fs::set_permissions(&path, permissions).unwrap();
+    }
+
+    /// The question does not disturb anybody, and nobody can keep it from being
+    /// answered.
+    #[test]
+    fn a_file_in_use_is_writable() {
+        let folder = TestFolder::new();
+        let path = folder.path().join("file");
+        fs::write(&path, "").unwrap();
+        let mut options = File::options();
+        options.read(true);
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0);
+        let _open = options.open(&path).unwrap();
+        check_writable(&path).unwrap();
     }
 }

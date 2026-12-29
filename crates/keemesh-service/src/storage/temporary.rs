@@ -6,7 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use keemesh_platform::files::{FileRights, FileStamp, forget_cached, rename_new};
+use keemesh_platform::files::{
+    FileRights, FileStamp, forget_cached, rename_new, replace_file, when_free,
+};
 
 use super::{
     Step, Watch,
@@ -77,7 +79,7 @@ impl Temporary {
             stamp: None,
             is_placed: false,
         };
-        new.stamp = Some(FileStamp::of(&file.metadata()?));
+        new.stamp = Some(FileStamp::of(&file)?);
         write_pieces(&mut file, content, &mut || watch(Step::Write))?;
         watch(Step::Rights)?;
         if let Access::Like(rights) = access {
@@ -99,9 +101,10 @@ impl Temporary {
         self.is_placed = true;
     }
 
-    /// Takes the place of a file. After an error both are as before.
+    /// Takes the place of a file. After an error both are as before. If another
+    /// program has one of them open, the caller decides whether to try it again.
     pub(super) fn replace(&mut self, target: &Path) -> io::Result<()> {
-        fs::rename(&self.path, target)?;
+        replace_file(&self.path, target)?;
         self.is_placed = true;
         Ok(())
     }
@@ -109,15 +112,14 @@ impl Temporary {
     /// Takes a name that is free. If it is not, the error is
     /// [`io::ErrorKind::AlreadyExists`], and another name can be tried.
     pub(super) fn place_new(&mut self, target: &Path) -> io::Result<()> {
-        rename_new(&self.path, target)?;
+        when_free(|| rename_new(&self.path, target))?;
         self.is_placed = true;
         Ok(())
     }
 
     /// Whether a name stands for this file.
     pub(super) fn is_at(&self, path: &Path) -> bool {
-        let found = fs::symlink_metadata(path).map(|metadata| FileStamp::of(&metadata));
-        let (Ok(found), Some(own)) = (found, &self.stamp) else {
+        let (Ok(found), Some(own)) = (FileStamp::of_name(path), &self.stamp) else {
             return false;
         };
         own.is_same_file(&found) != Some(false)
@@ -128,7 +130,7 @@ impl Drop for Temporary {
     fn drop(&mut self) {
         // Without a stamp the file is a moment old and empty.
         if !self.is_placed && (self.stamp.is_none() || self.is_at(&self.path)) {
-            let _ = fs::remove_file(&self.path);
+            let _ = when_free(|| fs::remove_file(&self.path));
         }
     }
 }

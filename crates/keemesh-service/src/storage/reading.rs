@@ -57,10 +57,10 @@ pub(crate) fn read_settled(
     loop {
         round += 1;
         let file = open_only_file(path)?;
-        let metadata = file.metadata()?;
+        let (metadata, before) = (file.metadata()?, FileStamp::of(&file)?);
         let content = read_content(&file, &metadata, limit, next)?;
         other();
-        let is_settled = FileStamp::of(&metadata) == FileStamp::of(&file.metadata()?);
+        let is_settled = before == FileStamp::of(&file)?;
         if is_settled || round == ROUNDS {
             return Ok(Reading {
                 content,

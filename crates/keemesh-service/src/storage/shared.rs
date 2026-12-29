@@ -12,7 +12,10 @@ use std::{
     time::SystemTime,
 };
 
-use keemesh_platform::files::{FileRights, FileStamp, forget_cached, rename_new, sync_folder};
+use keemesh_platform::files::{
+    FileRights, FileStamp, forget_cached, is_in_use, open_to_overwrite, rename_new, replace_file,
+    sync_folder, when_free,
+};
 
 use super::{
     Step, Watch,
@@ -59,7 +62,7 @@ fn is_refusal(error: &io::Error) -> bool {
             | Kind::CrossesDevices
             | Kind::TooManyLinks
             | Kind::Unsupported
-    )
+    ) || is_in_use(error)
 }
 
 /// Writes a new file with exactly this name.
@@ -120,7 +123,7 @@ pub(crate) fn write_new(
 /// it.
 pub(crate) fn overwrite(path: &Path, content: &[u8], watch: Watch<'_>) -> Result<(), NotDone> {
     drop(open_only_file(path)?);
-    let mut file = File::options().read(true).write(true).open(path)?;
+    let mut file = when_free(|| open_to_overwrite(path))?;
     let size = u64::try_from(content.len());
     let size = size.map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     watch(Step::Write)?;
@@ -150,7 +153,7 @@ pub(crate) fn overwrite(path: &Path, content: &[u8], watch: Watch<'_>) -> Result
 ///
 /// * [`io::ErrorKind::NotFound`] if there is no such file,
 /// * [`io::ErrorKind::AlreadyExists`] if there is one with the new name and it
-///   is to stay,
+///   is to stay, or if another program has replaced it at the last moment,
 /// * the errors of the system,
 /// * [`NotDone::Unknown`].
 pub(crate) fn rename(
@@ -159,12 +162,12 @@ pub(crate) fn rename(
     replaces: bool,
     watch: Watch<'_>,
 ) -> Result<(), NotDone> {
-    let stamp = FileStamp::of(&fs::symlink_metadata(from)?);
+    let stamp = FileStamp::of_name(from)?;
     watch(Step::Rename)?;
     let renamed = if replaces {
-        fs::rename(from, to)
+        replace_seen(to, || replace_file(from, to))
     } else {
-        rename_new(from, to)
+        when_free(|| rename_new(from, to))
     };
     if let Err(error) = renamed {
         // A server can have carried out a request whose answer got lost. The
@@ -184,11 +187,25 @@ pub(crate) fn rename(
     flush().map_err(|_: io::Error| NotDone::Unknown)
 }
 
+/// Lets `replace` replace a file, also if another program has it open for a moment.
+/// What that one has changed in the meantime is not replaced: the caller has not
+/// seen it.
+fn replace_seen(file: &Path, mut replace: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    let mut seen = None;
+    when_free(|| {
+        let found = FileStamp::of_name(file).ok();
+        if *seen.get_or_insert_with(|| found.clone()) != found {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        replace()
+    })
+}
+
 /// Whether a name certainly stands for this file.
 fn is_at(stamp: &FileStamp, path: &Path) -> bool {
-    let found = fs::symlink_metadata(path).map(|metadata| FileStamp::of(&metadata));
     // Without numbers of files, size and time have to do.
-    found.is_ok_and(|found| stamp.is_same_file(&found).unwrap_or(*stamp == found))
+    FileStamp::of_name(path)
+        .is_ok_and(|found| stamp.is_same_file(&found).unwrap_or(*stamp == found))
 }
 
 /// Deletes a file.
@@ -199,7 +216,7 @@ fn is_at(stamp: &FileStamp, path: &Path) -> bool {
 /// [`NotDone::Unknown`].
 pub(crate) fn remove(path: &Path, watch: Watch<'_>) -> Result<(), NotDone> {
     watch(Step::Delete)?;
-    match fs::remove_file(path) {
+    match when_free(|| fs::remove_file(path)) {
         Ok(()) => {
             // After a power failure it could be there again. It is a file that
             // nobody uses, so that does no harm.
@@ -219,28 +236,13 @@ pub(crate) fn remove(path: &Path, watch: Watch<'_>) -> Result<(), NotDone> {
 /// The errors of the system.
 pub(crate) fn time_of_new_file(path: &Path) -> io::Result<SystemTime> {
     let file = File::create_new(path)?;
-    let metadata = file.metadata();
+    let times = FileStamp::of(&file).and_then(|stamp| Ok((stamp, file.metadata()?)));
     drop(file);
     // If this fails, the file is removed with those of interrupted syncs.
     let _ = fs::remove_file(path);
-    let metadata = metadata?;
-    #[cfg(unix)]
-    {
-        use std::{
-            os::unix::fs::MetadataExt,
-            time::{Duration, UNIX_EPOCH},
-        };
-        // The device can set the time of the content itself, but never this one.
-        let time = u64::try_from(metadata.ctime()).ok().zip(
-            u32::try_from(metadata.ctime_nsec())
-                .ok()
-                .filter(|rest| *rest < 1_000_000_000),
-        );
-        time.and_then(|(seconds, rest)| UNIX_EPOCH.checked_add(Duration::new(seconds, rest)))
-            .ok_or_else(|| io::ErrorKind::InvalidData.into())
-    }
-    #[cfg(not(unix))]
-    metadata.modified()
+    let (stamp, metadata) = times?;
+    // The device can set the time of the content itself, but never the other one.
+    stamp.changed().map_or_else(|| metadata.modified(), Ok)
 }
 
 /// The files and folders in a folder. `next` is asked before every one.
@@ -265,4 +267,36 @@ pub(crate) fn list(
         }
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use keemesh_platform::testing::TestFolder;
+
+    use super::*;
+
+    /// Another program has the file open at the first try.
+    #[test]
+    fn only_the_file_that_was_seen_is_replaced() {
+        for (is_changed, expected) in [(false, None), (true, Some(io::ErrorKind::AlreadyExists))] {
+            let folder = TestFolder::new();
+            let file = folder.path().join("file");
+            fs::write(&file, "one").unwrap();
+            let tries = Cell::new(0);
+            let result = replace_seen(&file, || {
+                tries.set(tries.get() + 1);
+                if tries.get() > 1 {
+                    return Ok(());
+                }
+                if is_changed {
+                    fs::write(&file, "another one").unwrap();
+                }
+                Err(io::ErrorKind::ResourceBusy.into())
+            });
+            assert_eq!(result.err().map(|error| error.kind()), expected);
+            assert_eq!(tries.get(), if is_changed { 1 } else { 2 });
+        }
+    }
 }

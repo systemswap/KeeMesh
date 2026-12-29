@@ -7,7 +7,7 @@ use std::{
     time::SystemTime,
 };
 
-use keemesh_platform::files::{check_writable, sync_folder};
+use keemesh_platform::files::{check_writable, is_in_use, sync_folder, when_free};
 use keemesh_sync::fingerprint::Checksum;
 
 use super::{
@@ -102,15 +102,24 @@ impl Candidate {
         delete: impl FnOnce(&Path, &File) -> io::Result<()>,
     ) -> Result<(), NotDeleted> {
         let is_there = follow_links(&self.name).is_ok_and(|target| target == self.target);
-        let Found::Same(present) = compare(&self.target, self.checksum) else {
-            return Err(NotDeleted::Changed);
+        let present = match compare(&self.target, self.checksum) {
+            Found::Same(present) => present,
+            Found::InUse(error) => return Err(NotDeleted::Failed(error)),
+            Found::Changed | Found::Missing => return Err(NotDeleted::Changed),
         };
-        let file = File::options().read(true).write(true).open(&self.target);
-        let file = file.map_err(NotDeleted::Refused)?;
+        let mut open = File::options();
+        let open = open.read(true).write(true);
+        let file = when_free(|| open.open(&self.target));
+        let file = file.map_err(|error| match is_in_use(&error) {
+            true => NotDeleted::Failed(error),
+            false => NotDeleted::Refused(error),
+        })?;
         if !is_there || !present.is(&file) {
             return Err(NotDeleted::Changed);
         }
         delete(&self.target, &file).map_err(NotDeleted::Failed)?;
+        // Windows can keep the name of a deleted file until it is closed.
+        drop(file);
         // Whoever has deleted it can be wrong.
         if present.has_name(&self.target) {
             return Err(NotDeleted::Failed(io::ErrorKind::Other.into()));

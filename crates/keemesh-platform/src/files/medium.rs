@@ -129,11 +129,11 @@ mod linux {
 /// The errors of the system.
 pub fn mount_point_of(folder: &Path) -> io::Result<Option<PathBuf>> {
     let mut place = fs::canonicalize(folder)?;
-    let Some(device) = device_of(&fs::metadata(&place)?) else {
+    let Some(device) = device_of(&place)? else {
         return Ok(None);
     };
     while let Some(above) = place.parent()
-        && device_of(&fs::metadata(above)?) == Some(device)
+        && device_of(above)? == Some(device)
     {
         place = above.to_owned();
     }
@@ -150,16 +150,17 @@ pub fn mount_point_of(folder: &Path) -> io::Result<Option<PathBuf>> {
 ///
 /// The errors of the system.
 pub fn is_same_file(one: &Path, other: &Path) -> io::Result<bool> {
-    if let (Some(one), Some(other)) = (stamp(one)?, stamp(other)?)
-        && let Some(is_same) = one.is_same_file(&other)
-    {
-        return Ok(is_same);
-    }
-    Ok(resolved(one)? == resolved(other)?)
+    let is_same = match (stamp(one)?, stamp(other)?) {
+        (Some(one), Some(other)) => one.is_same_file(&other),
+        (None, None) => None,
+        // Only one of them is there.
+        _ => Some(false),
+    };
+    is_same.map_or_else(|| Ok(resolved(one)? == resolved(other)?), Ok)
 }
 
 fn stamp(path: &Path) -> io::Result<Option<FileStamp>> {
-    missing_is_none(fs::metadata(path).map(|metadata| FileStamp::of(&metadata)))
+    missing_is_none(FileStamp::at(path))
 }
 
 fn missing_is_none<T>(result: io::Result<T>) -> io::Result<Option<T>> {
