@@ -13,11 +13,30 @@ Android, written in Rust with Slint. iPhone and iPad may follow later.
 
 ## Status
 
-In development (beta). The program for Linux works, together with the exchange
-over a folder or a drive, WebDAV and SMB. Nextcloud and ownCloud are set up
-over WebDAV and still have to be tried with real servers. The program for
-Windows is being finished, the one for Android follows. Keep a copy of your
-database while KeeMesh is a beta.
+The programs for Windows and Linux are ready to use. KeeMesh exchanges the
+database over a folder or a drive, over WebDAV (HTTP and HTTPS) and over SMB.
+Nextcloud and ownCloud are set up over WebDAV and have not been tried with a
+real server yet. SFTP and the program for Android follow.
+
+Keep a backup of your database, as with every program that holds your
+passwords.
+
+## Installing
+
+Every release has a file for Windows and one for Linux, both for x86_64, and
+a list of their SHA-256 checksums.
+
+**Windows 10 and 11:** unpack the ZIP file and start `KeeMesh.exe`. It needs no
+installation and no rights of an administrator. The program is not signed yet,
+so Windows warns of an unknown publisher at the first start: choose "More
+info", then "Run anyway".
+
+**Linux:** unpack the archive and start `KeeMesh`. `./einrichten.sh` adds it to
+the application menu and makes it the default program for `.kdbx` files,
+without root rights; other programs stay available under "Open with ...".
+`./entfernen.sh` removes all of it again. KeeMesh needs glibc 2.39 or newer
+(Debian 13, Ubuntu 24.04, Fedora 40 and everything after them) and Fontconfig,
+which every desktop has.
 
 ## Building
 
@@ -40,12 +59,11 @@ The dependencies are checked with `cargo deny check` (licences, sources) and
 
 ## Publishing
 
-`./publish.sh linux` builds the release program and puts it into
-`published/linux-x64/`, together with its icon, the licence texts and two
-scripts. `einrichten.sh` adds KeeMesh to the application menu of the user
-and makes it the default program for `.kdbx` files, without root rights;
-other programs stay available under "Open with ...". `entfernen.sh` removes
-all of it again.
+`./publish.sh linux` and `./publish.sh windows` build the release programs and
+put them into `published/`, together with the licence texts. Both run under
+Linux. The one for Windows needs the compiler of mingw-w64 (Debian: `sudo apt
+install gcc-mingw-w64-x86-64`, Fedora: `sudo dnf install mingw64-gcc
+mingw64-binutils`).
 
 ## Structure
 
