@@ -123,6 +123,7 @@ export component EntryPage inherits Rectangle {
                         Heading {
                             min-width: 0px;
                             text: Details.title == "" ? @tr("(no title)") : Details.title;
+                            on-band: true;
                             font-size: Metrics.font-title;
                             wrap: word-wrap;
                             overflow: clip;

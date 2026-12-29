@@ -46,6 +46,7 @@ component ColumnTitle inherits TouchArea {
         if root.sorted: Icon {
             name: root.descending ? IconName.arrow-down : IconName.arrow-up;
             size: Metrics.icon-small;
+            tint: Theme.on-band;
         }
     }
 }

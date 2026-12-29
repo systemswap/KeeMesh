@@ -7,7 +7,7 @@ export component Label inherits Text {
     // It stands on the coloured band.
     in property <bool> on-band: false;
 
-    color: root.muted ? (root.on-band ? Theme.band-muted : Theme.text-muted) : Theme.text;
+    color: root.on-band ? (root.muted ? Theme.band-muted : Theme.on-band) : root.muted ? Theme.text-muted : Theme.text;
     font-size: Metrics.font-body;
     vertical-alignment: center;
     overflow: elide;

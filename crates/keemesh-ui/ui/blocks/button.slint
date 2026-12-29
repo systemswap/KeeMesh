@@ -59,6 +59,8 @@ export component Button inherits ButtonBase {
     in property <IconName> icon;
     // As wide as the place it is in.
     in property <bool> fills-width: false;
+    // It stands on the coloured band.
+    in property <bool> on-band: false;
 
     property <bool> filled: root.kind == ButtonKind.primary || root.kind == ButtonKind.danger;
     property <bool> quiet: root.kind == ButtonKind.quiet;
@@ -86,7 +88,10 @@ export component Button inherits ButtonBase {
         wrap: word-wrap;
         accessible-role: AccessibleRole.none;
     }
-    FocusRing { active: root.has-focus; }
+    FocusRing {
+        active: root.has-focus;
+        tint: root.on-band ? Theme.on-band : Theme.accent;
+    }
 
     Rectangle {
         border-radius: Metrics.control-radius;

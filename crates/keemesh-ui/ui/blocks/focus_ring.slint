@@ -5,6 +5,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 export component FocusRing inherits Rectangle {
     in property <bool> active;
     in property <length> distance: 3px;
+    in property <color> tint: Theme.accent;
 
     if root.active: Rectangle {
         x: -root.distance;
@@ -12,7 +13,7 @@ export component FocusRing inherits Rectangle {
         width: root.width + 2 * root.distance;
         height: root.height + 2 * root.distance;
         border-width: Metrics.focus-line;
-        border-color: Theme.accent;
+        border-color: root.tint;
         border-radius: Metrics.control-radius + root.distance;
     }
 }

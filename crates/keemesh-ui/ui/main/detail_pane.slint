@@ -53,7 +53,7 @@ export component DetailPane inherits Rectangle {
                     alignment: center;
                     spacing: 1px;
 
-                    Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; }
+                    Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; on-band: true; }
                     Label { text: Details.path; muted: true; on-band: true; font-size: Metrics.font-small; }
                 }
                 // One click leads to the history (UI-54).
@@ -61,12 +61,14 @@ export component DetailPane inherits Rectangle {
                     text: @tr("History ({})", Details.earlier-versions);
                     has-icon: true;
                     icon: Details.merged ? IconName.two-devices : IconName.history;
+                    on-band: true;
                     clicked => { Commands.run(Command.history); }
                 }
                 if !Browser.read-only: Button {
                     text: @tr("Edit");
                     has-icon: true;
                     icon: IconName.pencil;
+                    on-band: true;
                     clicked => { Commands.run(Command.edit-entry); }
                 }
             }

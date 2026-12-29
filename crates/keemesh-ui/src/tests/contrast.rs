@@ -102,7 +102,7 @@ fn text_contrast() {
             pairs.push(("group", theme.get_group(), surface));
         }
         let band = ("band", theme.get_band());
-        pairs.push(("text", theme.get_text(), band));
+        pairs.push(("on-band", theme.get_on_band(), band));
         pairs.push(("band-muted", theme.get_band_muted(), band));
         let accent = ("accent-surface", theme.get_accent_surface());
         for surface in [plain[0], plain[1], plain[2], accent] {
