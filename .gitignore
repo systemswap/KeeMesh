@@ -10,6 +10,7 @@
 
 # 2. ... except what is released.
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/LICENSE
 !/THIRD-PARTY-NOTICES.md

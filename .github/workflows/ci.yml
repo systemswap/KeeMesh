@@ -65,11 +65,12 @@ jobs:
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
-      # Also if Clippy has failed: one run takes an hour, so it should tell all.
+      # Also if Clippy has failed, and all of them if one has: a run takes an hour, so it
+      # should tell everything.
       - name: Tests
         if: ${{ !cancelled() }}
         run: >-
-          cargo test --workspace --locked --
+          cargo test --workspace --locked --no-fail-fast --
           --skip tests::disks:: --skip the_clock_counts_standby
       # Six tests mount a small disk, to fill it and to take it away, and one
       # sets a clock as after a long standby. The system lets a user without
