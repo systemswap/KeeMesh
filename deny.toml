@@ -12,6 +12,18 @@ all-features = true
 
 [advisories]
 yanked = "deny"
+# A known vulnerability always fails. These packages have none: they are only no
+# longer developed on their own, and no version without the note exists. All of
+# them come with Slint, those of zbus also with our own use of it. Every entry
+# goes as soon as the package does.
+ignore = [
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: goes on as a part of zbus 6" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: goes on as a part of zbus 6" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: goes on as a part of zbus 6" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono: used by the core of Slint" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils: comes with spin_on, which Slint uses" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser: used for the window frame on Wayland (sctk-adwaita)" },
+]
 
 [licenses]
 # Only permissive licences. Every further licence is decided individually and

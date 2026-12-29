@@ -107,5 +107,7 @@ jobs:
         run: cargo fetch --locked && python3 tools/third-party-notices.py --check
       - name: Licences, banned crates and sources
         run: cargo deny check
+      # Also if the step before has failed, or it would hide a vulnerability.
       - name: Known vulnerabilities
+        if: ${{ !cancelled() }}
         run: cargo audit
