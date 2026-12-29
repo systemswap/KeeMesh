@@ -54,7 +54,7 @@ export component DetailPane inherits Rectangle {
                     spacing: 1px;
 
                     Heading { text: Details.title == "" ? @tr("(no title)") : Details.title; }
-                    Label { text: Details.path; muted: true; font-size: Metrics.font-small; }
+                    Label { text: Details.path; muted: true; on-band: true; font-size: Metrics.font-small; }
                 }
                 // One click leads to the history (UI-54).
                 if Details.earlier-versions > 0: Button {

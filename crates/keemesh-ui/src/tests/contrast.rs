@@ -92,7 +92,6 @@ fn text_contrast() {
             ("pressed", theme.get_pressed()),
         ];
         let coloured = [
-            ("band", theme.get_band()),
             ("surface-stripe", theme.get_surface_stripe()),
             ("background-stripe", theme.get_background_stripe()),
         ];
@@ -102,6 +101,9 @@ fn text_contrast() {
             pairs.push(("text-muted", theme.get_text_muted(), surface));
             pairs.push(("group", theme.get_group(), surface));
         }
+        let band = ("band", theme.get_band());
+        pairs.push(("text", theme.get_text(), band));
+        pairs.push(("band-muted", theme.get_band_muted(), band));
         let accent = ("accent-surface", theme.get_accent_surface());
         for surface in [plain[0], plain[1], plain[2], accent] {
             pairs.push(("accent", theme.get_accent(), surface));

@@ -36,6 +36,7 @@ component ColumnTitle inherits TouchArea {
         Label {
             text: root.text;
             muted: !root.has-hover;
+            on-band: true;
             font-size: Metrics.font-small;
             font-weight: 500;
             overflow: clip;

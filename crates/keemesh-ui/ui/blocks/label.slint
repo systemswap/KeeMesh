@@ -4,8 +4,10 @@ import { Metrics, Theme } from "../theme/theme.slint";
 
 export component Label inherits Text {
     in property <bool> muted: false;
+    // It stands on the coloured band.
+    in property <bool> on-band: false;
 
-    color: root.muted ? Theme.text-muted : Theme.text;
+    color: root.muted ? (root.on-band ? Theme.band-muted : Theme.text-muted) : Theme.text;
     font-size: Metrics.font-body;
     vertical-alignment: center;
     overflow: elide;
