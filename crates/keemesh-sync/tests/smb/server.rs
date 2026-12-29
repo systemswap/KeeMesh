@@ -146,6 +146,8 @@ pub(crate) struct State {
     pub(crate) script: Script,
     pub(crate) seen: Vec<Seen>,
     pub(crate) visits: Vec<Visit>,
+    /// The ports of the clients that were not let in.
+    pub(crate) refused: Vec<u16>,
     pub(crate) connections: usize,
     /// The numbers of the sessions that have not ended.
     pub(crate) sessions: Vec<u64>,
@@ -222,6 +224,7 @@ impl Server {
             script: Box::new(|_, _| Act::Do),
             seen: Vec::new(),
             visits: Vec::new(),
+            refused: Vec::new(),
             connections: 0,
             sessions: Vec::new(),
             last_session: 0x0001_0000_0000,
@@ -373,8 +376,8 @@ impl Drop for Server {
 
 fn listen(listener: &TcpListener, shared: &Shared, is_over: &AtomicBool) {
     let mut open: Vec<(TcpStream, JoinHandle<()>)> = Vec::new();
-    for stream in listener.incoming() {
-        let stream = stream.unwrap();
+    loop {
+        let (stream, client) = listener.accept().unwrap();
         if is_over.load(Ordering::SeqCst) {
             break;
         }
@@ -386,6 +389,7 @@ fn listen(listener: &TcpListener, shared: &Shared, is_over: &AtomicBool) {
         };
         let line = Line {
             stream: stream.try_clone().unwrap(),
+            port: client.port(),
             heard: 0,
             said: 0,
             hears: settings.hears,
@@ -412,6 +416,8 @@ impl Drop for Line {
 /// A connection that ends after a number of bytes in either direction.
 pub(crate) struct Line {
     stream: TcpStream,
+    /// The one of the client.
+    pub(crate) port: u16,
     pub(crate) heard: usize,
     pub(crate) said: usize,
     hears: Option<usize>,

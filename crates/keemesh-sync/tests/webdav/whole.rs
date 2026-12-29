@@ -6,7 +6,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
 };
 
@@ -44,7 +44,8 @@ struct Place {
     trust: Trust,
     checks_versions: bool,
     refuses: Arc<AtomicBool>,
-    refused: Arc<AtomicUsize>,
+    /// The ports of the clients.
+    refused: Arc<Mutex<Vec<u16>>>,
 }
 
 impl Place {
@@ -59,7 +60,7 @@ impl Place {
         });
         disk.lock().unwrap().clock = Some(user.clone());
         let refuses = Arc::new(AtomicBool::new(false));
-        let refused = Arc::new(AtomicUsize::new(0));
+        let refused = Arc::new(Mutex::new(Vec::new()));
         let identity = is_encrypted.then(nas);
         let encryption = identity.as_ref().map(|it| it.server(Version::Tls13));
         let shared = (
@@ -81,7 +82,9 @@ impl Place {
             let answer = if is_right {
                 disk.lock().unwrap().answer(&request)
             } else {
-                refused.fetch_add(usize::from(header.is_some()), Ordering::SeqCst);
+                if header.is_some() {
+                    refused.lock().unwrap().push(visit.port);
+                }
                 Answer::new(401).with("WWW-Authenticate", "Basic realm=\"x\"")
             };
             answer.send(&mut *visit.stream);
@@ -164,8 +167,8 @@ impl Site for Place {
         self.refuses.store(refuses, Ordering::SeqCst);
     }
 
-    fn refused_logins(&self) -> usize {
-        self.refused.load(Ordering::SeqCst)
+    fn refused_logins(&self) -> Vec<u16> {
+        self.refused.lock().unwrap().clone()
     }
 }
 

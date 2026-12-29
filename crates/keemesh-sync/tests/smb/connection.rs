@@ -353,6 +353,9 @@ impl Connection {
             previous: request.previous_session_id,
             is_let_in,
         });
+        if !is_let_in {
+            state.refused.push(self.line.port);
+        }
         if let Some(status) = settings.refuses_with {
             return refusal(command, status);
         }

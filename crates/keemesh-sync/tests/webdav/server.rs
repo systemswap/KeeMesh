@@ -45,6 +45,8 @@ pub(crate) struct Visit<'a> {
     pub(crate) stream: Box<dyn Stream>,
     /// The number of the connection, from 0 on.
     pub(crate) number: usize,
+    /// The port of the client.
+    pub(crate) port: u16,
     log: &'a Log,
 }
 
@@ -70,11 +72,11 @@ impl Server {
         let is_encrypted = encryption.is_some();
         let (act, shared) = (Arc::new(act), Arc::clone(&log));
         thread::spawn(move || {
-            for stream in listener.incoming() {
+            loop {
+                let (stream, client) = listener.accept().unwrap();
                 if shared.is_over.load(Ordering::SeqCst) {
                     break;
                 }
-                let stream = stream.unwrap();
                 stream.set_nodelay(true).unwrap();
                 let number = shared.connections.fetch_add(1, Ordering::SeqCst);
                 let (act, log) = (Arc::clone(&act), Arc::clone(&shared));
@@ -87,6 +89,7 @@ impl Server {
                     act(&mut Visit {
                         stream,
                         number,
+                        port: client.port(),
                         log: &log,
                     });
                 });

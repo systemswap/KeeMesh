@@ -138,9 +138,8 @@ impl Site for Share {
         self.0.state().settings.refuses_with = refuses.then_some(status::LOGON_FAILURE);
     }
 
-    fn refused_logins(&self) -> usize {
-        let state = self.0.state();
-        state.visits.iter().filter(|visit| !visit.is_let_in).count()
+    fn refused_logins(&self) -> Vec<u16> {
+        self.0.state().refused.clone()
     }
 }
 

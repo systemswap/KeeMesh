@@ -154,7 +154,7 @@ impl Play {
         let (device, wire) = (&mut one.device, &one.wire);
         let is_done = AtomicBool::new(false);
         let mut in_between = None;
-        let refused = site.refused_logins();
+        let refused = site.refused_logins().len();
         let (status, has_written) = thread::scope(|scope| {
             let call = scope.spawn(|| {
                 let result = device.sync(&mut **target, user);
@@ -196,15 +196,15 @@ impl Play {
         ));
         let loss = plan.filter(|(_, event)| event.loses_something());
         let has_lost_something = loss.is_some() && !one.wire.is_planned();
-        let mut refusals = site.refused_logins() - refused;
+        // Another device can be refused at the same time, or only now for something
+        // that it has sent before its connection broke.
+        let refusals = site.refused_logins().split_off(refused);
+        let count = |wire: &Wire| refusals.iter().filter(|port| wire.has(**port)).count();
         if let Some((status, has_written)) = &in_between {
             self.was_crowded |= has_written;
-            // Both may have knocked at the same time, but nobody more than once.
-            let its = usize::from(status == &REFUSED && !other.is_told);
-            other.note_refusals(its, status, false)?;
-            refusals = refusals.checked_sub(its).ok_or("nobody was refused")?;
+            other.note_refusals(count(&other.wire), status, false)?;
         }
-        one.note_refusals(refusals, &status, has_lost_something)?;
+        one.note_refusals(count(&one.wire), &status, has_lost_something)?;
         self.judge()?;
         if status == Status::Synced && !self.was_crowded {
             let has_all = self.parties[number].device.titles();

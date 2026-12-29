@@ -100,6 +100,12 @@ enum Rest {
 }
 
 struct Line {
+    /// The port from which it comes to the server.
+    port: u16,
+    /// Somebody has cut it.
+    is_cut: AtomicBool,
+    /// It was of no use any more when this sync began.
+    is_former: AtomicBool,
     rest: Mutex<Rest>,
     device: TcpStream,
     server: TcpStream,
@@ -165,7 +171,12 @@ impl Shared {
 }
 
 impl Line {
+    fn is_broken(&self) -> bool {
+        self.is_cut.load(Ordering::SeqCst) || *self.rest.lock().unwrap() != Rest::Passes
+    }
+
     fn end(&self) {
+        self.is_cut.store(true, Ordering::SeqCst);
         let _ = self.device.shutdown(Shutdown::Both);
         let _ = self.server.shutdown(Shutdown::Both);
     }
@@ -235,7 +246,20 @@ impl Wire {
         state.is_silent = false;
         // Nobody has waited any more for what happened at the end of the last sync.
         state.event = None;
+        for line in state.lines.iter().filter(|line| line.is_broken()) {
+            line.is_former.store(true, Ordering::SeqCst);
+        }
         self.shared.changed.notify_all();
+    }
+
+    /// Whether what has come to the server from this port belongs to this sync. A
+    /// request of an earlier one can still be under way, but nobody waits for the
+    /// answer any more.
+    pub(crate) fn has(&self, port: u16) -> bool {
+        let state = self.shared.lock();
+        let is_former = |line: &Line| line.is_former.load(Ordering::SeqCst);
+        let mut lines = state.lines.iter();
+        lines.any(|line| line.port == port && !is_former(line))
     }
 
     /// How many pieces have gone through since then.
@@ -329,6 +353,9 @@ fn connect(shared: &Arc<Shared>, device: TcpStream) {
         stream.set_nodelay(true).unwrap();
     }
     let line = Arc::new(Line {
+        port: server.local_addr().unwrap().port(),
+        is_cut: AtomicBool::new(false),
+        is_former: AtomicBool::new(false),
         rest: Mutex::new(match network {
             Network::IsSilent => Rest::IsLost,
             _ => Rest::Passes,

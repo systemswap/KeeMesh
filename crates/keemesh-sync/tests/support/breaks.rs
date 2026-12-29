@@ -53,8 +53,10 @@ pub(crate) trait Site: Send + Sync {
     /// Refuses every login from now on, or no one any more.
     fn refuse_logins(&self, refuses: bool);
 
-    /// How many logins it has refused.
-    fn refused_logins(&self) -> usize;
+    /// The logins that it has refused, one after the other. For each of them the
+    /// port from which it came: a server can take its time with a request whose
+    /// device has gone, and another device is there then.
+    fn refused_logins(&self) -> Vec<u16>;
 }
 
 /// Makes a server whose time goes on as it does for the user.
