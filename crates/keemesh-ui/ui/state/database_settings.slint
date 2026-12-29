@@ -20,6 +20,12 @@ export struct SyncInfo {
     has-central: bool,
     // Where the central file is.
     path: string,
+    // The kind of the server, see `PlaceTexts`. Empty for a file that this device has a path to.
+    place: string,
+    // Others on the way can read along.
+    unencrypted: bool,
+    // The server shows a certificate.
+    has-certificate: bool,
     // The code of the state after the last sync. Empty before the first one.
     state: string,
     // The code of the error behind the state, if there is one.
@@ -53,6 +59,9 @@ export global DatabaseSettings {
     // Asks the question that the state of the sync needs an answer to.
     callback solve();
     callback forget-central();
+    // Another user name or password for the server.
+    callback change-login();
+    callback show-certificate();
 }
 
 export global SyncTexts {
@@ -89,6 +98,10 @@ export global SyncTexts {
         if (code == "target-sign-in-refused") { return @tr("The server refuses the sign-in"); }
         if (code == "target-certificate") { return @tr("The server cannot prove who it is"); }
         if (code == "target-no-trusted-network") { return @tr("This network is not trusted"); }
+        if (code == "target-no-password") { return @tr("The password for the server is missing"); }
+        if (code == "target-unprotected") { return @tr("The connection to the server is not protected enough"); }
+        if (code == "target-cannot-rename") { return @tr("The server cannot replace the central file"); }
+        if (code == "target-busy") { return @tr("The server has no time at the moment"); }
         // An error of the file itself.
         return @tr("The central file cannot be opened");
     }
@@ -109,6 +122,8 @@ export global SyncTexts {
         if (code == "confirm-cost") { return @tr("Its settings demand far more memory or time than usual, so KeeMesh has not opened it."); }
         if (code == "confirm-master-key") { return @tr("Nothing was changed there. KeeMesh cannot open it with the password of this database. Give both files the same master password, or choose another file."); }
         if (code == "confirm-conversion") { return @tr("Its changes arrive here, but yours only get there when it is converted to KDBX 4. Very old programs cannot open it then."); }
+        if (code == "target-not-reachable" && info.place != "") { return @tr("The server does not answer. Your changes are safe in the local file, and KeeMesh tries it again."); }
+        if (code == "target-no-folder" && info.place != "") { return @tr("Has it been moved or renamed on the server? Your changes are safe in the local file, and KeeMesh tries it again."); }
         if (code == "target-not-reachable" || code == "target-no-folder") { return @tr("Is the drive connected? Your changes are safe in the local file, and KeeMesh tries it again."); }
         if (code == "target-missing") { return @tr("It was there before, so KeeMesh does not create it again by itself: perhaps it was only moved, and other devices still use it. You can go on working, your changes are in the local file."); }
         if (code == "target-read-only" || code == "target-not-allowed") { return @tr("Your changes do not get there. Check the permissions of the file and of its folder."); }
@@ -117,8 +132,12 @@ export global SyncTexts {
         if (code == "target-other-database") { return @tr("It does not belong to this database, whatever its name is. Nothing was changed there. Choose another file."); }
         if (code == "target-is-working-copy") { return @tr("The central file has to be a second file, in a folder that your other devices reach as well."); }
         if (code == "target-too-large") { return @tr("KeeMesh does not open files of this size."); }
-        if (code == "target-sign-in-refused") { return @tr("Check the user name and the password."); }
-        if (code == "target-certificate") { return @tr("Nothing was sent to it."); }
+        if (code == "target-sign-in-refused") { return @tr("Check the user name and the password. KeeMesh does not try it again by itself: many servers lock out a device after several refused attempts."); }
+        if (code == "target-certificate") { return @tr("It shows another certificate than before, or one that nobody has confirmed. Nothing was sent to it."); }
+        if (code == "target-no-password") { return @tr("The keyring of the system does not have it or stays locked. Your changes are safe in the local file."); }
+        if (code == "target-unprotected") { return @tr("It wants the password in readable form or speaks only an old version of SMB, and you have not agreed to that. Nothing was sent. If you want to allow it, set up the central file once more."); }
+        if (code == "target-cannot-rename") { return @tr("KeeMesh would have to overwrite it directly. Your changes are safe in the local file."); }
+        if (code == "target-busy") { return @tr("It wants to be left alone for a while. Your changes are safe in the local file, and KeeMesh tries it again later."); }
         if (code == "target-no-trusted-network") { return @tr("Nothing was sent. The sync goes on when you are in a trusted network again."); }
         if (code == "target-changed" || code == "target-too-many-changes" || code == "target-unknown-result" || code == "target-refused" || code == "target-not-verified") { return @tr("Your changes are safe in the local file, and KeeMesh tries it again."); }
         return ErrorTexts.text(code);
@@ -128,6 +147,9 @@ export global SyncTexts {
     public pure function solution(code: string) -> string {
         if (code == "target-missing") { return @tr("Create it again…"); }
         if (code == "target-unreadable") { return @tr("Replace it…"); }
+        if (code == "target-sign-in-refused" || code == "target-no-password") { return @tr("Enter the password…"); }
+        if (code == "target-certificate") { return @tr("View certificate…"); }
+        if (code == "target-cannot-rename") { return @tr("Overwrite directly…"); }
         if (code == "confirm-clocks" || code == "confirm-future") { return @tr("Sync anyway…"); }
         if (code == "confirm-cost") { return @tr("Open it anyway…"); }
         if (code == "confirm-conversion" || code == "old-format") { return @tr("Convert…"); }
@@ -139,7 +161,7 @@ export global SyncTexts {
         if (info.syncing) { return SyncLevel.working; }
         let code = info.state;
         if (code == "synced") { return SyncLevel.good; }
-        if (code == "" || code == "pending" || code == "locked" || code == "cancelled" || code == "target-changed" || code == "target-too-many-changes" || code == "target-unknown-result" || code == "target-not-verified" || code == "target-no-trusted-network" || code == "target-not-reachable" || code == "target-no-folder") { return SyncLevel.waiting; }
+        if (code == "" || code == "pending" || code == "locked" || code == "cancelled" || code == "target-changed" || code == "target-too-many-changes" || code == "target-unknown-result" || code == "target-not-verified" || code == "target-no-trusted-network" || code == "target-busy" || code == "target-not-reachable" || code == "target-no-folder") { return SyncLevel.waiting; }
         return SyncLevel.attention;
     }
 

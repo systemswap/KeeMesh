@@ -13,13 +13,16 @@ use keemesh_service::{
     Error,
     config::Target,
     sync::{
-        CheckedPlace, Expected, FollowUp, PlaceJob, Question as SyncQuestion, Status, TargetState,
+        CheckedPlace, Expected, FollowUp, PlaceJob, Question as SyncQuestion, ServerPlace, Status,
+        TargetState,
     },
 };
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, connect,
+    Desk, Handle,
+    central_setup::{Goal, Login},
+    connect,
     files::Purpose,
     questions::{FileFacts, Pending, Subject},
     tab::{Tab, TabId},
@@ -41,8 +44,10 @@ pub(super) struct Choice {
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<DatabaseSettings>();
         on_relocate => |desk| desk.choose_file(Purpose::NewPlace);
-        on_choose_central => |desk| desk.choose_file(Purpose::CentralFile);
-        on_create_central => |desk| desk.choose_file(Purpose::NewCentralFile);
+        on_choose_central => |desk| desk.choose_central_place(Expected::Database);
+        on_create_central => |desk| desk.choose_central_place(Expected::Nothing);
+        on_change_login => |desk| desk.change_server_login();
+        on_show_certificate => |desk| desk.show_certificate();
         on_sync_now => |desk| {
             if let Some(id) = desk.usable_tab() {
                 desk.sync_by_hand(id);
@@ -61,6 +66,7 @@ fn question_about(code: &str) -> Option<Question> {
         "confirm-clocks" | "confirm-future" => Some(Question::SyncWithOtherClock),
         "confirm-cost" => Some(Question::OpenCostlyCentral),
         "confirm-conversion" => Some(Question::ConvertCentral),
+        "target-cannot-rename" => Some(Question::OverwriteCentral),
         "old-format" => Some(Question::ConvertDatabase),
         _ => None,
     }
@@ -135,9 +141,13 @@ impl Desk {
             },
             _ => (None, None),
         };
+        let server = target.place().server();
         SyncInfo {
             has_central: true,
             path: target.place().shown().into(),
+            place: server.map_or("", |server| server.kind.code()).into(),
+            unencrypted: server.is_some_and(ServerPlace::is_unencrypted),
+            has_certificate: server.is_some_and(ServerPlace::has_certificate),
             state: self.sync_state(tab).into(),
             reason: tab.sync.problem.unwrap_or_default().into(),
             syncing: tab.session.is_syncing(),
@@ -198,7 +208,7 @@ impl Desk {
                 }
                 tab.sync.choice.checking = None;
                 match result {
-                    Some(Ok(checked)) => desk.use_central(id, checked),
+                    Some(Ok(checked)) => desk.use_central(id, checked, None),
                     Some(Err(error)) => tab.sync.choice.problem = error.code(),
                     None => tab.sync.choice.problem = problem::JOB_LOST,
                 }
@@ -208,7 +218,7 @@ impl Desk {
 
     /// Makes a place the central file, instead of the one before, and starts with
     /// a sync.
-    fn use_central(&mut self, id: TabId, checked: CheckedPlace) {
+    pub(super) fn use_central(&mut self, id: TabId, checked: CheckedPlace, login: Option<Login>) {
         let now = self.now();
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
@@ -221,15 +231,15 @@ impl Desk {
                 return;
             }
         };
-        let targets = self.config.targets(&path).iter().map(Target::id);
-        for old in targets.filter(|old| *old != new).collect::<Vec<_>>() {
-            self.config.remove_target(&path, old);
-        }
         // One that is running knows only the old place.
         tab.session.cancel_sync();
         tab.sync.forget_states();
         tab.sync.schedule.triggered(now);
-        self.config.note_saves(&tab.session, SystemTime::now());
+        self.drop_targets(&path, Some(new));
+        if let Some(login) = login {
+            self.take_login(&path, new, login);
+        }
+        self.note_present_saves(id);
         self.point_out_central_name(id);
         self.tell_what_sync_asks(id);
         self.save_config();
@@ -246,7 +256,20 @@ impl Desk {
     /// well. If they choose no place, the page says what else is possible.
     pub(super) fn set_up_central(&mut self) {
         self.open_database_settings();
-        self.choose_file(Purpose::NewCentralFile);
+        self.choose_central_place(Expected::Nothing);
+    }
+
+    /// Asks first where the central file is.
+    fn choose_central_place(&mut self, expected: Expected) {
+        if let Some(id) = self.usable_tab() {
+            self.open_central_setup(Goal::For(id, expected));
+        }
+    }
+
+    fn note_present_saves(&mut self, id: TabId) {
+        if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) {
+            self.config.note_saves(&tab.session, SystemTime::now());
+        }
     }
 
     fn ask_to_forget_central(&mut self) {
@@ -256,8 +279,15 @@ impl Desk {
     /// Asks what the sync cannot decide itself. Nothing happens without a "yes".
     fn ask_about_sync(&mut self) {
         let tab = self.usable_tab().and_then(|id| self.tab(id));
-        if let Some(question) = tab.and_then(|tab| question_about(&self.sync_state(tab))) {
-            self.ask_about_central(question);
+        let state = tab.map(|tab| self.sync_state(tab)).unwrap_or_default();
+        match &*state {
+            "target-sign-in-refused" | "target-no-password" => self.change_server_login(),
+            "target-certificate" => self.show_certificate(),
+            state => {
+                if let Some(question) = question_about(state) {
+                    self.ask_about_central(question);
+                }
+            }
         }
     }
 
@@ -309,6 +339,13 @@ impl Desk {
             }
             Question::OpenCostlyCentral => tab.sync.agreed_costs.extend(costs),
             Question::ConvertCentral => agreed.conversion = true,
+            Question::OverwriteCentral => {
+                if let Some(target) = target {
+                    let config = &mut self.config;
+                    config
+                        .change_target(&place, target, |target| target.overwrites_directly = true);
+                }
+            }
             Question::ConvertDatabase => tab.sync.consent.may_convert = true,
             _ => return,
         }
@@ -322,13 +359,10 @@ impl Desk {
             return;
         };
         let path = tab.session.path().to_owned();
-        let targets = self.config.targets(&path).iter().map(Target::id);
-        for target in targets.collect::<Vec<_>>() {
-            self.config.remove_target(&path, target);
-        }
         tab.session.cancel_sync();
         tab.sync.forget_states();
-        self.config.note_saves(&tab.session, SystemTime::now());
+        self.drop_targets(&path, None);
+        self.note_present_saves(id);
         self.point_out_central_name(id);
         self.tell_what_sync_asks(id);
         self.save_config();

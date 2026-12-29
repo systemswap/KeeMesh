@@ -2718,14 +2718,6 @@ msgid "KeeMesh does not open files of this size."
 msgstr "Dateien dieser Größe öffnet KeeMesh nicht."
 
 #: ui/state/database_settings.slint
-msgid "Check the user name and the password."
-msgstr "Prüfen Sie Benutzername und Passwort."
-
-#: ui/state/database_settings.slint
-msgid "Nothing was sent to it."
-msgstr "Es wurde nichts an ihn gesendet."
-
-#: ui/state/database_settings.slint
 msgid "Nothing was sent. The sync goes on when you are in a trusted network again."
 msgstr "Es wurde nichts gesendet. Der Abgleich geht weiter, wenn Sie wieder in einem vertrauenswürdigen Netzwerk sind."
 
@@ -2932,3 +2924,423 @@ msgstr "Der Dateiname „{}“ geht nicht auf jedem Gerät (Windows, Linux, Andr
 #: ui/pages/notices.slint
 msgid "The name of the central file “{}” does not work on every device (Windows, Linux, Android). KeeMesh does not rename it, because other devices use it."
 msgstr "Der Name der zentralen KDBX „{}“ geht nicht auf jedem Gerät (Windows, Linux, Android). KeeMesh benennt sie nicht um, weil andere Geräte sie benutzen."
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "Fingerprint until now (SHA-256)"
+msgstr "Bisheriger Fingerabdruck (SHA-256)"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "New fingerprint (SHA-256)"
+msgstr "Neuer Fingerabdruck (SHA-256)"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "Fingerprint (SHA-256)"
+msgstr "Fingerabdruck (SHA-256)"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "Issued for"
+msgstr "Ausgestellt für"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "Issued by"
+msgstr "Ausgestellt von"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "Valid"
+msgstr "Gültig"
+
+#: ui/dialogs/central_setup/concern.slint
+msgid "from {0} until {1}"
+msgstr "von {0} bis {1}"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Sign-in at the server"
+msgstr "Anmeldung am Server"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Where should the central KDBX be?"
+msgstr "Wo soll die zentrale KDBX liegen?"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Where is the central KDBX?"
+msgstr "Wo liegt die zentrale KDBX?"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Choose a place that all your devices can reach. KeeMesh creates the central KDBX there and keeps the local one on each device in sync with it."
+msgstr "Wählen Sie einen Ort, den alle Ihre Geräte erreichen. KeeMesh legt dort die zentrale KDBX an und gleicht die lokale auf jedem Gerät mit ihr ab."
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Choose how this device reaches it. KeeMesh works with a local KDBX and keeps it in sync with the central one."
+msgstr "Wählen Sie, wie dieses Gerät sie erreicht. KeeMesh arbeitet mit einer lokalen KDBX und gleicht sie mit der zentralen ab."
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "KeeMesh is asking the server…"
+msgstr "KeeMesh fragt den Server…"
+
+#: ui/dialogs/central_setup/dialog.slint
+msgid "Connect"
+msgstr "Verbinden"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "For example {}"
+msgstr "Zum Beispiel {}"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "App password"
+msgstr "App-Passwort"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Generate a password…"
+msgstr "Passwort erzeugen…"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Remember the password"
+msgstr "Zugangsdaten merken"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "It is kept in the keyring of the system."
+msgstr "Das Passwort liegt im Schlüsselbund des Systems."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "KeeMesh asks for it again after every start."
+msgstr "KeeMesh fragt nach jedem Start wieder nach dem Passwort."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "KeeMesh creates the central KDBX on the server. Your local KDBX stays where it is."
+msgstr "KeeMesh legt die zentrale KDBX auf dem Server an. Ihre lokale KDBX bleibt, wo sie ist."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "KeeMesh opens the central KDBX on the server and makes a local KDBX from it on this device."
+msgstr "KeeMesh öffnet die zentrale KDBX auf dem Server und legt daraus auf diesem Gerät eine lokale KDBX an."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "KeeMesh opens the central KDBX on the server and keeps your local KDBX in sync with it."
+msgstr "KeeMesh öffnet die zentrale KDBX auf dem Server und gleicht Ihre lokale KDBX mit ihr ab."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Address of the server"
+msgstr "Adresse des Servers"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Encrypted connection (HTTPS)"
+msgstr "Verschlüsselte Verbindung (HTTPS)"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Without encryption, others in the network can read along, perhaps also the password for the server. Use it only if the server cannot do HTTPS."
+msgstr "Ohne Verschlüsselung können andere im Netzwerk mitlesen, vielleicht auch das Passwort für den Server. Nur benutzen, wenn der Server kein HTTPS kann."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Place of the new central KDBX"
+msgstr "Speicherort der neuen zentralen KDBX"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Place of the central KDBX"
+msgstr "Speicherort der zentralen KDBX"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Advanced"
+msgstr "Erweitert"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "Another address of the same server"
+msgstr "Weitere Adresse desselben Servers"
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "KeeMesh tries it if the first one does not answer, for example when you are away from home."
+msgstr "KeeMesh versucht sie, wenn die erste nicht antwortet, zum Beispiel unterwegs."
+
+#: ui/pages/database_page.slint
+msgid "The connection is not encrypted (HTTP). Others in the network can read along."
+msgstr "Die Verbindung ist nicht verschlüsselt (HTTP). Andere im Netzwerk können mitlesen."
+
+#: ui/pages/database_page.slint
+msgid "User name and password for the server"
+msgstr "Benutzername und Passwort für den Server"
+
+#: ui/pages/database_page.slint
+msgid "Change sign-in…"
+msgstr "Zugangsdaten ändern…"
+
+#: ui/pages/database_page.slint
+msgid "With this the server proves who it is"
+msgstr "Damit weist sich der Server aus"
+
+#: ui/pages/database_page.slint
+msgid "View certificate…"
+msgstr "Zertifikat ansehen…"
+
+#: ui/state/central_setup.slint
+msgid "File or folder"
+msgstr "Datei oder Ordner"
+
+#: ui/state/central_setup.slint
+msgid "SMB (Windows share)"
+msgstr "SMB (Windows-Freigabe)"
+
+#: ui/state/central_setup.slint
+msgid "On this device, on a network drive or in a synced folder"
+msgstr "Auf diesem Gerät, einem Netzlaufwerk oder in einem Sync-Ordner"
+
+#: ui/state/central_setup.slint
+msgid "On a NAS or at a storage service"
+msgstr "Auf einem NAS oder bei einem Speicherdienst"
+
+#: ui/state/central_setup.slint
+msgid "On a NAS or a Windows computer"
+msgstr "Auf einem NAS oder Windows-Rechner"
+
+#: ui/state/central_setup.slint
+msgid "With an app password"
+msgstr "Mit einem App-Passwort"
+
+#: ui/state/central_setup.slint
+msgid "Share/Folder/Family.kdbx"
+msgstr "Freigabe/Ordner/Familie.kdbx"
+
+#: ui/state/central_setup.slint
+msgid "Folder/Family.kdbx"
+msgstr "Ordner/Familie.kdbx"
+
+#: ui/state/central_setup.slint
+msgid "Do not use your usual password but an app password. You create it in Nextcloud under “Personal settings”, “Security”, “Devices & sessions”. It is best to have a user only for this folder."
+msgstr "Nehmen Sie nicht Ihr übliches Passwort, sondern ein App-Passwort. Sie erstellen es in Nextcloud unter „Persönliche Einstellungen“, „Sicherheit“, „Geräte & Sitzungen“. Am besten ist ein eigener Benutzer nur für diesen Ordner."
+
+#: ui/state/central_setup.slint
+msgid "Do not use your usual password but an app password. You create it in ownCloud under “Settings”, “Security”, “App passwords”. It is best to have a user only for this folder."
+msgstr "Nehmen Sie nicht Ihr übliches Passwort, sondern ein App-Passwort. Sie erstellen es in ownCloud unter „Einstellungen“, „Sicherheit“, „App-Passwörter“. Am besten ist ein eigener Benutzer nur für diesen Ordner."
+
+#: ui/state/central_setup.slint
+msgid "It is best to have a user on the server that can only reach this folder, with a long password."
+msgstr "Am besten hat der Server dafür einen eigenen Benutzer, der nur diesen Ordner erreicht, mit einem langen Passwort."
+
+#: ui/state/central_setup.slint
+msgid "Is this your server?"
+msgstr "Ist das Ihr Server?"
+
+#: ui/state/central_setup.slint
+msgid "The server has another certificate"
+msgstr "Der Server hat ein anderes Zertifikat"
+
+#: ui/state/central_setup.slint
+msgid "Certificate of the server"
+msgstr "Zertifikat des Servers"
+
+#: ui/state/central_setup.slint
+msgid "Connect without encryption?"
+msgstr "Ohne Verschlüsselung verbinden?"
+
+#: ui/state/central_setup.slint
+msgid "Use an old version of SMB?"
+msgstr "Alte SMB-Version benutzen?"
+
+#: ui/state/central_setup.slint
+msgid "Overwrite the central KDBX directly?"
+msgstr "Zentrale KDBX direkt überschreiben?"
+
+#: ui/state/central_setup.slint
+msgid "No known authority vouches for its certificate. That is usual for a NAS at home. Compare the fingerprint with the one that the server shows in its own settings. KeeMesh then accepts exactly this certificate."
+msgstr "Für sein Zertifikat bürgt keine bekannte Stelle. Bei einem NAS zu Hause ist das üblich. Vergleichen Sie den Fingerabdruck mit dem, den der Server in seinen eigenen Einstellungen zeigt. KeeMesh nimmt danach genau dieses Zertifikat an."
+
+#: ui/state/central_setup.slint
+msgid "Nothing was sent to it. If the certificate was renewed, that is all right. If not, somebody could be pretending to be your server. Compare the new fingerprint with the one that the server shows in its own settings."
+msgstr "Es wurde nichts an ihn gesendet. Wurde das Zertifikat erneuert, ist alles in Ordnung. Wenn nicht, könnte sich jemand als Ihr Server ausgeben. Vergleichen Sie den neuen Fingerabdruck mit dem, den der Server in seinen eigenen Einstellungen zeigt."
+
+#: ui/state/central_setup.slint
+msgid "KeeMesh accepts this certificate for the central KDBX."
+msgstr "KeeMesh nimmt dieses Zertifikat für die zentrale KDBX an."
+
+#: ui/state/central_setup.slint
+msgid "The server wants the password in readable form. Everybody in the network and on the way to the server can read it and get at everything that this user can reach. Your database itself stays encrypted. It is better to switch on HTTPS on the server."
+msgstr "Der Server will das Passwort im Klartext. Jeder im Netzwerk und auf dem Weg zum Server kann es lesen und kommt damit an alles, was dieser Benutzer erreicht. Ihre Datenbank selbst bleibt verschlüsselt. Besser ist es, am Server HTTPS einzuschalten."
+
+#: ui/state/central_setup.slint
+msgid "Everybody in the network and on the way to the server can see what is transferred. The password is not sent in readable form, and your database itself stays encrypted. It is better to switch on HTTPS on the server."
+msgstr "Jeder im Netzwerk und auf dem Weg zum Server kann sehen, was übertragen wird. Das Passwort wird nicht im Klartext gesendet, und Ihre Datenbank selbst bleibt verschlüsselt. Besser ist es, am Server HTTPS einzuschalten."
+
+#: ui/state/central_setup.slint
+msgid "The server speaks no version of SMB from 3.0 on, so the connection is not encrypted. The password is not sent, and your database itself stays encrypted. It is better to switch on SMB 3 on the server."
+msgstr "Der Server kann kein SMB ab Version 3.0, deshalb ist die Verbindung nicht verschlüsselt. Das Passwort wird nicht gesendet, und Ihre Datenbank selbst bleibt verschlüsselt. Besser ist es, am Server SMB 3 einzuschalten."
+
+#: ui/state/central_setup.slint
+msgid "This server cannot put a new file in the place of the old one. KeeMesh has to overwrite the central KDBX. If the connection breaks at that moment, the central KDBX is damaged. Your local KDBX is safe, and KeeMesh can write the central one again from it."
+msgstr "Dieser Server kann keine neue Datei an die Stelle der alten setzen. KeeMesh muss die zentrale KDBX überschreiben. Bricht die Verbindung in diesem Moment ab, ist die zentrale KDBX beschädigt. Ihre lokale KDBX ist sicher, und KeeMesh kann die zentrale daraus neu schreiben."
+
+#: ui/state/central_setup.slint
+msgid "Use this certificate"
+msgstr "Dieses Zertifikat verwenden"
+
+#: ui/state/central_setup.slint
+msgid "Connect anyway"
+msgstr "Trotzdem verbinden"
+
+#: ui/state/central_setup.slint
+msgid "Use it anyway"
+msgstr "Trotzdem benutzen"
+
+#: ui/state/central_setup.slint
+msgid "Overwrite directly"
+msgstr "Direkt überschreiben"
+
+#: ui/state/database_settings.slint
+msgid "The password for the server is missing"
+msgstr "Das Passwort für den Server fehlt"
+
+#: ui/state/database_settings.slint
+msgid "The connection to the server is not protected enough"
+msgstr "Die Verbindung zum Server ist nicht gut genug geschützt"
+
+#: ui/state/database_settings.slint
+msgid "The server cannot replace the central file"
+msgstr "Der Server kann die zentrale KDBX nicht ersetzen"
+
+#: ui/state/database_settings.slint
+msgid "The server has no time at the moment"
+msgstr "Der Server hat gerade keine Zeit"
+
+#: ui/state/database_settings.slint
+msgid "The server does not answer. Your changes are safe in the local file, and KeeMesh tries it again."
+msgstr "Der Server antwortet nicht. Ihre Änderungen sind sicher in der lokalen KDBX, und KeeMesh versucht es noch einmal."
+
+#: ui/state/database_settings.slint
+msgid "Has it been moved or renamed on the server? Your changes are safe in the local file, and KeeMesh tries it again."
+msgstr "Wurde er auf dem Server verschoben oder umbenannt? Ihre Änderungen sind sicher in der lokalen KDBX, und KeeMesh versucht es noch einmal."
+
+#: ui/state/database_settings.slint
+msgid "Check the user name and the password. KeeMesh does not try it again by itself: many servers lock out a device after several refused attempts."
+msgstr "Prüfen Sie Benutzername und Passwort. KeeMesh versucht es nicht von selbst noch einmal: Viele Server sperren ein Gerät nach mehreren abgelehnten Versuchen."
+
+#: ui/state/database_settings.slint
+msgid "It shows another certificate than before, or one that nobody has confirmed. Nothing was sent to it."
+msgstr "Er zeigt ein anderes Zertifikat als bisher oder eines, das niemand bestätigt hat. Es wurde nichts an ihn gesendet."
+
+#: ui/state/database_settings.slint
+msgid "The keyring of the system does not have it or stays locked. Your changes are safe in the local file."
+msgstr "Der Schlüsselbund des Systems hat es nicht oder bleibt gesperrt. Ihre Änderungen sind sicher in der lokalen KDBX."
+
+#: ui/state/database_settings.slint
+msgid "It wants the password in readable form or speaks only an old version of SMB, and you have not agreed to that. Nothing was sent. If you want to allow it, set up the central file once more."
+msgstr "Er will das Passwort im Klartext oder kann nur eine alte SMB-Version, und dem haben Sie nicht zugestimmt. Es wurde nichts gesendet. Wollen Sie es erlauben, richten Sie die zentrale KDBX noch einmal ein."
+
+#: ui/state/database_settings.slint
+msgid "KeeMesh would have to overwrite it directly. Your changes are safe in the local file."
+msgstr "KeeMesh müsste sie direkt überschreiben. Ihre Änderungen sind sicher in der lokalen KDBX."
+
+#: ui/state/database_settings.slint
+msgid "It wants to be left alone for a while. Your changes are safe in the local file, and KeeMesh tries it again later."
+msgstr "Er will eine Weile in Ruhe gelassen werden. Ihre Änderungen sind sicher in der lokalen KDBX, und KeeMesh versucht es später noch einmal."
+
+#: ui/state/database_settings.slint
+msgid "Enter the password…"
+msgstr "Passwort eingeben…"
+
+#: ui/state/database_settings.slint
+msgid "Overwrite directly…"
+msgstr "Direkt überschreiben…"
+
+#: ui/state/error_texts.slint
+msgid "Enter the address of the server."
+msgstr "Geben Sie die Adresse des Servers ein."
+
+#: ui/state/error_texts.slint
+msgid "This is not an address of a server. Compare it with the example."
+msgstr "Das ist keine Adresse eines Servers. Vergleichen Sie sie mit dem Beispiel."
+
+#: ui/state/error_texts.slint
+msgid "Both addresses have to be encrypted, or neither of them."
+msgstr "Entweder sind beide Adressen verschlüsselt oder keine."
+
+#: ui/state/error_texts.slint
+msgid "Enter where the file is on the server, with its folder and its name."
+msgstr "Geben Sie an, wo die Datei auf dem Server liegt, mit Ordner und Name."
+
+#: ui/state/error_texts.slint
+msgid "This is a folder. Add the name of the file."
+msgstr "Das ist ein Ordner. Ergänzen Sie den Namen der Datei."
+
+#: ui/state/error_texts.slint
+msgid "This path is not possible on the server."
+msgstr "Dieser Pfad ist auf dem Server nicht möglich."
+
+#: ui/state/error_texts.slint
+msgid "The path begins with the name of the share. Compare it with the example."
+msgstr "Der Pfad beginnt mit dem Namen der Freigabe. Vergleichen Sie ihn mit dem Beispiel."
+
+#: ui/state/error_texts.slint
+msgid "Enter the user name for the server."
+msgstr "Geben Sie den Benutzernamen für den Server ein."
+
+#: ui/state/error_texts.slint
+msgid "This user name is not possible for this server."
+msgstr "Dieser Benutzername ist für diesen Server nicht möglich."
+
+#: ui/state/error_texts.slint
+msgid "Enter the password for the server."
+msgstr "Geben Sie das Passwort für den Server ein."
+
+#: ui/state/error_texts.slint
+msgid "There is already a file with this name on the server, and KeeMesh does not replace it. If it is your central KDBX, go back and choose the existing one."
+msgstr "Auf dem Server gibt es schon eine Datei mit diesem Namen, und KeeMesh ersetzt sie nicht. Ist sie Ihre zentrale KDBX, brechen Sie ab und wählen Sie die vorhandene."
+
+#: ui/state/error_texts.slint
+msgid "There is no file with this name on the server. Check the path, also upper and lower case."
+msgstr "Auf dem Server gibt es keine Datei mit diesem Namen. Prüfen Sie den Pfad, auch Groß- und Kleinschreibung."
+
+#: ui/state/error_texts.slint
+msgid "The server has no folder for this user. Check the address and the user name."
+msgstr "Der Server hat keinen Ordner für diesen Benutzer. Prüfen Sie Adresse und Benutzername."
+
+#: ui/state/error_texts.slint
+msgid "The server does not answer. Check the address and the port, and whether this device is in the right network."
+msgstr "Der Server antwortet nicht. Prüfen Sie Adresse und Port und ob dieses Gerät im richtigen Netzwerk ist."
+
+#: ui/state/error_texts.slint
+msgid "The server refuses the user name or the password. Check both: many servers lock out a device after several refused attempts."
+msgstr "Der Server lehnt Benutzername oder Passwort ab. Prüfen Sie beides: Viele Server sperren ein Gerät nach mehreren abgelehnten Versuchen."
+
+#: ui/state/error_texts.slint
+msgid "The server has another certificate now. Nothing was sent to it. Connect once more to look at it."
+msgstr "Der Server hat jetzt ein anderes Zertifikat. Es wurde nichts an ihn gesendet. Verbinden Sie noch einmal, um es anzusehen."
+
+#: ui/state/error_texts.slint
+msgid "The connection is less protected than you have agreed to. The password was not sent."
+msgstr "Die Verbindung ist schlechter geschützt, als Sie es bestätigt haben. Das Passwort wurde nicht gesendet."
+
+#: ui/state/error_texts.slint
+msgid "The folder is not on the server. Check the path, also upper and lower case, or create the folder there."
+msgstr "Den Ordner gibt es auf dem Server nicht. Prüfen Sie den Pfad, auch Groß- und Kleinschreibung, oder legen Sie den Ordner dort an."
+
+#: ui/state/error_texts.slint
+msgid "This user has no permission for that on the server. Check the rights for the folder."
+msgstr "Dieser Benutzer darf das auf dem Server nicht. Prüfen Sie die Rechte für den Ordner."
+
+#: ui/state/error_texts.slint
+msgid "There is no space left on the server."
+msgstr "Auf dem Server ist kein Platz mehr."
+
+#: ui/state/error_texts.slint
+msgid "The file is larger than KeeMesh accepts."
+msgstr "Die Datei ist größer, als KeeMesh annimmt."
+
+#: ui/state/error_texts.slint
+msgid "The server has no time at the moment, or the file is locked there. Try it again later."
+msgstr "Der Server hat gerade keine Zeit, oder die Datei ist dort gesperrt. Versuchen Sie es später noch einmal."
+
+#: ui/state/error_texts.slint
+msgid "The server does not understand the request. Check the address, the port and the path. Is this really the right kind of server?"
+msgstr "Der Server versteht die Anfrage nicht. Prüfen Sie Adresse, Port und Pfad. Ist es wirklich die richtige Art von Server?"
+
+#: ui/state/error_texts.slint
+msgid "The server cannot replace a file."
+msgstr "Der Server kann keine Datei ersetzen."
+
+#: ui/state/error_texts.slint
+msgid "This system has no keyring, so the password for the server is not remembered. KeeMesh asks for it again after the next start."
+msgstr "Dieses System hat keinen Schlüsselbund, deshalb wird das Passwort für den Server nicht gemerkt. KeeMesh fragt nach dem nächsten Start wieder danach."
+
+#: ui/state/error_texts.slint
+msgid "The keyring of the system was not unlocked, so the password for the server is not remembered. KeeMesh asks for it again after the next start."
+msgstr "Der Schlüsselbund des Systems wurde nicht entsperrt, deshalb wird das Passwort für den Server nicht gemerkt. KeeMesh fragt nach dem nächsten Start wieder danach."
+
+#: ui/dialogs/central_setup/fields.slint
+msgid "User name"
+msgstr "Benutzername"

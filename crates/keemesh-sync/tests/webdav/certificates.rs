@@ -11,10 +11,9 @@ use std::{
 use keemesh_sync::{
     setup::Patience,
     target::{Condition, Place, Target, TargetError},
-    tls::{Certificate, CertificateFingerprint, Trust},
+    tls::{Certificate, Trust},
     webdav::{Login, WebDav, certificate_of},
 };
-use sha2::Digest as _;
 
 use crate::{
     server::{PATH, Server, target},
@@ -39,13 +38,6 @@ pub(crate) fn nas() -> Identity {
 }
 
 impl Identity {
-    /// Computed here and not by the code that is tested.
-    pub(crate) fn fingerprint(&self) -> CertificateFingerprint {
-        let sum = sha2::Sha256::digest(&self.certificate);
-        let text: String = sum.iter().map(|byte| format!("{byte:02x}")).collect();
-        CertificateFingerprint::parse(&text).unwrap()
-    }
-
     pub(crate) fn trust(&self) -> Trust {
         Trust::Exactly(self.fingerprint())
     }

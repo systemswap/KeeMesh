@@ -24,12 +24,20 @@ pub enum SecretStoreError {
     Refused,
 }
 
-impl fmt::Display for SecretStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl SecretStoreError {
+    /// A fixed name for the user interface, which has the text for it (ARC-06).
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
             Self::Unavailable => "secret-store-unavailable",
             Self::Refused => "secret-store-refused",
-        })
+        }
+    }
+}
+
+impl fmt::Display for SecretStoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())
     }
 }
 

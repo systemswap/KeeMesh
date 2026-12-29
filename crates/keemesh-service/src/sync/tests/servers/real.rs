@@ -160,13 +160,13 @@ fn clean(run: &Run, place: &ServerPlace, password: &str) -> usize {
 fn against_the_server_of_the_other_tests() {
     let home = Home::new();
     let identity = Identity::alone(&Text::default());
-    let dav = Dav::new(&home.family, Some(&identity));
+    let dav = serve(&home.family, Some(&identity));
     dav.disk.lock().unwrap().put("of somebody else", b"x");
     let typed = Typed {
         kind: ServerKind::WebDav,
         entry: entry(&dav.typed("https://"), "dav"),
         password: LOGIN.to_owned(),
-        certificate: Some(fingerprint(&identity)),
+        certificate: Some(identity.fingerprint()),
     };
     run(&Run::new(false), &home, typed);
     assert_eq!(dav.disk.lock().unwrap().names(), ["of somebody else"]);

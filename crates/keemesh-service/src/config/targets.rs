@@ -136,6 +136,18 @@ impl Config {
         paths.map(Path::to_owned).collect()
     }
 
+    /// Whether a target of any database has its password under this identifier in
+    /// the store of the system. The settings of a database can have been copied for
+    /// a file beside it.
+    #[must_use]
+    pub fn uses_secret(&self, secret: Uuid) -> bool {
+        let mut targets = self.notes.values().flat_map(|notes| &notes.targets);
+        targets.any(|target| {
+            let server = target.place.server();
+            server.is_some_and(|server| server.secret == Some(secret))
+        })
+    }
+
     /// Adds a target. Its file need not exist yet (SYNC-32). Nothing is done with
     /// it before the next sync.
     ///

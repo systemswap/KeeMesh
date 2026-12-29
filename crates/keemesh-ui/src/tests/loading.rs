@@ -10,7 +10,7 @@ use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
     bench::{Bench, TREE},
-    central::{AFTER_A_SAVE, state},
+    central::{AFTER_A_SAVE, FILE, state},
     fingers::PHONE,
     sample,
 };
@@ -34,6 +34,7 @@ fn beside_a_central_file() -> (Bench, PathBuf) {
 fn begin_to_load(bench: &Bench, central: &Path) {
     bench.dialog.answer_later(vec![central.to_owned()]);
     bench.press("Load central database");
+    bench.press(FILE);
 }
 
 fn dialog(bench: &Bench) -> Dialog {

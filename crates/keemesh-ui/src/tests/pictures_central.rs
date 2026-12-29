@@ -1,14 +1,21 @@
 //! Pictures of the page with the settings of a database, for people to look
 //! at.
 
-use std::path::Path;
+use std::{path::Path, time::Duration};
+
+use slint::ComponentHandle;
 
 use super::{
-    central::{choose_central, create_central, state},
+    central::{FILE, choose_central, create_central, state},
     fingers::{DESKTOP, PHONE},
     pictures::{Tour, take},
+    webdav::{
+        disk::Quirks,
+        door::{Dav, LOGIN, USER},
+        support::certificate::{Identity, Text},
+    },
 };
-use crate::generated::Command;
+use crate::generated::{CentralSetup, Command, DatabaseSettings};
 
 fn central(out: &Path, is_german: bool, is_dark: bool) {
     let tour = Tour::new(out, is_german, is_dark, &[]);
@@ -47,7 +54,57 @@ fn central(out: &Path, is_german: bool, is_dark: bool) {
     std::fs::copy(&local, &other).unwrap();
     bench.dialog.answer_later(vec![other]);
     bench.press("Load central database");
+    bench.press(FILE);
     picture("e1-load");
+}
+
+/// The setup of a central file on a server. The address of the test server is not
+/// shown.
+fn setup(out: &Path, is_german: bool, is_dark: bool) {
+    let identity = Identity::alone(&Text::default());
+    let dav = Dav::new(Some(&identity), Quirks::default(), || Duration::ZERO);
+    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let bench = &tour.bench;
+    let picture = |name: &str| {
+        for (size, layout) in [((360, 1_160), "narrow"), ((1100, 900), "wide")] {
+            bench.resize(size);
+            tour.picture(&format!("{name}-{layout}"));
+        }
+    };
+    tour.open_family();
+    bench.unlock();
+    bench.run(Command::DatabaseSettings);
+    bench.press("Choose place…");
+    picture("g0-tiles");
+    for (place, name) in [
+        ("SMB (Windows share)", "g1-smb"),
+        ("Nextcloud", "g2-nextcloud"),
+        ("WebDAV", "g3-webdav"),
+    ] {
+        bench.press(place);
+        picture(name);
+        bench.press("Back");
+    }
+    bench.press("WebDAV");
+    let address = format!("{}/dav", dav.typed(""));
+    bench.enter("Address of the server", &address);
+    let path = tour.name("Family.kdbx", "Familie.kdbx");
+    bench.enter("Place of the new central KDBX", path);
+    bench.enter("User name", USER);
+    bench.type_password("Password", LOGIN);
+    bench.press("Connect");
+    let page = bench.window.global::<CentralSetup>();
+    let mut concern = page.get_concern();
+    concern.address = format!("https://192.168.1.10:5006/home/{path}").into();
+    page.set_concern(concern);
+    picture("g4-certificate");
+    bench.press("Use this certificate");
+    let page = bench.window.global::<DatabaseSettings>();
+    let mut sync = page.get_sync();
+    assert_eq!(sync.state, "synced");
+    sync.path = format!("https://192.168.1.10:5006/home/{path}").into();
+    page.set_sync(sync);
+    picture("g5-synced");
 }
 
 fn moving(out: &Path, is_german: bool, is_dark: bool) {
@@ -134,4 +191,10 @@ fn file_name(out: &Path, is_german: bool, is_dark: bool) {
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_central_file() {
     take(&[central, moving, new_database, file_name]);
+}
+
+#[test]
+#[ignore = "makes pictures for people to look at"]
+fn pictures_of_the_setup_on_a_server() {
+    take(&[setup]);
 }

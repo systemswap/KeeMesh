@@ -11,6 +11,7 @@ use ::aws_lc_rs::{
     signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
 };
 use keemesh_core::model::Time;
+use keemesh_sync::tls::CertificateFingerprint;
 use rustls::{
     ServerConfig,
     crypto::aws_lc_rs,
@@ -86,6 +87,17 @@ impl Identity {
             key: Arc::clone(&other.key),
             certificate: self.certificate.clone(),
         }
+    }
+
+    /// Computed here and not by the code that is tested.
+    pub(crate) fn fingerprint(&self) -> CertificateFingerprint {
+        let sum = ::aws_lc_rs::digest::digest(&::aws_lc_rs::digest::SHA256, &self.certificate);
+        let text: String = sum
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        CertificateFingerprint::parse(&text).unwrap()
     }
 
     /// The certificate as a text file, as systems keep them.

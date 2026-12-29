@@ -9,13 +9,14 @@ use std::{
 use keemesh_service::{
     Central, Error, LoadJob, LookAtCentralJob,
     config::Registered,
+    suggested_copy,
     sync::{CheckedPlace, TargetPlace},
 };
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, connect, convert::file_name, dialogs::OpenDialog, files::Purpose,
-    typed_path::new_database_path,
+    Desk, Handle, central_setup::Login, connect, convert::file_name, dialogs::OpenDialog,
+    files::Purpose, typed_path::new_database_path,
 };
 use crate::{
     generated::{self, MainWindow},
@@ -23,9 +24,11 @@ use crate::{
 };
 
 /// What has been chosen so far.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct LoadDialog {
     central: Option<Central>,
+    /// For a central file on a server.
+    login: Option<Login>,
     /// Where the working copy is to be.
     path: String,
     path_problem: PathProblem,
@@ -64,11 +67,20 @@ impl Desk {
     /// The user has chosen a central file. If a database of this device has it
     /// already, that one is shown: a second working copy would only confuse.
     pub(super) fn chosen_central_to_load(&mut self, central: PathBuf) {
-        let place = TargetPlace::LocalPath(central.clone());
+        self.load_from(Central::File(central), None);
+    }
+
+    /// The same for a central file on a server, with the login for it.
+    pub(super) fn load_from(&mut self, central: Central, login: Option<Login>) {
+        let place = match &central {
+            Central::File(path) => TargetPlace::LocalPath(path.clone()),
+            Central::Server(setup) => TargetPlace::Server(setup.place().clone()),
+        };
         let mut known = self.config.databases.iter();
         let has_it = |known: &&Registered| {
             let mut targets = self.config.targets(&known.path).iter();
-            targets.any(|target| *target.place() == place) && !self.missing.contains(&known.path)
+            targets.any(|target| target.place().is_same_file(&place))
+                && !self.missing.contains(&known.path)
         };
         if let Some(path) = known.find(has_it).map(|known| known.path.clone()) {
             self.open_database(path);
@@ -76,17 +88,19 @@ impl Desk {
         }
         let token = Arc::new(());
         self.open_dialog = OpenDialog::LoadCentral(LoadDialog {
-            central: Some(Central::File(central.clone())),
+            central: Some(central.clone()),
+            login,
             job: Some(Arc::clone(&token)),
             ..LoadDialog::default()
         });
         self.fill_working_copy("");
-        let job = LookAtCentralJob {
-            central,
-            folder: self.paths.data.clone(),
-        };
+        let folder = self.paths.data.clone();
         self.jobs.run(
-            move || job.run(),
+            move || match central {
+                Central::File(central) => LookAtCentralJob { central, folder }.run(),
+                // The setup has looked at it already.
+                Central::Server(setup) => Ok(suggested_copy(&setup, &folder)),
+            },
             move |desk, result| {
                 let Some(dialog) = desk.load_dialog_for(&token) else {
                     return;
@@ -169,7 +183,10 @@ impl Desk {
                     return;
                 };
                 match result {
-                    Some(Ok(checked)) => desk.loaded(path, checked),
+                    Some(Ok(checked)) => {
+                        let login = dialog.login.take();
+                        desk.loaded(path, checked, login);
+                    }
                     Some(Err(error @ (Error::Write(_) | Error::IsWorkingCopy))) => {
                         dialog.path_problem = error.code().into();
                     }
@@ -181,7 +198,7 @@ impl Desk {
     }
 
     /// The working copy is there. The first unlocking syncs it.
-    fn loaded(&mut self, path: PathBuf, checked: CheckedPlace) {
+    fn loaded(&mut self, path: PathBuf, checked: CheckedPlace, login: Option<Login>) {
         let name = path.file_stem().unwrap_or_default();
         self.config.register(Registered {
             name: name.to_string_lossy().into_owned(),
@@ -189,6 +206,9 @@ impl Desk {
             key_file: None,
         });
         let result = self.config.add_checked_target(&path, checked);
+        if let (Ok(target), Some(login)) = (&result, login) {
+            self.take_login(&path, *target, login);
+        }
         self.save_config();
         self.open_dialog = OpenDialog::None;
         self.open_database(path);

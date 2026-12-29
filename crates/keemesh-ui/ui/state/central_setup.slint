@@ -1,0 +1,164 @@
+// The setup of a central file: where it is, how it is reached, and what the user has to
+// confirm (9.4). The same dialog changes the login of a central file and shows its certificate.
+
+import { IconName } from "../theme/icons.slint";
+
+export enum SetupStep {
+    // Where is it? One tile for each kind.
+    places,
+    // What the user types about a server.
+    fields,
+    // Something needs the consent of the user, or is only shown.
+    concern,
+    // Another user name or password for a central file that is in use.
+    login,
+}
+
+// What the user reads before the setup goes on.
+export struct SetupConcern {
+    // certificate, other-certificate, same-certificate, unencrypted, readable-password,
+    // old-version, overwrites-directly.
+    kind: string,
+    address: string,
+    owner: string,
+    issuer: string,
+    valid-from: string,
+    valid-until: string,
+    fingerprint: string,
+    // The one that was confirmed before.
+    fingerprint-before: string,
+}
+
+export global CentralSetup {
+    // What the setup is for.
+    in property <bool> creates;
+    in property <bool> loads;
+    in property <SetupStep> step;
+    // The codes of the places, in their order. The program has the list.
+    in property <[string]> places;
+    // The one that was chosen.
+    in property <string> place;
+    // The central file that is in use, for its login and its certificate.
+    in property <string> shown;
+
+    in-out property <string> address;
+    in-out property <string> other-address;
+    in-out property <string> path;
+    in-out property <string> user;
+    in-out property <bool> encrypted: true;
+    in-out property <bool> remembers: true;
+    in-out property <bool> further;
+    // The name of the user is a part of the address.
+    in property <bool> user-fixed;
+
+    // The server is being asked.
+    in property <bool> busy;
+    // Which field the problem is about: address, other-address, path, user, password, or empty.
+    in property <string> problem-field;
+    in property <string> problem;
+    in property <string> problem-detail;
+    in property <SetupConcern> concern;
+
+    callback choose(place: string);
+    // Something was typed.
+    callback edited();
+    callback generate();
+    callback connect();
+    callback agree();
+    callback save-login();
+    // One step back. While the server is asked, that stops.
+    callback back();
+    callback cancel();
+}
+
+// What is said about each place. A new kind of server gets its texts here.
+export global PlaceTexts {
+    public pure function name(place: string) -> string {
+        if (place == "file") { return @tr("File or folder"); }
+        if (place == "webdav") { return "WebDAV"; }
+        if (place == "smb") { return @tr("SMB (Windows share)"); }
+        if (place == "nextcloud") { return "Nextcloud"; }
+        if (place == "owncloud") { return "ownCloud"; }
+        return "";
+    }
+
+    public pure function hint(place: string) -> string {
+        if (place == "file") { return @tr("On this device, on a network drive or in a synced folder"); }
+        if (place == "webdav") { return @tr("On a NAS or at a storage service"); }
+        if (place == "smb") { return @tr("On a NAS or a Windows computer"); }
+        if (place == "nextcloud" || place == "owncloud") { return @tr("With an app password"); }
+        return "";
+    }
+
+    public pure function icon(place: string) -> IconName {
+        if (place == "file") { return IconName.folder-open; }
+        if (place == "webdav") { return IconName.web-server; }
+        if (place == "smb") { return IconName.network-folder; }
+        if (place == "nextcloud") { return IconName.cloud-sync; }
+        return IconName.cloud-server;
+    }
+
+    // Whether the server is reached over HTTP.
+    public pure function is-web(place: string) -> bool {
+        return place == "webdav" || place == "nextcloud" || place == "owncloud";
+    }
+
+    public pure function is-cloud(place: string) -> bool {
+        return place == "nextcloud" || place == "owncloud";
+    }
+
+    public pure function address-example(place: string) -> string {
+        if (place == "webdav") { return "192.168.1.10:5006"; }
+        if (place == "smb") { return "192.168.1.10"; }
+        return "cloud.example.org";
+    }
+
+    public pure function path-example(place: string) -> string {
+        if (place == "smb") { return @tr("Share/Folder/Family.kdbx"); }
+        return @tr("Folder/Family.kdbx");
+    }
+
+    // Which user and which password are the right ones.
+    public pure function login-advice(place: string) -> string {
+        if (place == "nextcloud") { return @tr("Do not use your usual password but an app password. You create it in Nextcloud under “Personal settings”, “Security”, “Devices & sessions”. It is best to have a user only for this folder."); }
+        if (place == "owncloud") { return @tr("Do not use your usual password but an app password. You create it in ownCloud under “Settings”, “Security”, “App passwords”. It is best to have a user only for this folder."); }
+        return @tr("It is best to have a user on the server that can only reach this folder, with a long password.");
+    }
+}
+
+// What the user has to confirm, in words.
+export global ConcernTexts {
+    public pure function is-certificate(kind: string) -> bool {
+        return kind == "certificate" || kind == "other-certificate" || kind == "same-certificate";
+    }
+
+    public pure function title(kind: string) -> string {
+        if (kind == "certificate") { return @tr("Is this your server?"); }
+        if (kind == "other-certificate") { return @tr("The server has another certificate"); }
+        if (kind == "same-certificate") { return @tr("Certificate of the server"); }
+        if (kind == "unencrypted" || kind == "readable-password") { return @tr("Connect without encryption?"); }
+        if (kind == "old-version") { return @tr("Use an old version of SMB?"); }
+        if (kind == "overwrites-directly") { return @tr("Overwrite the central KDBX directly?"); }
+        return "";
+    }
+
+    public pure function detail(kind: string) -> string {
+        if (kind == "certificate") { return @tr("No known authority vouches for its certificate. That is usual for a NAS at home. Compare the fingerprint with the one that the server shows in its own settings. KeeMesh then accepts exactly this certificate."); }
+        if (kind == "other-certificate") { return @tr("Nothing was sent to it. If the certificate was renewed, that is all right. If not, somebody could be pretending to be your server. Compare the new fingerprint with the one that the server shows in its own settings."); }
+        if (kind == "same-certificate") { return @tr("KeeMesh accepts this certificate for the central KDBX."); }
+        if (kind == "readable-password") { return @tr("The server wants the password in readable form. Everybody in the network and on the way to the server can read it and get at everything that this user can reach. Your database itself stays encrypted. It is better to switch on HTTPS on the server."); }
+        if (kind == "unencrypted") { return @tr("Everybody in the network and on the way to the server can see what is transferred. The password is not sent in readable form, and your database itself stays encrypted. It is better to switch on HTTPS on the server."); }
+        if (kind == "old-version") { return @tr("The server speaks no version of SMB from 3.0 on, so the connection is not encrypted. The password is not sent, and your database itself stays encrypted. It is better to switch on SMB 3 on the server."); }
+        if (kind == "overwrites-directly") { return @tr("This server cannot put a new file in the place of the old one. KeeMesh has to overwrite the central KDBX. If the connection breaks at that moment, the central KDBX is damaged. Your local KDBX is safe, and KeeMesh can write the central one again from it."); }
+        return "";
+    }
+
+    // The button. Empty if there is nothing to agree to.
+    public pure function agreement(kind: string) -> string {
+        if (kind == "certificate" || kind == "other-certificate") { return @tr("Use this certificate"); }
+        if (kind == "unencrypted" || kind == "readable-password") { return @tr("Connect anyway"); }
+        if (kind == "old-version") { return @tr("Use it anyway"); }
+        if (kind == "overwrites-directly") { return @tr("Overwrite directly"); }
+        return "";
+    }
+}

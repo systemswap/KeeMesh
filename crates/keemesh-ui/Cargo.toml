@@ -36,6 +36,13 @@ slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
 # Writes the pictures of the pages.
 png = "0.18.1"
+# For the server of the tests, which comes from `keemesh-sync`. The program has all of
+# them through that crate anyway.
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+keemesh-sync = { path = "../keemesh-sync" }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+tokio = { version = "1.55.0", default-features = false, features = ["net"] }
 
 [lints]
 workspace = true

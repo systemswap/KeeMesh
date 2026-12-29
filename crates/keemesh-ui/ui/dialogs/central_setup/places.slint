@@ -1,0 +1,101 @@
+// The tiles: where is the central file?
+
+import { ButtonBase } from "../../blocks/button.slint";
+import { FocusRing } from "../../blocks/focus_ring.slint";
+import { Label } from "../../blocks/label.slint";
+import { TooltipFrame } from "../../blocks/tooltip_frame.slint";
+import { CentralSetup, PlaceTexts } from "../../state/central_setup.slint";
+import { Icon } from "../../theme/icons.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+
+component Tile inherits ButtonBase {
+    in property <string> place;
+
+    name: PlaceTexts.name(root.place);
+    accessible-description: PlaceTexts.hint(root.place);
+    vertical-stretch: 1;
+
+    FocusRing { active: root.has-focus; }
+
+    Rectangle {
+        border-radius: Metrics.card-radius;
+        border-width: Metrics.hairline;
+        border-color: root.hovered ? Theme.outline-hover : Theme.outline;
+        background: root.pressed ? Theme.pressed : root.hovered ? Theme.hover : Theme.surface;
+        animate background, border-color { duration: Metrics.fast; }
+
+        VerticalLayout {
+            padding: 14px;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 6px;
+            alignment: start;
+
+            HorizontalLayout {
+                alignment: center;
+                padding-bottom: 4px;
+
+                Icon {
+                    size: 32px;
+                    name: PlaceTexts.icon(root.place);
+                    tint: Theme.accent;
+                }
+            }
+            Label {
+                text: PlaceTexts.name(root.place);
+                font-weight: 600;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.none;
+            }
+            Label {
+                text: PlaceTexts.hint(root.place);
+                muted: true;
+                font-size: Metrics.font-small;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+
+    Tooltip {
+        TooltipFrame {
+            Label {
+                max-width: 280px;
+                text: PlaceTexts.name(root.place) + ": " + PlaceTexts.hint(root.place);
+                font-size: Metrics.font-small;
+            }
+        }
+    }
+}
+
+// Two tiles beside each other where it is narrow, otherwise as many as there is room for.
+export component Places inherits VerticalLayout {
+    property <length> gap: 10px;
+    property <int> columns: max(2, Math.floor((root.width + root.gap) / (124px + root.gap)));
+    // Whole pixels, so that the last one of a row is not pushed out by rounding.
+    property <length> tile-width: Math.floor((root.width - (root.columns - 1) * root.gap) / root.columns / 1px) * 1px;
+
+    vertical-stretch: 0;
+
+    // The keyboard is right before the first tile.
+    init => { before.focus(); }
+
+    before := FocusScope {
+        height: 0px;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+    }
+    FlexboxLayout {
+        flex-wrap: wrap;
+        spacing: root.gap;
+        alignment: start;
+
+        for place in CentralSetup.places: Tile {
+            place: place;
+            width: root.tile-width;
+            clicked => { CentralSetup.choose(place); }
+        }
+    }
+}

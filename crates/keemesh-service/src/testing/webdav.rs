@@ -7,5 +7,7 @@ pub(crate) use super::support;
 
 #[path = "../../../keemesh-sync/tests/webdav/disk.rs"]
 pub(crate) mod disk;
+#[path = "door.rs"]
+pub(crate) mod door;
 #[path = "../../../keemesh-sync/tests/webdav/server.rs"]
 pub(crate) mod server;

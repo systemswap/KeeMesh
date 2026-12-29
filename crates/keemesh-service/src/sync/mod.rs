@@ -77,6 +77,6 @@ pub use keemesh_sync::{
     decide::Agreed,
     status::{Problem, Question, Status},
     summary::Summary,
-    target::TargetError,
-    tls::{Certificate, CertificateFingerprint},
+    target::{Moment, TargetError},
+    tls::{Certificate, CertificateFingerprint, Party},
 };

@@ -45,6 +45,33 @@ export global ErrorTexts {
         if (code == "read-only") { return @tr("This database is open for reading only."); }
         if (code == "not-saved") { return @tr("There are changes that are not saved yet."); }
         if (code == "locked") { return @tr("The database is locked."); }
+        // Servers with a central file
+        if (code == "setup-address-missing") { return @tr("Enter the address of the server."); }
+        if (code == "setup-address") { return @tr("This is not an address of a server. Compare it with the example."); }
+        if (code == "setup-mixed-encryption") { return @tr("Both addresses have to be encrypted, or neither of them."); }
+        if (code == "setup-path-missing") { return @tr("Enter where the file is on the server, with its folder and its name."); }
+        if (code == "setup-path-is-folder") { return @tr("This is a folder. Add the name of the file."); }
+        if (code == "setup-path") { return @tr("This path is not possible on the server."); }
+        if (code == "setup-share-missing") { return @tr("The path begins with the name of the share. Compare it with the example."); }
+        if (code == "setup-user-missing") { return @tr("Enter the user name for the server."); }
+        if (code == "setup-user") { return @tr("This user name is not possible for this server."); }
+        if (code == "setup-password-missing") { return @tr("Enter the password for the server."); }
+        if (code == "setup-exists") { return @tr("There is already a file with this name on the server, and KeeMesh does not replace it. If it is your central KDBX, go back and choose the existing one."); }
+        if (code == "setup-missing") { return @tr("There is no file with this name on the server. Check the path, also upper and lower case."); }
+        if (code == "setup-no-user-folder") { return @tr("The server has no folder for this user. Check the address and the user name."); }
+        if (code == "target-not-reachable") { return @tr("The server does not answer. Check the address and the port, and whether this device is in the right network."); }
+        if (code == "target-sign-in-refused") { return @tr("The server refuses the user name or the password. Check both: many servers lock out a device after several refused attempts."); }
+        if (code == "target-certificate") { return @tr("The server has another certificate now. Nothing was sent to it. Connect once more to look at it."); }
+        if (code == "target-unprotected") { return @tr("The connection is less protected than you have agreed to. The password was not sent."); }
+        if (code == "target-no-folder") { return @tr("The folder is not on the server. Check the path, also upper and lower case, or create the folder there."); }
+        if (code == "target-not-allowed" || code == "target-read-only") { return @tr("This user has no permission for that on the server. Check the rights for the folder."); }
+        if (code == "target-full") { return @tr("There is no space left on the server."); }
+        if (code == "target-too-large") { return @tr("The file is larger than KeeMesh accepts."); }
+        if (code == "target-busy") { return @tr("The server has no time at the moment, or the file is locked there. Try it again later."); }
+        if (code == "target-refused") { return @tr("The server does not understand the request. Check the address, the port and the path. Is this really the right kind of server?"); }
+        if (code == "target-cannot-rename") { return @tr("The server cannot replace a file."); }
+        if (code == "secret-store-unavailable") { return @tr("This system has no keyring, so the password for the server is not remembered. KeeMesh asks for it again after the next start."); }
+        if (code == "secret-store-refused") { return @tr("The keyring of the system was not unlocked, so the password for the server is not remembered. KeeMesh asks for it again after the next start."); }
         // Editing
         if (code == "edit-characters") { return @tr("The text contains a character that a database cannot store."); }
         if (code == "edit-repeated-name") { return @tr("There is already a field or an attachment with this name."); }

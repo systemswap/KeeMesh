@@ -86,11 +86,16 @@ impl ServerPlace {
     /// The address that is shown to the user of this device.
     #[must_use]
     pub fn shown(&self) -> String {
-        let shown = match &self.addresses {
-            Addresses::WebDav(routes) => routes.first().map(|route| route.address.shown()),
-            Addresses::Smb(addresses) => addresses.first().map(smb::Address::shown),
-        };
-        shown.unwrap_or_default()
+        self.shown_at(0).unwrap_or_default()
+    }
+
+    /// The same for the address with this number.
+    #[must_use]
+    pub fn shown_at(&self, address: usize) -> Option<String> {
+        match &self.addresses {
+            Addresses::WebDav(routes) => routes.get(address).map(|route| route.address.shown()),
+            Addresses::Smb(addresses) => addresses.get(address).map(smb::Address::shown),
+        }
     }
 
     /// The name of the file.

@@ -6,6 +6,7 @@ import { Button } from "../blocks/button.slint";
 import { Heading, Label, Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
 import { SyncLook } from "../main/sync_sign.slint";
+import { PlaceTexts } from "../state/central_setup.slint";
 import { DatabaseSettings, SyncLevel, SyncTexts } from "../state/database_settings.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { Shell } from "../state/shell.slint";
@@ -178,6 +179,8 @@ export component DatabasePage inherits Rectangle {
                     title: @tr("Central file");
 
                     if root.has-central: PathText { text: DatabaseSettings.sync.path; }
+                    if DatabaseSettings.sync.place != "": Note { text: PlaceTexts.name(DatabaseSettings.sync.place); }
+                    if DatabaseSettings.sync.unencrypted: Problem { text: @tr("The connection is not encrypted (HTTP). Others in the network can read along."); font-size: Metrics.font-body; }
                     if root.has-central: SyncState { }
                     if !root.has-central: Paragraph { text: @tr("There is none: changes stay on this device only."); }
                     if DatabaseSettings.problem != "": Problem {
@@ -187,6 +190,16 @@ export component DatabasePage inherits Rectangle {
                     Rectangle {
                         height: Metrics.hairline;
                         background: Theme.line;
+                    }
+                    if DatabaseSettings.sync.place != "": Choice {
+                        text: @tr("User name and password for the server");
+                        action: @tr("Change sign-in…");
+                        clicked => { DatabaseSettings.change-login(); }
+                    }
+                    if DatabaseSettings.sync.has-certificate: Choice {
+                        text: @tr("With this the server proves who it is");
+                        action: @tr("View certificate…");
+                        clicked => { DatabaseSettings.show-certificate(); }
                     }
                     Choice {
                         text: root.has-central ? @tr("Choose another central KDBX file") : @tr("Choose an existing central KDBX file");

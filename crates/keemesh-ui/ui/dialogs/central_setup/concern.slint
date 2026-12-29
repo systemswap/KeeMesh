@@ -1,0 +1,68 @@
+// What the user has to confirm before the setup goes on.
+
+import { FormField } from "../../blocks/form_field.slint";
+import { Paragraph } from "../../blocks/label.slint";
+import { CentralSetup, ConcernTexts, SetupConcern } from "../../state/central_setup.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+
+component Fact inherits FormField {
+    in property <string> text;
+    in property <bool> exact;
+
+    Paragraph {
+        text: root.text;
+        wrap: root.exact ? char-wrap : word-wrap;
+        font-family: root.exact ? Metrics.font-secret : "";
+        accessible-label: root.caption + ": " + root.text;
+    }
+}
+
+export component ConcernView inherits VerticalLayout {
+    property <SetupConcern> concern: CentralSetup.concern;
+
+    spacing: 14px;
+    vertical-stretch: 0;
+
+    // The field that had the keyboard is gone.
+    init => { before.focus(); }
+
+    before := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        VerticalLayout {
+            Paragraph { text: ConcernTexts.detail(root.concern.kind); }
+        }
+    }
+    if root.concern.address != "": Fact {
+        caption: @tr("Address");
+        text: root.concern.address;
+        exact: true;
+    }
+    if ConcernTexts.is-certificate(root.concern.kind): VerticalLayout {
+        spacing: 14px;
+
+        if root.concern.fingerprint-before != "": Fact {
+            caption: @tr("Fingerprint until now (SHA-256)");
+            text: root.concern.fingerprint-before;
+            exact: true;
+        }
+        Fact {
+            caption: root.concern.fingerprint-before != "" ? @tr("New fingerprint (SHA-256)") : @tr("Fingerprint (SHA-256)");
+            text: root.concern.fingerprint;
+            exact: true;
+        }
+        if root.concern.owner != "": Fact {
+            caption: @tr("Issued for");
+            text: root.concern.owner;
+        }
+        if root.concern.issuer != "": Fact {
+            caption: @tr("Issued by");
+            text: root.concern.issuer;
+        }
+        if root.concern.valid-until != "": Fact {
+            caption: @tr("Valid");
+            text: @tr("from {0} until {1}", root.concern.valid-from, root.concern.valid-until);
+        }
+    }
+}

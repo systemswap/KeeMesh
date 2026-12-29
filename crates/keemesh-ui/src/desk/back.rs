@@ -57,6 +57,7 @@ impl Desk {
             Step::Dialog if matches!(self.open_dialog, OpenDialog::Generator(_)) => {
                 self.close_generator();
             }
+            Step::Dialog if self.is_inside_setup() => self.setup_back(),
             Step::Dialog => self.close_dialog(),
             Step::Menu => self.compact_menu = CompactMenu::None,
             Step::Editor(id) => self.cancel_editor(id),

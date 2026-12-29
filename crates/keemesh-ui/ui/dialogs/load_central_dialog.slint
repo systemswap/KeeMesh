@@ -14,7 +14,18 @@ export component LoadCentralDialog inherits Card {
     card-width: 480px;
     closed => { LoadCentral.cancel(); }
 
-    Paragraph { text: @tr("KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."); color: Theme.text-muted; }
+    // The dialog before this one had the keyboard.
+    init => { before.focus(); }
+
+    before := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        vertical-stretch: 0;
+
+        VerticalLayout {
+            Paragraph { text: @tr("KeeMesh works with a copy on this device and keeps it in sync with the central file, also after a time without a connection."); color: Theme.text-muted; }
+        }
+    }
     FormField {
         caption: @tr("Central file");
 

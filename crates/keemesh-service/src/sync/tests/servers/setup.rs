@@ -16,7 +16,7 @@ fn code<T: fmt::Debug>(result: Result<T, SetupError>) -> &'static str {
 fn a_new_file_and_then_the_same_for_another_device() {
     let home = Home::new();
     let identity = Identity::alone(&Text::default());
-    let dav = Dav::new(&home.family, Some(&identity));
+    let dav = serve(&home.family, Some(&identity));
     let control = JobControl::default();
     let mut one = home.device("first");
     // Without a scheme the connection is encrypted.
@@ -25,7 +25,7 @@ fn a_new_file_and_then_the_same_for_another_device() {
     let [Concern::Certificate { certificate, .. }] = &*concerns else {
         panic!("{concerns:?}");
     };
-    assert_eq!(certificate.fingerprint, fingerprint(&identity));
+    assert_eq!(certificate.fingerprint, identity.fingerprint());
     // Nobody has agreed yet, so nobody learns the login.
     assert_eq!(
         code(setup.sign_in(&secret(LOGIN), &control)),
@@ -42,7 +42,7 @@ fn a_new_file_and_then_the_same_for_another_device() {
     let id = use_place(&mut one, setup.finish().unwrap(), LOGIN);
     one.enter("from one");
     one.sync_well();
-    assert_eq!(dav.titles("Shared.kdbx"), ["from one"]);
+    assert_eq!(titles_at(&dav, "Shared.kdbx"), ["from one"]);
 
     let mut setup = begin(&dav, "https://", Expected::Nothing);
     setup.agree(&concerns[0]);
@@ -98,7 +98,7 @@ fn a_new_file_and_then_the_same_for_another_device() {
 #[test]
 fn a_refused_login_is_sent_once() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let control = JobControl::default();
     let folder = "/remote.php/dav/files/maria/";
     for (kind, root) in [
@@ -134,7 +134,7 @@ fn a_refused_login_is_sent_once() {
 #[test]
 fn a_readable_connection_needs_the_consent_of_the_user() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let control = JobControl::default();
     for (asks, reads_password) in [(Asks::Readable, true), (Asks::Checksum, false)] {
         dav.door().asks = asks;
@@ -169,7 +169,7 @@ fn a_readable_connection_needs_the_consent_of_the_user() {
 #[test]
 fn the_folder_of_the_user_is_found() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let control = JobControl::default();
     let begin = |kind, path| {
         let entry = entry(&dav.typed("http://"), path);
@@ -217,7 +217,7 @@ fn the_folder_of_the_user_is_found() {
 #[test]
 fn a_busy_server_is_left_alone() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let control = JobControl::default();
     let mut setup = begin(&dav, "http://", Expected::Nothing);
     for concern in setup.look(&control).unwrap() {
@@ -245,7 +245,7 @@ fn a_busy_server_is_left_alone() {
 fn every_step_can_be_cancelled() {
     let home = Home::new();
     let identity = Identity::alone(&Text::default());
-    let dav = Dav::new(&home.family, Some(&identity));
+    let dav = serve(&home.family, Some(&identity));
     dav.door().root = "/remote.php/webdav/";
     let entry = entry(&dav.typed("https://"), "Shared.kdbx");
     let mut setup = entry.read(ServerKind::OwnCloud, Expected::Nothing).unwrap();
@@ -288,7 +288,7 @@ fn a_server_that_cannot_replace_is_told_apart() {
         has_no_move: true,
         ..Quirks::default()
     };
-    let dav = Dav::with(&home.family, None, quirks);
+    let dav = serve_with(&home.family, None, quirks);
     let control = JobControl::default();
     let mut setup = begin(&dav, "http://", Expected::Nothing);
     for concern in setup.look(&control).unwrap() {
@@ -304,7 +304,7 @@ fn a_server_that_cannot_replace_is_told_apart() {
 #[test]
 fn what_is_no_database_is_not_taken() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let control = JobControl::default();
     let mut setup = begin(&dav, "http://", Expected::Database);
     for concern in setup.look(&control).unwrap() {
@@ -326,7 +326,7 @@ fn what_is_no_database_is_not_taken() {
 #[test]
 fn nothing_about_the_login_is_in_a_text() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let mut one = home.device("first");
     let mut setup = begin(&dav, "http://", Expected::Nothing);
     let checked = set_up(&mut setup, LOGIN);

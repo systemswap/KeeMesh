@@ -15,7 +15,7 @@ use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
     bench::{Bench, Setup, fill, open_filled_on_shelf, open_on_shelf},
-    central::{choose_central, create_central, state},
+    central::{FILE, choose_central, create_central, state},
     sample,
 };
 use crate::generated::{
@@ -256,7 +256,10 @@ fn the_name_of_a_copy_is_corrected() {
 fn the_name_of_a_new_central_file_is_corrected() {
     let (bench, _, new) = open();
     bench.run(Command::DatabaseSettings);
-    let central = choose_and_correct(&bench, &new, || bench.press("Choose place…"));
+    let central = choose_and_correct(&bench, &new, || {
+        bench.press("Choose place…");
+        bench.press(FILE);
+    });
     assert_eq!(state(&bench), "synced");
     assert_eq!(sample::titles_in(&central), ["Mail"]);
     assert_eq!(topics(&bench), []);
@@ -284,6 +287,7 @@ fn the_name_of_a_working_copy_is_corrected() {
     sample::create(&central, "Example", |_, _| Ok(()));
     bench.dialog.answer_later(vec![central]);
     bench.press("Load central database");
+    bench.press(FILE);
     let page = || bench.window.global::<LoadCentral>();
     let suggested = page().get_path();
     // What is typed into the field is refused there.
@@ -449,6 +453,7 @@ fn a_central_file_with_such_a_name_can_be_loaded() {
     sample::create(&central, "Example", |_, _| Ok(()));
     bench.dialog.answer_later(vec![central.clone()]);
     bench.press("Load central database");
+    bench.press(FILE);
     let local = bench.folder.path().join("data").join("Shared ours.kdbx");
     let page = || bench.window.global::<LoadCentral>();
     assert_eq!(page().get_path(), local.to_str().unwrap());

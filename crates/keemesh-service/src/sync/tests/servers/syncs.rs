@@ -17,7 +17,7 @@ fn synced(home: &Home, dav: &Dav, scheme: &str) -> (Device, TargetId) {
 #[test]
 fn a_refused_login_stops_a_target_until_the_user_acts() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let (mut one, id) = synced(&home, &dav, "http://");
     dav.door().password = "another one";
     one.enter("second");
@@ -40,13 +40,13 @@ fn a_refused_login_stops_a_target_until_the_user_acts() {
     one.sign_ins.enter(id, secret("another one"));
     one.config.note_new_password(&one.path, id);
     one.sync_well();
-    assert_eq!(dav.titles("Shared.kdbx"), ["first", "second"]);
+    assert_eq!(titles_at(&dav, "Shared.kdbx"), ["first", "second"]);
 }
 
 #[test]
 fn the_password_comes_from_the_store_of_the_system() {
     let home = Home::new();
-    let dav = Dav::new(&home.family, None);
+    let dav = serve(&home.family, None);
     let (mut one, id) = synced(&home, &dav, "http://");
     home.restart(&mut one);
     one.enter("second");
@@ -71,12 +71,12 @@ fn the_password_comes_from_the_store_of_the_system() {
     home.store.set(StoreState::Missing);
     assert_eq!(codes(&one.sync()), ["target-no-password"]);
     assert_eq!(one.sync().targets[0].state.follow_up(), FollowUp::User);
-    assert_eq!(dav.titles("Shared.kdbx"), ["first", "second"]);
+    assert_eq!(titles_at(&dav, "Shared.kdbx"), ["first", "second"]);
 
     // It works without the store as well.
     one.sign_ins.enter(id, secret(LOGIN));
     one.sync_well();
-    assert_eq!(dav.titles("Shared.kdbx"), ["first", "second", "third"]);
+    assert_eq!(titles_at(&dav, "Shared.kdbx"), ["first", "second", "third"]);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn another_certificate_stops_a_target_until_the_user_has_seen_it() {
         Identity::alone(&Text::default()),
         Identity::alone(&Text::default()),
     );
-    let dav = Dav::new(&home.family, Some(&old));
+    let dav = serve(&home.family, Some(&old));
     let (mut one, id) = synced(&home, &dav, "https://");
     let place = |device: &Device| {
         let target = &device.config.targets(&device.path)[0];
@@ -96,7 +96,7 @@ fn another_certificate_stops_a_target_until_the_user_has_seen_it() {
     assert!(seen.is_accepted);
 
     // The same files at a server with another certificate.
-    let other = Dav::new(&home.family, Some(&new));
+    let other = serve(&home.family, Some(&new));
     *other.disk.lock().unwrap() = core::mem::take(&mut *dav.disk.lock().unwrap());
     let address = format!("{}/dav/Shared.kdbx", other.typed("https://"));
     one.config.change_server(&one.path, id, |server| {
@@ -109,8 +109,8 @@ fn another_certificate_stops_a_target_until_the_user_has_seen_it() {
     assert_eq!(codes(&one.sync()), ["target-certificate"]);
     assert_eq!(other.logins(), 0);
     let seen = look_at_certificate(&place(&one), &JobControl::default()).unwrap();
-    assert_eq!(seen.before, Some(fingerprint(&old)));
-    assert_eq!(seen.certificate.fingerprint, fingerprint(&new));
+    assert_eq!(seen.before, Some(old.fingerprint()));
+    assert_eq!(seen.certificate.fingerprint, new.fingerprint());
     assert!(!seen.is_accepted);
     // The one with the problem is shown, also behind another address.
     let mut both = place(&one);
@@ -127,14 +127,14 @@ fn another_certificate_stops_a_target_until_the_user_has_seen_it() {
         server.trust(seen.address, seen.certificate.fingerprint);
     });
     one.sync_well();
-    assert_eq!(other.titles("Shared.kdbx"), ["first", "second"]);
+    assert_eq!(titles_at(&other, "Shared.kdbx"), ["first", "second"]);
 }
 
 #[test]
 fn the_configuration_keeps_what_it_does_not_know() {
     let home = Home::new();
     let identity = Identity::alone(&Text::default());
-    let dav = Dav::new(&home.family, Some(&identity));
+    let dav = serve(&home.family, Some(&identity));
     let (mut one, _) = synced(&home, &dav, "https://");
     let place = one.config.targets(&one.path)[0].place().clone();
     home.restart(&mut one);
@@ -165,7 +165,7 @@ fn the_configuration_keeps_what_it_does_not_know() {
 
     // A certificate or an address that is damaged is never read as none. The
     // target is not used then, and stays in the file.
-    let print = fingerprint(&identity).to_string();
+    let print = identity.fingerprint().to_string();
     for (part, broken) in [
         (&*print, "12:34"),
         ("https://127", "strange://127"),

@@ -376,6 +376,14 @@ impl Bench {
         self.settle();
     }
 
+    /// Presses a button and does not wait for what it has begun.
+    #[track_caller]
+    pub(super) fn start_to_press(&self, name: &str) {
+        self.control(name, &[AccessibleRole::Button])
+            .invoke_accessible_default_action();
+        self.redraw();
+    }
+
     /// Presses a button in the dialog on top. The page below can have one
     /// with the same name.
     #[track_caller]

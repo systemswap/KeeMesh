@@ -163,6 +163,7 @@ impl Desk {
                 | Question::ReplaceCentral
                 | Question::OpenCostlyCentral
                 | Question::ConvertCentral
+                | Question::OverwriteCentral
                 | Question::ConvertDatabase
                 | Question::SyncWithOtherClock
                 | Question::ForgetCentral),

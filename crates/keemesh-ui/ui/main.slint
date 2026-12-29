@@ -11,6 +11,7 @@ import { GeneratorDialog } from "dialogs/generator_dialog.slint";
 import { GroupDialog } from "dialogs/group_dialog.slint";
 import { PathDialogView } from "dialogs/path_dialog.slint";
 import { IconNameDialog } from "dialogs/icon_name_dialog.slint";
+import { CentralSetupDialog } from "dialogs/central_setup/dialog.slint";
 import { LoadCentralDialog } from "dialogs/load_central_dialog.slint";
 import { QuestionDialog } from "dialogs/question_dialog.slint";
 import { TargetDialog } from "dialogs/target_dialog.slint";
@@ -29,6 +30,7 @@ import { Command, Commands } from "state/commands.slint";
 import { Compact, CompactMenu } from "state/compact.slint";
 import { DatabaseSettings, SyncTexts } from "state/database_settings.slint";
 import { DateOwner, DatePicker } from "state/date_picker.slint";
+import { CentralSetup } from "state/central_setup.slint";
 import { FileDialogTexts, Generator, GroupForm, IconRenaming, LoadCentral, PathDialog, Question, Questions, TargetGroup } from "state/dialogs.slint";
 import { EntryEditor } from "state/editor.slint";
 import { ErrorTexts } from "state/error_texts.slint";
@@ -44,7 +46,7 @@ import { StandardIcons } from "theme/standard_icons.slint";
 import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
 
 export {
-    Browser, Commands, Compact, DatabaseSettings, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
+    Browser, CentralSetup, Commands, Compact, DatabaseSettings, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
     IconList, IconPicker, IconRemoval, IconRenaming, LoadCentral, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, SecretFields, Shell,
     StandardIcons, StartPage, SyncTexts, TargetGroup, Theme, Unlock
 }
@@ -172,6 +174,7 @@ export component MainWindow inherits Window {
     if Shell.dialog == Dialog.target-group: TargetDialog { }
     if Shell.dialog == Dialog.icon-name: IconNameDialog { }
     if Shell.dialog == Dialog.load-central: LoadCentralDialog { }
+    if Shell.dialog == Dialog.central-setup: CentralSetupDialog { }
     if PathDialog.open: PathDialogView { }
     if Questions.open != Question.none: QuestionDialog { }
     if DatePicker.owner != DateOwner.none: CalendarLayer { }

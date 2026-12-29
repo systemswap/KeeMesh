@@ -33,6 +33,12 @@ impl Held for SharedString {
     }
 }
 
+impl Held for SetupConcern {
+    fn held(&self) -> String {
+        format!("{self:?}")
+    }
+}
+
 impl Held for SyncInfo {
     fn held(&self) -> String {
         format!("{self:?}")
@@ -70,6 +76,8 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         Compact: get_menu_title get_menu_entries;
         LoadCentral: get_central get_path get_path_problem get_path_problem_detail
             get_problem;
+        CentralSetup: get_places get_place get_shown get_address get_other_address get_path
+            get_user get_problem_field get_problem get_problem_detail get_concern;
         DatabaseSettings: get_path get_place_problem get_problem get_sync;
         Details: get_title get_path get_fields get_notes get_tags get_attachments get_codes
             get_created get_modified get_expiry get_icon;
@@ -114,7 +122,8 @@ fn declared() -> Vec<String> {
             let rest = line.strip_prefix("in property <");
             let rest = rest.or_else(|| line.strip_prefix("in-out property <"));
             if let Some((kind, name)) = rest.and_then(|rest| rest.split_once("> "))
-                && (["string", "ObjectIcon", "SyncInfo"].contains(&kind) || kind.starts_with('['))
+                && (["string", "ObjectIcon", "SyncInfo", "SetupConcern"].contains(&kind)
+                    || kind.starts_with('['))
             {
                 let end = name.find([';', ':']).unwrap();
                 names.push(format!("{global}.{}", name[..end].replace('-', "_")));

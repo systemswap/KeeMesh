@@ -1,0 +1,82 @@
+// The dialog around the steps of the setup.
+
+import { Button, ButtonKind } from "../../blocks/button.slint";
+import { Card, CardButtons } from "../../blocks/card.slint";
+import { Label, Paragraph } from "../../blocks/label.slint";
+import { Problem } from "../../blocks/problem.slint";
+import { CentralSetup, ConcernTexts, PlaceTexts, SetupStep } from "../../state/central_setup.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+import { ConcernView } from "concern.slint";
+import { Fields, LoginFields } from "fields.slint";
+import { Places } from "places.slint";
+
+export component CentralSetupDialog inherits Card {
+    property <SetupStep> step: CentralSetup.step;
+    property <string> agreement: ConcernTexts.agreement(CentralSetup.concern.kind);
+
+    title: root.step == SetupStep.login ? @tr("Sign-in at the server")
+        : root.step == SetupStep.concern ? ConcernTexts.title(CentralSetup.concern.kind)
+        : root.step == SetupStep.fields ? PlaceTexts.name(CentralSetup.place)
+        : CentralSetup.creates ? @tr("Where should the central KDBX be?")
+        : @tr("Where is the central KDBX?");
+    card-width: root.step == SetupStep.places ? 720px : 520px;
+    closed => { CentralSetup.cancel(); }
+
+    if root.step == SetupStep.places: Paragraph {
+        text: CentralSetup.creates ? @tr("Choose a place that all your devices can reach. KeeMesh creates the central KDBX there and keeps the local one on each device in sync with it.") : @tr("Choose how this device reaches it. KeeMesh works with a local KDBX and keeps it in sync with the central one.");
+        color: Theme.text-muted;
+    }
+    if root.step == SetupStep.places: Places { }
+    if root.step == SetupStep.fields: Fields { }
+    if root.step == SetupStep.login: Paragraph { text: CentralSetup.shown; wrap: char-wrap; }
+    if root.step == SetupStep.login: LoginFields {
+        accepted => { CentralSetup.save-login(); }
+    }
+    if root.step == SetupStep.concern && CentralSetup.concern.kind != "": ConcernView { }
+    if CentralSetup.busy: Label {
+        text: @tr("KeeMesh is asking the server…");
+        muted: true;
+        accessible-live-region: AccessibleLiveness.polite;
+    }
+    if CentralSetup.problem != "" && CentralSetup.problem-field == "": Problem {
+        code: CentralSetup.problem;
+        detail: CentralSetup.problem-detail;
+        font-size: Metrics.font-body;
+    }
+    CardButtons {
+        if CentralSetup.busy || root.step == SetupStep.places || root.step == SetupStep.login: Button {
+            text: @tr("Cancel");
+            // While the server is asked, only that ends. What was typed stays.
+            clicked => {
+                if (CentralSetup.busy) {
+                    CentralSetup.back();
+                } else {
+                    CentralSetup.cancel();
+                }
+            }
+        }
+        if !CentralSetup.busy && (root.step == SetupStep.fields || (root.step == SetupStep.concern && root.agreement != "")): Button {
+            text: @tr("Back");
+            clicked => { CentralSetup.back(); }
+        }
+        if root.step == SetupStep.fields: Button {
+            text: @tr("Connect");
+            kind: ButtonKind.primary;
+            enabled: !CentralSetup.busy;
+            clicked => { CentralSetup.connect(); }
+        }
+        if root.step == SetupStep.login: Button {
+            text: @tr("Save");
+            kind: ButtonKind.primary;
+            clicked => { CentralSetup.save-login(); }
+        }
+        if root.step == SetupStep.concern && root.agreement != "": Button {
+            text: root.agreement;
+            clicked => { CentralSetup.agree(); }
+        }
+        if root.step == SetupStep.concern && root.agreement == "" && !CentralSetup.busy: Button {
+            text: @tr("Close");
+            clicked => { CentralSetup.cancel(); }
+        }
+    }
+}

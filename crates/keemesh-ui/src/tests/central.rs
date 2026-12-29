@@ -15,6 +15,9 @@ use crate::generated::{
     Question, SyncInfo, SyncLevel, SyncTexts,
 };
 
+/// The tile for a central file that this device has a path to.
+pub(super) const FILE: &str = "File or folder";
+
 /// How long it takes until a save has gone to the central file.
 pub(super) const AFTER_A_SAVE: u64 = 6;
 /// How long it takes until an attempt that has failed is repeated.
@@ -43,6 +46,7 @@ pub(super) fn choose_central(bench: &Bench, path: &Path) {
     bench.run(Command::DatabaseSettings);
     bench.dialog.answer_later(vec![path.to_owned()]);
     bench.press("Choose file…");
+    bench.press(FILE);
 }
 
 /// Lets a new one be created. The page stays open.
@@ -50,6 +54,7 @@ pub(super) fn create_central(bench: &Bench, path: &Path) {
     bench.run(Command::DatabaseSettings);
     bench.dialog.answer_later(vec![path.to_owned()]);
     bench.press("Choose place…");
+    bench.press(FILE);
 }
 
 /// An open database with one entry, and the place for its central file. The
@@ -120,6 +125,7 @@ fn a_new_database_gets_a_central_file_if_the_user_wants_one() {
     let central = shared.join("Family.kdbx");
     bench.dialog.answer_later(vec![central.clone()]);
     bench.press("Create central file…");
+    bench.press(FILE);
     let request = bench.dialog.requests().pop().unwrap();
     assert_eq!(request.file_name.as_deref(), Some("Family.kdbx"));
     // The page shows what has become of it.
@@ -150,6 +156,7 @@ fn a_central_file_without_a_place_is_none() {
     let bench = just_created();
     bench.dialog.answer_later(Vec::new());
     bench.press("Create central file…");
+    bench.press(FILE);
     assert_eq!(bench.question(), Question::None);
     assert_eq!(bench.page(), Page::DatabaseSettings);
     assert!(!info(&bench).has_central);

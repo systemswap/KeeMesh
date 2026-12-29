@@ -3,6 +3,7 @@
 // The keyboard starts at the button with which nothing gets lost, so Enter never discards or
 // deletes anything for good. Esc is "Back".
 
+import { ConcernTexts } from "../state/central_setup.slint";
 import { Button, ButtonKind } from "../blocks/button.slint";
 import { Card, CardButtons } from "../blocks/card.slint";
 import { Paragraph } from "../blocks/label.slint";
@@ -36,6 +37,7 @@ global QuestionTexts {
         if (question == Question.replace-central) { return @tr("Replace the damaged central file?"); }
         if (question == Question.open-costly-central) { return @tr("Open the central file anyway?"); }
         if (question == Question.convert-central) { return @tr("Convert the central file to KDBX 4?"); }
+        if (question == Question.overwrite-central) { return ConcernTexts.title("overwrites-directly"); }
         if (question == Question.convert-database) { return @tr("Convert the database to KDBX 4?"); }
         if (question == Question.sync-with-other-clock) { return @tr("Sync although the clocks differ?"); }
         if (question == Question.forget-central) { return @tr("Stop using this central file?"); }
@@ -67,6 +69,7 @@ global QuestionTexts {
         if (question == Question.create-central-again) { return @tr("If the file was only moved, choose it in its new place instead. Otherwise some devices use the old file and others the new one, and their changes do not come together.\nThe new file gets everything that is in this database:\n{}", Questions.path); }
         if (question == Question.replace-central) { return @tr("The damaged file stays beside it under another name. What only this file had is not in the new one. Do this when it stays damaged, not while another program is still copying it:\n{}", Questions.path); }
         if (question == Question.open-costly-central) { return @tr("Opening it can take long and need much memory. If you do not know why the file has such settings, do not open it."); }
+        if (question == Question.overwrite-central) { return ConcernTexts.detail("overwrites-directly"); }
         if (question == Question.convert-central) { return @tr("Very old programs cannot open the file then. Everything that is in it stays."); }
         if (question == Question.convert-database) { return @tr("Very old programs cannot open the local file then. Everything that is in it stays."); }
         if (question == Question.sync-with-other-clock) { return @tr("If an entry was changed on both sides, the wrong version could win. The other one is then in the history of the entry. Choose “Always for this file” only if the clock there cannot be set."); }
@@ -92,6 +95,7 @@ global QuestionTexts {
         if (question == Question.replace-central) { return @tr("Replace"); }
         if (question == Question.open-costly-central) { return @tr("Open"); }
         if (question == Question.convert-central || question == Question.convert-database) { return @tr("Convert"); }
+        if (question == Question.overwrite-central) { return ConcernTexts.agreement("overwrites-directly"); }
         if (question == Question.sync-with-other-clock) { return @tr("Only this time"); }
         if (question == Question.forget-central) { return @tr("Stop using it"); }
         if (question == Question.other-name) { return @tr("Use this name"); }
@@ -136,7 +140,7 @@ global QuestionTexts {
     }
 
     pure public function is-about-the-sync(question: Question) -> bool {
-        return question == Question.create-central-again || question == Question.replace-central || question == Question.open-costly-central || question == Question.convert-central || question == Question.convert-database || question == Question.sync-with-other-clock || question == Question.forget-central;
+        return question == Question.create-central-again || question == Question.replace-central || question == Question.overwrite-central || question == Question.open-costly-central || question == Question.convert-central || question == Question.convert-database || question == Question.sync-with-other-clock || question == Question.forget-central;
     }
 
     pure public function yes-kind(question: Question) -> ButtonKind {

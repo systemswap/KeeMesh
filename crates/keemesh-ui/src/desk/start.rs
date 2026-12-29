@@ -13,7 +13,9 @@ use keemesh_service::{
 use slint::ComponentHandle;
 
 use super::{
-    Desk, Handle, Place, connect,
+    Desk, Handle, Place,
+    central_setup::Goal,
+    connect,
     convert::{self, file_name},
     files::Purpose,
     questions::{FileFacts, Pending, Subject},
@@ -69,7 +71,7 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<StartPage>();
         on_open => |desk, index| desk.open_listed(index);
         on_open_file => |desk| desk.choose_file(Purpose::OpenDatabase);
-        on_load_central => |desk| desk.choose_file(Purpose::CentralToLoad);
+        on_load_central => |desk| desk.open_central_setup(Goal::Load);
         on_new_database => |desk| desk.start_new_database();
         on_remove => |desk, index| desk.ask_to_remove(index);
     }
@@ -233,6 +235,7 @@ impl Desk {
 
     /// Takes a database out of the list. The file stays (DB-10).
     pub(super) fn remove_from_list(&mut self, path: &Path) {
+        self.drop_targets(path, None);
         self.config.remove(path);
         self.save_config();
     }

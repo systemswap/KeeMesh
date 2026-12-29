@@ -1,0 +1,177 @@
+// What the user types about a server.
+
+import { Banner, BannerKind } from "../../blocks/banner.slint";
+import { Button, ButtonKind } from "../../blocks/button.slint";
+import { FormField } from "../../blocks/form_field.slint";
+import { Label, Paragraph } from "../../blocks/label.slint";
+import { PasswordField } from "../../blocks/password_field.slint";
+import { Switch } from "../../blocks/switch.slint";
+import { TextField } from "../../blocks/text_field.slint";
+import { CentralSetup, PlaceTexts, SetupStep } from "../../state/central_setup.slint";
+import { SecretFields, SecretInput } from "../../state/secret_fields.slint";
+import { IconName } from "../../theme/icons.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+
+component Advice inherits Paragraph {
+    muted: true;
+    font-size: Metrics.font-small;
+}
+
+// A field with an example above it.
+component Entry inherits FormField {
+    in property <string> field;
+    in property <string> example;
+    in property <bool> enabled: true;
+    in-out property <string> text <=> input.text;
+    callback accepted();
+
+    property <bool> is-wrong: CentralSetup.problem-field == root.field;
+
+    problem: root.is-wrong ? CentralSetup.problem : "";
+    problem-detail: root.is-wrong ? CentralSetup.problem-detail : "";
+    forward-focus: input;
+
+    if root.example != "": Advice { text: @tr("For example {}", root.example); wrap: char-wrap; }
+    input := TextField {
+        name: root.caption;
+        problem: root.is-wrong;
+        enabled: root.enabled && !CentralSetup.busy;
+        edited => { CentralSetup.edited(); }
+        accepted => { root.accepted(); }
+    }
+}
+
+// The name and the password for the server.
+export component LoginFields inherits VerticalLayout {
+    callback accepted();
+
+    spacing: 14px;
+    vertical-stretch: 0;
+
+    // In the setup, the address comes first.
+    init => {
+        if (CentralSetup.step == SetupStep.login) {
+            password.focus();
+        }
+    }
+
+    Advice { text: PlaceTexts.login-advice(CentralSetup.place); }
+    Entry {
+        caption: @tr("User name");
+        field: "user";
+        text <=> CentralSetup.user;
+        enabled: !CentralSetup.user-fixed;
+        accepted => { root.accepted(); }
+    }
+    FormField {
+        caption: PlaceTexts.is-cloud(CentralSetup.place) ? @tr("App password") : @tr("Password");
+        problem: CentralSetup.problem-field == "password" ? CentralSetup.problem : "";
+
+        password := PasswordField {
+            name: PlaceTexts.is-cloud(CentralSetup.place) ? @tr("App password") : @tr("Password");
+            length: SecretFields.server.length;
+            revealed: SecretFields.server.revealed;
+            characters: SecretFields.server.characters;
+            typed(text) => { return SecretFields.typed(SecretInput.server, text); }
+            erase-last => { SecretFields.erase-last(SecretInput.server); }
+            erase-all => { SecretFields.erase-all(SecretInput.server); }
+            reveal(on) => { SecretFields.reveal(SecretInput.server, on); }
+            paste => { SecretFields.paste(SecretInput.server); }
+            accepted => { root.accepted(); }
+        }
+        // The cloud makes the password itself.
+        if !PlaceTexts.is-cloud(CentralSetup.place): HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: @tr("Generate a password…");
+                kind: quiet;
+                has-icon: true;
+                icon: IconName.dice;
+                enabled: !CentralSetup.busy;
+                clicked => { CentralSetup.generate(); }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 4px;
+
+        Switch {
+            text: @tr("Remember the password");
+            checked: CentralSetup.remembers;
+            toggled(on) => { CentralSetup.remembers = on; }
+        }
+        Advice { text: CentralSetup.remembers ? @tr("It is kept in the keyring of the system.") : @tr("KeeMesh asks for it again after every start."); }
+    }
+}
+
+export component Fields inherits VerticalLayout {
+    spacing: 14px;
+    vertical-stretch: 0;
+
+    function connect() {
+        if (!CentralSetup.busy) {
+            CentralSetup.connect();
+        }
+    }
+
+    init => { address.focus(); }
+
+    Paragraph {
+        text: CentralSetup.creates ? @tr("KeeMesh creates the central KDBX on the server. Your local KDBX stays where it is.") : CentralSetup.loads ? @tr("KeeMesh opens the central KDBX on the server and makes a local KDBX from it on this device.") : @tr("KeeMesh opens the central KDBX on the server and keeps your local KDBX in sync with it.");
+        color: Theme.text-muted;
+    }
+    address := Entry {
+        caption: @tr("Address of the server");
+        field: "address";
+        example: PlaceTexts.address-example(CentralSetup.place);
+        text <=> CentralSetup.address;
+        accepted => { root.connect(); }
+    }
+    if PlaceTexts.is-web(CentralSetup.place): Switch {
+        text: @tr("Encrypted connection (HTTPS)");
+        checked: CentralSetup.encrypted;
+        toggled(on) => {
+            CentralSetup.encrypted = on;
+            CentralSetup.edited();
+        }
+    }
+    if PlaceTexts.is-web(CentralSetup.place) && !CentralSetup.encrypted: Banner {
+        kind: BannerKind.warning;
+        radius: Metrics.control-radius;
+        text: @tr("Without encryption, others in the network can read along, perhaps also the password for the server. Use it only if the server cannot do HTTPS.");
+    }
+    Entry {
+        caption: CentralSetup.creates ? @tr("Place of the new central KDBX") : @tr("Place of the central KDBX");
+        field: "path";
+        example: PlaceTexts.path-example(CentralSetup.place);
+        text <=> CentralSetup.path;
+        accepted => { root.connect(); }
+    }
+    LoginFields {
+        accepted => { root.connect(); }
+    }
+    HorizontalLayout {
+        alignment: start;
+
+        Button {
+            text: @tr("Advanced");
+            kind: quiet;
+            has-icon: true;
+            icon: CentralSetup.further ? IconName.chevron-down : IconName.chevron-right;
+            checkable: true;
+            checked: CentralSetup.further;
+            clicked => {
+                CentralSetup.further = !CentralSetup.further;
+                CentralSetup.edited();
+            }
+        }
+    }
+    if CentralSetup.further: Entry {
+        caption: @tr("Another address of the same server");
+        field: "other-address";
+        text <=> CentralSetup.other-address;
+        accepted => { root.connect(); }
+    }
+    if CentralSetup.further: Advice { text: @tr("KeeMesh tries it if the first one does not answer, for example when you are away from home."); }
+}

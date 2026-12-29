@@ -16,6 +16,7 @@ pub(super) struct Secrets {
     unlock: SecretField,
     new_password: SecretField,
     repetition: SecretField,
+    server: SecretField,
 }
 
 impl Secrets {
@@ -24,6 +25,7 @@ impl Secrets {
             unlock: SecretField::new(),
             new_password: SecretField::new(),
             repetition: SecretField::new(),
+            server: SecretField::new(),
         }
     }
 
@@ -32,17 +34,36 @@ impl Secrets {
             SecretInput::Unlock => &self.unlock,
             SecretInput::NewPassword => &self.new_password,
             SecretInput::Repetition => &self.repetition,
+            SecretInput::Server => &self.server,
         }
     }
 
     pub(super) fn clear(&self) {
-        for field in [&self.unlock, &self.new_password, &self.repetition] {
+        let own = [&self.unlock, &self.new_password, &self.repetition];
+        for field in own.into_iter().chain([&self.server]) {
             field.clear();
         }
     }
 
     pub(super) fn take(&self, input: SecretInput) -> SecretText {
         self.field(input).take()
+    }
+
+    /// The content for a job. The field keeps it, in case the user has to correct
+    /// something.
+    pub(super) fn copy(&self, input: SecretInput) -> SecretText {
+        self.field(input).with_text(|text| text.to_owned().into())
+    }
+
+    pub(super) fn empty(&self, input: SecretInput) {
+        self.field(input).clear();
+    }
+
+    pub(super) fn replace(&self, input: SecretInput, text: &str) {
+        self.field(input).change(|field| {
+            field.clear();
+            field.append(text)
+        });
     }
 
     pub(super) fn is_empty(&self, input: SecretInput) -> bool {
@@ -72,6 +93,7 @@ impl Secrets {
         fields.set_unlock(view(&self.unlock));
         fields.set_new_password(view(&self.new_password));
         fields.set_repetition(view(&self.repetition));
+        fields.set_server(view(&self.server));
     }
 }
 
