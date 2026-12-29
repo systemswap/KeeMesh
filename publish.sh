@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Builds KeeMesh for release and puts the result into published/ next to this script.
 #
-#   ./publish.sh linux      the program for Linux (x86_64) in published/linux-x64/
+#   ./publish.sh linux      the program for Linux (x86_64) in published/linux-x64/, plain and as AppImage
 #   ./publish.sh windows    the program for Windows 10 and 11 (x86_64) in published/windows-x64/
 #
 # Next to the program lie the licence texts, and for Linux its icon and the two scripts that add
 # it to the application menu and remove it again (einrichten.sh, entfernen.sh). Each run replaces
 # what an earlier run has put there. Nothing is installed, and no tool involved sends usage data.
-# Both are built under Linux; the one for Windows needs the compiler of mingw-w64.
+# Both are built under Linux; the one for Windows needs the compiler of mingw-w64. The tool that packs
+# the AppImage and the part that starts it are downloaded once, into the cache of the user.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -15,7 +16,7 @@ PROGRAM="KeeMesh"
 
 SYSTEM="${1:-}"
 if { [ "$SYSTEM" != linux ] && [ "$SYSTEM" != windows ]; } || [ $# -ne 1 ]; then
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 OUT="$HERE/published/$SYSTEM-x64"
@@ -37,6 +38,16 @@ if [ "$SYSTEM" = windows ]; then
       exit 1
     }
   done
+fi
+
+# Tools of the AppImage project (MIT), pinned to what was checked. What is in the runtime, and
+# under which licences, is in platform/linux/appimage/NOTICES.md.
+APPIMAGE_TOOLS="${XDG_CACHE_HOME:-$HOME/.cache}/keemesh-build/appimage"
+if [ "$SYSTEM" = linux ]; then
+  "$HERE/tools/fetch-checked.sh" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage \
+    ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 "$APPIMAGE_TOOLS"
+  "$HERE/tools/fetch-checked.sh" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+    2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d "$APPIMAGE_TOOLS"
 fi
 
 export DO_NOT_TRACK=1
@@ -84,13 +95,46 @@ if [ "$SYSTEM" = windows ]; then
   fi
 fi
 
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+
+if [ "$SYSTEM" = linux ]; then
+  # One file with the same program. It starts directly, without a script that changes its environment.
+  image="$(mktemp -d "$CARGO_TARGET_DIR/appimage-XXXXXX")"
+  trap 'rm -rf -- "$image"' EXIT
+  content="$image/content"
+  papers="$content/usr/share/doc/keemesh"
+  mkdir -p "$papers"
+  install -Dm755 "$built" "$content/usr/bin/$PROGRAM"
+  ln -s "usr/bin/$PROGRAM" "$content/AppRun"
+  install -m 644 assets/icon/keemesh.svg "$content/keemesh.svg"
+  ln -s keemesh.svg "$content/.DirIcon"
+  install -m 644 LICENSE THIRD-PARTY-NOTICES.md "$papers/"
+  cp -r licenses "$papers/licenses"
+  cp -r platform/linux/appimage "$papers/appimage"
+  # Shown by programs that add AppImages to the menu. einrichten.sh writes an entry of its own.
+  printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$PROGRAM" "GenericName=Password Manager" \
+    "GenericName[de]=Passwortmanager" "Exec=$PROGRAM %f" "Icon=keemesh" "Terminal=false" \
+    "StartupWMClass=$PROGRAM" "Categories=Utility;Security;" "MimeType=application/x-keepass2;" \
+    > "$content/$PROGRAM.desktop"
+  chmod -R u=rwX,go=rX "$content"
+  chmod +x "$APPIMAGE_TOOLS/appimagetool-x86_64.AppImage"
+  if ! ARCH=x86_64 VERSION="$version" "$APPIMAGE_TOOLS/appimagetool-x86_64.AppImage" --appimage-extract-and-run \
+    --no-appstream --runtime-file "$APPIMAGE_TOOLS/runtime-x86_64" "$content" "$image/$PROGRAM.AppImage" \
+    > "$image/log" 2>&1; then
+    cat "$image/log" >&2
+    echo "Error: the AppImage could not be packed. Nothing was published." >&2
+    exit 1
+  fi
+fi
+
 mkdir -p "$OUT"
-rm -rf -- "$OUT/$PROGRAM" "$OUT/$PROGRAM.exe" "$OUT/einrichten.sh" "$OUT/entfernen.sh" "$OUT/keemesh.svg" \
+rm -rf -- "$OUT/$PROGRAM" "$OUT/$PROGRAM-x86_64.AppImage" "$OUT/$PROGRAM.exe" "$OUT/einrichten.sh" "$OUT/entfernen.sh" "$OUT/keemesh.svg" \
   "$OUT/LICENSE" "$OUT/THIRD-PARTY-NOTICES.md" "$OUT/licenses"
 if [ "$SYSTEM" = windows ]; then
   install -m 755 "$built" "$OUT/$PROGRAM.exe"
 else
   install -m 755 "$built" "$OUT/$PROGRAM"
+  install -m 755 "$image/$PROGRAM.AppImage" "$OUT/$PROGRAM-x86_64.AppImage"
   install -m 755 platform/linux/einrichten.sh platform/linux/entfernen.sh "$OUT/"
   install -m 644 assets/icon/keemesh.svg "$OUT/"
 fi
@@ -104,5 +148,4 @@ if [ "$SYSTEM" = linux ] && [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/applicati
   "$OUT/einrichten.sh" --menu-only
 fi
 
-version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
 echo "Published: KeeMesh $version in $OUT"

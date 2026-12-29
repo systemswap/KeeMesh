@@ -31,12 +31,12 @@ installation and no rights of an administrator. The program is not signed yet,
 so Windows warns of an unknown publisher at the first start: choose "More
 info", then "Run anyway".
 
-**Linux:** unpack the archive and start `KeeMesh`. `./einrichten.sh` adds it to
+**Linux:** unpack the archive and start `KeeMesh-x86_64.AppImage`. `./einrichten.sh` adds it to
 the application menu and makes it the default program for `.kdbx` files,
 without root rights; other programs stay available under "Open with ...".
 `./entfernen.sh` removes all of it again. KeeMesh needs glibc 2.39 or newer
-(Debian 13, Ubuntu 24.04, Fedora 40 and everything after them) and Fontconfig,
-which every desktop has.
+(Debian 13, Ubuntu 24.04, Fedora 40 and everything after them). Fontconfig and
+FUSE, which it needs as well, come with every usual desktop.
 
 ## Building
 
@@ -62,8 +62,13 @@ The dependencies are checked with `cargo deny check` (licences, sources) and
 `./publish.sh linux` and `./publish.sh windows` build the release programs and
 put them into `published/`, together with the licence texts. Both run under
 Linux. The one for Windows needs the compiler of mingw-w64 (Debian: `sudo apt
-install gcc-mingw-w64-x86-64`, Fedora: `sudo dnf install mingw64-gcc
-mingw64-binutils`).
+install gcc-mingw-w64-x86-64 nasm`, Fedora: `sudo dnf install mingw64-gcc
+mingw64-binutils nasm`). The tools for the AppImage are downloaded once and
+checked. `tools/pack-release.sh` makes the files of a release from both.
+
+A release is built on GitHub: a tag `v<version>` runs
+`.github/workflows/release.yml`, which builds and packs both programs, starts
+them under Linux and Windows, and makes a draft of the release.
 
 ## Structure
 

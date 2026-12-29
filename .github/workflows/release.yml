@@ -1,0 +1,167 @@
+# Builds the files of a release. A tag v<version> makes a draft of a release with them, which
+# only the owner of the repository sees and publishes. A change of what is packed, and a run
+# that is started by hand, does the same without the draft; the files are then in the run.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    # Not looked at for a tag.
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - .github/release-notes.md
+      - publish.sh
+      - tools/fetch-checked.sh
+      - tools/pack-release.sh
+      - platform/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  build:
+    name: Build (${{ matrix.system }})
+    strategy:
+      matrix:
+        system: [linux, windows]
+    # The program for Linux needs the C library of this system or a newer one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag names the version of the program
+        if: github.ref_type == 'tag'
+        run: grep --quiet --line-regexp "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install what the program is built with
+        env:
+          PACKAGES: ${{ matrix.system == 'linux' && 'libfontconfig-dev' || 'gcc-mingw-w64-x86-64 nasm' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends $PACKAGES
+      - name: Install the target
+        if: matrix.system == 'windows'
+        run: rustup target add x86_64-pc-windows-gnu
+      - name: Build
+        run: ./publish.sh ${{ matrix.system }}
+      # As one file: an upload does not keep that a file can be executed.
+      - name: Keep the programs
+        run: tar -cf "$RUNNER_TEMP/${{ matrix.system }}.tar" published
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-${{ matrix.system }}
+          path: ${{ runner.temp }}/${{ matrix.system }}.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    name: Pack, and try the AppImage
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: built-*
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Pack
+        run: |
+          tar -xf "$RUNNER_TEMP/linux.tar"
+          tar -xf "$RUNNER_TEMP/windows.tar"
+          tools/pack-release.sh release
+          cat release/SHA256SUMS
+      - name: The AppImage opens its window
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends xvfb xdotool fuse3 libfontconfig1 fonts-dejavu-core
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf release/KeeMesh-*-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
+          tools/window-appears.sh "$RUNNER_TEMP"/try/*/KeeMesh-x86_64.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  # The program is built under Linux, so this is where it meets Windows.
+  windows:
+    name: Try the program under Windows
+    needs: pack
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: The program opens its window and ends by itself
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Expand-Archive (Get-Item release/KeeMesh-*-windows-x64.zip) -DestinationPath try
+          $program = (Get-Item try/*/KeeMesh.exe).FullName
+          (Get-Item $program).VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+          $running = Start-Process $program -PassThru
+          $end = (Get-Date).AddSeconds(60)
+          do {
+            Start-Sleep -Milliseconds 500
+            $running.Refresh()
+            if ($running.HasExited) { throw "The program has ended with $($running.ExitCode)." }
+          } until ($running.MainWindowHandle -ne 0 -or (Get-Date) -gt $end)
+          if ($running.MainWindowHandle -eq 0) { throw "There is no window after a minute." }
+          "Window: $($running.MainWindowTitle)"
+          Start-Sleep -Seconds 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $picture.Save("$PWD/window.png")
+          $running.Refresh()
+          if ($running.HasExited) { throw "The program has ended with $($running.ExitCode)." }
+          if (-not $running.CloseMainWindow()) { throw "The window cannot be closed." }
+          if (-not $running.WaitForExit(20000)) { throw "The program does not end." }
+          if ($running.ExitCode -ne 0) { throw "The program has ended with $($running.ExitCode)." }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: window-under-windows
+          path: window.png
+
+  draft:
+    name: Draft of the release
+    if: github.ref_type == 'tag'
+    needs: [pack, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "KeeMesh ${GITHUB_REF_NAME#v}" --notes-file release/notes.md \
+            release/KeeMesh-* release/SHA256SUMS

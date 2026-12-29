@@ -4,7 +4,9 @@
 name: CI
 
 on:
+  # The commit of a tag was checked when it came to its branch.
   push:
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 

@@ -59,12 +59,12 @@ if [ ! -f "$PROG" ]; then
 fi
 chmod +x "$PROG"
 
-# An AppImage cannot start without FUSE 2, and it cannot report that itself.
-if [[ "$PROG" == *.AppImage ]] && ! { [ -e /usr/lib/x86_64-linux-gnu/libfuse.so.2 ] || [ -e /usr/lib64/libfuse.so.2 ] || [ -e /usr/lib/libfuse.so.2 ]; }; then
-  say "Note: AppImages need FUSE 2, which is missing. Install it with:" \
-      "Hinweis: Für AppImages fehlt FUSE 2. Installieren mit:" >&2
-  echo "  Debian/Ubuntu: sudo apt install libfuse2t64   (libfuse2)" >&2
-  echo "  Fedora:        sudo dnf install fuse-libs" >&2
+# An AppImage needs a helper program of FUSE to start, and it can say so in a terminal only.
+if [[ "$PROG" == *.AppImage ]] && ! command -v fusermount3 > /dev/null 2>&1 && ! command -v fusermount > /dev/null 2>&1; then
+  say "Note: AppImages need FUSE, which is missing. Install it with:" \
+      "Hinweis: Für AppImages fehlt FUSE. Installieren mit:" >&2
+  echo "  Debian/Ubuntu: sudo apt install fuse3" >&2
+  echo "  Fedora:        sudo dnf install fuse3" >&2
 fi
 
 # The icon goes into the icon theme of the user; its ending decides the subfolder.
