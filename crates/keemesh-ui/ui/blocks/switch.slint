@@ -13,7 +13,7 @@ export component Switch inherits FocusScope {
         root.toggled(!root.checked);
     }
 
-    height: max(24px, Metrics.tap-target);
+    min-height: max(content.preferred-height, Metrics.taller(27px, 1), Metrics.tap-target);
     focus-on-click: false;
     horizontal-stretch: 0;
     vertical-stretch: 0;
@@ -31,20 +31,22 @@ export component Switch inherits FocusScope {
         return reject;
     }
 
-    HorizontalLayout {
+    property <length> track: Metrics.icon-text + 2px;
+
+    content := HorizontalLayout {
         spacing: 10px;
         alignment: start;
         cross-axis-alignment: center;
 
         Rectangle {
-            width: 32px;
-            height: 18px;
+            width: Math.round(self.height / 1px * 1.8) * 1px;
+            height: root.track;
 
             if root.has-focus: Rectangle {
                 width: parent.width + 6px;
                 height: parent.height + 6px;
                 border-radius: self.height / 2;
-                border-width: 1.5px;
+                border-width: Metrics.focus-line;
                 border-color: Theme.accent;
             }
 
@@ -58,14 +60,19 @@ export component Switch inherits FocusScope {
 
             Rectangle {
                 x: root.checked ? parent.width - self.width - 4px : 4px;
-                width: 10px;
-                height: 10px;
-                border-radius: 5px;
+                width: root.track - 8px;
+                height: self.width;
+                border-radius: self.height / 2;
                 background: root.checked ? Theme.on-accent : Theme.text-muted;
                 animate x { duration: Metrics.fast; easing: ease-out; }
             }
         }
-        Label { text: root.text; }
+        // A long text gets a second line where there is no room beside the switch.
+        Label {
+            text: root.text;
+            wrap: word-wrap;
+            overflow: clip;
+        }
     }
 
     touch := TouchArea {

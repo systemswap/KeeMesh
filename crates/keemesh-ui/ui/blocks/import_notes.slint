@@ -18,7 +18,7 @@ export component ImportNotes inherits Rectangle {
     }
 
     // Many files can make many notes. The icons below should stay in sight.
-    height: min(72px, content.preferred-height);
+    height: min(Metrics.taller(81px, 3), content.preferred-height);
     vertical-stretch: 0;
 
     area := ScrollArea {

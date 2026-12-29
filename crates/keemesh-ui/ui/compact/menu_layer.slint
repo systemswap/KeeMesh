@@ -26,7 +26,7 @@ component DatabaseRow inherits MenuRowFrame {
 
     Icon {
         name: root.info.failed ? IconName.warning : root.info.locked ? IconName.lock : IconName.database;
-        size: 16px;
+        size: Metrics.icon-text;
         tint: root.info.failed ? Theme.error : root.current ? Theme.accent : Theme.text-muted;
     }
     Label {
@@ -44,7 +44,7 @@ component DatabaseRow inherits MenuRowFrame {
         overflow: clip;
         accessible-role: AccessibleRole.none;
     }
-    if root.current: Icon { name: IconName.check; size: 14px; tint: Theme.accent; }
+    if root.current: Icon { name: IconName.check; size: Metrics.icon-mark; tint: Theme.accent; }
 }
 
 export component MenuLayer inherits Rectangle {
@@ -83,7 +83,7 @@ export component MenuLayer inherits Rectangle {
     }
 
     surface := Rectangle {
-        width: min(280px, root.width - 16px);
+        width: min(Metrics.scaled(320px), root.width - 16px);
         height: min(rows.preferred-height, root.height - 16px);
         x: root.inside(root.is-of-row ? Compact.menu-x - 32px : root.menu == CompactMenu.databases ? 8px : root.width, self.width, root.width);
         y: root.inside(root.is-of-row ? root.row-place : root.bar-place, self.height, root.height);
@@ -116,7 +116,7 @@ export component MenuLayer inherits Rectangle {
                     if root.title != "": HorizontalLayout {
                         padding-left: 12px;
                         padding-right: 14px;
-                        height: 34px;
+                        height: Metrics.taller(37px, 1);
 
                         Label {
                             text: root.title;

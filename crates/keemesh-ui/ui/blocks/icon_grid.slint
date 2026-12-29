@@ -37,19 +37,19 @@ component IconCell inherits Rectangle {
         width: parent.width - 2px;
         height: parent.height - 2px;
         border-radius: Metrics.control-radius;
-        border-width: root.current || root.framed ? 1.5px : 0px;
+        border-width: root.current || root.framed ? Metrics.focus-line : 0px;
         border-color: Theme.accent;
         background: root.current ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
     }
     ObjectIconView {
         x: root.named ? 9px : (parent.width - self.width) / 2;
         icon: root.item.icon;
-        size: 18px;
+        size: Metrics.icon-heading;
         tint: root.current ? Theme.accent : Theme.text-muted;
     }
     if root.named: Label {
-        x: 35px;
-        width: parent.width - 43px;
+        x: 9px + Metrics.icon-heading + 8px;
+        width: parent.width - self.x - 8px;
         height: parent.height;
         text: root.name;
         muted: root.item.name == "";
@@ -95,8 +95,8 @@ export component IconGrid inherits FocusScope {
     // An icon that was chosen with the keyboard should be seen.
     callback reveal(y: length, height: length);
 
-    property <length> cell-height: Metrics.compact ? 48px : root.named ? 32px : 36px;
-    property <int> columns: max(1, Math.floor(root.width / (root.named ? 168px : root.cell-height)));
+    property <length> cell-height: max(Metrics.tap-target, root.named ? Metrics.taller(35px, 1) : Metrics.icon-heading + 18px);
+    property <int> columns: max(1, Math.floor(root.width / (root.named ? Metrics.scaled(194px) : root.cell-height)));
     property <length> cell-width: root.named ? root.width / root.columns : root.cell-height;
     property <int> rows: Math.ceil(root.count / root.columns);
     property <int> first-row: Math.clamp(Math.floor(root.visible-top / root.cell-height), 0, max(0, root.rows - 1));

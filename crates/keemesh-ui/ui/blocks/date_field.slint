@@ -4,6 +4,7 @@
 import { DateOwner, DatePicker, DayMove } from "../state/date_picker.slint";
 import { Shell } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
 import { IconButton } from "button.slint";
 import { TextField } from "text_field.slint";
 
@@ -44,7 +45,8 @@ export component DateField inherits FocusScope {
     }
 
     height: field.height;
-    max-width: 150px;
+    preferred-width: Metrics.scaled(173px);
+    max-width: self.preferred-width;
     vertical-stretch: 0;
     focus-on-click: false;
     focus-on-tab-navigation: false;
@@ -105,7 +107,7 @@ export component DateField inherits FocusScope {
         enabled: root.enabled;
         placeholder: root.enabled ? "" : @tr("No date");
         problem: root.problem;
-        trailing-space: 20px;
+        trailing-space: Metrics.inner-button - 4px;
         edited(text) => { root.edited(text); }
         accepted => { root.accepted(); }
     }
@@ -117,7 +119,7 @@ export component DateField inherits FocusScope {
     }
     IconButton {
         x: parent.width - self.width - 3px;
-        visible-size: 24px;
+        visible-size: Metrics.inner-button;
         name: @tr("Calendar");
         enabled: root.enabled;
         icon: IconName.calendar;

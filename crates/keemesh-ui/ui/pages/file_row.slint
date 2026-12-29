@@ -16,7 +16,7 @@ export component FileRow inherits HorizontalLayout {
     callback remove();
 
     spacing: 8px;
-    height: Metrics.control-height;
+    min-height: Metrics.control-height;
     vertical-stretch: 0;
 
     if root.path == "": HorizontalLayout {
@@ -34,12 +34,12 @@ export component FileRow inherits HorizontalLayout {
         spacing: 8px;
         cross-axis-alignment: center;
 
-        Icon { name: root.icon; size: 16px; tint: Theme.accent; }
+        Icon { name: root.icon; size: Metrics.icon-text; tint: Theme.accent; }
         Label { text: root.path; horizontal-stretch: 1; }
         IconButton {
             name: root.remove-text;
             icon: IconName.close;
-            icon-size: 12px;
+            icon-size: Metrics.icon-small;
             enabled: root.enabled;
             clicked => { root.remove(); }
         }

@@ -22,7 +22,7 @@ component ChoiceContent inherits HorizontalLayout {
     cross-axis-alignment: center;
     horizontal-stretch: 1;
 
-    if root.choice.flag != "": Flag { width: 20px; code: root.choice.flag; }
+    if root.choice.flag != "": Flag { width: Metrics.scaled(23px); code: root.choice.flag; }
     Label {
         text: root.choice.text;
         horizontal-stretch: 1;
@@ -61,7 +61,7 @@ component ChoiceRow inherits Rectangle {
         ChoiceContent { choice: root.choice; }
         if root.current: Icon {
             name: IconName.check;
-            size: 14px;
+            size: Metrics.icon-mark;
             tint: Theme.accent;
         }
     }
@@ -95,7 +95,9 @@ export component DropDown inherits FocusScope {
         root.chosen(index);
     }
 
-    width: 200px;
+    preferred-width: Metrics.scaled(230px);
+    min-width: Metrics.scaled(140px);
+    max-width: self.preferred-width;
     height: Metrics.field-height;
     horizontal-stretch: 0;
     vertical-stretch: 0;
@@ -132,7 +134,7 @@ export component DropDown inherits FocusScope {
         cross-axis-alignment: center;
 
         ChoiceContent { choice: root.choices[root.current]; }
-        Icon { name: IconName.chevron-down; size: 12px; }
+        Icon { name: IconName.chevron-down; size: Metrics.icon-small; }
     }
     touch := TouchArea {
         height: max(root.height, Metrics.tap-target);

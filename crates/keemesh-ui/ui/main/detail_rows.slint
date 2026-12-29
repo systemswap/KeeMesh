@@ -5,7 +5,6 @@ import { IconButton } from "../blocks/button.slint";
 import { Caption, Label } from "../blocks/label.slint";
 import { RemainingRing } from "../blocks/remaining_ring.slint";
 import { RevealButton } from "../blocks/reveal_button.slint";
-import { RowMetrics } from "../blocks/row_text.slint";
 import { AttachmentRow, CodeRow, DetailField } from "../state/browser.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { PartKind, PartNames } from "../state/parts.slint";
@@ -13,10 +12,10 @@ import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
 export global DetailMetrics {
-    out property <length> label-width: 128px;
-    out property <length> row-height: 28px;
+    out property <length> label-width: Metrics.scaled(148px);
+    out property <length> row-height: Metrics.row-height;
     // The surface of a button in a row.
-    out property <length> button-size: Metrics.compact ? 36px : 26px;
+    out property <length> button-size: Metrics.compact ? Metrics.control-height : Metrics.row-button;
 }
 
 // One row: `ValueCell` first, then the buttons.
@@ -25,7 +24,7 @@ export component DetailRow inherits Rectangle {
     // In the compact layout the rows stand in a card, with a line between them.
     in property <bool> separated;
 
-    min-height: Metrics.compact ? RowMetrics.two-lines : DetailMetrics.row-height;
+    min-height: Metrics.compact ? Metrics.finger-row : DetailMetrics.row-height;
     vertical-stretch: 0;
 
     if root.separated: Rectangle {
@@ -63,6 +62,8 @@ export component ValueCell inherits VerticalLayout {
     in property <string> name;
 
     horizontal-stretch: 1;
+    // A long word breaks. It must not push the buttons out of the window.
+    min-width: 0px;
     alignment: center;
     spacing: Metrics.compact ? 2px : 0px;
     padding-top: Metrics.compact ? 9px : 0px;
@@ -113,9 +114,9 @@ export component FieldRow inherits DetailRow {
             accessible-description: @tr("Hidden");
 
             for dot in root.dots: Rectangle {
-                width: 5px;
-                height: 5px;
-                border-radius: 2.5px;
+                width: Metrics.dot;
+                height: self.width;
+                border-radius: self.width / 2;
                 background: Theme.text;
             }
             Label {

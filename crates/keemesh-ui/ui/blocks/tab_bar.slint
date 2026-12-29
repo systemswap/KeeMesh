@@ -11,7 +11,7 @@ component Tab inherits FocusScope {
     callback activated();
     callback closed();
 
-    max-width: 240px;
+    max-width: Metrics.scaled(276px);
     focus-on-click: false;
     accessible-role: AccessibleRole.tab;
     accessible-label: root.info.title;
@@ -44,12 +44,12 @@ component Tab inherits FocusScope {
 
             if root.info.failed: Icon {
                 name: IconName.warning;
-                size: 14px;
+                size: Metrics.icon-mark;
                 tint: Theme.error;
             }
             if root.info.locked: Icon {
                 name: IconName.lock;
-                size: 14px;
+                size: Metrics.icon-mark;
                 tint: root.selected ? Theme.text : Theme.text-muted;
             }
             TabName {
@@ -59,8 +59,8 @@ component Tab inherits FocusScope {
             }
             if root.info.unsaved && !root.info.failed: UnsavedDot { selected: root.selected; }
             IconButton {
-                visible-size: 22px;
-                icon-size: 12px;
+                visible-size: Metrics.inner-button;
+                icon-size: Metrics.icon-small;
                 name: @tr("Close {}", root.info.title);
                 icon: IconName.close;
                 opacity: root.selected || touch.has-hover || self.has-focus || self.hovered ? 1 : 0;
@@ -88,7 +88,7 @@ export component TabBar inherits Rectangle {
     callback closed(index: int);
     callback add();
 
-    height: 40px;
+    height: Metrics.taller(43px, 1);
     vertical-stretch: 0;
     background: Theme.background;
     accessible-role: AccessibleRole.tab-list;

@@ -6,10 +6,11 @@ import { FormField } from "../blocks/form_field.slint";
 import { TextField } from "../blocks/text_field.slint";
 import { IconRenaming } from "../state/dialogs.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
+import { Metrics } from "../theme/theme.slint";
 
 export component IconNameDialog inherits Card {
     title: @tr("Rename icon");
-    card-width: 380px;
+    card-width: Metrics.scaled(440px);
     closed => { IconRenaming.cancel(); }
 
     init => { name.select-all(); }
@@ -24,7 +25,7 @@ export component IconNameDialog inherits Card {
 
             ObjectIconView {
                 icon: IconRenaming.icon;
-                size: 24px;
+                size: Metrics.icon-large;
             }
             name := TextField {
                 name: @tr("Name");

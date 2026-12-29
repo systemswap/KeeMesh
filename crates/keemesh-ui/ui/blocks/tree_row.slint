@@ -24,14 +24,6 @@ export struct TreeRow {
     expired: bool,
 }
 
-// Before the name of an entry with attachments (UI-15).
-component AttachedMark inherits VerticalLayout {
-    alignment: center;
-    horizontal-stretch: 0;
-
-    Icon { name: IconName.paperclip; size: 14px; }
-}
-
 export component TreeRowView inherits Rectangle {
     in property <TreeRow> item;
     in property <int> index;
@@ -67,7 +59,7 @@ export component TreeRowView inherits Rectangle {
         }
     }
 
-    height: root.two-lines ? RowMetrics.two-lines : 28px;
+    height: root.two-lines ? Metrics.finger-row : Metrics.row-height;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
     accessible-description: !root.item.attached ? root.state : root.state == "" ? @tr("With attachments") : root.state + ", " + @tr("With attachments");
@@ -92,7 +84,7 @@ export component TreeRowView inherits Rectangle {
         width: parent.width - 12px;
         height: parent.height - 2 * self.y;
         border-radius: Metrics.control-radius;
-        border-width: root.target ? 1.5px : root.target-around || (root.selected && root.tree-focused) ? Metrics.hairline : 0px;
+        border-width: root.target ? Metrics.focus-line : root.target-around || (root.selected && root.tree-focused) ? Metrics.hairline : 0px;
         border-color: root.target-around ? Theme.outline-hover : Theme.accent;
         background: root.selected || root.target || root.target-around ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
     }
@@ -117,28 +109,28 @@ export component TreeRowView inherits Rectangle {
     }
 
     Icon {
-        x: root.indent + 12px;
+        x: root.indent + RowMetrics.tree-arrow;
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         visible: root.item.expandable;
         name: root.item.expanded ? IconName.chevron-down : IconName.chevron-right;
-        size: 12px;
+        size: Metrics.icon-small;
     }
 
     if root.item.expandable && !root.two-lines: TouchArea {
-        x: root.indent + 6px;
-        width: 24px;
+        x: root.indent + RowMetrics.tree-arrow - 6px;
+        width: Metrics.icon-small + 12px;
         clicked => { root.toggled(); }
     }
 
     ObjectIconView {
-        x: root.indent + (root.two-lines ? 34px : RowMetrics.tree-icon);
+        x: root.indent + RowMetrics.tree-icon;
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         icon: root.item.icon;
         tint: !root.item.entry ? Theme.group : root.selected ? Theme.accent : Theme.text-muted;
     }
 
     if !root.two-lines: HorizontalLayout {
-        padding-left: root.indent + (root.item.attached ? 52px : 54px);
+        padding-left: root.indent + RowMetrics.tree-text - (root.item.attached ? 2px : 0px);
         padding-right: 18px;
         spacing: 8px;
 
@@ -163,7 +155,7 @@ export component TreeRowView inherits Rectangle {
         // A group that only holds other groups shows them instead of a number.
         property <string> count: root.item.count > 0 ? @tr("{n} entry" | "{n} entries" % root.item.count) : root.item.expandable ? "" : @tr("Empty");
 
-        padding-left: root.indent + 68px;
+        padding-left: root.indent + RowMetrics.tree-text;
         title: root.title;
         tint: root.title-color;
         weight: root.title-weight;

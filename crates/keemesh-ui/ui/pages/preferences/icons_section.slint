@@ -5,7 +5,7 @@ import { ListView } from "std-widgets.slint";
 import { Button, ButtonKind } from "../../blocks/button.slint";
 import { DropDown } from "../../blocks/drop_down.slint";
 import { IconContextMenu } from "../../blocks/icon_menu.slint";
-import { IconRowView } from "../../blocks/icon_row.slint";
+import { IconRowMetrics, IconRowView } from "../../blocks/icon_row.slint";
 import { ImportNotes } from "../../blocks/import_notes.slint";
 import { Label, Paragraph } from "../../blocks/label.slint";
 import { ScrollBar } from "../../blocks/scroll_bar.slint";
@@ -17,7 +17,7 @@ import { Metrics, Theme } from "../../theme/theme.slint";
 
 component Rows inherits Rectangle {
     property <int> focus-requests: Shell.focus-requests;
-    property <int> page: Math.max(1, Math.floor(list.visible-height / 40px) - 1);
+    property <int> page: Math.max(1, Math.floor(list.visible-height / IconRowMetrics.height) - 1);
 
     function pick(index: int, how: Pick) {
         if (IconList.rows.length > 0) {
@@ -68,7 +68,7 @@ component Rows inherits Rectangle {
                 if (IconList.current >= 0) {
                     root.pick-for-menu(IconList.current);
                     list.ensure-row-visible(IconList.current, ScrollBehavior.instant);
-                    icon-menu.show-at(keys.absolute-position.x + 48px, keys.absolute-position.y + list.content-y + (IconList.current + 1) * (Metrics.compact ? 52px : 40px));
+                    icon-menu.show-at(keys.absolute-position.x + 48px, keys.absolute-position.y + list.content-y + (IconList.current + 1) * IconRowMetrics.height);
                 }
                 return accept;
             }
@@ -170,8 +170,9 @@ export component IconsSection inherits VerticalLayout {
     padding-bottom: 14px;
     spacing: 10px;
 
-    if IconList.databases.length > 0: HorizontalLayout {
+    if IconList.databases.length > 0: FlexboxLayout {
         spacing: 8px;
+        alignment: stretch;
         cross-axis-alignment: center;
         vertical-stretch: 0;
 
@@ -186,12 +187,14 @@ export component IconsSection inherits VerticalLayout {
             text: IconList.databases[0].text;
             font-weight: 600;
             horizontal-stretch: 0;
-            max-width: 200px;
+            max-width: Metrics.scaled(230px);
         }
         if root.usable: TextField {
             property <int> requests: IconList.search-requests;
             changed requests => { self.focus(); }
 
+            preferred-width: Metrics.scaled(220px);
+            horizontal-stretch: 1;
             name: @tr("Search icons");
             placeholder: @tr("Search icons");
             has-icon: true;
@@ -225,8 +228,9 @@ export component IconsSection inherits VerticalLayout {
         vertical-stretch: root.usable ? 1 : 0;
         max-height: root.usable ? 100000px : 0px;
     }
-    if root.usable: HorizontalLayout {
+    if root.usable: FlexboxLayout {
         spacing: 4px;
+        alignment: stretch;
         cross-axis-alignment: center;
         vertical-stretch: 0;
 
@@ -248,7 +252,7 @@ export component IconsSection inherits VerticalLayout {
             enabled: IconList.selected > 0 && !IconList.read-only;
             clicked => { IconList.remove(); }
         }
-        Rectangle { }
+        Rectangle { horizontal-stretch: 1; }
         if IconList.unused > 0: Button {
             text: @tr("Remove {} unused…", IconList.unused);
             kind: ButtonKind.quiet;

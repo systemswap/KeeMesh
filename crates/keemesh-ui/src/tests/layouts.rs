@@ -11,6 +11,7 @@ use super::{
     central::{create_central, state},
     compact::on_a_phone,
     fingers::{DESKTOP, PHONE, SMALLEST},
+    fitting::with_text_sizes,
     sample,
 };
 use crate::generated::{
@@ -41,6 +42,25 @@ fn the_width_decides_about_the_layout() {
     assert!(!in_the_hand(800.0, 1_280.0) && !in_the_hand(1_280.0, 800.0));
     // The window has no size before it is shown.
     assert!(!metrics.invoke_is_narrow(0.0, 0.0, false));
+}
+
+/// With larger texts the wide layout needs more room, so it begins later. Smaller
+/// ones do not let it begin where it was not made for.
+#[test]
+fn the_size_of_the_texts_moves_the_border() {
+    let bench = Bench::new();
+    for (text_size, border) in [(-2, 600), (0, 600), (2, 680), (6, 840)] {
+        bench.enlarge(text_size);
+        for (width, is_narrow) in [(border, false), (border - 1, true)] {
+            bench.resize((width, 900));
+            assert_eq!(is_compact(&bench.window), is_narrow, "{text_size}, {width}");
+        }
+    }
+    // Without a change of the window.
+    bench.resize((700, 900));
+    assert!(is_compact(&bench.window));
+    bench.enlarge(0);
+    assert!(!is_compact(&bench.window));
 }
 
 #[test]
@@ -301,7 +321,7 @@ fn every_database_takes_over_the_layout() {
 ///
 /// With a wide font, a German button beside its text went beyond the edge of the
 /// card.
-fn the_database_page_fits(language: Option<&'static str>) {
+fn the_database_page_fits(language: Option<&'static str>, text_size: i32) {
     let setup = Setup {
         language,
         ..Setup::default()
@@ -311,8 +331,9 @@ fn the_database_page_fits(language: Option<&'static str>) {
     let central = bench.folder.path().join("Share.kdbx");
     create_central(&bench, &central);
     assert_eq!(state(&bench), "synced");
+    bench.enlarge(text_size);
     // High enough for all rows.
-    bench.resize((SMALLEST.0, 1_200));
+    bench.resize((SMALLEST.0, 2_000));
     let ends = |name: &str| {
         let element = bench.all(name).pop().expect("it is on the page");
         let left = element.absolute_position().x;
@@ -344,10 +365,10 @@ fn the_database_page_fits(language: Option<&'static str>) {
 
 #[test]
 fn the_database_page_fits_on_a_small_screen() {
-    the_database_page_fits(None);
+    with_text_sizes(|text_size| the_database_page_fits(None, text_size));
 }
 
 #[test]
 fn the_database_page_fits_on_a_small_screen_in_german() {
-    the_database_page_fits(Some("de_DE"));
+    with_text_sizes(|text_size| the_database_page_fits(Some("de_DE"), text_size));
 }

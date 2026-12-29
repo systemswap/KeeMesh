@@ -58,7 +58,7 @@ component FieldValue inherits VerticalLayout {
 
         name: @tr("Value of {}", root.label);
         smallest: Metrics.field-height;
-        tallest: 160px;
+        tallest: Metrics.taller(180px, 7);
         monospace: root.field.protected;
         init => { self.text = self.given; }
         changed given => {
@@ -126,8 +126,8 @@ component OwnFieldRow inherits VerticalLayout {
             horizontal-stretch: root.narrow ? 1 : 0;
 
             FieldName {
-                min-width: root.narrow ? 60px : 180px;
-                max-width: root.narrow ? 10000px : 180px;
+                min-width: root.narrow ? 60px : Metrics.scaled(208px);
+                max-width: root.narrow ? 10000px : Metrics.scaled(208px);
                 field: root.field;
                 edited(text) => { root.renamed(text); }
             }
@@ -163,7 +163,7 @@ component EditedAttachment inherits Rectangle {
     callback save();
     callback remove();
 
-    height: 34px;
+    height: Metrics.taller(37px, 1);
     vertical-stretch: 0;
 
     Rectangle {
@@ -175,7 +175,7 @@ component EditedAttachment inherits Rectangle {
         spacing: 8px;
         cross-axis-alignment: center;
 
-        Icon { name: IconName.paperclip; size: 16px; }
+        Icon { name: IconName.paperclip; size: Metrics.icon-text; }
         Label { text: root.attachment.name; horizontal-stretch: 0; }
         Label {
             text: root.attachment.size;
@@ -184,13 +184,13 @@ component EditedAttachment inherits Rectangle {
             horizontal-stretch: 1;
         }
         IconButton {
-            visible-size: 26px;
+            visible-size: Metrics.row-button;
             name: @tr("Save {} as…", root.attachment.name);
             icon: IconName.save;
             clicked => { root.save(); }
         }
         IconButton {
-            visible-size: 26px;
+            visible-size: Metrics.row-button;
             name: @tr("Remove {}", root.attachment.name);
             icon: IconName.trash;
             clicked => { root.remove(); }
@@ -208,7 +208,7 @@ export component FurtherSection inherits VerticalLayout {
     }
     for field[index] in EntryEditor.fields: OwnFieldRow {
         field: field;
-        narrow: root.width < 480px;
+        narrow: root.width < Metrics.scaled(555px);
         renamed(name) => { EntryEditor.rename-field(index, name); }
         changed-to(value) => { EntryEditor.change-field(index, value); }
         protect(on) => { EntryEditor.protect-field(index, on); }

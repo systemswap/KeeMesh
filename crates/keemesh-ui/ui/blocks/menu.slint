@@ -18,7 +18,7 @@ export component MenuRowFrame inherits Rectangle {
     callback pointed();
     callback chosen();
 
-    height: Metrics.menu-row;
+    height: max(Metrics.menu-row, content.preferred-height + 8px);
     accessible-role: AccessibleRole.button;
     accessible-label: root.name;
     accessible-description: root.description;
@@ -42,7 +42,7 @@ export component MenuRowFrame inherits Rectangle {
         border-radius: Metrics.control-radius - 2px;
         background: root.highlighted && root.enabled ? Theme.accent-surface : Theme.none;
     }
-    HorizontalLayout {
+    content := HorizontalLayout {
         padding-left: 12px;
         padding-right: 14px;
         spacing: 10px;
@@ -66,7 +66,7 @@ export component MenuRowFrame inherits Rectangle {
 export component MenuRow inherits MenuRowFrame {
     in property <MenuEntry> entry;
 
-    property <color> content: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text;
+    property <color> tint: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text;
 
     name: Commands.text(root.entry.command);
     enabled: !root.entry.disabled;
@@ -74,13 +74,16 @@ export component MenuRow inherits MenuRowFrame {
 
     Icon {
         name: Commands.icon(root.entry.command);
-        size: 16px;
+        size: Metrics.icon-text;
         tint: Commands.is-dangerous(root.entry.command) ? Theme.error : Theme.text-muted;
     }
     Label {
         text: Commands.text(root.entry.command);
-        color: root.content;
+        color: root.tint;
         horizontal-stretch: 1;
+        // The menu of the compact layout can be too narrow for it. The other one has a fixed
+        // height for each row, and a width that is enough.
+        wrap: Metrics.compact ? word-wrap : no-wrap;
         accessible-role: AccessibleRole.none;
     }
     // A phone has no such keys.
@@ -182,7 +185,7 @@ export component MenuButton inherits Rectangle {
     in property <string> name;
     in property <IconName> icon: IconName.more;
     in property <[MenuEntry]> entries;
-    in property <length> menu-width: 248px;
+    in property <length> menu-width: Metrics.scaled(316px);
 
     width: button.width;
     height: button.height;
@@ -215,7 +218,7 @@ export component MenuButton inherits Rectangle {
 export component ContextMenu inherits Rectangle {
     in property <string> name;
     in property <[MenuEntry]> entries;
-    in property <length> menu-width: 248px;
+    in property <length> menu-width: Metrics.scaled(316px);
 
     property <length> menu-x;
     property <length> menu-y;

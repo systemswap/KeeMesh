@@ -42,9 +42,9 @@ component FilterButton inherits FocusScope {
     }
 
     Rectangle {
-        height: 32px;
+        height: Metrics.taller(35px, 1);
         border-radius: self.height / 2;
-        border-width: root.has-focus ? 1.5px : Metrics.hairline;
+        border-width: root.has-focus ? Metrics.focus-line : Metrics.hairline;
         border-color: root.selected || root.has-focus ? Theme.accent : Theme.outline;
         background: root.selected ? Theme.accent-surface : touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.surface;
 
@@ -54,7 +54,7 @@ component FilterButton inherits FocusScope {
             spacing: 6px;
             cross-axis-alignment: center;
 
-            Icon { name: root.icon; size: 14px; tint: root.tint; }
+            Icon { name: root.icon; size: Metrics.icon-mark; tint: root.tint; }
             Label {
                 text: root.text;
                 font-weight: root.selected ? 500 : 400;
@@ -75,7 +75,7 @@ component FilterButton inherits FocusScope {
     }
 }
 
-export component FilterRow inherits HorizontalLayout {
+export component FilterRow inherits FlexboxLayout {
     padding-left: Metrics.page-margin;
     padding-right: Metrics.page-margin;
     padding-bottom: 4px;

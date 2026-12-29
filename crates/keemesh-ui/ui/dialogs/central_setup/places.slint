@@ -36,7 +36,7 @@ component Tile inherits ButtonBase {
                 padding-bottom: 4px;
 
                 Icon {
-                    size: 32px;
+                    size: Metrics.icon-tile;
                     name: PlaceTexts.icon(root.place);
                     tint: Theme.accent;
                 }
@@ -62,7 +62,7 @@ component Tile inherits ButtonBase {
     Tooltip {
         TooltipFrame {
             Label {
-                max-width: 280px;
+                max-width: Metrics.scaled(320px);
                 text: PlaceTexts.name(root.place) + ": " + PlaceTexts.hint(root.place);
                 font-size: Metrics.font-small;
             }
@@ -70,32 +70,43 @@ component Tile inherits ButtonBase {
     }
 }
 
-// Two tiles beside each other where it is narrow, otherwise as many as there is room for.
+// As many tiles beside each other as there is room for. On a phone these are two, with very
+// large texts one.
 export component Places inherits VerticalLayout {
     property <length> gap: 10px;
-    property <int> columns: max(2, Math.floor((root.width + root.gap) / (124px + root.gap)));
+    property <int> narrow-columns: root.width < Metrics.scaled(230px) ? 1 : 2;
+    property <int> columns: max(root.narrow-columns, Math.floor((root.width + root.gap) / (Metrics.scaled(144px) + root.gap)));
     // Whole pixels, so that the last one of a row is not pushed out by rounding.
     property <length> tile-width: Math.floor((root.width - (root.columns - 1) * root.gap) / root.columns / 1px) * 1px;
 
     vertical-stretch: 0;
 
-    // The keyboard is right before the first tile.
+    // The keyboard is right before the first tile, also when the tiles are made anew for other
+    // rows.
     init => { before.focus(); }
+    changed columns => { before.focus(); }
 
     before := FocusScope {
         height: 0px;
         focus-on-click: false;
         focus-on-tab-navigation: false;
     }
-    FlexboxLayout {
-        flex-wrap: wrap;
+    // Rows of their own: a box that wraps by itself counts the lines of the hints as if the
+    // tiles were wider, and the last ones would lie on the buttons below.
+    VerticalLayout {
         spacing: root.gap;
-        alignment: start;
 
-        for place in CentralSetup.places: Tile {
-            place: place;
-            width: root.tile-width;
-            clicked => { CentralSetup.choose(place); }
+        for row in Math.ceil(CentralSetup.places.length / root.columns): HorizontalLayout {
+            spacing: root.gap;
+            alignment: start;
+
+            for column in min(root.columns, CentralSetup.places.length - row * root.columns): Tile {
+                property <int> index: row * root.columns + column;
+
+                place: CentralSetup.places[self.index];
+                width: root.tile-width;
+                clicked => { CentralSetup.choose(self.place); }
+            }
         }
     }
 }

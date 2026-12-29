@@ -1,10 +1,10 @@
 // Page with a single column in the middle: start page, new database, unlocking, settings.
 
 import { ScrollArea } from "../blocks/scroll_area.slint";
-import { Theme } from "../theme/theme.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
 
 export component PageFrame inherits Rectangle {
-    in property <length> column-width: 480px;
+    in property <length> column-width: Metrics.scaled(555px);
     // Free space above the column, if there is enough.
     in property <float> upper-space: 0.35;
 

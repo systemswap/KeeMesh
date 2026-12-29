@@ -10,6 +10,7 @@
 // owner says what the place in the row means, and the tree shows it.
 
 import { ListView } from "std-widgets.slint";
+import { Metrics } from "../theme/theme.slint";
 import { DropLine } from "drop_line.slint";
 import { TreeRow, TreeRowView } from "tree_row.slint";
 import { RowMetrics } from "row_text.slint";
@@ -53,7 +54,7 @@ export component TreeList inherits Rectangle {
     out property <bool> has-focus: keys.has-focus;
     in-out property <length> content-y <=> list.content-y;
 
-    property <length> row-height: root.two-lines ? RowMetrics.two-lines : 28px;
+    property <length> row-height: root.two-lines ? Metrics.finger-row : Metrics.row-height;
     // Where something is held, as a position of the window.
     property <length> held-x;
     property <length> held-y;

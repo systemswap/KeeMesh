@@ -9,6 +9,7 @@ import { SyncTexts } from "../state/database_settings.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
 import { Notice, Shell, Topic } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
 
 global NoticeTexts {
     public pure function text(notice: Notice) -> string {
@@ -54,67 +55,35 @@ export component Notices inherits VerticalLayout {
         kind: NoticeTexts.kind(notice.topic);
         text: NoticeTexts.text(notice);
 
-        if notice.topic == Topic.save-failed: VerticalLayout {
-            alignment: center;
-
-            HorizontalLayout {
-                spacing: 8px;
-
-                Button {
-                    text: @tr("Save copy as…");
-                    clicked => { Shell.save-copy(); }
-                }
-                Button {
-                    text: @tr("Try again");
-                    kind: primary;
-                    enabled: !Shell.saving;
-                    clicked => { Shell.retry-save(); }
-                }
-            }
+        if notice.topic == Topic.save-failed || notice.topic == Topic.read-only: Button {
+            text: @tr("Save copy as…");
+            clicked => { Shell.save-copy(); }
         }
-        if notice.topic == Topic.read-only: VerticalLayout {
-            alignment: center;
-
-            Button {
-                text: @tr("Save copy as…");
-                clicked => { Shell.save-copy(); }
-            }
+        if notice.topic == Topic.save-failed: Button {
+            text: @tr("Try again");
+            kind: primary;
+            enabled: !Shell.saving;
+            clicked => { Shell.retry-save(); }
         }
         // The way back into the dialog.
-        if notice.topic == Topic.copy-failed && notice.error == "copy-exists": VerticalLayout {
-            alignment: center;
-
-            Button {
-                text: @tr("Choose another name…");
-                clicked => { Shell.save-copy(); }
-            }
+        if notice.topic == Topic.copy-failed && notice.error == "copy-exists": Button {
+            text: @tr("Choose another name…");
+            clicked => { Shell.save-copy(); }
         }
-        if notice.topic == Topic.rescued || notice.topic == Topic.leftover: VerticalLayout {
-            alignment: center;
-
-            Button {
-                text: @tr("Open this file");
-                clicked => { Shell.open-notice-file(index); }
-            }
+        if notice.topic == Topic.rescued || notice.topic == Topic.leftover: Button {
+            text: @tr("Open this file");
+            clicked => { Shell.open-notice-file(index); }
         }
-        if notice.topic == Topic.central-file-asks || notice.topic == Topic.name-not-everywhere: VerticalLayout {
-            alignment: center;
-
-            Button {
-                text: @tr("Show…");
-                clicked => { Commands.run(Command.database-settings); }
-            }
+        if notice.topic == Topic.central-file-asks || notice.topic == Topic.name-not-everywhere: Button {
+            text: @tr("Show…");
+            clicked => { Commands.run(Command.database-settings); }
         }
-        if notice.topic != Topic.save-failed && notice.topic != Topic.read-only && notice.topic != Topic.last-sync: VerticalLayout {
-            alignment: center;
-
-            IconButton {
-                visible-size: 24px;
-                icon-size: 12px;
-                name: @tr("Close message");
-                icon: IconName.close;
-                clicked => { Shell.close-notice(index); }
-            }
+        if notice.topic != Topic.save-failed && notice.topic != Topic.read-only && notice.topic != Topic.last-sync: IconButton {
+            visible-size: Metrics.inner-button;
+            icon-size: Metrics.icon-small;
+            name: @tr("Close message");
+            icon: IconName.close;
+            clicked => { Shell.close-notice(index); }
         }
     }
 }

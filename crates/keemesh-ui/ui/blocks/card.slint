@@ -10,7 +10,7 @@ import { ScrollArea } from "scroll_area.slint";
 
 export component Card inherits Rectangle {
     in property <string> title;
-    in property <length> card-width: 440px;
+    in property <length> card-width: Metrics.scaled(510px);
     in property <bool> closable: true;
     // The close button. The keyboard closes the card with `Shell.back`. A click beside it does
     // not: what has been typed would be lost.

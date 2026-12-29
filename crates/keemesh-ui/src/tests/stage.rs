@@ -52,6 +52,14 @@ impl Stage {
         Self(shared)
     }
 
+    /// Makes another window, which is not shown on this stage.
+    pub(super) fn apart<T>(&self, make: impl FnOnce() -> T) -> T {
+        let shown = self.0.window.borrow().clone();
+        let made = make();
+        self.0.window.replace(shown);
+        made
+    }
+
     pub(super) fn resize(&self, window: &Window, (width, height): (u32, u32), scale: f32) {
         window.dispatch_event(WindowEvent::ScaleFactorChanged {
             scale_factor: scale,

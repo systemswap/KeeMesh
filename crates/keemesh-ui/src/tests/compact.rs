@@ -8,6 +8,7 @@ use slint::{ComponentHandle, LogicalPosition, Model, platform::Key};
 use super::{
     bench::{Bench, LIST, TREE, open_filled_on_shelf},
     fingers::{DESKTOP, PHONE, SMALLEST},
+    fitting::with_text_sizes,
     sample,
 };
 use crate::generated::{
@@ -67,7 +68,7 @@ impl Bench {
     }
 
     /// The visible elements with this role.
-    fn with_role(&self, role: AccessibleRole) -> Vec<ElementHandle> {
+    pub(super) fn with_role(&self, role: AccessibleRole) -> Vec<ElementHandle> {
         let window = ElementRoot::root_element(&self.window);
         let mut found = window
             .query_descendants()
@@ -562,10 +563,11 @@ fn all_are_large_enough(bench: &Bench, page: &str) {
     assert!(found > 1, "{page} has something to touch");
 }
 
-#[test]
-fn everything_is_large_enough_for_a_finger() {
+fn is_large_enough_for_a_finger(text_size: i32) {
     let bench = on_a_phone();
-    bench.resize(SMALLEST);
+    bench.enlarge(text_size);
+    // Not so high that all rows of large texts could be seen, but the ones tapped here.
+    bench.resize((SMALLEST.0, 640));
     bench.tap_row("Bank");
     all_are_large_enough(&bench, "the list");
     for menu in ["New", "Menu", "Example"] {
@@ -584,6 +586,11 @@ fn everything_is_large_enough_for_a_finger() {
     bench.tap_button("Search");
     bench.type_text("card");
     all_are_large_enough(&bench, "the search");
+}
+
+#[test]
+fn everything_is_large_enough_for_a_finger() {
+    with_text_sizes(is_large_enough_for_a_finger);
 }
 
 /// The whole row leads to the history, also where its text is, and what a

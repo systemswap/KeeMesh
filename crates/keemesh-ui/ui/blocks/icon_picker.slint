@@ -19,11 +19,14 @@ export component IconPickerView inherits VerticalLayout {
 
     spacing: 8px;
 
-    HorizontalLayout {
+    FlexboxLayout {
         spacing: 4px;
+        alignment: stretch;
+        cross-axis-alignment: center;
         vertical-stretch: 0;
 
         TextField {
+            preferred-width: Metrics.scaled(220px);
             name: @tr("Search icons");
             placeholder: @tr("Search icons");
             has-icon: true;
@@ -65,8 +68,8 @@ export component IconPickerView inherits VerticalLayout {
 
         vertical-stretch: 1;
         // On a page it gets what is left there.
-        min-height: root.framed ? 64px : 0px;
-        preferred-height: root.framed ? 158px : 0px;
+        min-height: root.framed ? Metrics.taller(72px, 2) : 0px;
+        preferred-height: root.framed ? Metrics.taller(176px, 4) : 0px;
         border-radius: Metrics.control-radius;
         border-width: root.framed ? Metrics.hairline : 0px;
         border-color: Theme.outline;
@@ -99,7 +102,7 @@ export component IconPickerView inherits VerticalLayout {
                 height: self.preferred-height;
                 spacing: 6px;
 
-                if IconPicker.own.length > 0: Caption { text: @tr("Icons in this database"); }
+                if IconPicker.own.length > 0: Caption { text: @tr("Icons in this database"); wrap: word-wrap; }
                 own := IconGrid {
                     name: @tr("Icons in this database");
                     named: true;

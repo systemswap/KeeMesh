@@ -34,14 +34,14 @@ export component DetailPane inherits Rectangle {
             vertical-stretch: 0;
 
             Rectangle {
-                width: 36px;
-                height: 36px;
+                width: Metrics.icon-surface;
+                height: self.width;
                 border-radius: 8px;
                 background: Theme.accent-surface;
 
                 ObjectIconView {
                     icon: Details.icon;
-                    size: 20px;
+                    size: Metrics.icon-heading;
                     tint: Theme.accent;
                 }
             }
@@ -106,7 +106,7 @@ export component DetailPane inherits Rectangle {
                 }
                 if Details.tags.length > 0: HorizontalLayout {
                     spacing: 12px;
-                    height: 30px;
+                    height: DetailMetrics.row-height;
 
                     Label {
                         width: DetailMetrics.label-width;

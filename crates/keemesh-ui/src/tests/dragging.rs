@@ -14,7 +14,7 @@ use super::{
     bench::{Bench, LIST, TREE, open_filled_on_shelf, open_to_look_at},
     sample,
 };
-use crate::generated::{Browser, Preferences, Shell, ThemeChoice, Topic};
+use crate::generated::{Browser, Metrics, Preferences, Shell, ThemeChoice, Topic};
 
 /// Where in a row the mouse is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,18 +25,24 @@ pub(super) enum Part {
 }
 use Part::{Lower, Middle, Upper};
 
-/// From the left edge of the tree to the middle of the icons of a level.
-#[allow(clippy::cast_precision_loss)]
-fn column(level: usize) -> f32 {
-    38.0 + 16.0 * level as f32
-}
-
 fn middle(element: &ElementHandle) -> LogicalPosition {
     let (corner, size) = (element.absolute_position(), element.size());
     LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
 }
 
 impl Bench {
+    /// Half an icon of the tree.
+    fn half_icon(&self) -> f32 {
+        self.window.global::<Metrics>().get_icon() / 2.0
+    }
+
+    /// From the left edge of the tree to the middle of the icons of a level.
+    #[allow(clippy::cast_precision_loss)]
+    fn column(&self, level: usize) -> f32 {
+        let arrow = self.window.global::<Metrics>().get_icon_small();
+        12.0 + arrow + 6.0 + self.half_icon() + 16.0 * level as f32
+    }
+
     /// A place on a row of the tree, at the indentation of a level.
     #[track_caller]
     pub(super) fn beside(&self, row: &str, part: Part, level: usize) -> LogicalPosition {
@@ -47,7 +53,7 @@ impl Bench {
             Middle => 0.5,
             Lower => 0.9,
         };
-        LogicalPosition::new(corner.x + column(level), corner.y + height * part)
+        LogicalPosition::new(corner.x + self.column(level), corner.y + height * part)
     }
 
     /// Takes a row and holds it at another place.
@@ -102,7 +108,8 @@ impl Bench {
         let (row, height) = (first.absolute_position(), first.size().height);
         let gap = (line.absolute_position().y + line.size().height / 2.0 - row.y) / height;
         let start = line.absolute_position().x - row.x;
-        let level = (0..9).find(|&level| (start + 8.0 - column(level)).abs() < 0.1);
+        let middle = start + self.half_icon();
+        let level = (0..9).find(|&level| (middle - self.column(level)).abs() < 0.1);
         let gap = (0..99_u8).find(|&number| (f32::from(number) - gap).abs() < 0.01);
         Some((usize::from(gap.unwrap()), level.unwrap()))
     }
@@ -164,13 +171,13 @@ fn inside(file: &Path, name: &str) -> String {
     sample::read(file, look).unwrap()
 }
 
-#[test]
-fn an_entry_goes_one_level_higher() {
+fn takes_an_entry_one_level_higher(text_size: i32) {
     let (bench, file) = with_groups();
+    bench.enlarge(text_size);
     // At the lower edge of the last row of a group, farther to the left.
     let to = bench.beside("Auction", Lower, 2);
     bench.carry(&bench.row("Auction", TREE), to);
-    assert_eq!(bench.line(), Some((4, 2)));
+    assert_eq!(bench.line(), Some((4, 2)), "{text_size}");
     bench.let_go(to);
     assert_eq!(bench.line(), None);
     assert_eq!(inside(&file, "Online"), "");
@@ -179,6 +186,11 @@ fn an_entry_goes_one_level_higher() {
     assert_eq!(bench.marked(TREE).as_deref(), Some("Auction"));
     assert_eq!(bench.marked(LIST).as_deref(), Some("Auction"));
     assert_eq!(bench.rows(TREE)[2..5], ["Online", "Auction", "Books"]);
+}
+
+#[test]
+fn an_entry_goes_one_level_higher() {
+    super::fitting::with_text_sizes(takes_an_entry_one_level_higher);
 }
 
 #[test]
@@ -362,7 +374,7 @@ fn at_the_edge_the_tree_rolls_and_the_line_stays_below_the_mouse() {
     let tree = ElementHandle::find_by_element_type_name(&bench.window, "TreeList");
     let tree = tree.last().unwrap();
     let bottom = tree.absolute_position().y + tree.size().height;
-    let to = LogicalPosition::new(tree.absolute_position().x + column(1), bottom - 4.0);
+    let to = LogicalPosition::new(tree.absolute_position().x + bench.column(1), bottom - 4.0);
     let first = bench.rows(TREE);
     assert!(!first.contains(&"Group 39".to_owned()));
     bench.carry(&bench.row("Inner", TREE), to);

@@ -20,7 +20,7 @@ export component StrengthBar inherits Rectangle {
     property <color> tint: root.strength.level == StrengthLevel.very-weak || root.strength.level == StrengthLevel.weak ? Theme.warning : root.strength.level == StrengthLevel.fair ? Theme.text-muted : Theme.accent;
     property <string> word: root.strength.bits <= 0 ? "" : root.strength.level == StrengthLevel.very-weak ? @tr("Strength" => "Very weak") : root.strength.level == StrengthLevel.weak ? @tr("Strength" => "Weak") : root.strength.level == StrengthLevel.fair ? @tr("Strength" => "Fair") : root.strength.level == StrengthLevel.good ? @tr("Strength" => "Good") : @tr("Strength" => "Very good");
 
-    height: 18px;
+    height: Metrics.taller(21px, 1);
     vertical-stretch: 0;
     accessible-role: AccessibleRole.progress-indicator;
     accessible-label: @tr("Password strength");
@@ -49,7 +49,7 @@ export component StrengthBar inherits Rectangle {
             }
         }
         Label {
-            width: 140px;
+            width: Metrics.scaled(160px);
             text: root.word == "" ? "" : @tr("{0} · {1} bits", root.word, root.strength.bits);
             muted: true;
             font-size: Metrics.font-small;

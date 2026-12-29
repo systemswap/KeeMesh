@@ -46,6 +46,7 @@ component DatabaseTitle inherits FocusScope {
     }
 
     height: Metrics.tap-target;
+    min-width: Metrics.tap-target;
     horizontal-stretch: 1;
     focus-on-click: false;
     accessible-role: AccessibleRole.button;
@@ -79,14 +80,15 @@ component DatabaseTitle inherits FocusScope {
             alignment: start;
             cross-axis-alignment: center;
 
-            if root.info.failed: Icon { name: IconName.warning; size: 16px; tint: Theme.error; }
-            if root.info.locked: Icon { name: IconName.lock; size: 16px; }
+            if root.info.failed: Icon { name: IconName.warning; size: Metrics.icon-text; tint: Theme.error; }
+            if root.info.locked: Icon { name: IconName.lock; size: Metrics.icon-text; }
             Heading {
                 text: root.info.title;
                 accessible-role: AccessibleRole.none;
             }
             if root.info.unsaved && !root.info.failed: UnsavedDot { }
-            Icon { name: IconName.chevron-down; size: 12px; }
+            // Without it, more of the name can be read where there is little room.
+            if Metrics.window-width >= Metrics.scaled(230px): Icon { name: IconName.chevron-down; size: Metrics.icon-small; }
         }
     }
 }

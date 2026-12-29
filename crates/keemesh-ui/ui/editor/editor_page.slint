@@ -18,67 +18,87 @@ import { EntrySection } from "entry_section.slint";
 import { FurtherSection } from "further_section.slint";
 import { IconSection } from "icon_section.slint";
 
+// Where the name would get too little room, the buttons are below it.
 component Header inherits Rectangle {
     in property <bool> narrow;
 
-    height: 56px;
+    height: row.preferred-height;
     vertical-stretch: 0;
 
-    HorizontalLayout {
+    row := FlexboxLayout {
+        width: 100%;
         padding-left: 14px;
         padding-right: 14px;
-        spacing: root.narrow ? 8px : 12px;
+        padding-top: (Metrics.bar-height - Metrics.control-height) / 2;
+        padding-bottom: self.padding-top;
+        spacing-horizontal: root.narrow ? 8px : 12px;
+        spacing-vertical: 6px;
+        alignment: stretch;
         cross-axis-alignment: center;
 
-        Rectangle {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background: Theme.accent-surface;
+        HorizontalLayout {
+            preferred-width: Metrics.icon-surface + Metrics.scaled(56px);
+            // All that is left of the line of the buttons.
+            horizontal-stretch: 1000;
+            spacing: parent.spacing-horizontal;
+            cross-axis-alignment: center;
 
-            ObjectIconView {
-                icon: EntryEditor.icon;
-                size: 18px;
-                tint: Theme.accent;
+            Rectangle {
+                width: Metrics.icon-surface;
+                height: self.width;
+                border-radius: 8px;
+                background: Theme.accent-surface;
+
+                ObjectIconView {
+                    icon: EntryEditor.icon;
+                    size: Metrics.icon-heading;
+                    tint: Theme.accent;
+                }
+            }
+            Heading {
+                property <string> long: EntryEditor.is-new ? @tr("New entry in “{}”", EntryEditor.group) : EntryEditor.name == "" ? @tr("Edit entry") : @tr("Edit “{}”", EntryEditor.name);
+                // The name alone: the tree beside it says the rest.
+                property <string> short: EntryEditor.is-new ? @tr("New entry") : EntryEditor.name == "" ? @tr("Edit entry") : EntryEditor.name;
+
+                horizontal-stretch: 1;
+                text: root.narrow ? self.short : self.long;
+                accessible-label: self.long;
+            }
+            // The dot has the same meaning as on a tab.
+            if EntryEditor.changed && root.narrow: UnsavedDot {
+                accessible-role: AccessibleRole.image;
+                accessible-label: @tr("Not saved yet");
+            }
+            if EntryEditor.changed && !root.narrow: Label {
+                text: @tr("Not saved yet");
+                muted: true;
+                font-size: Metrics.font-small;
+                horizontal-stretch: 0;
             }
         }
-        Heading {
-            property <string> long: EntryEditor.is-new ? @tr("New entry in “{}”", EntryEditor.group) : EntryEditor.name == "" ? @tr("Edit entry") : @tr("Edit “{}”", EntryEditor.name);
-            // The name alone: the tree beside it says the rest.
-            property <string> short: EntryEditor.is-new ? @tr("New entry") : EntryEditor.name == "" ? @tr("Edit entry") : EntryEditor.name;
-
+        HorizontalLayout {
             horizontal-stretch: 1;
-            text: root.narrow ? self.short : self.long;
-            accessible-label: self.long;
-        }
-        // The dot has the same meaning as on a tab.
-        if EntryEditor.changed && root.narrow: UnsavedDot {
-            accessible-role: AccessibleRole.image;
-            accessible-label: @tr("Not saved yet");
-        }
-        if EntryEditor.changed && !root.narrow: Label {
-            text: @tr("Not saved yet");
-            muted: true;
-            font-size: Metrics.font-small;
-            horizontal-stretch: 0;
-        }
-        Button {
-            text: @tr("Cancel");
-            clicked => { EntryEditor.cancel(); }
-        }
-        Button {
-            text: @tr("Save");
-            kind: primary;
-            enabled: !EntryEditor.waiting;
-            clicked => { EntryEditor.save(); }
+            spacing: parent.spacing-horizontal;
+            alignment: end;
+
+            Button {
+                text: @tr("Cancel");
+                clicked => { EntryEditor.cancel(); }
+            }
+            Button {
+                text: @tr("Save");
+                kind: primary;
+                enabled: !EntryEditor.waiting;
+                clicked => { EntryEditor.save(); }
+            }
         }
     }
 }
 
 export component EditorPage inherits Rectangle {
     property <int> focus-requests: Shell.focus-requests;
-    property <length> column: min(620px, content.width - 48px);
-    property <bool> narrow: root.width < 560px;
+    property <length> column: min(Metrics.scaled(720px), content.width - 48px);
+    property <bool> narrow: root.width < Metrics.scaled(650px);
 
     // The sections in the order of the row. A new entry has no history.
     pure function section-at(index: int) -> EditorSection {

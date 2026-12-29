@@ -35,7 +35,7 @@ export component IconRemovalView inherits VerticalLayout {
             leave-down => { grid.focus(); }
         }
         Rectangle {
-            height: min(148px, grid.preferred-height + 12px);
+            height: min(Metrics.taller(160px, 4), grid.preferred-height + 12px);
             border-radius: Metrics.control-radius;
             border-width: Metrics.hairline;
             border-color: Theme.outline;

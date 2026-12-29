@@ -6,10 +6,16 @@ import { Icon, IconName } from "../theme/icons.slint";
 import { Label } from "label.slint";
 
 export global RowMetrics {
-    // Height of a row with two lines (UI-06, UI-20).
-    out property <length> two-lines: 56px;
-    // From the left edge of a row of the tree to the icon of the topmost level.
-    out property <length> tree-icon: 30px;
+    // From the left edge of a row of the tree to its arrow, to the icon of the topmost level and to
+    // the name of it.
+    out property <length> tree-arrow: 12px;
+    out property <length> tree-icon: root.tree-arrow + Metrics.icon-small + (Metrics.compact ? 10px : 6px);
+    out property <length> tree-text: root.tree-icon + Metrics.icon + (Metrics.compact ? 14px : 8px);
+
+    // From the left edge of a row of the entry list.
+    out property <length> entry-icon: 20px;
+    out property <length> entry-text: root.entry-icon + Metrics.icon + 14px;
+    out property <length> date-width: Metrics.scaled(143px);
 
     property <length> step: 16px;
 
@@ -29,7 +35,7 @@ export component AttachedMark inherits VerticalLayout {
     alignment: center;
     horizontal-stretch: 0;
 
-    Icon { name: IconName.paperclip; size: 14px; }
+    Icon { name: IconName.paperclip; size: Metrics.icon-mark; }
 }
 
 // Behind the name of what has expired. Only the icon carries the warning colour: as text it
@@ -38,7 +44,7 @@ export component ExpiredMark inherits VerticalLayout {
     alignment: center;
     horizontal-stretch: 0;
 
-    Icon { name: IconName.clock; size: 14px; tint: Theme.warning; }
+    Icon { name: IconName.clock; size: Metrics.icon-mark; tint: Theme.warning; }
 }
 
 // The name, struck through if what it stands for has expired (UI-15).

@@ -12,9 +12,11 @@ import { PartNames } from "../state/parts.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
-// Room for the buttons at the end of a row, which the headings of the columns leave free.
+// The names of the parts, and room for the buttons at the end of a row, which the headings of
+// the columns leave free.
 global Columns {
-    out property <length> tools: 136px;
+    out property <length> names: Metrics.scaled(152px);
+    out property <length> tools: Metrics.scaled(170px);
 }
 
 component VersionRowView inherits FocusScope {
@@ -24,7 +26,7 @@ component VersionRowView inherits FocusScope {
 
     property <string> summary: root.version.oldest ? @tr("Oldest version") : root.version.changes == "" ? @tr("Without a visible change") : root.version.changes;
 
-    height: 46px;
+    height: Metrics.two-lines;
     focus-on-click: false;
     accessible-role: AccessibleRole.list-item;
     accessible-label: (root.version.current ? @tr("Current version, {}", root.version.time) : @tr("Version of {}", root.version.time)) + ". " + root.summary;
@@ -46,7 +48,7 @@ component VersionRowView inherits FocusScope {
         width: parent.width - 12px;
         height: parent.height - 2px;
         border-radius: Metrics.control-radius;
-        border-width: root.has-focus ? 1.5px : 0px;
+        border-width: root.has-focus ? Metrics.focus-line : 0px;
         border-color: Theme.accent;
         background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
     }
@@ -76,7 +78,7 @@ component VersionRowView inherits FocusScope {
         // The entry was changed on two devices (SYNC-21a).
         if root.version.merged: Icon {
             name: IconName.two-devices;
-            size: 16px;
+            size: Metrics.icon-text;
             tint: Theme.warning;
             accessible-role: AccessibleRole.image;
             accessible-label: @tr("Changed on two devices");
@@ -116,13 +118,13 @@ component PartName inherits HorizontalLayout {
     VerticalLayout {
         alignment: start;
         padding-top: 1px;
-        width: 14px;
+        width: Metrics.icon-mark;
 
-        if root.part.differs: Icon { name: IconName.differs; size: 14px; tint: Theme.accent; }
+        if root.part.differs: Icon { name: IconName.differs; size: Metrics.icon-mark; tint: Theme.accent; }
     }
     Label {
         text: root.name;
-        width: root.width - 22px;
+        width: root.width - Metrics.icon-mark - root.spacing;
         font-weight: root.part.differs ? 600 : 400;
         muted: !root.part.differs;
         wrap: word-wrap;
@@ -139,25 +141,25 @@ component PartTools inherits VerticalLayout {
     callback reveal();
     callback take-over();
 
-    width: Columns.tools;
+    width: max(Columns.tools, buttons.preferred-width);
     alignment: start;
 
     // As high as one line of the values beside it.
-    HorizontalLayout {
-        height: 16px;
+    buttons := HorizontalLayout {
+        height: Metrics.taller(19px, 1);
         spacing: 2px;
         alignment: end;
         cross-axis-alignment: center;
 
         if root.part.protected: RevealButton {
-            visible-size: 26px;
+            visible-size: Metrics.row-button;
             label: root.name;
             revealed: root.part.revealed;
             clicked => { root.reveal(); }
         }
         if root.part.differs && root.part.single && root.can-take-over: Button {
             kind: quiet;
-            height: 26px;
+            height: Metrics.row-button;
             text: @tr("Take over");
             clicked => { root.take-over(); }
         }
@@ -174,6 +176,8 @@ component Values inherits HorizontalLayout {
 
     Value {
         horizontal-stretch: 1;
+        // A long word breaks. It must not make the page wider than the window.
+        min-width: 0px;
         preferred-width: 0px;
         part: root.part;
         value: root.part.earlier;
@@ -182,6 +186,8 @@ component Values inherits HorizontalLayout {
     }
     Value {
         horizontal-stretch: 1;
+        // A long word breaks. It must not make the page wider than the window.
+        min-width: 0px;
         preferred-width: 0px;
         part: root.part;
         value: root.part.current;
@@ -226,12 +232,12 @@ component PartRow inherits Rectangle {
             spacing: 12px;
 
             PartName {
-                width: root.narrow ? root.width - 164px : 132px;
+                width: root.narrow ? root.width - tools.width - 36px : Columns.names;
                 part: root.part;
                 name: root.name;
             }
             if !root.narrow: Values { part: root.part; version: root.version; }
-            PartTools {
+            tools := PartTools {
                 part: root.part;
                 name: root.name;
                 can-take-over: root.can-take-over;
@@ -254,7 +260,7 @@ component RestoreButton inherits Button {
 component Comparison inherits VerticalLayout {
     property <VersionRow> version: History.versions[History.selected];
     property <bool> usable: !History.read-only && !History.blocked;
-    property <bool> narrow: root.width < 560px;
+    property <bool> narrow: root.width < Metrics.scaled(650px);
 
     VerticalLayout {
         padding: 10px;
@@ -298,7 +304,7 @@ component Comparison inherits VerticalLayout {
         text: History.problem == "edit-characters" || History.problem == "edit-repeated-name" || History.problem == "edit-similar-name" ? @tr("This part cannot be taken over by itself. Restore the whole version instead.") : ErrorTexts.text(History.problem);
     }
     Rectangle {
-        height: 30px;
+        min-height: max(Metrics.taller(33px, 1), columns.min-height);
         vertical-stretch: 0;
 
         Rectangle {
@@ -306,18 +312,19 @@ component Comparison inherits VerticalLayout {
             height: Metrics.hairline;
             background: Theme.line;
         }
-        HorizontalLayout {
+        columns := HorizontalLayout {
             padding-left: 14px;
             padding-right: 10px;
             spacing: 12px;
 
-            if !root.narrow: Rectangle { width: 132px; }
+            if !root.narrow: Rectangle { width: Columns.names; }
             Label {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
                 text: @tr("This version");
                 muted: true;
                 font-size: Metrics.font-small;
+                wrap: word-wrap;
             }
             Label {
                 horizontal-stretch: 1;
@@ -325,6 +332,7 @@ component Comparison inherits VerticalLayout {
                 text: @tr("Current version");
                 muted: true;
                 font-size: Metrics.font-small;
+                wrap: word-wrap;
             }
             if !root.narrow: Rectangle { width: Columns.tools; }
         }
@@ -352,9 +360,9 @@ component Comparison inherits VerticalLayout {
 
 export component HistoryView inherits Rectangle {
     // Too narrow for both side by side: the versions above, the comparison below.
-    property <bool> stacked: root.width < 780px;
-    property <length> list-width: root.stacked ? root.width : 250px;
-    property <length> list-height: root.stacked ? min(versions.preferred-height, max(110px, root.height * 0.35)) : root.height;
+    property <bool> stacked: root.width < Metrics.scaled(900px);
+    property <length> list-width: root.stacked ? root.width : Metrics.scaled(290px);
+    property <length> list-height: root.stacked ? min(versions.preferred-height, max(Metrics.taller(120px, 4), root.height * 0.35)) : root.height;
 
     background: Theme.surface;
 

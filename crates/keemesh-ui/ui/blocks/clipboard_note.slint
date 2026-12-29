@@ -18,11 +18,12 @@ export component ClipboardNote inherits HorizontalLayout {
         muted: true;
         font-size: Metrics.font-small;
         overflow: clip;
+        wrap: Metrics.compact ? word-wrap : no-wrap;
         horizontal-stretch: 1;
     }
     IconButton {
-        visible-size: 24px;
-        icon-size: 12px;
+        visible-size: Metrics.inner-button;
+        icon-size: Metrics.icon-small;
         name: @tr("Clear the clipboard now");
         icon: IconName.close;
         clicked => { Shell.clear-clipboard(); }

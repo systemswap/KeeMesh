@@ -10,7 +10,7 @@ import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
 export component TopBar inherits Rectangle {
-    height: 40px;
+    height: Metrics.taller(43px, 1);
     vertical-stretch: 0;
     background: Theme.background;
 

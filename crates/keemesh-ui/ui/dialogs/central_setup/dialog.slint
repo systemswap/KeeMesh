@@ -19,7 +19,7 @@ export component CentralSetupDialog inherits Card {
         : root.step == SetupStep.fields ? PlaceTexts.name(CentralSetup.place)
         : CentralSetup.creates ? @tr("Where should the central KDBX be?")
         : @tr("Where is the central KDBX?");
-    card-width: root.step == SetupStep.places ? 720px : 520px;
+    card-width: root.step == SetupStep.places ? Metrics.scaled(830px) : Metrics.scaled(600px);
     closed => { CentralSetup.cancel(); }
 
     if root.step == SetupStep.places: Paragraph {

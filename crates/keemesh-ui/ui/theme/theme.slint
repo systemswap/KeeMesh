@@ -61,13 +61,34 @@ export global Theme {
 // Which layout the user wants (UI-02).
 export enum LayoutChoice { automatic, compact, wide }
 
+// All dimensions that belong to a text or an icon stand here, or come from the functions `scaled`
+// and `taller` (UI-05a). Their numbers are those of the size without `extra`.
 export global Metrics {
     in property <LayoutChoice> layout;
     // Compact layout (UI-02): larger rows and tap areas, the drawn elements stay slim. The
     // program sets it, see `MainWindow.is-compact`.
     in-out property <bool> compact;
-    // From this width on there is room for the tree beside the list.
-    out property <length> wide-from: 600px;
+
+    // What the user adds to the size of every text, or takes away. Icons, rows and controls
+    // follow.
+    in property <length> extra;
+
+    property <length> usual-body: compact ? 16px : 15px;
+    property <float> scale: root.font-body / root.usual-body;
+
+    // A width that has to hold a text.
+    public pure function scaled(width: length) -> length {
+        return Math.round(width / 1px * root.scale) * 1px;
+    }
+
+    // A height with this number of lines of text in it. The space around them stays.
+    public pure function taller(height: length, lines: int) -> length {
+        return height + Math.round(root.extra / 1px * lines * 1.4) * 1px;
+    }
+
+    // From this width on there is room for the tree beside the list. With larger texts it takes
+    // more. It does not depend on `compact`, which depends on it.
+    out property <length> wide-from: max(600px, 40 * (15px + root.extra));
 
     // Whether a window of this size gets the compact layout. A device that is held in the hand
     // keeps it when it is turned, unless the user wants the wide one. Where that has no room, it
@@ -77,28 +98,64 @@ export global Metrics {
         return root.layout == LayoutChoice.compact || (width > 0px && (handheld && root.layout != LayoutChoice.wide ? min(width, height) : width) < root.wide-from);
     }
 
-    out property <length> font-body: compact ? 14px : 13px;
-    out property <length> font-small: 12px;
-    out property <length> font-heading: 17px;
-    out property <length> font-title: 20px;
+    out property <length> font-body: usual-body + extra;
+    out property <length> font-small: 14px + extra;
+    out property <length> font-heading: 19px + extra;
+    out property <length> font-title: 22px + extra;
+    // A password that is there to be read, and a one-time code.
+    out property <length> font-password: 17px + extra;
+    out property <length> font-code: 26px + extra;
     // Passwords and codes: characters that are easy to tell apart (SEC-32).
     out property <string> font-secret: "monospace";
 
     out property <length> hairline: 1px;
-    out property <length> icon: compact ? 20px : 16px;
+    // The frame around what has the keyboard.
+    out property <length> focus-line: 1.5px;
+
+    // Icons: arrows and crosses, marks beside a name, in buttons and before a text, of rows and
+    // buttons that have nothing else, beside a heading, of a single object, of a choice.
+    out property <length> icon-small: scaled(14px);
+    out property <length> icon-mark: scaled(16px);
+    out property <length> icon-text: scaled(18px);
+    out property <length> icon: scaled(compact ? 23px : 18px);
+    out property <length> icon-heading: scaled(22px);
+    out property <length> icon-large: scaled(28px);
+    out property <length> icon-tile: scaled(37px);
+    // What stands for a character of a hidden text.
+    out property <length> dot: scaled(6px);
     // One stroke width for all icons and all icon sizes (UI-07).
     out property <length> icon-stroke: 1.25px;
+    // The coloured surface behind the icon of an object, with this icon in it.
+    out property <length> icon-surface: root.icon-heading + 16px;
+    out property <length> icon-surface-large: root.icon-large + 20px;
 
-    out property <length> control-height: compact ? 36px : 30px;
-    out property <length> field-height: compact ? 40px : 30px;
+    out property <length> control-height: taller(compact ? 39px : 33px, 1);
+    out property <length> field-height: taller(compact ? 43px : 33px, 1);
+    // Surface of a button inside of a field, a tab or a list, and in a row of its own.
+    out property <length> inner-button: taller(27px, 1);
+    out property <length> row-button: taller(29px, 1);
     out property <length> control-radius: 6px;
     out property <length> card-radius: 10px;
     // Smallest height of a tap area (UI-06). In the compact layout the tap area reaches
     // beyond the drawn control where the control is lower.
     out property <length> tap-target: compact ? 48px : 0px;
-    out property <length> menu-row: max(30px, tap-target);
-    // The bar at the top of the compact layout (UI-24).
-    out property <length> bar-height: 56px;
+
+    // The program window tells how wide it is. A button is in a card at most, which has 40px at
+    // each side for the page and for itself.
+    in-out property <length> window-width;
+    out property <length> widest-button: root.window-width - 80px;
+
+    // Rows with one line of text and with two of them.
+    out property <length> row-height: taller(31px, 1);
+    out property <length> two-lines: taller(52px, 2);
+    // The same for a finger (UI-06, UI-20).
+    out property <length> finger-row: taller(62px, 2);
+    out property <length> side-row: max(root.control-height, root.tap-target);
+    out property <length> menu-row: max(taller(33px, 1), root.tap-target);
+    // The row with the names of sections or columns above what they stand for.
+    out property <length> title-row: taller(35px, 1);
+    // The head of a page and the bar at the top of the compact layout (UI-24).
+    out property <length> bar-height: taller(59px, 1);
     // Space at both sides of a page of the compact layout.
     out property <length> page-margin: 16px;
     out property <duration> fast: 120ms;

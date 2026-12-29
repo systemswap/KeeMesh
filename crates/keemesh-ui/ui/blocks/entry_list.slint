@@ -41,7 +41,7 @@ component ColumnTitle inherits TouchArea {
         }
         if root.sorted: Icon {
             name: root.descending ? IconName.arrow-down : IconName.arrow-up;
-            size: 11px;
+            size: Metrics.icon-small;
         }
     }
 }
@@ -68,7 +68,7 @@ export component EntryList inherits Rectangle {
 
     in-out property <length> content-y <=> list.content-y;
 
-    property <int> page: Math.max(1, Math.floor(list.visible-height / (root.two-lines ? RowMetrics.two-lines : 46px)) - 1);
+    property <int> page: Math.max(1, Math.floor(list.visible-height / (root.two-lines ? Metrics.finger-row : Metrics.two-lines)) - 1);
 
     public function show-row(index: int) {
         if (index >= 0) {
@@ -89,11 +89,11 @@ export component EntryList inherits Rectangle {
 
     VerticalLayout {
         if !root.two-lines: Rectangle {
-            height: 32px;
+            height: Metrics.title-row;
             vertical-stretch: 0;
 
             HorizontalLayout {
-                padding-left: 50px;
+                padding-left: RowMetrics.entry-text;
                 padding-right: 22px;
                 spacing: 16px;
 
@@ -113,7 +113,7 @@ export component EntryList inherits Rectangle {
                 }
                 ColumnTitle {
                     text: @tr("Modified");
-                    width: 124px;
+                    width: RowMetrics.date-width;
                     right: true;
                     sorted: root.sorted-by == EntryColumn.modified;
                     descending: root.descending;

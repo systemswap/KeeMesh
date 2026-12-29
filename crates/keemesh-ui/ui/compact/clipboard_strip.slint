@@ -5,7 +5,7 @@ import { ClipboardNote } from "../blocks/clipboard_note.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
 export component ClipboardStrip inherits Rectangle {
-    height: Metrics.tap-target;
+    min-height: Metrics.tap-target;
     vertical-stretch: 0;
     background: Theme.surface;
 

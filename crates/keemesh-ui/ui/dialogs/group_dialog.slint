@@ -33,7 +33,7 @@ export component GroupDialog inherits Card {
             // The chosen one can be outside of the list below.
             ObjectIconView {
                 icon: GroupForm.icon;
-                size: 24px;
+                size: Metrics.icon-large;
             }
             name := TextField {
                 name: @tr("Name");
@@ -53,9 +53,10 @@ export component GroupDialog inherits Card {
         spacing: 5px;
         vertical-stretch: 0;
 
-        HorizontalLayout {
-            spacing: 8px;
-            height: Metrics.field-height;
+        FlexboxLayout {
+            spacing-horizontal: 8px;
+            spacing-vertical: 2px;
+            alignment: start;
             cross-axis-alignment: center;
 
             Switch {
@@ -72,7 +73,6 @@ export component GroupDialog inherits Card {
                 edited => { GroupForm.edited(); }
                 accepted => { GroupForm.save(); }
             }
-            Rectangle { }
         }
         if GroupForm.expiry-problem != "": Problem { code: GroupForm.expiry-problem; }
     }
@@ -81,8 +81,8 @@ export component GroupDialog inherits Card {
 
         TextArea {
             name: @tr("Notes");
-            smallest: 48px;
-            tallest: 140px;
+            smallest: Metrics.taller(54px, 2);
+            tallest: Metrics.taller(158px, 6);
             text <=> GroupForm.notes;
             edited => { GroupForm.edited(); }
         }

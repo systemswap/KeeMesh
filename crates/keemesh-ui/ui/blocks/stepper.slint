@@ -29,7 +29,7 @@ export component Stepper inherits Rectangle {
 
     changed value => { input.text = root.value; }
 
-    width: root.unit == "" ? 112px : 156px;
+    width: Metrics.scaled(root.unit == "" ? 130px : 180px);
     height: Metrics.field-height;
     vertical-stretch: 0;
     horizontal-stretch: 0;
@@ -71,8 +71,8 @@ export component Stepper inherits Rectangle {
         cross-axis-alignment: center;
 
         IconButton {
-            visible-size: 26px;
-            icon-size: 12px;
+            visible-size: Metrics.row-button;
+            icon-size: Metrics.icon-small;
             name: @tr("Number" => "Less");
             icon: IconName.minus;
             enabled: root.value > root.minimum;
@@ -123,8 +123,8 @@ export component Stepper inherits Rectangle {
             }
         }
         IconButton {
-            visible-size: 26px;
-            icon-size: 12px;
+            visible-size: Metrics.row-button;
+            icon-size: Metrics.icon-small;
             name: @tr("Number" => "More");
             icon: IconName.plus;
             enabled: root.value < root.maximum;

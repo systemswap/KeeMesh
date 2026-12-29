@@ -40,7 +40,7 @@ export component HistoryPage inherits Rectangle {
 
         VerticalLayout {
             Rectangle {
-                height: 56px;
+                height: Metrics.bar-height;
                 vertical-stretch: 0;
 
                 Rectangle {
@@ -54,7 +54,7 @@ export component HistoryPage inherits Rectangle {
                     spacing: 10px;
                     cross-axis-alignment: center;
 
-                    Icon { name: IconName.history; size: 18px; tint: Theme.accent; }
+                    Icon { name: IconName.history; size: Metrics.icon-heading; tint: Theme.accent; }
                     Heading {
                         horizontal-stretch: 1;
                         text: History.title == "" ? @tr("History") : @tr("History of “{}”", History.title);

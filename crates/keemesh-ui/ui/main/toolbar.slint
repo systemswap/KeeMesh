@@ -17,7 +17,7 @@ export component Toolbar inherits Rectangle {
         search.select-all();
     }
 
-    height: 48px;
+    height: Metrics.taller(51px, 1);
     vertical-stretch: 0;
     background: Theme.background;
 
@@ -32,7 +32,7 @@ export component Toolbar inherits Rectangle {
         spacing: 8px;
         cross-axis-alignment: center;
 
-        search := SearchField { max-width: 380px; }
+        search := SearchField { max-width: Metrics.scaled(440px); }
         Rectangle { horizontal-stretch: 1; }
         // An editor has its own button, for the entry.
         if Shell.saves-by-hand && Shell.page != Page.entry-editor: Button {

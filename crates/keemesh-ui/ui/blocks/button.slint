@@ -66,13 +66,26 @@ export component Button inherits ButtonBase {
     property <color> fill: root.kind == ButtonKind.primary ? (root.hovered ? Theme.accent-hover : Theme.accent) : root.kind == ButtonKind.danger ? (root.hovered ? Theme.error-hover : Theme.error) : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : root.quiet ? Theme.none : Theme.surface;
 
     name: root.text;
-    height: Metrics.control-height;
+    // The text has more than one line: on a phone, a long one with large letters has no room.
+    property <bool> is-folded: Metrics.compact && content.preferred-width > Metrics.widest-button;
+
+    // The height must not come from the width that a layout gives the button: a layout that wraps
+    // asks for the height first, and would wait for itself.
+    height: root.is-folded ? max(Metrics.control-height, lines.preferred-height + 12px) : Metrics.control-height;
     // Otherwise as wide as the content, also in a layout with free space.
-    min-width: content.preferred-width;
-    max-width: root.fills-width ? 10000px : content.preferred-width;
+    min-width: root.is-folded ? Metrics.widest-button : content.preferred-width;
+    max-width: root.fills-width ? 10000px : self.min-width;
     horizontal-stretch: root.fills-width ? 1 : 0;
     vertical-stretch: 0;
 
+    lines := Label {
+        visible: false;
+        width: Metrics.widest-button - (root.has-icon ? Metrics.icon-text + 30px : 28px);
+        text: root.text;
+        font-weight: 500;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.none;
+    }
     FocusRing { active: root.has-focus; }
 
     Rectangle {
@@ -92,7 +105,7 @@ export component Button inherits ButtonBase {
 
             if root.has-icon: Icon {
                 name: root.icon;
-                size: 16px;
+                size: Metrics.icon-text;
                 tint: root.filled || root.quiet ? root.content-color : Theme.text-muted;
             }
             Label {
@@ -100,6 +113,7 @@ export component Button inherits ButtonBase {
                 color: root.content-color;
                 font-weight: 500;
                 overflow: clip;
+                wrap: Metrics.compact ? word-wrap : no-wrap;
             }
         }
     }
@@ -128,7 +142,7 @@ export component IconButton inherits ButtonBase {
         width: root.visible-size;
         height: root.visible-size;
         border-radius: Metrics.control-radius;
-        border-width: root.has-focus ? 1.5px : 0px;
+        border-width: root.has-focus ? Metrics.focus-line : 0px;
         border-color: Theme.accent;
         background: root.checked ? Theme.accent-surface : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : Theme.none;
         animate background { duration: Metrics.fast; }
@@ -154,7 +168,7 @@ export component IconButton inherits ButtonBase {
 
                     // The name of a field can be long.
                     Label {
-                        max-width: 280px;
+                        max-width: Metrics.scaled(320px);
                         text: root.tip;
                         font-size: Metrics.font-small;
                         font-weight: root.hint == "" ? 400 : 600;
@@ -167,7 +181,7 @@ export component IconButton inherits ButtonBase {
                     }
                 }
                 if root.hint != "": Paragraph {
-                    width: 280px;
+                    width: Metrics.scaled(320px);
                     text: root.hint;
                     font-size: Metrics.font-small;
                 }

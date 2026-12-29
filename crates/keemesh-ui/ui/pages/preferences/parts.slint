@@ -26,17 +26,21 @@ export component SettingsCard inherits Rectangle {
     }
 }
 
-// What is set on the left, the control on the right.
-export component Setting inherits HorizontalLayout {
+// What is set on the left, the control on the right. Where there is no room for it, it is below.
+export component Setting inherits FlexboxLayout {
     in property <string> text;
 
-    spacing: 12px;
+    alignment: stretch;
+    spacing-horizontal: 12px;
+    spacing-vertical: 6px;
     cross-axis-alignment: center;
     vertical-stretch: 0;
 
     Label {
         text: root.text;
         horizontal-stretch: 1;
+        wrap: word-wrap;
+        overflow: clip;
         accessible-role: AccessibleRole.none;
     }
     @children

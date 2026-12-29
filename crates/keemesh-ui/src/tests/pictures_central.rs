@@ -1,14 +1,14 @@
 //! Pictures of the page with the settings of a database, for people to look
 //! at.
 
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use slint::ComponentHandle;
 
 use super::{
     central::{FILE, choose_central, create_central, state},
     fingers::{DESKTOP, PHONE},
-    pictures::{Tour, take},
+    pictures::{Look, Tour, check, take},
     webdav::{
         disk::Quirks,
         door::{Dav, LOGIN, USER},
@@ -17,8 +17,8 @@ use super::{
 };
 use crate::generated::{CentralSetup, Command, DatabaseSettings};
 
-fn central(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn central(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     let picture = |name: &str| {
         for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
@@ -60,10 +60,10 @@ fn central(out: &Path, is_german: bool, is_dark: bool) {
 
 /// The setup of a central file on a server. The address of the test server is not
 /// shown.
-fn setup(out: &Path, is_german: bool, is_dark: bool) {
+fn setup(look: &Look) {
     let identity = Identity::alone(&Text::default());
     let dav = Dav::new(Some(&identity), Quirks::default(), || Duration::ZERO);
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     let picture = |name: &str| {
         for (size, layout) in [((360, 1_160), "narrow"), ((1100, 900), "wide")] {
@@ -107,8 +107,8 @@ fn setup(out: &Path, is_german: bool, is_dark: bool) {
     picture("g5-synced");
 }
 
-fn moving(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn moving(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     let picture = |name: &str| {
         for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
@@ -145,8 +145,8 @@ fn moving(out: &Path, is_german: bool, is_dark: bool) {
     picture("f4-moved");
 }
 
-fn new_database(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn new_database(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     bench.press("New database");
     bench.type_text(tour.name("Family", "Familie"));
@@ -161,8 +161,8 @@ fn new_database(out: &Path, is_german: bool, is_dark: bool) {
 
 /// A name that is not possible on every device: the one that was chosen for a new
 /// place, and the one of the file that is there.
-fn file_name(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn file_name(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     let picture = |name: &str| {
         for (size, layout) in [(PHONE, "narrow"), (DESKTOP, "wide")] {
@@ -197,4 +197,9 @@ fn pictures_of_the_central_file() {
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_setup_on_a_server() {
     take(&[setup]);
+}
+
+#[test]
+fn everything_about_the_central_file_fits() {
+    check(&[central, moving, new_database, file_name, setup], &[0, 6]);
 }

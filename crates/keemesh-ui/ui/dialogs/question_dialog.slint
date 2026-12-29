@@ -165,7 +165,7 @@ export component QuestionDialog inherits Card {
     }
 
     title: QuestionTexts.title(root.open);
-    card-width: 430px;
+    card-width: Metrics.scaled(500px);
     closable: false;
     closed => { Questions.answered(Answer.back); }
 

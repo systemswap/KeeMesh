@@ -35,13 +35,13 @@ component PasswordRow inherits TextField {
             accessible-role: AccessibleRole.none;
         }
         IconButton {
-            visible-size: 24px;
+            visible-size: Metrics.inner-button;
             name: EntryEditor.password-revealed ? @tr("Hide password") : @tr("Show password");
             icon: EntryEditor.password-revealed ? IconName.eye : IconName.eye-off;
             clicked => { EntryEditor.reveal-password(!EntryEditor.password-revealed); }
         }
         IconButton {
-            visible-size: 24px;
+            visible-size: Metrics.inner-button;
             name: @tr("Generate password");
             icon: IconName.dice;
             clicked => { EntryEditor.generate-password(); }
@@ -49,7 +49,7 @@ component PasswordRow inherits TextField {
     }
 }
 
-component UsualPeriods inherits HorizontalLayout {
+component UsualPeriods inherits FlexboxLayout {
     spacing: 2px;
     alignment: start;
     cross-axis-alignment: center;
@@ -70,7 +70,7 @@ component UsualPeriods inherits HorizontalLayout {
 
 export component EntrySection inherits VerticalLayout {
     // Not everything about the expiry fits into one line.
-    property <bool> narrow: root.width < 510px;
+    property <bool> narrow: root.width < Metrics.scaled(590px);
 
     public function take-focus() {
         title.focus();
@@ -134,10 +134,11 @@ export component EntrySection inherits VerticalLayout {
         spacing: 5px;
         vertical-stretch: 0;
 
-        HorizontalLayout {
-            spacing: 8px;
+        FlexboxLayout {
+            spacing-horizontal: 8px;
+            spacing-vertical: 2px;
+            alignment: start;
             cross-axis-alignment: center;
-            height: Metrics.field-height;
 
             Switch {
                 text: @tr("Expires");
@@ -154,7 +155,6 @@ export component EntrySection inherits VerticalLayout {
                 accepted => { EntryEditor.save(); }
             }
             if !root.narrow: UsualPeriods { }
-            Rectangle { }
         }
         if root.narrow: UsualPeriods { }
         if EntryEditor.expiry-problem != "": Problem { code: EntryEditor.expiry-problem; }
@@ -164,8 +164,8 @@ export component EntrySection inherits VerticalLayout {
 
         TextArea {
             name: @tr("Notes");
-            smallest: 110px;
-            tallest: 320px;
+            smallest: Metrics.taller(125px, 5);
+            tallest: Metrics.taller(360px, 14);
             text <=> EntryEditor.notes;
             edited(text) => { EntryEditor.edited(EditorField.notes, text); }
         }

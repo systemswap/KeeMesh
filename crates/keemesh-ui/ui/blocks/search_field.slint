@@ -3,6 +3,7 @@
 import { Browser } from "../state/browser.slint";
 import { Page, Shell } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
+import { Metrics } from "../theme/theme.slint";
 import { IconButton } from "button.slint";
 import { TextField } from "text_field.slint";
 
@@ -19,7 +20,7 @@ export component SearchField inherits TextField {
     placeholder: @tr("Search");
     has-icon: true;
     icon: IconName.search;
-    trailing-space: Browser.search-text == "" ? 0px : 20px;
+    trailing-space: Browser.search-text == "" ? 0px : Metrics.inner-button - 4px;
     text <=> Browser.search-text;
     // Beside an editor "Back" leads to what was entered there.
     comes-back: Shell.page == Page.main;
@@ -30,8 +31,8 @@ export component SearchField inherits TextField {
     if Browser.search-text != "": IconButton {
         // The visible part has a small distance to the edge, whatever the tap area is.
         x: parent.width - (self.width + self.visible-size) / 2 - 3px;
-        visible-size: 24px;
-        icon-size: 12px;
+        visible-size: Metrics.inner-button;
+        icon-size: Metrics.icon-small;
         name: @tr("Clear search");
         icon: IconName.close;
         clicked => { Browser.search(""); }

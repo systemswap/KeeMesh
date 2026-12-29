@@ -7,10 +7,11 @@ import { FormField } from "../blocks/form_field.slint";
 import { Paragraph } from "../blocks/label.slint";
 import { TextField } from "../blocks/text_field.slint";
 import { PathDialog } from "../state/dialogs.slint";
+import { Metrics } from "../theme/theme.slint";
 
 export component PathDialogView inherits Card {
     title: PathDialog.title;
-    card-width: 520px;
+    card-width: Metrics.scaled(600px);
     closed => { PathDialog.cancel(); }
 
     // The suggested path is changed at its end.

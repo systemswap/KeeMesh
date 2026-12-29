@@ -1,6 +1,6 @@
 // Shows how much of a period is left: for one-time codes and the clipboard.
 
-import { Theme } from "../theme/theme.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
 
 export component RemainingRing inherits Rectangle {
     in property <int> left;
@@ -10,14 +10,14 @@ export component RemainingRing inherits Rectangle {
     property <float> part: Math.clamp(root.left / max(1, root.total), 0, 0.9999);
     property <angle> end: 360deg * root.part;
 
-    width: 16px;
-    height: 16px;
+    width: Metrics.icon-text;
+    height: self.width;
     accessible-role: AccessibleRole.none;
 
     Rectangle {
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
+        width: parent.width - 2px;
+        height: self.width;
+        border-radius: self.height / 2;
         border-width: 2px;
         border-color: Theme.line;
     }

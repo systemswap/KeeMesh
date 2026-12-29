@@ -2,7 +2,7 @@
 
 import { Button, IconButton } from "../blocks/button.slint";
 import { FocusRing } from "../blocks/focus_ring.slint";
-import { Heading, Label } from "../blocks/label.slint";
+import { Heading, Label, Paragraph } from "../blocks/label.slint";
 import { Shell } from "../state/shell.slint";
 import { DatabaseRow, StartPage } from "../state/start.slint";
 import { Icon, IconName } from "../theme/icons.slint";
@@ -17,7 +17,9 @@ component DatabaseCard inherits FocusScope {
 
     property <string> state: root.database.unsaved ? @tr("Changes not saved") : root.database.missing ? @tr("File not found") : root.database.open ? @tr("Open") : "";
 
-    height: 58px;
+    property <bool> narrow: root.width < Metrics.scaled(480px);
+
+    height: max(Metrics.taller(64px, 2), texts.preferred-height + 16px);
     focus-on-click: false;
     accessible-role: AccessibleRole.button;
     accessible-label: root.database.name;
@@ -56,24 +58,26 @@ component DatabaseCard inherits FocusScope {
 
                 Icon {
                     name: IconName.database;
-                    size: 20px;
+                    size: Metrics.icon-heading;
                     tint: Theme.accent;
                 }
-                VerticalLayout {
+                texts := VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 2px;
 
                     Label { text: root.database.name; font-weight: 500; accessible-role: AccessibleRole.none; }
+                    // On a phone there is one line for both, and the state is more important.
                     Label {
-                        text: root.database.folder + "/" + root.database.file-name;
+                        text: root.narrow && root.state != "" ? root.state : root.database.folder + "/" + root.database.file-name;
+                        wrap: root.narrow && root.state != "" ? word-wrap : no-wrap;
                         muted: true;
                         font-size: Metrics.font-small;
                         accessible-role: AccessibleRole.none;
                     }
                 }
-                if root.database.missing || root.database.unsaved: Icon { name: IconName.warning; size: 16px; tint: Theme.warning; }
-                if root.state != "": Label {
+                if root.database.missing || root.database.unsaved: Icon { name: IconName.warning; size: Metrics.icon-text; tint: Theme.warning; }
+                if root.state != "" && !root.narrow: Label {
                     text: root.state;
                     muted: true;
                     font-size: Metrics.font-small;
@@ -84,7 +88,7 @@ component DatabaseCard inherits FocusScope {
                 IconButton {
                     name: @tr("Remove {} from the list", root.database.name);
                     icon: IconName.close;
-                    icon-size: 12px;
+                    icon-size: Metrics.icon-small;
                     opacity: touch.has-hover || self.has-focus || self.hovered ? 1 : 0;
                     clicked => { root.removed(); }
                 }
@@ -94,7 +98,7 @@ component DatabaseCard inherits FocusScope {
 }
 
 export component StartPageView inherits PageFrame {
-    column-width: 640px;
+    column-width: Metrics.scaled(740px);
     upper-space: 0.3;
     forward-focus: open-file;
 
@@ -122,7 +126,7 @@ export component StartPageView inherits PageFrame {
             spacing: 4px;
 
             Heading { text: "KeeMesh"; font-size: Metrics.font-title; }
-            Label {
+            Paragraph {
                 text: StartPage.databases.length == 0 ? @tr("Create your first database or open one you already have.") : @tr("Choose a database.");
                 muted: true;
             }
@@ -140,6 +144,8 @@ export component StartPageView inherits PageFrame {
     }
 
     // Beside each other, or below each other where they do not fit.
+    property <bool> stacked: Metrics.compact || root.width < Metrics.scaled(740px);
+
     HorizontalLayout {
         alignment: start;
 
@@ -156,16 +162,16 @@ export component StartPageView inherits PageFrame {
                 clicked => { StartPage.new-database(); }
             }
             open-file := Button {
-                row: Metrics.compact ? 1 : 0;
-                col: Metrics.compact ? 0 : 1;
+                row: root.stacked ? 1 : 0;
+                col: root.stacked ? 0 : 1;
                 text: @tr("Load local database");
                 has-icon: true;
                 icon: IconName.folder-open;
                 clicked => { StartPage.open-file(); }
             }
             Button {
-                row: Metrics.compact ? 2 : 0;
-                col: Metrics.compact ? 0 : 2;
+                row: root.stacked ? 2 : 0;
+                col: root.stacked ? 0 : 2;
                 text: @tr("Load central database");
                 has-icon: true;
                 icon: IconName.sync;

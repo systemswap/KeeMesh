@@ -17,7 +17,7 @@ component Calculation inherits FormField {
 
     DropDown {
         name: @tr("Calculation");
-        width: 120px;
+        width: Metrics.scaled(140px);
         choices: [{ text: "SHA-1" }, { text: "SHA-256" }, { text: "SHA-512" }];
         current: EntryEditor.code-algorithm;
         chosen(index) => {
@@ -26,9 +26,25 @@ component Calculation inherits FormField {
     }
 }
 
+// How long the code can still be used, and whose it is.
+component Validity inherits HorizontalLayout {
+    spacing: 12px;
+    cross-axis-alignment: center;
+
+    RemainingRing { left: EntryEditor.code.seconds-left; total: EntryEditor.code.period; }
+    Label {
+        text: @tr("{} s", EntryEditor.code.seconds-left);
+        muted: true;
+        font-size: Metrics.font-small;
+        overflow: clip;
+        horizontal-stretch: 0;
+    }
+    Label { text: EntryEditor.code.issuer; muted: true; horizontal-stretch: 1; }
+}
+
 export component CodeSection inherits VerticalLayout {
-    // The three settings do not fit into one line.
-    property <bool> narrow: root.width < 480px;
+    // The code has a line of its own.
+    property <bool> narrow: root.width < Metrics.scaled(290px);
     // Whoever sees the key can make the codes for ever (SEC-30).
     property <bool> revealed;
     property <int> opened: EntryEditor.opened;
@@ -53,7 +69,7 @@ export component CodeSection inherits VerticalLayout {
             name: @tr("Key or address");
             secret: !root.revealed;
             monospace: true;
-            trailing-space: 26px;
+            trailing-space: Metrics.inner-button + 2px;
             problem: EntryEditor.code-problem != "";
             text <=> EntryEditor.code-key;
             edited(text) => { EntryEditor.edited(EditorField.code-key, text); }
@@ -61,7 +77,7 @@ export component CodeSection inherits VerticalLayout {
 
             IconButton {
                 x: parent.width - self.width - 3px;
-                visible-size: 24px;
+                visible-size: Metrics.inner-button;
                 name: root.revealed ? @tr("Hide key") : @tr("Show key");
                 icon: root.revealed ? IconName.eye : IconName.eye-off;
                 clicked => { root.revealed = !root.revealed; }
@@ -69,11 +85,19 @@ export component CodeSection inherits VerticalLayout {
         }
     }
     if EntryEditor.has-code: Rectangle {
-        height: 56px;
+        height: Metrics.bar-height + (root.narrow ? Metrics.taller(26px, 1) : 0px);
         border-radius: Metrics.control-radius;
         background: Theme.accent-surface;
 
+        if root.narrow: Validity {
+            x: 16px;
+            y: parent.height - self.height - 6px;
+            width: parent.width - 26px;
+            height: Metrics.taller(26px, 1);
+        }
         HorizontalLayout {
+            y: 0px;
+            height: Metrics.bar-height;
             padding-left: 16px;
             padding-right: 10px;
             spacing: 12px;
@@ -81,7 +105,7 @@ export component CodeSection inherits VerticalLayout {
 
             Label {
                 text: EntryEditor.code.code;
-                font-size: 24px;
+                font-size: Metrics.font-code;
                 font-family: Metrics.font-secret;
                 letter-spacing: 1.5px;
                 overflow: clip;
@@ -89,15 +113,8 @@ export component CodeSection inherits VerticalLayout {
                 accessible-label: @tr("One-time code");
                 accessible-value: self.text;
             }
-            RemainingRing { left: EntryEditor.code.seconds-left; total: EntryEditor.code.period; }
-            Label {
-                text: @tr("{} s", EntryEditor.code.seconds-left);
-                muted: true;
-                font-size: Metrics.font-small;
-                overflow: clip;
-                horizontal-stretch: 0;
-            }
-            Label { text: EntryEditor.code.issuer; muted: true; horizontal-stretch: 1; }
+            if !root.narrow: Validity { horizontal-stretch: 1; }
+            if root.narrow: Rectangle { }
             IconButton {
                 name: @tr("Copy one-time code");
                 icon: IconName.copy;
@@ -109,7 +126,7 @@ export component CodeSection inherits VerticalLayout {
         text: @tr("Compare the code with the one your other device shows before you save. The settings below are right for nearly every website.");
         muted: true;
     }
-    if EntryEditor.has-code: HorizontalLayout {
+    if EntryEditor.has-code: FlexboxLayout {
         spacing: 14px;
         alignment: start;
 
@@ -140,11 +157,6 @@ export component CodeSection inherits VerticalLayout {
                 }
             }
         }
-        if !root.narrow: Calculation { }
-    }
-    if EntryEditor.has-code && root.narrow: HorizontalLayout {
-        alignment: start;
-
         Calculation { }
     }
     if EntryEditor.has-code: Switch {

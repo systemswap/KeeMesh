@@ -11,10 +11,13 @@ export component TextArea inherits Rectangle {
     in property <bool> monospace;
     in property <bool> problem;
     // The field grows with its text between these heights.
-    in property <length> smallest: 96px;
+    in property <length> smallest: Metrics.taller(108px, 4);
     in property <length> tallest: self.smallest;
     out property <bool> has-focus: input.has-focus;
     callback edited(text: string);
+
+    // About the height of one line.
+    property <length> line: Metrics.taller(20px, 1);
 
     // After a dialog the caret comes back, see `FocusMemory`.
     property <int> turn;
@@ -85,8 +88,8 @@ export component TextArea inherits Rectangle {
             cursor-position-changed(position) => {
                 if (position.y + view.content-y < 0px) {
                     view.content-y = -position.y;
-                } else if (position.y + view.content-y > view.height - 20px) {
-                    view.content-y = max(view.height - view.content-height, view.height - 20px - position.y);
+                } else if (position.y + view.content-y > view.height - root.line) {
+                    view.content-y = max(view.height - view.content-height, view.height - root.line - position.y);
                 }
             }
         }

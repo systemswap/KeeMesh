@@ -23,9 +23,9 @@ export global TabTexts {
 export component UnsavedDot inherits Rectangle {
     in property <bool> selected: true;
 
-    width: 7px;
-    height: 7px;
-    border-radius: 3.5px;
+    width: Metrics.scaled(8px);
+    height: self.width;
+    border-radius: self.width / 2;
     background: root.selected ? Theme.accent : Theme.text-muted;
 }
 

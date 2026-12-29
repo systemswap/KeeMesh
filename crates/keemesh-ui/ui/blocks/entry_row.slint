@@ -45,7 +45,7 @@ export component EntryRowView inherits Rectangle {
         root.opened();
     }
 
-    height: root.two-lines ? RowMetrics.two-lines : 46px;
+    height: root.two-lines ? Metrics.finger-row : Metrics.two-lines;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.title;
     accessible-description: root.entry.expired ? @tr("Expired") : root.two-lines && root.show-path ? root.entry.path : root.entry.user-name;
@@ -62,9 +62,9 @@ export component EntryRowView inherits Rectangle {
     }
 
     if !root.selected && !root.two-lines: Rectangle {
-        x: 50px;
+        x: RowMetrics.entry-text;
         y: parent.height - self.height;
-        width: parent.width - 66px;
+        width: parent.width - self.x - 16px;
         height: Metrics.hairline;
         background: Theme.line;
     }
@@ -79,18 +79,19 @@ export component EntryRowView inherits Rectangle {
         background: root.selected ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
     }
     ObjectIconView {
-        x: 20px;
+        x: RowMetrics.entry-icon;
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         icon: root.entry.icon;
         tint: root.selected ? Theme.accent : Theme.text-muted;
     }
     if !root.two-lines: HorizontalLayout {
-        padding-left: 50px;
+        padding-left: RowMetrics.entry-text;
         padding-right: 22px;
         spacing: 16px;
 
         VerticalLayout {
             horizontal-stretch: 3;
+            min-width: 0px;
             preferred-width: 0px;
             alignment: center;
             spacing: 1px;
@@ -110,26 +111,27 @@ export component EntryRowView inherits Rectangle {
         }
         Label {
             horizontal-stretch: 2;
+            min-width: 0px;
             preferred-width: 0px;
             text: root.show-path ? root.entry.path : root.entry.address;
             muted: true;
             accessible-role: AccessibleRole.none;
         }
         HorizontalLayout {
-            width: 124px;
+            width: RowMetrics.date-width;
             spacing: 6px;
             alignment: end;
             cross-axis-alignment: center;
 
             if root.entry.merged: Icon {
                 name: IconName.two-devices;
-                size: 14px;
+                size: Metrics.icon-mark;
             }
             // Only the icon carries the warning colour: as text it would have too little
             // contrast on the surface of a hovered row (UI-43).
             if root.entry.expired: Icon {
                 name: IconName.clock;
-                size: 14px;
+                size: Metrics.icon-mark;
                 tint: Theme.warning;
             }
             Label {
@@ -143,7 +145,7 @@ export component EntryRowView inherits Rectangle {
         }
     }
     if root.two-lines: TwoLines {
-        padding-left: 54px;
+        padding-left: RowMetrics.entry-text;
         title: root.title;
         tint: root.entry.expired || root.entry.title == "" ? Theme.text-muted : Theme.text;
         attached: root.entry.attached;

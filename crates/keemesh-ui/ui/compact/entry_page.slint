@@ -30,7 +30,7 @@ component RowCard inherits Rectangle {
         if root.title != "": HorizontalLayout {
             padding-left: Metrics.page-margin;
             padding-right: Metrics.page-margin;
-            height: 32px;
+            height: Metrics.title-row;
 
             Caption { text: root.title; }
         }
@@ -58,9 +58,9 @@ component LinkRow inherits DetailRow {
                 spacing: 10px;
                 cross-axis-alignment: center;
 
-                Icon { name: root.icon; size: 16px; }
+                Icon { name: root.icon; size: Metrics.icon-text; }
                 Label { text: root.name; horizontal-stretch: 1; accessible-role: AccessibleRole.none; }
-                Icon { name: IconName.chevron-right; size: 12px; }
+                Icon { name: IconName.chevron-right; size: Metrics.icon-small; }
             }
         }
     }
@@ -68,7 +68,7 @@ component LinkRow inherits DetailRow {
 
 export component EntryPage inherits Rectangle {
     property <int> focus-requests: Shell.focus-requests;
-    property <bool> title-is-hidden: -area.content-y > header.y + header.height - 24px;
+    property <bool> title-is-hidden: -area.content-y > header.y + header.height - Metrics.font-title;
 
     background: Theme.background;
     forward-focus: keys;
@@ -106,14 +106,14 @@ export component EntryPage inherits Rectangle {
                     cross-axis-alignment: center;
 
                     Rectangle {
-                        width: 44px;
-                        height: 44px;
+                        width: Metrics.icon-surface-large;
+                        height: self.width;
                         border-radius: Metrics.card-radius;
                         background: Theme.accent-surface;
 
                         ObjectIconView {
                             icon: Details.icon;
-                            size: 24px;
+                            size: Metrics.icon-large;
                             tint: Theme.accent;
                         }
                     }
@@ -122,13 +122,16 @@ export component EntryPage inherits Rectangle {
                         alignment: center;
                         spacing: 3px;
 
+                        // A long word breaks. It must not make the page wider than the window.
                         Heading {
+                            min-width: 0px;
                             text: Details.title == "" ? @tr("(no title)") : Details.title;
                             font-size: Metrics.font-title;
                             wrap: word-wrap;
                             overflow: clip;
                         }
                         Paragraph {
+                            min-width: 0px;
                             text: Details.path;
                             muted: true;
                             font-size: Metrics.font-small;

@@ -9,7 +9,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 
 export component TargetDialog inherits Card {
     title: @tr("Move “{}” to", TargetGroup.object);
-    card-width: 400px;
+    card-width: Metrics.scaled(460px);
     closed => { TargetGroup.cancel(); }
 
     init => {
@@ -18,7 +18,7 @@ export component TargetDialog inherits Card {
     }
 
     Rectangle {
-        height: 320px;
+        height: Metrics.taller(350px, 10);
         border-radius: Metrics.control-radius;
         border-width: Metrics.hairline;
         border-color: Theme.outline;

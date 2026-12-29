@@ -1,7 +1,9 @@
 // The icon of the program.
 
+import { Metrics } from "../theme/theme.slint";
+
 export component Logo inherits Image {
-    in property <length> size: 56px;
+    in property <length> size: Metrics.scaled(65px);
 
     width: root.size;
     height: root.size;

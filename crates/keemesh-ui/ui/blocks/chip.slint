@@ -6,15 +6,16 @@ import { Label } from "label.slint";
 export component Chip inherits Rectangle {
     in property <string> text;
 
-    height: 22px;
+    height: Metrics.taller(25px, 1);
     vertical-stretch: 0;
     horizontal-stretch: 0;
-    border-radius: 11px;
+    border-radius: self.height / 2;
     background: Theme.accent-surface;
 
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
+        cross-axis-alignment: center;
 
         Label { text: root.text; font-size: Metrics.font-small; overflow: clip; }
     }

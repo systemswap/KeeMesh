@@ -14,7 +14,7 @@ export component SideRow inherits FocusScope {
     in property <bool> selected;
     callback activated();
 
-    height: Metrics.compact ? 48px : 30px;
+    height: Metrics.side-row;
     vertical-stretch: 0;
     focus-on-click: false;
     accessible-role: AccessibleRole.button;
@@ -37,7 +37,7 @@ export component SideRow inherits FocusScope {
         width: parent.width - 12px;
         height: parent.height - 2px;
         border-radius: Metrics.control-radius;
-        border-width: root.has-focus ? 1.5px : 0px;
+        border-width: root.has-focus ? Metrics.focus-line : 0px;
         border-color: Theme.accent;
         background: root.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
     }

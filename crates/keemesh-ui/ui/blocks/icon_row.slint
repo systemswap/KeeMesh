@@ -8,11 +8,15 @@ import { Metrics, Theme } from "../theme/theme.slint";
 import { Label } from "label.slint";
 import { RowTouchArea } from "row_touch_area.slint";
 
+export global IconRowMetrics {
+    out property <length> height: Metrics.compact ? Metrics.taller(55px, 2) : Metrics.taller(43px, 1);
+}
+
 component CheckMark inherits Rectangle {
     in property <bool> checked;
 
-    width: 16px;
-    height: 16px;
+    width: Metrics.icon-text;
+    height: self.width;
     border-radius: 4px;
     border-width: root.checked ? 0px : 1.25px;
     border-color: Theme.outline-hover;
@@ -20,9 +24,16 @@ component CheckMark inherits Rectangle {
 
     if root.checked: Icon {
         name: IconName.check;
-        size: 12px;
+        size: Metrics.icon-small;
         tint: Theme.on-accent;
     }
+}
+
+// Where the icon is used, and its size: beside the name, or around it on a phone.
+component Detail inherits Label {
+    muted: true;
+    font-size: Metrics.font-small;
+    accessible-role: AccessibleRole.none;
 }
 
 export component IconRowView inherits Rectangle {
@@ -36,12 +47,13 @@ export component IconRowView inherits Rectangle {
     callback opened();
     callback menu(x: length, y: length);
 
-    property <string> uses: IconTexts.uses(root.content.entries, root.content.groups, root.content.earlier-versions);
+    property <string> used: IconTexts.uses(root.content.entries, root.content.groups, root.content.earlier-versions);
+    property <string> uses: root.used == "" ? @tr("Not used") : root.used;
 
-    height: Metrics.compact ? 52px : 40px;
+    height: IconRowMetrics.height;
     accessible-role: AccessibleRole.list-item;
     accessible-label: root.content.name == "" ? @tr("Without a name") : root.content.name;
-    accessible-description: root.uses == "" ? @tr("Not used") : root.uses;
+    accessible-description: root.uses;
     accessible-item-index: root.index;
     accessible-item-count: root.count;
     accessible-item-selectable: true;
@@ -54,7 +66,7 @@ export component IconRowView inherits Rectangle {
         width: parent.width - 12px;
         height: parent.height - 2px;
         border-radius: Metrics.control-radius;
-        border-width: root.framed ? 1.5px : 0px;
+        border-width: root.framed ? Metrics.focus-line : 0px;
         border-color: Theme.accent;
         background: root.content.selected ? Theme.accent-surface : touch.has-hover || check.has-hover ? Theme.hover : Theme.none;
     }
@@ -69,12 +81,12 @@ export component IconRowView inherits Rectangle {
     }
     HorizontalLayout {
         padding-left: 6px;
-        padding-right: 22px;
-        spacing: 12px;
+        padding-right: Metrics.compact ? 12px : 22px;
+        spacing: Metrics.compact ? 6px : 12px;
         cross-axis-alignment: center;
 
         check := TouchArea {
-            width: 30px;
+            width: Metrics.icon-text + 14px;
             height: root.height;
             horizontal-stretch: 0;
             clicked => { root.toggled(); }
@@ -86,28 +98,34 @@ export component IconRowView inherits Rectangle {
         }
         ObjectIconView {
             icon: root.content.icon;
-            size: 24px;
+            size: Metrics.icon-large;
         }
-        Label {
-            text: root.content.name == "" ? @tr("Without a name") : root.content.name;
-            muted: root.content.name == "";
+        VerticalLayout {
             horizontal-stretch: 1;
-            accessible-role: AccessibleRole.none;
+            alignment: center;
+            spacing: 2px;
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                Label {
+                    text: root.content.name == "" ? @tr("Without a name") : root.content.name;
+                    muted: root.content.name == "";
+                    horizontal-stretch: 1;
+                    accessible-role: AccessibleRole.none;
+                }
+                if Metrics.compact: Detail { text: root.content.size; overflow: clip; }
+            }
+            if Metrics.compact: Detail { text: root.uses; }
         }
-        Label {
-            width: 190px;
-            text: root.uses == "" ? @tr("Not used") : root.uses;
-            muted: true;
-            font-size: Metrics.font-small;
-            accessible-role: AccessibleRole.none;
+        if !Metrics.compact: Detail {
+            width: Metrics.scaled(220px);
+            text: root.uses;
         }
-        Label {
-            width: 52px;
+        if !Metrics.compact: Detail {
+            width: Metrics.scaled(60px);
             text: root.content.size;
-            muted: true;
-            font-size: Metrics.font-small;
             horizontal-alignment: right;
-            accessible-role: AccessibleRole.none;
         }
     }
 }

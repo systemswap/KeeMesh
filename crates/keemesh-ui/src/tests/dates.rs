@@ -379,7 +379,18 @@ fn frame(element: &ElementHandle) -> [f32; 4] {
 #[test]
 fn the_calendar_is_inside_the_window_and_beside_the_field() {
     let bench = with_editor();
-    for (width, height, is_right) in [(1200, 760, true), (760, 700, false), (760, 480, false)] {
+    for (text_size, width, height, is_right) in [
+        (0, 1200, 760, true),
+        (0, 760, 700, false),
+        (0, 760, 480, false),
+        (0, 360, 720, false),
+        (-2, 1200, 760, true),
+        (6, 1500, 900, true),
+        (6, 840, 900, false),
+        (6, 360, 1000, false),
+        (6, 320, 1000, false),
+    ] {
+        bench.enlarge(text_size);
         bench
             .stage
             .resize(bench.window.window(), (width, height), 1.0);
@@ -392,7 +403,7 @@ fn the_calendar_is_inside_the_window_and_beside_the_field() {
             .find(|element| element.accessible_role() == Some(AccessibleRole::Groupbox));
         let [left, top, right, bottom] = frame(&calendar.unwrap());
         let [_, field_top, field_right, field_bottom] = frame(&field(&bench));
-        let size = format!("{width} x {height}: {left} {top} {right} {bottom}");
+        let size = format!("{text_size}, {width} x {height}: {left} {top} {right} {bottom}");
         #[allow(clippy::cast_precision_loss)]
         let (width, height) = (width as f32, height as f32);
         assert!(left >= 8.0 && top >= 8.0, "{size}");
@@ -401,7 +412,7 @@ fn the_calendar_is_inside_the_window_and_beside_the_field() {
         assert_eq!(left >= field_right, is_right, "{size}");
         assert!(
             is_right || top >= field_bottom || bottom <= field_top,
-            "{size}"
+            "{size}, field {field_top} {field_bottom}"
         );
         bench.key(Key::Escape);
     }

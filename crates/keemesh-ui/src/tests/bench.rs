@@ -246,6 +246,7 @@ impl Bench {
         self.type_text(name);
         self.type_password("Master password", sample::PASSWORD);
         self.type_password("Repeat master password", sample::PASSWORD);
+        self.scroll_to("Create");
         self.press("Create");
         assert_eq!(self.question(), Question::SetUpCentral);
         self.press("Later");

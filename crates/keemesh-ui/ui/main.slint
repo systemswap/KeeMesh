@@ -68,6 +68,8 @@ export component MainWindow inherits Window {
     // `Metrics.compact` together with the page that belongs to it.
     out property <bool> is-compact: Metrics.is-narrow(root.width, root.height, Platform.os == OperatingSystemType.android || Platform.os == OperatingSystemType.ios);
     changed is-compact => { Shell.layout-changed(root.is-compact); }
+    changed width => { Metrics.window-width = root.width; }
+    init => { Metrics.window-width = root.width; }
 
     // The user wants to close the window. Returns whether that is possible at once.
     callback close-asked() -> bool;

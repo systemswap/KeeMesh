@@ -20,16 +20,20 @@ export component Banner inherits Rectangle {
     accessible-label: root.text;
     accessible-live-region: AccessibleLiveness.assertive;
 
-    HorizontalLayout {
+    // Buttons stand beside the text, or below it where that would leave it too narrow.
+    FlexboxLayout {
         padding-left: 14px;
         padding-right: 12px;
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 10px;
+        alignment: stretch;
+        cross-axis-alignment: center;
 
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
+            preferred-width: Metrics.scaled(200px);
 
             // The symbol stays beside the first line, also where buttons make the banner
             // higher than its text.
@@ -42,7 +46,7 @@ export component Banner inherits Rectangle {
                     horizontal-stretch: 0;
 
                     Icon {
-                        size: 16px;
+                        size: Metrics.icon-text;
                         name: root.kind == BannerKind.info ? IconName.info : IconName.warning;
                         tint: root.tint;
                     }

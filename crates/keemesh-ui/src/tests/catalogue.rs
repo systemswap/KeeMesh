@@ -58,11 +58,11 @@ fn texts_of(source: &str) -> Vec<Text> {
     texts
 }
 
-fn slint_files(folder: &Path, files: &mut Vec<PathBuf>) {
+fn collect(folder: &Path, files: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            slint_files(&path, files);
+            collect(&path, files);
         } else if path
             .extension()
             .is_some_and(|extension| extension == "slint")
@@ -72,14 +72,22 @@ fn slint_files(folder: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
+/// The files of the user interface with their content.
+pub(super) fn slint_files() -> Vec<(PathBuf, String)> {
+    let mut files = Vec::new();
+    collect(&crate_folder().join("ui"), &mut files);
+    let read = |file: PathBuf| {
+        let source = std::fs::read_to_string(&file).unwrap();
+        (file, source)
+    };
+    files.into_iter().map(read).collect()
+}
+
 /// All texts of the window.
 fn texts() -> BTreeSet<Text> {
-    let mut files = Vec::new();
-    slint_files(&crate_folder().join("ui"), &mut files);
-    let sources = files
-        .iter()
-        .map(|file| std::fs::read_to_string(file).unwrap());
-    sources.flat_map(|source| texts_of(&source)).collect()
+    let files = slint_files();
+    let texts = files.iter().flat_map(|(_, source)| texts_of(source));
+    texts.collect()
 }
 
 /// The translations into a language.
@@ -120,6 +128,17 @@ pub(super) fn translated(catalogue: &Catalogue, text: &str) -> String {
     // They are sorted by the context, and none comes first.
     let form = found.next().and_then(|(_, forms)| forms.first());
     form.cloned().unwrap_or_else(|| text.to_owned())
+}
+
+/// All texts of the program in both languages, without those that have a value
+/// of the user in them.
+pub(super) fn wordings() -> BTreeSet<String> {
+    let german = catalogue("de");
+    let source = german
+        .keys()
+        .flat_map(|text| std::iter::once(&text.text).chain(&text.plural));
+    let all = source.chain(german.values().flatten());
+    all.filter(|text| !text.contains('{')).cloned().collect()
 }
 
 /// The places in a text where a value comes in, such as `{0}`.

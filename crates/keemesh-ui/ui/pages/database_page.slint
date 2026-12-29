@@ -28,7 +28,7 @@ component Choice inherits VerticalLayout {
     in property <bool> enabled: true;
     callback clicked();
 
-    property <bool> stacked: root.width < 300px;
+    property <bool> stacked: root.width < Metrics.scaled(340px);
 
     if !root.stacked: HorizontalLayout {
         spacing: 12px;
@@ -72,7 +72,7 @@ component SyncState inherits VerticalLayout {
     property <string> detail: DatabaseSettings.sync.syncing ? "" : SyncTexts.detail(DatabaseSettings.sync);
     property <string> solution: SyncTexts.solution(DatabaseSettings.sync.state);
     // As in `Choice`.
-    property <bool> stacked: root.width < 300px;
+    property <bool> stacked: root.width < Metrics.scaled(340px);
 
     spacing: 8px;
     vertical-stretch: 0;
@@ -82,7 +82,7 @@ component SyncState inherits VerticalLayout {
         cross-axis-alignment: center;
 
         Icon {
-            size: 20px;
+            size: Metrics.icon-heading;
             name: SyncLook.icon(root.level);
             tint: SyncLook.tint(root.level);
         }
@@ -116,7 +116,7 @@ component SyncState inherits VerticalLayout {
 export component DatabasePage inherits Rectangle {
     // On a very small screen, the rows need what the edges take otherwise.
     property <length> edge: root.width < 360px ? 12px : 24px;
-    property <length> column: min(640px, root.width - 2 * root.edge);
+    property <length> column: min(Metrics.scaled(740px), root.width - 2 * root.edge);
     property <bool> has-central: DatabaseSettings.sync.has-central;
     property <int> focus-requests: Shell.focus-requests;
 

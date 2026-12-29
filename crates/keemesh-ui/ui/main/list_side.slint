@@ -17,6 +17,12 @@ export component ListSide inherits Rectangle {
     callback dragged(index: int, x: length, y: length);
     callback dropped();
 
+    // The title of the columns with two entries, and a few details. In a low window the list gets
+    // less than the user has chosen.
+    property <length> lowest-list: Metrics.title-row + 2 * Metrics.two-lines;
+    property <length> highest-list: max(root.lowest-list, root.height - Metrics.taller(160px, 5));
+    property <length> list-height: Math.clamp(Browser.list-height, root.lowest-list, root.highest-list);
+
     // Requests of the program, see `Browser`.
     property <int> entry-requests: Browser.entry-requests;
     property <int> focus-requests: Shell.focus-requests;
@@ -44,7 +50,7 @@ export component ListSide inherits Rectangle {
 
     list := EntryList {
         y: 0px;
-        height: Browser.list-height;
+        height: root.list-height;
         entries: Browser.entries;
         current: Browser.current-entry;
         show-path: Browser.content != ListContent.group;
@@ -59,15 +65,16 @@ export component ListSide inherits Rectangle {
         dropped => { root.dropped(); }
     }
     DetailPane {
-        y: Browser.list-height + Metrics.hairline;
+        y: root.list-height + Metrics.hairline;
         height: parent.height - self.y;
     }
     Divider {
         vertical: false;
         name: @tr("Height of the entry list");
         position <=> Browser.list-height;
-        minimum: 124px;
-        maximum: max(124px, root.height - 140px);
+        place: root.list-height;
+        minimum: root.lowest-list;
+        maximum: root.highest-list;
         extent: root.width;
         settled => { Browser.sizes-changed(); }
     }

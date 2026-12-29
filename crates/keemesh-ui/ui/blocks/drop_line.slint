@@ -1,6 +1,6 @@
 // Where something falls that is dragged between two rows of the tree (UI-15).
 
-import { Theme } from "../theme/theme.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
 import { RowMetrics } from "row_text.slint";
 
 // A fine line at the level of what falls there, as wide as the owner says. Its middle is at
@@ -12,7 +12,7 @@ export component DropLine inherits Rectangle {
     // It begins where the icon will be.
     x: RowMetrics.indent(root.level) + RowMetrics.tree-icon;
     y: root.gap-y - self.height / 2;
-    height: 1.5px;
+    height: Metrics.focus-line;
     border-radius: 0.75px;
     background: Theme.accent;
 }

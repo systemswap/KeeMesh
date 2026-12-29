@@ -3,15 +3,17 @@
 
 use super::{
     fingers::{DESKTOP, PHONE, SMALLEST},
+    fitting::with_text_sizes,
     server_setup::Home,
 };
 use crate::generated::Command;
 
 /// Every tile and every button is inside the dialog, also on the smallest screen
 /// and with a wide font.
-fn the_setup_fits(language: Option<&'static str>) {
+fn the_setup_fits(language: Option<&'static str>, text_size: i32) {
     let home = Home::new();
     let bench = home.start_in(language);
+    bench.enlarge(text_size);
     bench.create_database("Example");
     let tiles = [
         "File or folder",
@@ -32,12 +34,16 @@ fn the_setup_fits(language: Option<&'static str>) {
             "Where is the central KDBX?"
         }
     };
-    for (size, columns) in [(SMALLEST, 2), (PHONE, 2), (DESKTOP, 5)] {
+    let columns = match text_size {
+        6 => [1, 1, 4],
+        _ => [2, 2, 5],
+    };
+    for (size, columns) in [SMALLEST, PHONE, DESKTOP].into_iter().zip(columns) {
         // The page behind the dialog is long.
-        bench.resize((size.0, 1_600));
+        bench.resize((size.0, 2_400));
         bench.run(Command::DatabaseSettings);
         bench.press("Choose place…");
-        bench.resize((size.0, 1_200));
+        bench.resize((size.0, 1_600));
         let (left, right) = {
             let (position, right, _) = ends(title(true));
             (position.x, right)
@@ -74,20 +80,21 @@ fn the_setup_fits(language: Option<&'static str>) {
 
 #[test]
 fn the_setup_fits_on_a_small_screen() {
-    the_setup_fits(None);
+    with_text_sizes(|text_size| the_setup_fits(None, text_size));
 }
 
 #[test]
 fn the_setup_fits_on_a_small_screen_in_german() {
-    the_setup_fits(Some("de_DE"));
+    with_text_sizes(|text_size| the_setup_fits(Some("de_DE"), text_size));
 }
 
 /// The rows for a server stay within their card like all others.
-fn the_page_fits(language: Option<&'static str>) {
+fn the_page_fits(language: Option<&'static str>, text_size: i32) {
     let home = Home::new();
     let bench = home.start_in(language);
     home.synced(&bench);
-    bench.resize((SMALLEST.0, 1_400));
+    bench.enlarge(text_size);
+    bench.resize((SMALLEST.0, 2_400));
     let note = "KeeMesh works with this file, also when nothing else can be reached.";
     let end = |name: &str| {
         let element = bench.all(name).pop().expect("it is on the page");
@@ -104,10 +111,10 @@ fn the_page_fits(language: Option<&'static str>) {
 
 #[test]
 fn the_page_of_a_database_on_a_server_fits() {
-    the_page_fits(None);
+    with_text_sizes(|text_size| the_page_fits(None, text_size));
 }
 
 #[test]
 fn the_page_of_a_database_on_a_server_fits_in_german() {
-    the_page_fits(Some("de_DE"));
+    with_text_sizes(|text_size| the_page_fits(Some("de_DE"), text_size));
 }

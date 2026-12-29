@@ -11,7 +11,7 @@ import { Metrics, Theme } from "../theme/theme.slint";
 
 export component LoadCentralDialog inherits Card {
     title: @tr("Load central database");
-    card-width: 480px;
+    card-width: Metrics.scaled(555px);
     closed => { LoadCentral.cancel(); }
 
     // The dialog before this one had the keyboard.

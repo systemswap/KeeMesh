@@ -39,8 +39,9 @@ export component MainView inherits Rectangle {
 
     // What is remembered is the width that the user has chosen. A narrow window gives the tree
     // less for the time being.
-    property <length> widest-tree: max(160px, body.width - 420px);
-    property <length> tree-width: min(Browser.tree-width, root.widest-tree);
+    property <length> narrowest-tree: Metrics.scaled(185px);
+    property <length> widest-tree: max(root.narrowest-tree, body.width - Metrics.scaled(415px));
+    property <length> tree-width: Math.clamp(Browser.tree-width, root.narrowest-tree, root.widest-tree);
 
     background: Theme.background;
 
@@ -136,7 +137,7 @@ export component MainView inherits Rectangle {
                 name: @tr("Width of the group tree");
                 position <=> Browser.tree-width;
                 place: root.tree-width;
-                minimum: 160px;
+                minimum: root.narrowest-tree;
                 maximum: root.widest-tree;
                 extent: body.height;
                 settled => { Browser.sizes-changed(); }
@@ -170,7 +171,7 @@ export component MainView inherits Rectangle {
         x: root.drag-x + 12px;
         y: root.drag-y + 8px;
         width: name.preferred-width + 20px;
-        height: 26px;
+        height: Metrics.row-button;
         border-radius: Metrics.control-radius;
         border-width: Metrics.hairline;
         border-color: Theme.accent;

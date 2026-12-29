@@ -1,5 +1,6 @@
 // Row of tabs for the sections of a page (UI-12). Like the tab bar of the window, but with
-// fixed sections: the arrow keys go from one to the next.
+// fixed sections: the arrow keys go from one to the next. Tabs for which there is no room get
+// a second row.
 
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Label } from "label.slint";
@@ -25,7 +26,7 @@ export component SectionTabs inherits FocusScope {
         }
     }
 
-    height: 36px;
+    height: row.preferred-height;
     vertical-stretch: 0;
     focus-on-click: false;
     accessible-role: AccessibleRole.tab-list;
@@ -61,7 +62,8 @@ export component SectionTabs inherits FocusScope {
         height: Metrics.hairline;
         background: Theme.line;
     }
-    HorizontalLayout {
+    row := FlexboxLayout {
+        width: 100%;
         padding-left: root.narrow ? 6px : 12px;
         padding-right: self.padding-left;
         alignment: start;
@@ -69,6 +71,7 @@ export component SectionTabs inherits FocusScope {
         for tab[index] in root.tabs: touch := TouchArea {
             property <bool> selected: index == root.current;
 
+            height: Metrics.taller(39px, 1);
             horizontal-stretch: 0;
             accessible-role: AccessibleRole.tab;
             accessible-label: tab.text;
@@ -86,7 +89,7 @@ export component SectionTabs inherits FocusScope {
                 width: parent.width - 4px;
                 height: parent.height - 11px;
                 border-radius: Metrics.control-radius;
-                border-width: 1.5px;
+                border-width: Metrics.focus-line;
                 border-color: Theme.accent;
             }
             HorizontalLayout {

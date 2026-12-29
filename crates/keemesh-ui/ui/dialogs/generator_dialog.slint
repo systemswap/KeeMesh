@@ -64,7 +64,7 @@ component GroupSwitch inherits HorizontalLayout {
 
 export component GeneratorDialog inherits Card {
     title: @tr("Password generator");
-    card-width: 560px;
+    card-width: Metrics.scaled(645px);
     closed => { Generator.close(); }
 
     init => { action.focus(); }
@@ -75,7 +75,7 @@ export component GeneratorDialog inherits Card {
 
         Rectangle {
             horizontal-stretch: 1;
-            min-height: 52px;
+            min-height: Metrics.taller(58px, 2);
             border-radius: Metrics.control-radius;
             background: Theme.background;
             border-width: Metrics.hairline;
@@ -89,8 +89,8 @@ export component GeneratorDialog inherits Card {
                 // Four rows at most: a long password is not read anyway.
                 Label {
                     text: Generator.password;
-                    max-height: 76px;
-                    font-size: 15px;
+                    max-height: Metrics.taller(86px, 4);
+                    font-size: Metrics.font-password;
                     font-family: Metrics.font-secret;
                     wrap: char-wrap;
                     overflow: elide;
@@ -128,19 +128,21 @@ export component GeneratorDialog inherits Card {
         }
         Rectangle { horizontal-stretch: 1; }
     }
-    HorizontalLayout {
+    groups := HorizontalLayout {
+        property <int> columns: self.width < Metrics.scaled(420px) ? 1 : 2;
+
         vertical-stretch: 0;
 
-        for column in 2: VerticalLayout {
-            width: 50%;
+        for column in self.columns: VerticalLayout {
+            width: groups.width / groups.columns;
             alignment: start;
 
             // The distance belongs to the rows: every column also has an empty place for
             // each row of the other one.
             for selected[index] in Generator.groups: VerticalLayout {
-                padding-bottom: Math.mod(index, 2) == column ? 4px : 0px;
+                padding-bottom: Math.mod(index, groups.columns) == column ? 4px : 0px;
 
-                if Math.mod(index, 2) == column: GroupSwitch {
+                if Math.mod(index, groups.columns) == column: GroupSwitch {
                     index: index;
                     selected: selected;
                 }

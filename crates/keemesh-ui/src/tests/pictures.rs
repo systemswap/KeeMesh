@@ -4,10 +4,13 @@
 //! ```text
 //! KEEMESH_PICTURES=<folder> cargo test -p keemesh-ui pictures -- --ignored
 //! ```
+//!
+//! `KEEMESH_TEXT_SIZE` makes the texts larger, for example `4`. The same ways
+//! are gone in every run of the tests to check that everything fits.
 
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 use keemesh_platform::testing::TestFolder;
@@ -15,52 +18,74 @@ use slint::{ComponentHandle, Model, SharedString, platform::Key};
 
 use super::{
     bench::{Bench, Setup, fill},
-    pictograms, sample,
+    fingers::{PHONE, SMALLEST},
+    fitting, pictograms, sample,
 };
 use crate::generated::{
-    Browser, Command, DatabaseSettings, EntryEditor, GroupForm, LoadCentral, MainWindow,
-    NewDatabase, Page, PathDialog, Preferences, Question, Questions, Shell, StartPage, ThemeChoice,
-    Unlock,
+    Browser, Command, DatabaseSettings, DateOwner, DatePicker, EntryEditor, GroupForm, LoadCentral,
+    MainWindow, NewDatabase, Page, PathDialog, Preferences, Question, Questions, Shell, StartPage,
+    ThemeChoice, Unlock,
 };
 
-/// One way through the program with pictures on the way.
-pub(super) struct Tour {
-    pub(super) bench: Bench,
-    out: PathBuf,
+/// How the program looks on a way through it.
+pub(super) struct Look<'a> {
     is_german: bool,
     is_dark: bool,
+    /// The pixels that every text gets in addition (UI-05a).
+    text_size: i32,
+    purpose: Purpose<'a>,
 }
 
-impl Tour {
+/// What becomes of the pages on the way.
+enum Purpose<'a> {
+    /// A picture of each one, in this folder.
+    Show(&'a Path),
+    /// What does not fit on them comes into this list.
+    Check(&'a Mutex<Vec<String>>),
+}
+
+/// A way through the program.
+pub(super) type Way = fn(&Look);
+
+/// One way through the program with pictures on the way.
+pub(super) struct Tour<'a> {
+    pub(super) bench: Bench,
+    look: &'a Look<'a>,
+}
+
+impl<'a> Tour<'a> {
     /// Starts the program with the database of a family that is open already.
-    pub(super) fn new(out: &Path, is_german: bool, is_dark: bool, files: &[&str]) -> Self {
+    pub(super) fn new(look: &'a Look<'a>, files: &[&str]) -> Self {
         let folder = Arc::new(TestFolder::new());
         let place = |name: &&str| Some(folder.path().join(name));
         let setup = Setup {
             files: files.iter().map(place).collect(),
-            language: is_german.then_some("de_DE"),
+            language: look.is_german.then_some("de_DE"),
             ..Setup::default()
         };
         let bench = Bench::with(folder, setup);
-        let theme = if is_dark {
+        let theme = if look.is_dark {
             ThemeChoice::Dark
         } else {
             ThemeChoice::Light
         };
         bench.window.global::<Preferences>().invoke_set_theme(theme);
-        bench.settle();
-        Self {
-            bench,
-            out: out.to_owned(),
-            is_german,
-            is_dark,
-        }
+        bench.enlarge(look.text_size);
+        Self { bench, look }
     }
 
     pub(super) fn picture(&self, name: &str) {
-        let language = if self.is_german { "de" } else { "en" };
-        let scheme = if self.is_dark { "dark" } else { "light" };
-        let file = format!("{name}-{language}-{scheme}.png");
+        self.look_at(name, true);
+    }
+
+    /// The same where a menu or a calendar is open. It closes when the layout
+    /// changes, so the page is looked at in this layout only.
+    pub(super) fn picture_of_menu(&self, name: &str) {
+        self.look_at(name, false);
+    }
+
+    fn look_at(&self, name: &str, in_both_layouts: bool) {
+        let language = if self.look.is_german { "de" } else { "en" };
         // Whatever still moves comes to rest.
         self.bench.redraw();
         self.bench.redraw();
@@ -82,8 +107,41 @@ impl Tour {
         let turned = |(real, shown): &(String, String)| (shown.clone(), real.clone());
         let back = places.each_ref().map(turned);
         replace_paths(&self.bench.window, &places);
-        self.bench.stage.save_picture(&self.out.join(file));
+        match self.look.purpose {
+            Purpose::Show(out) => {
+                let scheme = if self.look.is_dark { "dark" } else { "light" };
+                let file = format!("{name}-{language}-{scheme}.png");
+                self.bench.stage.save_picture(&out.join(file));
+            }
+            Purpose::Check(list) => {
+                let size = self.look.text_size;
+                self.at_the_limits(in_both_layouts, |width| {
+                    let found = fitting::what_does_not_fit(&self.bench).into_iter();
+                    let found = found.map(|what| {
+                        format!("{name}, {language}, {size:+} px, {width} wide: {what}")
+                    });
+                    list.lock().unwrap().extend(found);
+                });
+            }
+        }
         replace_paths(&self.bench.window, &back);
+    }
+
+    /// Looks at the page as it is, and in the narrowest window of this layout
+    /// or of both.
+    fn at_the_limits(&self, in_both_layouts: bool, look: impl Fn(u32)) {
+        let bench = &self.bench;
+        let size = bench.window.window().size();
+        look(size.width);
+        let border = bench.narrowest_wide().0;
+        let is_seen = |width: &u32| {
+            *width < size.width && (in_both_layouts || (*width < border) == (size.width < border))
+        };
+        for width in [border, PHONE.0, SMALLEST.0].into_iter().filter(is_seen) {
+            bench.resize((width, size.height));
+            look(width);
+        }
+        bench.resize((size.width, size.height));
     }
 
     /// The calendar beside the expiry date in the editor (UI-50b).
@@ -92,22 +150,30 @@ impl Tour {
         let editor = bench.window.global::<EntryEditor>();
         editor.invoke_set_expires(true);
         bench.settle();
-        bench.enter("Expiry date", self.name("2026-12-24", "24.12.2026"));
-        bench.click_at(&bench.all("Expiry date")[0], 1);
-        self.picture(name);
+        self.open_calendar(self.name("2026-12-24", "24.12.2026"));
+        self.picture_of_menu(name);
         bench.key(Key::Escape);
+    }
+
+    fn open_calendar(&self, date: &str) {
+        let bench = &self.bench;
+        bench.scroll_to("Expiry date");
+        bench.enter("Expiry date", date);
+        bench.click_at(&bench.all("Expiry date")[0], 1);
+        let owner = bench.window.global::<DatePicker>().get_owner();
+        assert_ne!(owner, DateOwner::None);
     }
 
     /// A name from the sample, which has its own words in each language.
     pub(super) fn name(&self, english: &'static str, german: &'static str) -> &'static str {
-        if self.is_german { german } else { english }
+        if self.look.is_german { german } else { english }
     }
 
     pub(super) fn open_family(&self) -> PathBuf {
         let folder = self.bench.folder.path().join("shelf");
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join(self.name("Family.kdbx", "Familie.kdbx"));
-        sample::family(&path, self.is_german);
+        sample::family(&path, self.look.is_german);
         self.bench.desk.borrow_mut().open_at_start(path.clone());
         self.bench.settle();
         path
@@ -153,8 +219,8 @@ fn replace_paths(window: &MainWindow, places: &[(String, String)]) {
 }
 
 /// From the empty start page to a database with one entry.
-fn beginning(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn beginning(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     tour.picture("01-start-empty");
     bench.press("New database");
@@ -168,14 +234,15 @@ fn beginning(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Choose…");
     tour.picture("04-path-of-a-file");
     bench.press_on_top("Cancel");
+    bench.scroll_to("Cancel");
     bench.press("Cancel");
     bench.create_database(tour.name("Travel", "Reise"));
     tour.picture("05-main-empty");
 }
 
 /// Browsing, searching, details, menus and dialogs of a filled database.
-fn browsing(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn browsing(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     tour.open_family();
     tour.picture("10-unlock");
@@ -190,20 +257,19 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     bench.press(&password);
     bench.press(&fill(&bench.say("Copy {}"), &[&bench.say("Password")]));
     tour.picture("13-main-password-shown");
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     tour.picture("14-main-small");
     bench.stage.resize(bench.window.window(), (1100, 720), 1.0);
     bench.select(tour.name("Credit card", "Kreditkarte"));
     tour.picture("15-main-expired-entry");
     bench.press("Menu");
-    tour.picture("16-main-menu");
+    tour.picture_of_menu("16-main-menu");
     bench.press("New group");
     tour.picture("17-group-new");
     bench.window.global::<GroupForm>().invoke_set_expires(true);
     bench.settle();
-    bench.enter("Expiry date", tour.name("2027-03-31", "31.03.2027"));
-    bench.click_at(&bench.all("Expiry date")[0], 1);
-    tour.picture("26-group-calendar");
+    tour.open_calendar(tour.name("2027-03-31", "31.03.2027"));
+    tour.picture_of_menu("26-group-calendar");
     bench.key(Key::Escape);
     bench.press("Cancel");
     bench.press_on_top("Discard");
@@ -221,7 +287,9 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
     bench.run(Command::MoveEntry);
     tour.picture("21-move-to");
     bench.press("Cancel");
-    bench.select(tour.name("Recycle bin", "Papierkorb"));
+    let bin = tour.name("Recycle bin", "Papierkorb");
+    bench.scroll_tree_to(bin);
+    bench.select(bin);
     bench.select(tour.name("Old forum", "Altes Forum"));
     bench.run(Command::DeleteEntry);
     assert_eq!(bench.question(), Question::DeleteEntryForGood);
@@ -241,8 +309,8 @@ fn browsing(out: &Path, is_german: bool, is_dark: bool) {
 }
 
 /// The editor with all its sections, and the history.
-fn editing(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn editing(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     tour.open_family();
     bench.unlock();
@@ -276,7 +344,7 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
     assert_eq!(bench.question(), Question::LeaveEditor);
     tour.picture("37-leave-editor");
     bench.press("Discard");
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     bench.press("Edit");
     tour.picture("38-editor-small");
     bench.key(Key::Escape);
@@ -284,8 +352,8 @@ fn editing(out: &Path, is_german: bool, is_dark: bool) {
 
 /// The icons of the database: in the editor, in the dialog of a group and in the
 /// settings.
-fn icons(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn icons(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     // Without a database there is only a hint.
     bench.run(Command::Preferences);
@@ -329,7 +397,7 @@ fn icons(out: &Path, is_german: bool, is_dark: bool) {
     bench.press("Cancel");
     bench.run(Command::EditGroup);
     tour.picture("76-group-edit");
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     tour.picture("85-group-small");
     bench.choose_next(&[
         (new, &pictograms::HEART.file()),
@@ -363,7 +431,7 @@ fn icons(out: &Path, is_german: bool, is_dark: bool) {
     bench.press(&fill(&bench.say("Remove {} unused…"), &["6"]));
     tour.picture("81-icons-remove-unused");
     bench.press("Back");
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     tour.picture("82-icons-small");
     bench.stage.resize(bench.window.window(), (1100, 720), 1.0);
     bench.press("Done");
@@ -376,25 +444,27 @@ fn icons(out: &Path, is_german: bool, is_dark: bool) {
 
 /// The smallest window with the widest tree: nothing of the editor and of the
 /// history may be cut off (UI-12).
-fn narrow(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn narrow(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     tour.open_family();
     bench.unlock();
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     let browser = bench.window.global::<Browser>();
     browser.set_tree_width(339.0);
     bench.redraw();
     bench.select(tour.name("Money", "Geld"));
-    bench.select(tour.name("Credit card", "Kreditkarte"));
+    let card = tour.name("Credit card", "Kreditkarte");
+    bench.scroll_to(card);
+    bench.select(card);
     bench.press("Edit");
     bench.window.global::<EntryEditor>().invoke_expire_in(12);
     bench.settle();
     tour.picture("60-narrow-editor");
-    bench.stage.resize(bench.window.window(), (760, 700), 1.0);
+    bench.narrow_desk(700);
     bench.redraw();
     tour.calendar("66-narrow-calendar");
-    bench.stage.resize(bench.window.window(), (760, 480), 1.0);
+    bench.narrow_desk(480);
     bench.redraw();
     bench.press("Cancel");
     bench.press("Discard");
@@ -415,8 +485,8 @@ fn narrow(out: &Path, is_german: bool, is_dark: bool) {
 }
 
 /// What happens if something goes wrong.
-fn trouble(out: &Path, is_german: bool, is_dark: bool) {
-    let tour = Tour::new(out, is_german, is_dark, &[]);
+fn trouble(look: &Look) {
+    let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
     let path = tour.open_family();
     bench.unlock();
@@ -477,16 +547,55 @@ fn pictures() {
 
 /// Goes every way in both languages and both colour schemes, and leaves the
 /// pictures in the folder that the environment names.
-pub(super) fn take(tours: &[fn(&Path, bool, bool)]) {
+pub(super) fn take(tours: &[Way]) {
     let out = PathBuf::from(std::env::var_os("KEEMESH_PICTURES").expect("a folder"));
+    let text_size = std::env::var("KEEMESH_TEXT_SIZE").map_or(0, |size| size.parse().unwrap());
     std::fs::create_dir_all(&out).unwrap();
     std::thread::scope(|threads| {
         for tour in tours {
             for (is_german, is_dark) in [(false, false), (false, true), (true, false), (true, true)]
             {
-                let out = &out;
-                threads.spawn(move || tour(out, is_german, is_dark));
+                let look = Look {
+                    is_german,
+                    is_dark,
+                    text_size,
+                    purpose: Purpose::Show(&out),
+                };
+                threads.spawn(move || tour(&look));
             }
         }
     });
+}
+
+/// Goes every way in both languages with texts of these sizes. On every page
+/// where [`take`] makes a picture, everything has to fit.
+#[track_caller]
+pub(super) fn check(tours: &[Way], text_sizes: &[i32]) {
+    let list = Mutex::default();
+    std::thread::scope(|threads| {
+        for tour in tours {
+            for &text_size in text_sizes {
+                for is_german in [false, true] {
+                    let look = Look {
+                        is_german,
+                        is_dark: false,
+                        text_size,
+                        purpose: Purpose::Check(&list),
+                    };
+                    threads.spawn(move || tour(&look));
+                }
+            }
+        }
+    });
+    let mut list = list.into_inner().unwrap();
+    list.sort_unstable();
+    assert!(list.is_empty(), "{}", list.join("\n"));
+}
+
+#[test]
+fn everything_fits_with_small_and_large_texts() {
+    check(
+        &[beginning, browsing, editing, icons, narrow, trouble],
+        &[0, 6],
+    );
 }

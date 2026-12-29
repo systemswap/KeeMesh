@@ -12,7 +12,7 @@ import { IconsSection } from "icons_section.slint";
 import { SecuritySection } from "security_section.slint";
 
 export component PreferencesPage inherits Rectangle {
-    property <length> column: min(640px, root.width - 48px);
+    property <length> column: min(Metrics.scaled(740px), root.width - 48px);
     property <int> focus-requests: Shell.focus-requests;
 
     background: Theme.background;
@@ -44,7 +44,12 @@ export component PreferencesPage inherits Rectangle {
                     HorizontalLayout {
                         cross-axis-alignment: center;
 
-                        Heading { text: @tr("Settings"); font-size: Metrics.font-title; horizontal-stretch: 1; }
+                        Heading {
+                            text: @tr("Settings");
+                            // On a narrow phone very large letters would cut the word.
+                            font-size: Metrics.window-width < Metrics.scaled(270px) ? Metrics.font-heading : Metrics.font-title;
+                            horizontal-stretch: 1;
+                        }
                         Button {
                             text: @tr("Done");
                             kind: primary;
