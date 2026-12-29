@@ -67,15 +67,17 @@ pub trait FileDialog: Send + Sync {
 pub fn system_file_dialog() -> Box<dyn FileDialog> {
     #[cfg(target_os = "linux")]
     return Box::new(crate::linux::Portal::default());
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return Box::new(crate::windows::SystemDialog);
+    #[cfg(not(any(target_os = "linux", windows)))]
     Box::new(NoDialog)
 }
 
 /// Stands in on a platform without an implementation.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 struct NoDialog;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 impl FileDialog for NoDialog {
     fn open_file(&self, _: &DialogRequest) -> io::Result<Option<PathBuf>> {
         Err(io::ErrorKind::Unsupported.into())

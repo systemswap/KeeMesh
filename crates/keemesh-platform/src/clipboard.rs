@@ -44,8 +44,8 @@ pub trait Clipboard {
 ///
 /// The clipboard is not available, for example without a graphical session.
 pub fn system_clipboard() -> io::Result<Box<dyn Clipboard + Send>> {
-    #[cfg(target_os = "linux")]
-    return Ok(Box::new(crate::linux::SystemClipboard::new()?));
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(any(target_os = "linux", windows))]
+    return Ok(Box::new(crate::system_clipboard::SystemClipboard::new()?));
+    #[cfg(not(any(target_os = "linux", windows)))]
     Err(io::ErrorKind::Unsupported.into())
 }

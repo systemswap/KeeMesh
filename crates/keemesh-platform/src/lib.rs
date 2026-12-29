@@ -22,6 +22,8 @@ mod memory;
 mod moment;
 mod paths;
 mod secret_store;
+#[cfg(any(target_os = "linux", windows))]
+mod system_clipboard;
 pub mod testing;
 mod trash;
 mod web;

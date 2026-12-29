@@ -152,8 +152,11 @@ mod tests {
             reader.read_to_end(&mut found).unwrap();
             assert!(found == expected, "{size}");
             assert_eq!(reader.read(&mut [0]).unwrap(), 0);
-            // Nothing has led to the usual way.
+            // Nothing has led to the usual way, and everything is a multiple of a sector.
             assert!(reader.direct.is_some(), "{size}");
+            assert_eq!(reader.start % SECTOR as u64, 0);
+            let place = reader.memory[offset(&reader.memory)..].as_ptr();
+            assert_eq!(place as usize % SECTOR, 0);
             // Pieces that fit nowhere, and the usual way from the middle on.
             for is_direct in [true, false] {
                 let mut reader = FromMedium::new(&file);

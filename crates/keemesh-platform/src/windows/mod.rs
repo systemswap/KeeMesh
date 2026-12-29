@@ -5,7 +5,10 @@
 
 mod access_list;
 mod apartment;
+mod credentials;
+mod dialog;
 mod error;
+mod events;
 mod file_number;
 mod from_medium;
 mod open;
@@ -18,7 +21,10 @@ mod volume;
 mod web;
 
 pub(crate) use access_list::AccessList;
+pub(crate) use credentials::CredentialManager;
+pub(crate) use dialog::SystemDialog;
 pub(crate) use error::system_error;
+pub(crate) use events::watch_system;
 pub(crate) use file_number::number_of;
 pub(crate) use from_medium::FromMedium;
 pub(crate) use open::{

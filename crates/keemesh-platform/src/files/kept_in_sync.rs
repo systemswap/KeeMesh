@@ -28,9 +28,14 @@ const LISTS: ([&str; 2], &str) = ([".sync_", "._sync_"], ".db");
 /// this is good for a suggestion and never for a decision without the user.
 #[must_use]
 pub fn is_kept_in_sync(file: &Path) -> bool {
+    is_kept(file, |name| env::var_os(name))
+}
+
+/// `variable` gives the value of a variable of the environment.
+fn is_kept(file: &Path, variable: impl Fn(&str) -> Option<OsString>) -> bool {
     // What a link leads to is what other devices see.
     let file = file.canonicalize().unwrap_or_else(|_| file.to_owned());
-    file.ancestors().skip(1).any(has_mark) || is_in_one_drive(&file, |name| env::var_os(name))
+    file.ancestors().skip(1).any(has_mark) || is_in_one_drive(&file, variable)
 }
 
 /// Whether a file lies in the folder of OneDrive, which has no mark. For its folders,
@@ -75,15 +80,11 @@ mod tests {
     #[test]
     fn the_folder_of_one_drive_is_known_by_a_variable() {
         let folder = TestFolder::new();
-        let file = folder
-            .path()
-            .canonicalize()
-            .unwrap()
-            .join("a")
-            .join("b.kdbx");
-        let is_in = |name: &str, value: &Path| {
-            is_in_one_drive(&file, |it| (it == name).then(|| value.into()))
-        };
+        fs::create_dir(folder.path().join("a")).unwrap();
+        let file = folder.path().join("a").join("b.kdbx");
+        fs::write(&file, "").unwrap();
+        let is_in =
+            |name: &str, value: &Path| is_kept(&file, |it| (it == name).then(|| value.into()));
         assert!(is_in("OneDrive", folder.path()));
         assert!(is_in("OneDriveCommercial", folder.path()));
         assert!(!is_in("OneDrive", &folder.path().join("other")));

@@ -78,15 +78,17 @@ pub trait SecretStore: Send + Sync {
 pub fn system_secret_store() -> Box<dyn SecretStore> {
     #[cfg(target_os = "linux")]
     return Box::new(crate::linux::Keyring::default());
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    return Box::new(crate::windows::CredentialManager);
+    #[cfg(not(any(target_os = "linux", windows)))]
     Box::new(NoSecretStore)
 }
 
 /// Stands in on a platform without an implementation.
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 struct NoSecretStore;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 impl SecretStore for NoSecretStore {
     fn store(&self, _: Uuid, _: &SecretText) -> Result<(), SecretStoreError> {
         Err(SecretStoreError::Unavailable)

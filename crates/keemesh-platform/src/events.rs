@@ -101,7 +101,9 @@ pub fn system_events() -> SystemEvents {
     let (sender, receiver) = channel();
     #[cfg(target_os = "linux")]
     crate::linux::watch_system(&sender);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    crate::windows::watch_system(&sender);
+    #[cfg(not(any(target_os = "linux", windows)))]
     for event in SystemEvent::ALL {
         // The receiver is still here.
         let _ = sender.send(SystemNews::Unwatched(event));

@@ -1,4 +1,4 @@
-//! The clipboard as other programs see it.
+//! The clipboard of X11 as other programs see it.
 //!
 //! The tests run themselves again under `xvfb-run`, which starts an X server
 //! of their own. No other program is there, and nothing appears on the
@@ -50,7 +50,7 @@ fn with_x11(name: &str, test: fn()) {
     let output = Command::new("xvfb-run")
         .arg("--auto-servernum")
         .arg(env::current_exe().unwrap())
-        .args(["--exact", &format!("linux::clipboard::tests::{name}")])
+        .args(["--exact", &format!("system_clipboard::tests::{name}")])
         .env(INSIDE, "1")
         .env_remove("WAYLAND_DISPLAY")
         .output()

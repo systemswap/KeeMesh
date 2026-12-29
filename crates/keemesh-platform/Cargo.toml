@@ -23,26 +23,39 @@ rustix = { version = "1.1.7", features = ["fs", "process", "time"] }
 zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(windows)'.dependencies]
+# The clipboard. Texts only, no pictures.
+arboard = { version = "3.7.0", default-features = false }
 # The interface of Windows. Every part of it that is used has its feature here.
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     # The language of the user.
     "Win32_Globalization",
+    # Only because the description of a window can name a brush of it.
+    "Win32_Graphics_Gdi",
     # The rights of a file.
     "Win32_Security",
+    # The place for secrets.
+    "Win32_Security_Credentials",
     "Win32_Storage_FileSystem",
-    # The recycle bin and the browser.
+    # The recycle bin, the browser and the dialogs for files.
     "Win32_System_Com",
+    # Only the test asks for the marks in the clipboard.
+    "Win32_System_DataExchange",
     # No memory dumps and no reports to the vendor.
     "Win32_System_Diagnostics_Debug",
     "Win32_System_ErrorReporting",
+    # Standby, and what happens to the session.
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_RemoteDesktop",
     # Only because the description of a program to start can name a key of it.
     "Win32_System_Registry",
-    # Only the test asks for the flags of its own process.
-    "Win32_System_Threading",
     # The clock.
     "Win32_System_SystemInformation",
+    # Only the test asks for the flags of its own process.
+    "Win32_System_Threading",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
