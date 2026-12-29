@@ -2,7 +2,7 @@
 //! program itself uses nothing of this.
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     fs::{self, File},
     io,
     path::{Path, PathBuf},
@@ -12,9 +12,9 @@ use std::{
     },
 };
 
-use keemesh_core::secret::SecretText;
+use keemesh_core::{model::Uuid, secret::SecretText};
 
-use crate::{Clipboard, DialogRequest, FileDialog, Trash};
+use crate::{Asking, Clipboard, DialogRequest, FileDialog, SecretStore, SecretStoreError, Trash};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -149,6 +149,94 @@ impl Trash for FolderTrash {
             return Err(io::ErrorKind::Unsupported.into());
         };
         fs::rename(path, folder.join(name))
+    }
+}
+
+/// A store for secrets in memory. Copies of it are the same store.
+#[derive(Debug, Clone, Default)]
+pub struct MemorySecrets(Arc<Mutex<Kept>>);
+
+#[derive(Debug, Default)]
+struct Kept {
+    secrets: BTreeMap<Uuid, String>,
+    state: StoreState,
+    questions: usize,
+    fetches: usize,
+}
+
+/// How a [`MemorySecrets`] behaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StoreState {
+    /// It is open.
+    #[default]
+    Open,
+    /// It asks the user, who opens it.
+    Locked,
+    /// It asks the user, who does not open it.
+    Dismissed,
+    /// It is not there.
+    Missing,
+}
+
+impl MemorySecrets {
+    /// From now on it behaves in this way.
+    pub fn set(&self, state: StoreState) {
+        lock(&self.0).state = state;
+    }
+
+    /// All secrets that it keeps, in no particular order.
+    #[must_use]
+    pub fn secrets(&self) -> Vec<String> {
+        lock(&self.0).secrets.values().cloned().collect()
+    }
+
+    /// How often the user was asked to open it.
+    #[must_use]
+    pub fn questions(&self) -> usize {
+        lock(&self.0).questions
+    }
+
+    /// How often a secret was asked for.
+    #[must_use]
+    pub fn fetches(&self) -> usize {
+        lock(&self.0).fetches
+    }
+
+    fn open(&self, asking: Asking) -> Result<MutexGuard<'_, Kept>, SecretStoreError> {
+        let mut kept = lock(&self.0);
+        match kept.state {
+            StoreState::Open => return Ok(kept),
+            StoreState::Missing => return Err(SecretStoreError::Unavailable),
+            StoreState::Locked | StoreState::Dismissed => {}
+        }
+        if asking == Asking::Never {
+            return Err(SecretStoreError::Refused);
+        }
+        kept.questions += 1;
+        if kept.state == StoreState::Dismissed {
+            return Err(SecretStoreError::Refused);
+        }
+        kept.state = StoreState::Open;
+        Ok(kept)
+    }
+}
+
+impl SecretStore for MemorySecrets {
+    fn store(&self, id: Uuid, secret: &SecretText) -> Result<(), SecretStoreError> {
+        let mut kept = self.open(Asking::Allowed)?;
+        kept.secrets.insert(id, secret.expose().to_owned());
+        Ok(())
+    }
+
+    fn fetch(&self, id: Uuid, asking: Asking) -> Result<Option<SecretText>, SecretStoreError> {
+        lock(&self.0).fetches += 1;
+        let kept = self.open(asking)?;
+        Ok(kept.secrets.get(&id).cloned().map(SecretText::from))
+    }
+
+    fn delete(&self, id: Uuid) -> Result<(), SecretStoreError> {
+        self.open(Asking::Allowed)?.secrets.remove(&id);
+        Ok(())
     }
 }
 
