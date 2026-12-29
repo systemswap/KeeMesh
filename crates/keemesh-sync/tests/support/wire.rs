@@ -110,6 +110,9 @@ struct Line {
 }
 
 struct State {
+    /// The number of the sync. What happens at the very end of one can come here
+    /// when the next one has begun, and must not disturb that.
+    sync: u64,
     plan: Option<(Place, Break)>,
     /// How many pieces have come in each direction.
     pieces: [usize; 2],
@@ -151,6 +154,14 @@ impl Shared {
         let is_waiting = |state: &mut State| state.event.is_some() && !state.is_over;
         drop(self.changed.wait_while(state, is_waiting).unwrap());
     }
+
+    /// Changes something for the rest of this sync, unless it is over.
+    fn until_the_end_of(&self, sync: u64, change: impl FnOnce(&mut State)) {
+        let mut state = self.lock();
+        if state.sync == sync {
+            change(&mut state);
+        }
+    }
 }
 
 impl Line {
@@ -173,6 +184,7 @@ impl Wire {
     pub(crate) fn new(server: SocketAddr, witness: impl Fn() + Send + Sync + 'static) -> Self {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
+                sync: 0,
                 plan: None,
                 pieces: [0; 2],
                 event: None,
@@ -216,6 +228,7 @@ impl Wire {
     /// Everything works again, except what happens at the place in the plan.
     pub(crate) fn begin(&self, plan: Option<(Place, Break)>) {
         let mut state = self.shared.lock();
+        state.sync += 1;
         state.plan = plan;
         state.pieces = [0; 2];
         state.network = Network::Works;
@@ -353,7 +366,7 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
             continue;
         }
         (shared.witness)();
-        let Some((part, event)) = arrive(shared, direction) else {
+        let Some((sync, part, event)) = arrive(shared, direction) else {
             if to.write_all(bytes).is_err() {
                 break;
             }
@@ -373,7 +386,7 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
             }
             Break::Ends | Break::Gone | Break::Restarts => {
                 if event == Break::Gone {
-                    shared.lock().network = Network::Ends;
+                    shared.until_the_end_of(sync, |state| state.network = Network::Ends);
                 }
                 line.end();
                 break;
@@ -388,11 +401,12 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
                 *line.rest.lock().unwrap() = Rest::IsKept;
             }
         }
-        let mut state = shared.lock();
-        state.is_silent = true;
-        if event == Break::Dead {
-            state.network = Network::IsSilent;
-        }
+        shared.until_the_end_of(sync, |state| {
+            state.is_silent = true;
+            if event == Break::Dead {
+                state.network = Network::IsSilent;
+            }
+        });
     }
     if direction == Direction::ToDevice {
         line.has_ended.store(true, Ordering::SeqCst);
@@ -403,8 +417,8 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
     }
 }
 
-/// Counts a piece. Returns what happens if it is the one in the plan.
-fn arrive(shared: &Shared, direction: Direction) -> Option<(Part, Break)> {
+/// Counts a piece. Returns what happens in which sync if it is the one in the plan.
+fn arrive(shared: &Shared, direction: Direction) -> Option<(u64, Part, Break)> {
     let mut state = shared.lock();
     let pieces = &mut state.pieces[usize::from(direction == Direction::ToDevice)];
     let number = *pieces;
@@ -414,5 +428,5 @@ fn arrive(shared: &Shared, direction: Direction) -> Option<(Part, Break)> {
         return None;
     }
     state.plan = None;
-    Some((place.part, event))
+    Some((state.sync, place.part, event))
 }
