@@ -18,18 +18,51 @@ component PathText inherits Paragraph {
     wrap: char-wrap;
 }
 
-// What a button is for, beside it. On a phone it needs a second line.
-component Choice inherits HorizontalLayout {
+// What can be done, and the button for it. Where the text would get too narrow
+// beside the button, the button is below it: letters are not equally wide in every
+// font, and texts not equally long in every language.
+component Choice inherits VerticalLayout {
     in property <string> text;
+    in property <string> action;
+    in property <bool> enabled: true;
+    callback clicked();
 
-    spacing: 12px;
-    cross-axis-alignment: center;
+    property <bool> stacked: root.width < 300px;
 
-    Paragraph {
-        text: root.text;
-        horizontal-stretch: 1;
+    if !root.stacked: HorizontalLayout {
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        Paragraph {
+            text: root.text;
+            horizontal-stretch: 1;
+        }
+        Button {
+            text: root.action;
+            enabled: root.enabled;
+            clicked => { root.clicked(); }
+        }
     }
-    @children
+    if root.stacked: VerticalLayout {
+        spacing: 6px;
+
+        Paragraph { text: root.text; }
+        HorizontalLayout {
+            alignment: start;
+
+            Button {
+                text: root.action;
+                enabled: root.enabled;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+}
+
+component SyncButton inherits Button {
+    text: @tr("Sync now");
+    enabled: !DatabaseSettings.sync.syncing;
+    clicked => { DatabaseSettings.sync-now(); }
 }
 
 // How the database stands with its central file, with the way to go on.
@@ -37,6 +70,8 @@ component SyncState inherits VerticalLayout {
     property <SyncLevel> level: SyncTexts.level(DatabaseSettings.sync);
     property <string> detail: DatabaseSettings.sync.syncing ? "" : SyncTexts.detail(DatabaseSettings.sync);
     property <string> solution: SyncTexts.solution(DatabaseSettings.sync.state);
+    // As in `Choice`.
+    property <bool> stacked: root.width < 300px;
 
     spacing: 8px;
     vertical-stretch: 0;
@@ -56,11 +91,12 @@ component SyncState inherits VerticalLayout {
             horizontal-stretch: 1;
             accessible-live-region: AccessibleLiveness.polite;
         }
-        Button {
-            text: @tr("Sync now");
-            enabled: !DatabaseSettings.sync.syncing;
-            clicked => { DatabaseSettings.sync-now(); }
-        }
+        if !root.stacked: SyncButton { }
+    }
+    if root.stacked: HorizontalLayout {
+        alignment: start;
+
+        SyncButton { }
     }
     if root.detail != "": Paragraph { text: root.detail; }
     if DatabaseSettings.sync.state != "synced" && DatabaseSettings.sync.last != "": Note {
@@ -133,12 +169,9 @@ export component DatabasePage inherits Rectangle {
                     }
                     Choice {
                         text: DatabaseSettings.moving ? @tr("The file is being copied…") : @tr("Keep it in another place");
-
-                        Button {
-                            text: @tr("Change place…");
-                            enabled: !DatabaseSettings.moving;
-                            clicked => { DatabaseSettings.relocate(); }
-                        }
+                        action: @tr("Change place…");
+                        enabled: !DatabaseSettings.moving;
+                        clicked => { DatabaseSettings.relocate(); }
                     }
                 }
                 SettingsCard {
@@ -157,29 +190,20 @@ export component DatabasePage inherits Rectangle {
                     }
                     Choice {
                         text: root.has-central ? @tr("Choose another central KDBX file") : @tr("Choose an existing central KDBX file");
-
-                        Button {
-                            text: @tr("Choose file…");
-                            enabled: !DatabaseSettings.checking;
-                            clicked => { DatabaseSettings.choose-central(); }
-                        }
+                        action: @tr("Choose file…");
+                        enabled: !DatabaseSettings.checking;
+                        clicked => { DatabaseSettings.choose-central(); }
                     }
                     Choice {
                         text: @tr("Create a new central KDBX file");
-
-                        Button {
-                            text: @tr("Choose place…");
-                            enabled: !DatabaseSettings.checking;
-                            clicked => { DatabaseSettings.create-central(); }
-                        }
+                        action: @tr("Choose place…");
+                        enabled: !DatabaseSettings.checking;
+                        clicked => { DatabaseSettings.create-central(); }
                     }
                     if root.has-central: Choice {
                         text: @tr("No longer sync");
-
-                        Button {
-                            text: @tr("Stop using it…");
-                            clicked => { DatabaseSettings.forget-central(); }
-                        }
+                        action: @tr("Stop using it…");
+                        clicked => { DatabaseSettings.forget-central(); }
                     }
                     Note { text: @tr("Several devices can use the same central file, for example in a folder that a sync program shares or on a network drive. KeeMesh merges the changes of all of them and never simply replaces the file."); }
                     if DatabaseSettings.uses-key-file: Note { text: @tr("The key file is not part of the sync. Bring it to the other devices yourself, and do not put it beside the central file."); }

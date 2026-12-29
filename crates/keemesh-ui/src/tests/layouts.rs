@@ -297,7 +297,10 @@ fn every_database_takes_over_the_layout() {
 }
 
 /// On the smallest screen, every button of the page with the settings of a
-/// database stays within its card and beside its text.
+/// database stays within its card, and beside its text or below it.
+///
+/// With a wide font, a German button beside its text went beyond the edge of the
+/// card.
 fn the_database_page_fits(language: Option<&'static str>) {
     let setup = Setup {
         language,
@@ -315,6 +318,11 @@ fn the_database_page_fits(language: Option<&'static str>) {
         let left = element.absolute_position().x;
         (left, left + element.size().width)
     };
+    let is_below = |button: &str, text: &str| {
+        let element = |name: &str| bench.all(name).pop().expect("it is on the page");
+        let text = element(text);
+        text.absolute_position().y + text.size().height <= element(button).absolute_position().y
+    };
     // A note takes the whole width that a card has for its content.
     let note = "KeeMesh works with this file, also when nothing else can be reached.";
     let end_of_card = ends(note).1;
@@ -328,7 +336,8 @@ fn the_database_page_fits(language: Option<&'static str>) {
         let (left, right) = ends(button);
         assert!(right <= end_of_card, "\"{button}\" ends at {right}");
         if !text.is_empty() {
-            assert!(ends(text).1 <= left, "\"{text}\" runs into \"{button}\"");
+            let is_apart = ends(text).1 <= left || is_below(button, text);
+            assert!(is_apart, "\"{text}\" runs into \"{button}\"");
         }
     }
 }

@@ -33,14 +33,14 @@ pub fn medium_of(path: &Path) -> io::Result<Medium> {
         use std::path::{Component, Prefix};
         // A letter that stands for a folder of a server is resolved as well.
         let path = fs::canonicalize(path)?;
-        return Ok(match path.components().next() {
+        Ok(match path.components().next() {
             Some(Component::Prefix(prefix)) => match prefix.kind() {
                 Prefix::VerbatimDisk(_) | Prefix::Disk(_) => Medium::ThisDevice,
                 Prefix::VerbatimUNC(..) | Prefix::UNC(..) => Medium::Server,
                 _ => Medium::Unknown,
             },
             _ => Medium::Unknown,
-        });
+        })
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     fs::metadata(path).map(|_| Medium::Unknown)
