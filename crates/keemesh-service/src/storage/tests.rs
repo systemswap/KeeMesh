@@ -703,7 +703,8 @@ fn a_file_above_the_limit_is_not_read_to_its_end() {
     let folder = TestFolder::new();
     let path = folder.path().join(NAME);
     let file = fs::File::create(&path).unwrap();
-    file.set_len(1 << 40).unwrap();
+    // Windows wants to have the space for it, although nothing is written.
+    file.set_len(1 << 30).unwrap();
     let (content, _) = StoredFile::read(&path, 1000).unwrap();
     assert_eq!(content.len(), 1001);
 }

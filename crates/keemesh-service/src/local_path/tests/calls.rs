@@ -277,10 +277,11 @@ fn a_file_above_the_limit_is_not_loaded() {
     assert_eq!(load(size), Ok(OLD.to_vec()));
     assert_eq!(load(size - 1), Err(TargetError::TooLarge));
     assert_eq!(load(0), Err(TargetError::TooLarge));
-    // Whatever it says about its size, not more than that is read.
+    // Whatever it says about its size, not more than that is read. Windows wants to have the
+    // space for it, although nothing is written.
     fs::File::create(example.path(NAME))
         .unwrap()
-        .set_len(1 << 40)
+        .set_len(1 << 30)
         .unwrap();
     assert_eq!(load(size), Err(TargetError::TooLarge));
 }

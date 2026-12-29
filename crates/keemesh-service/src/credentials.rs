@@ -95,7 +95,8 @@ mod tests {
         let folder = TestFolder::new();
         let path = folder.path().join("key");
         let file = File::create(&path).unwrap();
-        file.set_len(1 << 40).unwrap();
+        // Windows wants to have the space for it, although nothing is written.
+        file.set_len(1 << 30).unwrap();
         let content = read_key_file(&path).unwrap();
         assert_eq!(content.len(), MAX_KEY_FILE_SIZE + 1);
         let credentials = Credentials {

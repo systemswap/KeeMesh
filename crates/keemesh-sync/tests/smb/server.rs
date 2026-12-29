@@ -15,7 +15,7 @@ use std::{
 use keemesh_sync::smb::{Address, Login, Smb};
 use smb2::types::{Command, Dialect};
 
-use super::{connection::Connection, disk::Disk, shares::Shares};
+use super::{connection::Connection, disk::Disk, shares::Shares, support::reading::has_more};
 
 pub(crate) const SHARE: &str = "My Share";
 pub(crate) const FOLDER: &str = "Fächer & Co";
@@ -376,7 +376,7 @@ impl Drop for Server {
     }
 }
 
-fn listen(listener: &TcpListener, shared: &Shared, is_over: &AtomicBool) {
+fn listen(listener: &TcpListener, shared: &Shared, is_over: &Arc<AtomicBool>) {
     let mut open: Vec<(TcpStream, JoinHandle<()>)> = Vec::new();
     loop {
         let accepted = listener.accept();
@@ -403,6 +403,7 @@ fn listen(listener: &TcpListener, shared: &Shared, is_over: &AtomicBool) {
             says: settings.says,
             is_strange: false,
             between: None,
+            is_over: Arc::clone(is_over),
         };
         let connection = Connection::new(line, shared.clone());
         open.push((stream, thread::spawn(move || connection.serve())));
@@ -434,6 +435,8 @@ pub(crate) struct Line {
     /// If it is there, the next message is sent in ten parts, with this between
     /// them.
     pub(crate) between: Option<Box<dyn FnMut() + Send>>,
+    /// Whether the server ends.
+    is_over: Arc<AtomicBool>,
 }
 
 impl Line {
@@ -457,7 +460,15 @@ impl Line {
     fn fill(&mut self, buffer: &mut [u8]) -> Option<()> {
         let room = self.hears.map_or(usize::MAX, |hears| hears - self.heard);
         let part = buffer.len().min(room);
-        self.stream.read_exact(&mut buffer[..part]).ok()?;
+        let mut rest = &mut buffer[..part];
+        while !rest.is_empty() {
+            let is_over = || self.is_over.load(Ordering::SeqCst);
+            if !has_more(&self.stream, is_over) {
+                return None;
+            }
+            let count = self.stream.read(rest).ok().filter(|count| *count > 0)?;
+            rest = &mut rest[count..];
+        }
         self.heard += part;
         // At the limit it is over, even if this message is complete.
         (part < room).then_some(())

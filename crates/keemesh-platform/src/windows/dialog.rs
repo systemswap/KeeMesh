@@ -146,6 +146,7 @@ impl Request {
             // all files.
             if !filters.is_empty() {
                 dialog.SetFileTypes(&filters).map_err(system_error)?;
+                dialog.SetFileTypeIndex(1).map_err(system_error)?;
             }
             if let Some(folder) = &self.folder {
                 // If it is gone, the dialog begins where it was the last time.

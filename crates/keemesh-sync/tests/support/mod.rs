@@ -12,6 +12,7 @@ pub(crate) mod login_file;
 pub(crate) mod nowhere;
 mod play;
 pub(crate) mod plays;
+pub(crate) mod reading;
 pub(crate) mod real;
 pub(crate) mod rng;
 pub(crate) mod wire;

@@ -133,8 +133,9 @@ mod tests {
     fn both_clocks_go_on() {
         let control = JobControl::default();
         let (now, uptime) = (control.now(), control.uptime());
-        thread::sleep(Duration::from_millis(5));
-        assert!(control.uptime() >= uptime + Duration::from_millis(5));
+        // Under Windows the uptime goes on in steps of up to 16 milliseconds.
+        thread::sleep(Duration::from_millis(50));
+        assert!(control.uptime() >= uptime + Duration::from_millis(30));
         assert!(control.now() > now);
     }
 }

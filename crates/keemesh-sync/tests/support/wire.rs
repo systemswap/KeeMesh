@@ -13,6 +13,8 @@ use std::{
     time::Duration,
 };
 
+use super::reading::has_more;
+
 /// Which way the bytes go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {
@@ -381,7 +383,9 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
         Direction::ToDevice => (&line.server, &line.device),
     };
     let mut buffer = vec![0; 1 << 16];
-    while let Ok(count @ 1..) = from.read(&mut buffer) {
+    while has_more(from, || line.is_cut.load(Ordering::SeqCst))
+        && let Ok(count @ 1..) = from.read(&mut buffer)
+    {
         let bytes = &buffer[..count];
         let rest = *line.rest.lock().unwrap();
         if rest != Rest::Passes {
