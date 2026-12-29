@@ -33,9 +33,14 @@ jobs:
     name: Build (${{ matrix.system }})
     strategy:
       matrix:
-        system: [linux, windows]
-    # The program for Linux needs the C library of this system or a newer one.
-    runs-on: ubuntu-24.04
+        include:
+          # The program for Linux needs the C library of this system or a newer one.
+          - system: linux
+            os: ubuntu-24.04
+          # The linker for Windows of the older one makes a program that crashes, see publish.sh.
+          - system: windows
+            os: ubuntu-26.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

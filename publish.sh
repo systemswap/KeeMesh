@@ -88,6 +88,14 @@ if [ "$SYSTEM" = windows ]; then
     echo "Error: the program needs these files. Nothing was published." >&2
     exit 1
   fi
+  # GNU ld before 2.44 treats the distance to a variable of a thread as an address, so that Windows
+  # moves it together with the program: it would crash with its first instructions. The entries for
+  # real addresses have 64 bits (https://github.com/rust-lang/rust/issues/168322).
+  if "$MINGW-objdump" -p "$built" | grep HIGHLOW > /dev/null; then
+    echo "Error: $("$MINGW-ld" --version | head -n 1) makes a program that crashes when it starts." >&2
+    echo "2.44 or a newer one is needed. Nothing was published." >&2
+    exit 1
+  fi
   # Without the tool for it, cargo builds the program all the same and only warns.
   if ! grep -a -q longPathAware "$built"; then
     echo "Error: the program has no icon, no version and no manifest. Nothing was published." >&2

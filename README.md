@@ -66,8 +66,9 @@ The dependencies are checked with `cargo deny check` (licences, sources) and
 put them into `published/`, together with the licence texts. Both run under
 Linux. The one for Windows needs the compiler of mingw-w64 (Debian: `sudo apt
 install gcc-mingw-w64-x86-64 nasm`, Fedora: `sudo dnf install mingw64-gcc
-mingw64-binutils nasm`). The tools for the AppImage are downloaded once and
-checked. `tools/pack-release.sh` makes the files of a release from both.
+mingw64-binutils nasm`) with binutils 2.44 or newer. The tools for the AppImage
+are downloaded once and checked. `tools/pack-release.sh` makes the files of a
+release from both.
 
 A release is built on GitHub: a tag `v<version>` runs
 `.github/workflows/release.yml`, which builds and packs both programs, starts

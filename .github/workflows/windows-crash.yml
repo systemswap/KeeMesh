@@ -1,4 +1,4 @@
-# Says where the program for Windows crashes. Only here while that is being looked for.
+# Proves that publish.sh finds the program that crashes. Only here for that one time.
 name: Windows crash
 
 on:
@@ -6,19 +6,17 @@ on:
     branches: [main]
     paths:
       - .github/workflows/windows-crash.yml
-      - tools/windows-crash/**
 
 permissions:
   contents: read
 
 env:
-  CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   DO_NOT_TRACK: "1"
 
 jobs:
   build:
-    name: Build with names
+    name: Build with the old linker
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -30,47 +28,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends gcc-mingw-w64-x86-64 nasm
           rustup target add x86_64-pc-windows-gnu
-      - name: Build
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: none
-        # With the names of the functions the program contains paths as well, so it is not published.
-        run: |
-          ./publish.sh windows || test -f target/publish/x86_64-pc-windows-gnu/release/keemesh.exe
-          mkdir crash
-          cp target/publish/x86_64-pc-windows-gnu/release/keemesh.exe crash/KeeMesh.exe
-          cp tools/windows-crash/symbols.py crash/
-          x86_64-w64-mingw32-nm --defined-only --numeric-sort --demangle crash/KeeMesh.exe > crash/names
-          x86_64-w64-mingw32-gcc -municode -O1 -static -o crash/where.exe \
-            tools/windows-crash/where.c -ldbghelp -lpsapi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: crash
-          path: crash/
-          retention-days: 1
-
-  run:
-    name: Run
-    needs: build
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: crash
-          path: crash
-      - name: Where it crashes
-        shell: bash
-        working-directory: crash
-        run: |
-          try() {
-            local title="$1"; shift
-            local status=0
-            ./where.exe "$@" > output.txt 2>&1 || status=$?
-            python -I symbols.py names < output.txt | tr -d '\r' | cut -c 1-240 > named.txt
-            echo "== $title: $status"; cat named.txt
-            echo "::warning title=$title ($status)::$(head -c 20000 named.txt | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
-          }
-          try "version" 20 KeeMesh.exe --version
-          try "as it is" 25 KeeMesh.exe
-          SLINT_BACKEND=winit-software try "software" 25 KeeMesh.exe
-          SLINT_BACKEND=winit-femtovg try "femtovg" 25 KeeMesh.exe
+      - run: |
+          status=0
+          ./publish.sh windows > output.txt 2>&1 || status=$?
+          echo "::warning title=publish.sh ended with $status::$(tail -n 4 output.txt | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+          test "$status" -ne 0
