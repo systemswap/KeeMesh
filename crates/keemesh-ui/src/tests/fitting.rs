@@ -87,6 +87,11 @@ impl Bench {
         self.scroll_at(LogicalPosition::new(60.0, 240.0), name);
     }
 
+    /// The same for a row of the list, in a window like [`DESKTOP`].
+    pub(super) fn scroll_list_to(&self, name: &str) {
+        self.scroll_at(LogicalPosition::new(700.0, 180.0), name);
+    }
+
     /// Turns the wheel of the mouse at this position.
     fn scroll_at(&self, position: LogicalPosition, name: &str) {
         for _ in 0..20 {

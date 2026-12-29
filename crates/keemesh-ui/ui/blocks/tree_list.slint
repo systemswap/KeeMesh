@@ -10,6 +10,7 @@
 // owner says what the place in the row means, and the tree shows it.
 
 import { ListView } from "std-widgets.slint";
+import { Shell } from "../state/shell.slint";
 import { Metrics } from "../theme/theme.slint";
 import { DropLine } from "drop_line.slint";
 import { TreeRow, TreeRowView } from "tree_row.slint";
@@ -190,6 +191,12 @@ export component TreeList inherits Rectangle {
             }
             if (event.text == Key.Return) {
                 root.accepted();
+                return accept;
+            }
+            // The menu opens below the row, so that one has to be in sight.
+            if (Shell.is-menu(event.text, event.modifiers.shift) && root.current >= 0) {
+                root.show-row(root.current);
+                root.menu(root.current, root.absolute-position.x + 24px, root.absolute-position.y + list.content-y + (root.current + 1) * root.row-height);
                 return accept;
             }
             return reject;

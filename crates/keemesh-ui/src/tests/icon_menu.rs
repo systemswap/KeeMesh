@@ -52,7 +52,7 @@ impl Bench {
 
     /// Takes a row of the open menu with the keyboard. Rows that are disabled
     /// do not count.
-    fn take_row(&self, number: usize) {
+    pub(super) fn take_row(&self, number: usize) {
         for _ in 0..number {
             self.key(Key::DownArrow);
         }

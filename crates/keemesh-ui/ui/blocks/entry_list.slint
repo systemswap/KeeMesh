@@ -2,6 +2,7 @@
 // compact one (UI-25).
 
 import { ListView } from "std-widgets.slint";
+import { Shell } from "../state/shell.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { DropLine } from "drop_line.slint";
@@ -196,6 +197,12 @@ export component EntryList inherits Rectangle {
                 }
                 if (event.text == Key.Return && root.current >= 0) {
                     root.opened(root.current);
+                    return accept;
+                }
+                // The menu opens below the row, so that one has to be in sight.
+                if (Shell.is-menu(event.text, event.modifiers.shift) && root.current >= 0) {
+                    root.show-row(root.current);
+                    root.menu(root.current, keys.absolute-position.x + 24px, keys.absolute-position.y + list.content-y + (root.current + 1) * (root.two-lines ? Metrics.finger-row : Metrics.two-lines));
                     return accept;
                 }
                 return reject;
