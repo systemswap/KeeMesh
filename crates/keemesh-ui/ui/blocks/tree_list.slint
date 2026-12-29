@@ -6,14 +6,26 @@
 //
 // Dragging (UI-15) works without the drag and drop of the system: nothing about the content
 // of a database is handed to the desktop. The row that is dragged reports the position of
-// the mouse, and the tree finds the row below it. The entry list uses the same functions.
+// the mouse, and the tree finds the row below it. The entry list uses the same functions. The
+// owner says what the place in the row means, and the tree shows it.
 
 import { ListView } from "std-widgets.slint";
+import { DropLine } from "drop_line.slint";
 import { TreeRow, TreeRowView } from "tree_row.slint";
 import { RowMetrics } from "row_text.slint";
 import { ScrollBar } from "scroll_bar.slint";
 
 export enum TreeMove { up, down, page-up, page-down, home, end, collapse, expand }
+
+// Where something falls that is dragged.
+export struct DropMark {
+    // The row of the group into which it falls. -1: it cannot fall here.
+    group: int,
+    // The number of rows above the line. -1: no line, the mouse is on the group itself.
+    gap: int,
+    // The level of what falls there.
+    level: int,
+}
 
 export component TreeList inherits Rectangle {
     in property <string> name;
@@ -31,9 +43,10 @@ export component TreeList inherits Rectangle {
     callback accepted();
     // The user drags a row of the tree; the owner draws what is dragged.
     callback dragged(index: int, x: length, y: length);
-    // Whether what is dragged may fall on the row.
-    callback accepts(index: int) -> bool;
-    callback dropped(index: int);
+    // Where what is dragged falls. `row` can be beyond the end, `part` is how far down the mouse
+    // is in the row, from 0 to 1, and `level` the indentation at which it is.
+    callback mark-at(row: int, part: float, level: int) -> DropMark;
+    callback dropped(row: int, part: float, level: int);
     // Dragging has ended, wherever it was.
     callback let-go();
 
@@ -41,7 +54,16 @@ export component TreeList inherits Rectangle {
     in-out property <length> content-y <=> list.content-y;
 
     property <length> row-height: root.two-lines ? RowMetrics.two-lines : 28px;
-    property <int> target: -1;
+    // Where something is held, as a position of the window.
+    property <length> held-x;
+    property <length> held-y;
+    property <bool> is-over: root.held-x >= root.absolute-position.x && root.held-x <= root.absolute-position.x + root.width && root.held-y >= root.absolute-position.y && root.held-y <= root.absolute-position.y + root.height;
+    // The row below it, with the part of this row above it.
+    property <float> held-row: (root.held-y - root.absolute-position.y - list.content-y) / root.row-height;
+    property <int> held-level: RowMetrics.level-at(root.held-x - root.absolute-position.x);
+    property <DropMark> mark: { group: -1, gap: -1, level: 0 };
+    // The group on whose row the mouse is.
+    property <int> target: root.mark.gap < 0 ? root.mark.group : -1;
     // -1 or 1 while something is held near the upper or lower edge.
     property <int> edge;
 
@@ -51,31 +73,24 @@ export component TreeList inherits Rectangle {
         }
     }
 
-    function accepted-row(index: int) -> int {
-        return index >= 0 && index < root.rows.length && root.accepts(index) ? index : -1;
+    function look() {
+        root.mark = root.is-over ? root.mark-at(Math.floor(root.held-row), root.held-row - Math.floor(root.held-row), root.held-level) : { group: -1, gap: -1, level: 0 };
     }
 
     // Something is held at this position of the window.
     public function drag-to(x: length, y: length) {
-        root.edge = 0;
-        if (x < root.absolute-position.x || x > root.absolute-position.x + root.width || y < root.absolute-position.y || y > root.absolute-position.y + root.height) {
-            root.target = -1;
-        } else {
-            root.target = root.accepted-row(Math.floor((y - root.absolute-position.y - list.content-y) / root.row-height));
-            if (y < root.absolute-position.y + 24px) {
-                root.edge = -1;
-            } else if (y > root.absolute-position.y + root.height - 24px) {
-                root.edge = 1;
-            }
-        }
+        root.held-x = x;
+        root.held-y = y;
+        root.edge = !root.is-over ? 0 : y < root.absolute-position.y + 24px ? -1 : y > root.absolute-position.y + root.height - 24px ? 1 : 0;
+        root.look();
     }
 
     // What was held is let go.
     public function drop() {
-        if (root.target >= 0) {
-            root.dropped(root.target);
+        if (root.mark.group >= 0) {
+            root.dropped(Math.floor(root.held-row), root.held-row - Math.floor(root.held-row), root.held-level);
         }
-        root.target = -1;
+        root.mark = { group: -1, gap: -1, level: 0 };
         root.edge = 0;
         root.let-go();
     }
@@ -102,6 +117,8 @@ export component TreeList inherits Rectangle {
         running: root.edge != 0;
         triggered => {
             list.content-y = min(0px, max(min(0px, list.visible-height - list.content-height), list.content-y - root.edge * 8px));
+            // The rows go on below the mouse.
+            root.look();
         }
     }
 
@@ -169,6 +186,7 @@ export component TreeList inherits Rectangle {
                 count: root.rows.length;
                 selected: index == root.current;
                 target: index == root.target;
+                target-around: root.mark.gap >= 0 && index == root.mark.group;
                 tree-focused: keys.has-focus;
                 two-lines: root.two-lines;
                 activated => {
@@ -181,6 +199,12 @@ export component TreeList inherits Rectangle {
                 dragged(x, y) => { root.dragged(index, x, y); }
                 dropped => { root.drop(); }
             }
+        }
+
+        if root.mark.gap >= 0: DropLine {
+            level: root.mark.level;
+            gap-y: list.content-y + root.mark.gap * root.row-height;
+            width: max(0px, parent.width - self.x - 10px);
         }
 
         ScrollBar {

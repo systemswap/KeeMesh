@@ -3,7 +3,7 @@
 
 import { EntryColumn } from "../blocks/entry_list.slint";
 import { EntryRow } from "../blocks/entry_row.slint";
-import { TreeMove } from "../blocks/tree_list.slint";
+import { DropMark, TreeMove } from "../blocks/tree_list.slint";
 import { TreeRow } from "../blocks/tree_row.slint";
 import { ObjectIcon } from "../theme/standard_icons.slint";
 import { MenuEntry } from "commands.slint";
@@ -60,12 +60,12 @@ export global Browser {
         return content == ListContent.search ? @tr("Nothing found.") : content == ListContent.expired ? @tr("No entry has expired.") : content == ListContent.attached ? @tr("No entry has an attachment.") : @tr("There are no entries in this group.");
     }
 
-    // Dragging (UI-15). The names are for what follows the mouse.
+    // Dragging (UI-15). The names are for what follows the mouse. For the place see `TreeList`.
     callback drag-row(index: int);
     callback drag-entry(index: int);
     in property <string> dragged-name;
-    callback accepts-drop(index: int) -> bool;
-    callback drop-on(index: int);
+    callback mark-drop(row: int, part: float, level: int) -> DropMark;
+    callback drop-at(row: int, part: float, level: int);
 }
 
 export struct DetailField {

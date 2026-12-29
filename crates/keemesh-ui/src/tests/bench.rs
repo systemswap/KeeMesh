@@ -167,6 +167,20 @@ pub(super) fn open_filled_on_shelf(
     (bench, path)
 }
 
+/// The program with an open database that can only be looked at, because its
+/// header is not proven. It was made by hand: a file of version 3.1 with the
+/// group "Shops" with the entry "Books", the group "Bank" and the entry "Mail"
+/// with an icon without a name.
+pub(super) fn open_to_look_at() -> (Bench, PathBuf) {
+    let bench = Bench::new();
+    let path = bench.folder.path().join("Old.kdbx");
+    std::fs::write(&path, include_bytes!("unproven.kdbx")).unwrap();
+    bench.desk.borrow_mut().open_at_start(path.clone());
+    bench.settle();
+    bench.unlock();
+    (bench, path)
+}
+
 fn open_nothing(_: &WebAddress) -> std::io::Result<()> {
     Ok(())
 }
@@ -498,42 +512,6 @@ impl Bench {
     #[track_caller]
     pub(super) fn toggle(&self, name: &str) {
         self.row(name, TREE).invoke_accessible_expand_action();
-        self.settle();
-    }
-
-    /// Drags a row onto a group of the tree with the mouse.
-    #[track_caller]
-    pub(super) fn drag(&self, from: &ElementHandle, group: &str) {
-        let to = self.row(group, TREE);
-        let middle = |element: &ElementHandle| {
-            let (corner, size) = (element.absolute_position(), element.size());
-            LogicalPosition::new(corner.x + size.width / 2.0, corner.y + size.height / 2.0)
-        };
-        let (from, to) = (middle(from), middle(&to));
-        let window = self.window.window();
-        let button = PointerEventButton::Left;
-        let send = |event| {
-            window.dispatch_event(event);
-            self.redraw();
-        };
-        send(WindowEvent::PointerMoved { position: from });
-        send(WindowEvent::PointerPressed {
-            position: from,
-            button,
-        });
-        for step in 1..=10_u8 {
-            let part = f32::from(step) / 10.0;
-            let position = LogicalPosition::new(
-                from.x + (to.x - from.x) * part,
-                from.y + (to.y - from.y) * part,
-            );
-            send(WindowEvent::PointerMoved { position });
-        }
-        send(WindowEvent::PointerReleased {
-            position: to,
-            button,
-        });
-        window.dispatch_event(WindowEvent::PointerExited);
         self.settle();
     }
 

@@ -127,7 +127,7 @@ impl Desk {
         });
         if let Some((id, object, group)) = target {
             self.open_dialog = OpenDialog::None;
-            self.move_to(id, object, group);
+            self.move_to(id, object, group, None);
         }
     }
 

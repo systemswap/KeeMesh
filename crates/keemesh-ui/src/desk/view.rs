@@ -10,6 +10,7 @@ use super::{switching::Wish, tab::Tab};
 use crate::presenter::{
     details::{self, Details},
     draft::Target,
+    drop_place::DropPlace,
     entries::{self, EntryRow, Order},
     tree::{self, Members, TreeRow},
 };
@@ -82,6 +83,8 @@ pub(super) struct View {
     pub(super) attached_count: usize,
     /// The group or the entry that is dragged with the mouse.
     pub(super) dragged: Option<Uuid>,
+    /// Where the tree shows that it falls.
+    pub(super) announced: Option<DropPlace>,
     /// What the user has chosen while the editor has changes. It waits for the
     /// answer to the question about them.
     pub(super) wish: Option<Wish>,
@@ -115,6 +118,7 @@ impl Default for View {
             expired: BTreeSet::new(),
             attached_count: 0,
             dragged: None,
+            announced: None,
             wish: None,
             looked_at: None,
             minute: 0,

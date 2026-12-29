@@ -10,6 +10,7 @@ mod compact;
 mod contrast;
 mod daily;
 mod dates;
+mod dragging;
 mod events;
 mod file_names;
 mod fingers;

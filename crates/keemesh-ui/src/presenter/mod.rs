@@ -9,6 +9,7 @@ pub(crate) mod calendar;
 pub(crate) mod date;
 pub(crate) mod details;
 pub(crate) mod draft;
+pub(crate) mod drop_place;
 pub(crate) mod entries;
 pub(crate) mod group_form;
 pub(crate) mod history;

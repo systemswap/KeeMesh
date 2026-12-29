@@ -52,7 +52,7 @@ impl TreeRow {
         )
     }
 
-    fn is_expanded(&self) -> bool {
+    pub(crate) fn is_expanded(&self) -> bool {
         matches!(
             self.kind,
             Kind::Group {
@@ -277,16 +277,20 @@ pub(crate) fn step(rows: &[TreeRow], current: Option<usize>, step: Step) -> Outc
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use keemesh_core::secret::SharedText;
 
     use super::*;
 
-    fn id(number: u8) -> Uuid {
+    pub(in crate::presenter) fn id(number: u8) -> Uuid {
         Uuid::from_bytes([number; 16])
     }
 
-    fn group(number: u8, groups: Vec<Group>, entries: &[(u8, &str)]) -> Group {
+    pub(in crate::presenter) fn group(
+        number: u8,
+        groups: Vec<Group>,
+        entries: &[(u8, &str)],
+    ) -> Group {
         let mut group = Group::with_uuid(id(number));
         group.groups = groups;
         for (number, title) in entries {
@@ -299,7 +303,7 @@ mod tests {
     }
 
     /// 1 ( 2 ( 3, 4 ), 5 ) with entries in 1, 3 and 5.
-    fn database() -> Database {
+    pub(in crate::presenter) fn database() -> Database {
         let inner = vec![group(3, vec![], &[(30, "c")]), group(4, vec![], &[])];
         let outer = vec![
             group(2, inner, &[]),
@@ -308,16 +312,20 @@ mod tests {
         Database::new(group(1, outer, &[(10, "z")]))
     }
 
-    fn rows_of(database: &Database, open: &[u8], members: Members<'_>) -> Vec<TreeRow> {
+    pub(in crate::presenter) fn rows_of(
+        database: &Database,
+        open: &[u8],
+        members: Members<'_>,
+    ) -> Vec<TreeRow> {
         let open = open.iter().map(|&number| id(number)).collect();
         visible(database, &open, members, Time::now())
     }
 
-    fn numbers(rows: &[TreeRow]) -> Vec<u8> {
+    pub(in crate::presenter) fn numbers(rows: &[TreeRow]) -> Vec<u8> {
         rows.iter().map(|row| row.uuid.as_bytes()[0]).collect()
     }
 
-    const NONE_EXPIRED: Members<'_> = Members::All {
+    pub(in crate::presenter) const NONE_EXPIRED: Members<'_> = Members::All {
         expired: &BTreeSet::new(),
     };
 

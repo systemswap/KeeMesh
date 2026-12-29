@@ -193,8 +193,6 @@ fn an_entry_of_the_tree_is_deleted_and_dragged_like_one_of_the_list() {
     let (bench, file) = with_groups();
     bench.toggle("Shops");
     bench.drag(&bench.row("Books", TREE), "Bank");
-    // An entry is no place for something else.
-    bench.drag(&bench.row("Garden", TREE), "Mail");
     bench.click_at(&bench.row("Mail", TREE), 1);
     bench.key(Key::Delete);
     sample::read(&file, |database| {

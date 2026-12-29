@@ -16,8 +16,11 @@ use super::{
     view::{Content, View},
 };
 use crate::{
-    generated::{Browser, Command, ListContent, MainWindow, Page, TreeMove},
-    presenter::tree::{self, Outcome, Step},
+    generated::{Browser, Command, DropMark, ListContent, MainWindow, Page, TreeMove},
+    presenter::{
+        drop_place::{DropPlace, Pointer, drop_place},
+        tree::{self, Outcome, Step},
+    },
 };
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
@@ -34,8 +37,8 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
             let row = view.entries.get(place(index)?)?;
             Some((row.uuid, row.title.clone()))
         });
-        on_accepts_drop => |desk, index| desk.accepts_drop(index);
-        on_drop_on => |desk, index| desk.drop_on(index);
+        on_mark_drop => |desk, row, part, level| desk.mark_drop(row, part, level);
+        on_drop_at => |desk, row, part, level| desk.drop_at(row, part, level);
     }
 }
 
@@ -194,40 +197,68 @@ impl Desk {
         });
     }
 
-    /// The object and the group for a drop on a row of the tree, if it can be
-    /// moved there.
-    fn drop_target(&self, index: i32) -> Option<(Uuid, Uuid)> {
+    /// What is dragged and where it falls, if it can be moved there.
+    fn drop_place(&self, row: i32, part: f32, level: i32) -> Option<(Uuid, DropPlace)> {
         let tab = self.tab(self.usable_tab()?)?;
         let database = tab.session.database()?;
-        let target = tab.view.tree.get(place(index)?)?;
-        let object = tab.view.dragged?;
-        let is_possible = target.is_group()
-            && !tab.session.is_read_only()
-            && tree::can_move_to(database, object, target.uuid);
-        is_possible.then_some((object, target.uuid))
+        let object = tab.view.dragged.filter(|_| !tab.session.is_read_only())?;
+        let pointer = Pointer {
+            row: place(row)?,
+            part,
+            level: place(level).unwrap_or(0),
+        };
+        let place = drop_place(&tab.view.tree, database, object, pointer)?;
+        Some((object, place))
     }
 
-    fn accepts_drop(&self, index: i32) -> bool {
-        self.drop_target(index).is_some()
+    fn mark_drop(&mut self, row: i32, part: f32, level: i32) -> DropMark {
+        let place = self.drop_place(row, part, level).map(|(_, place)| place);
+        self.with_view(|view, _, _, _| view.announced = place);
+        let line = place.and_then(|place| place.line);
+        DropMark {
+            group: index(place.map(|place| place.row)),
+            gap: index(line.map(|line| line.gap)),
+            level: line.map_or(0, |line| int(line.level)),
+        }
     }
 
-    fn drop_on(&mut self, index: i32) {
-        let target = self.drop_target(index);
+    fn drop_at(&mut self, row: i32, part: f32, level: i32) {
+        let target = self.drop_place(row, part, level);
         let Some(id) = self.usable_tab() else { return };
-        if let Some(tab) = self.tab_mut(id) {
-            tab.view.dragged = None;
-        }
-        if let Some((object, group)) = target {
-            self.move_to(id, object, group);
+        let Some(tab) = self.tab_mut(id) else { return };
+        let announced = tab.view.announced.take();
+        tab.view.dragged = None;
+        // The tree can have changed below the mouse, for example by a sync.
+        // Nothing goes where the user has not seen it.
+        let target = target.filter(|(_, place)| Some(*place) == announced);
+        let Some((object, place)) = target else {
+            return;
+        };
+        if self.move_to(id, object, place.group, place.position) {
+            let database = self.tab(id).and_then(|tab| tab.session.database());
+            if database.is_some_and(|database| database.group(object).is_some()) {
+                self.reveal_group(id, object);
+            } else {
+                self.reveal_entry(id, object);
+            }
         }
     }
 
-    /// Moves a group or an entry.
-    pub(super) fn move_to(&mut self, id: TabId, object: Uuid, group: Uuid) {
+    /// Moves a group or an entry, to this number among the groups there or to
+    /// the end. Returns whether it was somewhere else before.
+    pub(super) fn move_to(
+        &mut self,
+        id: TabId,
+        object: Uuid,
+        group: Uuid,
+        position: Option<usize>,
+    ) -> bool {
         let result = self.change(id, |database, now| {
-            edit::move_to(database, object, group, None, now)
+            edit::move_to(database, object, group, position, now)
         });
+        let is_moved = result == Ok(true);
         self.report(id, result);
+        is_moved
     }
 
     /// The tree.

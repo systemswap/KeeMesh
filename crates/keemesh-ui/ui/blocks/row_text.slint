@@ -8,6 +8,20 @@ import { Label } from "label.slint";
 export global RowMetrics {
     // Height of a row with two lines (UI-06, UI-20).
     out property <length> two-lines: 56px;
+    // From the left edge of a row of the tree to the icon of the topmost level.
+    out property <length> tree-icon: 30px;
+
+    property <length> step: 16px;
+
+    // UI-21: 16 dp per level, no further indentation from level 5.
+    public pure function indent(level: int) -> length {
+        return min(level, 5) * root.step;
+    }
+
+    // The level whose icons are at this distance from the left edge.
+    public pure function level-at(x: length) -> int {
+        return max(0, Math.floor((x - root.tree-icon) / root.step));
+    }
 }
 
 // Before the name of an entry with attachments (UI-15).

@@ -1,0 +1,31 @@
+// Where something falls that is dragged between two rows of the tree (UI-15).
+
+import { Metrics, Theme } from "../theme/theme.slint";
+import { RowMetrics } from "row_text.slint";
+
+// A fine line with a dot at the level of what falls there, as wide as the owner says. Its middle
+// is at `gap-y`.
+export component DropLine inherits Rectangle {
+    in property <int> level;
+    in property <length> gap-y;
+
+    // The dot is where the icon will be.
+    x: RowMetrics.indent(root.level) + RowMetrics.tree-icon;
+    y: root.gap-y - self.height / 2;
+    height: 7px;
+
+    Rectangle {
+        x: 0px;
+        width: 7px;
+        height: 7px;
+        border-radius: 3.5px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: 6px;
+        width: parent.width - self.x;
+        height: 1.5px;
+        border-radius: 0.75px;
+        background: Theme.accent;
+    }
+}

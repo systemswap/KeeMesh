@@ -80,8 +80,8 @@ export component MainView inherits Rectangle {
                             root.follow(x, y);
                         }
                     }
-                    accepts(index) => { return Browser.accepts-drop(index); }
-                    dropped(index) => { Browser.drop-on(index); }
+                    mark-at(row, part, level) => { return Browser.mark-drop(row, part, level); }
+                    dropped(row, part, level) => { Browser.drop-at(row, part, level); }
                     let-go => { root.dragging = false; }
                 }
                 Rectangle {
@@ -151,6 +151,18 @@ export component MainView inherits Rectangle {
     entry-menu := ContextMenu {
         name: @tr("Entry");
         entries: Browser.entry-menu;
+    }
+
+    // The row that is dragged receives the mouse as long as it exists. When the tree has rolled
+    // so far that the row is gone, this area goes on in its place.
+    if root.dragging: TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                root.follow(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            } else if (event.kind != PointerEventKind.down) {
+                tree.drop();
+            }
+        }
     }
 
     // What is dragged follows the mouse.

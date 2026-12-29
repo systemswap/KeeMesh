@@ -41,8 +41,9 @@ export component TreeRowView inherits Rectangle {
     // The row of the compact layout, for a finger: a tap opens a group in place or the page of an
     // entry (UI-21, UI-22).
     in property <bool> two-lines;
-    // The row a dragged object would fall on.
+    // What is dragged would fall into this group: on the row itself, or at a line in the group.
     in property <bool> target;
+    in property <bool> target-around;
     callback activated();
     callback toggled();
     callback opened();
@@ -51,8 +52,7 @@ export component TreeRowView inherits Rectangle {
     callback dropped();
 
     property <string> title: root.item.entry && root.item.title == "" ? @tr("(no title)") : root.item.title;
-    // UI-21: 16 dp per level, no further indentation from level 5.
-    property <length> indent: min(root.item.level, 5) * 16px;
+    property <length> indent: RowMetrics.indent(root.item.level);
     property <string> state: root.item.expired ? @tr("Expired") : root.item.subtitle;
     // Groups differ from entries in colour and weight.
     property <color> title-color: root.item.expired || root.item.title == "" ? Theme.text-muted : root.item.entry ? Theme.text : Theme.group;
@@ -92,9 +92,9 @@ export component TreeRowView inherits Rectangle {
         width: parent.width - 12px;
         height: parent.height - 2 * self.y;
         border-radius: Metrics.control-radius;
-        border-width: root.target ? 1.5px : root.selected && root.tree-focused ? Metrics.hairline : 0px;
-        border-color: Theme.accent;
-        background: root.selected || root.target ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
+        border-width: root.target ? 1.5px : root.target-around || (root.selected && root.tree-focused) ? Metrics.hairline : 0px;
+        border-color: root.target-around ? Theme.outline-hover : Theme.accent;
+        background: root.selected || root.target || root.target-around ? Theme.accent-surface : root.two-lines && touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
     }
 
     touch := RowTouchArea {
@@ -131,7 +131,7 @@ export component TreeRowView inherits Rectangle {
     }
 
     ObjectIconView {
-        x: root.indent + (root.two-lines ? 34px : 30px);
+        x: root.indent + (root.two-lines ? 34px : RowMetrics.tree-icon);
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
         icon: root.item.icon;
         tint: !root.item.entry ? Theme.group : root.selected ? Theme.accent : Theme.text-muted;

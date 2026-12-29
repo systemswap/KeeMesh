@@ -31,7 +31,7 @@ impl Bench {
         self.settle();
     }
 
-    fn send(&self, event: WindowEvent) {
+    pub(super) fn send(&self, event: WindowEvent) {
         self.window.window().dispatch_event(event);
     }
 
