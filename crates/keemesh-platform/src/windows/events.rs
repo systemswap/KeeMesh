@@ -231,7 +231,7 @@ fn tell(event: SystemEvent, limit: Option<Duration>) -> Result<(), ()> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::{Receiver, TryRecvError};
+    use std::sync::mpsc::{Receiver, RecvTimeoutError};
 
     use windows::Win32::UI::WindowsAndMessaging::{
         IsWindow, SendMessageW, WM_QUERYENDSESSION, WTS_SESSION_UNLOCK,
@@ -309,7 +309,9 @@ mod tests {
             });
             let (found, delay) = event(&news);
             assert_eq!(found, expected);
-            assert_eq!(answer.try_recv(), Err(TryRecvError::Empty));
+            // An answer that comes too early would be here long before this.
+            let early = answer.recv_timeout(Duration::from_millis(100));
+            assert_eq!(early, Err(RecvTimeoutError::Timeout));
             drop(delay);
             answer.recv().unwrap();
             system.join().unwrap();

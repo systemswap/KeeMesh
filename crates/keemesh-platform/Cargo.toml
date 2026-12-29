@@ -39,6 +39,8 @@ windows = { version = "0.62.2", features = [
     "Win32_Storage_FileSystem",
     # The recycle bin, the browser and the dialogs for files.
     "Win32_System_Com",
+    # The terminal from which the program was started.
+    "Win32_System_Console",
     # Only the test asks for the marks in the clipboard.
     "Win32_System_DataExchange",
     # No memory dumps and no reports to the vendor.

@@ -15,6 +15,7 @@ mod open;
 mod process;
 mod recycle_bin;
 mod rename;
+mod start;
 mod text;
 mod user;
 mod volume;
@@ -33,6 +34,7 @@ pub(crate) use open::{
 pub(crate) use process::{forbid_memory_dumps, since_start};
 pub(crate) use recycle_bin::RecycleBin;
 pub(crate) use rename::{rename_new, replace};
+pub(crate) use start::{attach_terminal, show_failure};
 pub(crate) use text::{wide, wide_path, without_prefix};
 pub(crate) use user::{Folder, folder_of_user, language_of_user};
 pub(crate) use volume::medium_of;

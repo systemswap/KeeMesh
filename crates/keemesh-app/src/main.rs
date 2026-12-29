@@ -4,12 +4,21 @@
 //! window, and a database that was named when the program was started.
 
 #![forbid(unsafe_code)]
+// Windows would open a console for the program. The tests want to have one.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 // The entry point is the one place that talks to the terminal.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
-use std::{ffi::OsString, path::PathBuf, process::ExitCode};
+use std::{
+    ffi::OsString,
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::PathBuf,
+    process::ExitCode,
+};
 
-use keemesh_platform::{AppPaths, WipingAllocator, forbid_memory_dumps};
+use keemesh_platform::{
+    AppPaths, WipingAllocator, attach_terminal, forbid_memory_dumps, show_failure, system_language,
+};
 use keemesh_ui::{App, System};
 
 /// The name under which the desktop finds the menu entry and with it the icon
@@ -44,17 +53,53 @@ impl Task {
 fn main() -> ExitCode {
     match Task::of_arguments(std::env::args_os().skip(1)) {
         Task::Version => {
+            attach_terminal();
             println!("KeeMesh {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        Task::Run(files) => match run(files) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("KeeMesh: {error}");
-                ExitCode::FAILURE
-            }
+        // Everything is over after a panic, so nobody sees what is half done.
+        Task::Run(files) => match catch_unwind(AssertUnwindSafe(|| run(files))) {
+            Ok(Ok(())) => ExitCode::SUCCESS,
+            Ok(Err(error)) => fail(Failure::NoStart, &error.to_string()),
+            // What has happened is printed already.
+            Err(_) => fail(Failure::Unexpected, ""),
         },
     }
+}
+
+/// Why the program ends without having been closed.
+#[derive(Debug, Clone, Copy)]
+enum Failure {
+    NoStart,
+    Unexpected,
+}
+
+impl Failure {
+    /// The sentence for the user. The translations of the window are not there yet, or not any
+    /// more.
+    fn text(self, language: Option<&str>) -> &'static str {
+        let is_german = language.is_some_and(|language| language.starts_with("de"));
+        match (self, is_german) {
+            (Self::NoStart, false) => "KeeMesh cannot be started.",
+            (Self::NoStart, true) => "KeeMesh kann nicht gestartet werden.",
+            (Self::Unexpected, false) => {
+                "KeeMesh has ended because of an error. What was saved before is not affected."
+            }
+            (Self::Unexpected, true) => {
+                "KeeMesh wurde wegen eines Fehlers beendet. Was vorher gespeichert wurde, ist \
+                 davon nicht betroffen."
+            }
+        }
+    }
+}
+
+/// Says why the program ends, in the terminal and to the user.
+fn fail(failure: Failure, reason: &str) -> ExitCode {
+    attach_terminal();
+    let text = failure.text(system_language().as_deref());
+    eprintln!("KeeMesh: {} {reason}", failure.text(None));
+    show_failure("KeeMesh", format!("{text}\n\n{reason}").trim_end());
+    ExitCode::FAILURE
 }
 
 fn run(files: Vec<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
@@ -81,6 +126,16 @@ mod tests {
 
     fn task(arguments: &[&str]) -> Task {
         Task::of_arguments(arguments.iter().map(OsString::from))
+    }
+
+    #[test]
+    fn a_failure_is_told_in_the_language_of_the_user() {
+        for failure in [Failure::NoStart, Failure::Unexpected] {
+            let english = failure.text(None);
+            assert_eq!(failure.text(Some("en_GB")), english);
+            assert_eq!(failure.text(Some("nl")), english);
+            assert_ne!(failure.text(Some("de_DE")), english);
+        }
     }
 
     #[test]

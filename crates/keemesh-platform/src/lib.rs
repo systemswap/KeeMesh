@@ -22,6 +22,7 @@ mod memory;
 mod moment;
 mod paths;
 mod secret_store;
+mod start;
 #[cfg(any(target_os = "linux", windows))]
 mod system_clipboard;
 pub mod testing;
@@ -38,5 +39,6 @@ pub use memory::{WipingAllocator, forbid_memory_dumps};
 pub use moment::Moment;
 pub use paths::AppPaths;
 pub use secret_store::{Asking, SecretStore, SecretStoreError, system_secret_store};
+pub use start::{attach_terminal, show_failure};
 pub use trash::{Trash, system_trash};
 pub use web::{WebAddress, open_web_address};
