@@ -246,3 +246,31 @@ fn debug_output_shows_no_address() {
     let text = format!("{:?}", address("https://nas/folder/a.kdbx"));
     assert_eq!(text, "Address { is_encrypted: true, .. }");
 }
+
+/// One form is for the configuration and has to be read again, the other one is for
+/// the user.
+#[test]
+fn an_address_is_kept_and_shown() {
+    for (server, path, url, shown) in [
+        (
+            "https://NAS:5006",
+            "/Family/Our file.kdbx",
+            "https://nas:5006/Family/Our%20file.kdbx",
+            "https://nas:5006/Family/Our file.kdbx",
+        ),
+        (
+            "http://[::1]:80/a%20b",
+            "50%25 Übung?#.kdbx",
+            "http://[::1]/a%20b/50%2525%20%C3%9Cbung%3F%23.kdbx",
+            "http://[::1]/a b/50%25 Übung?#.kdbx",
+        ),
+    ] {
+        let address = Address::of_file(server, path).unwrap();
+        assert_eq!(address.to_url(), url);
+        assert_eq!(address.shown(), shown);
+        assert_eq!(Address::parse(&address.to_url()), Some(address));
+    }
+    let odd = Address::parse("https://nas/%FF%C3/a%25%3F.kdbx").unwrap();
+    assert_eq!(odd.to_url(), "https://nas/%FF%C3/a%25%3F.kdbx");
+    assert_eq!(Address::parse(&odd.to_url()), Some(odd));
+}

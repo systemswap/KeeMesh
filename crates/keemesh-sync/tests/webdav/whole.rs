@@ -144,7 +144,8 @@ impl Site for Place {
             checks_versions: self.checks_versions,
         };
         let login = Login::new("somebody".to_owned(), "secret".to_owned().into());
-        Box::new(WebDav::new(vec![route], login).unwrap())
+        let target = WebDav::new(vec![route], login).unwrap();
+        Box::new(target.with_readable_password())
     }
 
     fn checks_versions(&self) -> bool {

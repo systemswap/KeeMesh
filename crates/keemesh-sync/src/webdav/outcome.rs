@@ -4,6 +4,8 @@
 //! certain that nothing was done? Only the statuses for which that is so are
 //! named here. Everything else means that nobody knows (SYNC-29b).
 
+use core::time::Duration;
+
 use hyper::StatusCode;
 
 use crate::target::TargetError;
@@ -36,7 +38,8 @@ pub(super) fn of_question(status: StatusCode) -> TargetError {
         403 => TargetError::NotAllowed,
         404 | 410 => TargetError::Missing,
         // The server or the one in front of it is busy or just starts.
-        408 | 429 | 502..=504 => TargetError::NotReachable,
+        408 | 502..=504 => TargetError::NotReachable,
+        423 | 429 => TargetError::Busy(Duration::ZERO),
         // Also a redirection. It could lead anywhere, and the user should know
         // the right address (NET-11).
         _ => TargetError::Refused,
@@ -71,6 +74,9 @@ pub(super) fn of_change(status: StatusCode, change: Change) -> Outcome {
         (408, _) => TargetError::Unknown,
         (412, _) if has_condition => TargetError::Changed,
         (413, _) => TargetError::TooLarge,
+        // The file is locked, for example by the program of the server that checks
+        // new files, or there were too many requests.
+        (423 | 429, _) => TargetError::Busy(Duration::ZERO),
         (400..=499 | 501, _) => TargetError::Refused,
         (507, _) => TargetError::Full,
         // Above all: it has begun and something went wrong (500), or the one in
@@ -149,8 +155,9 @@ mod tests {
             (501, with, E::Refused),
             (501, replaces, E::CannotRename),
             (413, with, E::TooLarge),
-            (423, with, E::Refused),
-            (423, delete, E::Refused),
+            (423, with, E::Busy(Duration::ZERO)),
+            (423, delete, E::Busy(Duration::ZERO)),
+            (429, replaces, E::Busy(Duration::ZERO)),
             (507, with, E::Full),
             (501, keeps, E::CannotRename),
         ] {
@@ -170,7 +177,8 @@ mod tests {
             (403, E::NotAllowed),
             (404, E::Missing),
             (410, E::Missing),
-            (429, E::NotReachable),
+            (423, E::Busy(Duration::ZERO)),
+            (429, E::Busy(Duration::ZERO)),
             (503, E::NotReachable),
             (302, E::Refused),
             (400, E::Refused),

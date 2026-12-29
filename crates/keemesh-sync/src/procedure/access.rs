@@ -100,6 +100,7 @@ impl<'a> Access<'a> {
         let result = call(self.target, self.control);
         if let Err(
             error @ (TargetError::NotReachable
+            | TargetError::Busy(_)
             | TargetError::SignInRefused
             | TargetError::Certificate
             | TargetError::Unprotected),

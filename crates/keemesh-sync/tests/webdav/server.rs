@@ -170,8 +170,9 @@ impl Drop for Server {
     }
 }
 
-/// A target with these addresses. How long it waits is decided by the clock of the
+/// A target with these addresses, and the user has agreed to everything. How long it waits is decided by the clock of the
 /// user, which stands still until a test lets it go on.
 pub(crate) fn target(routes: Vec<Route>, login: Option<Login>) -> WebDav {
-    WebDav::new(routes, login).unwrap()
+    let target = WebDav::new(routes, login).unwrap();
+    target.with_readable_password()
 }

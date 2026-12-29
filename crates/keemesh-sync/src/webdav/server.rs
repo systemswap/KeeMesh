@@ -40,6 +40,9 @@ pub(super) struct Server {
     /// Whether the server has refused the login. It is not asked again then
     /// (NET-24).
     is_refused: bool,
+    /// Whether the password may go out in a readable form without encryption
+    /// (NET-11).
+    pub(super) allows_readable_password: bool,
     pub(super) patience: Patience,
 }
 
@@ -150,6 +153,7 @@ impl Server {
             login,
             method: None,
             is_refused: false,
+            allows_readable_password: false,
             patience: Patience::default(),
         }
     }
@@ -179,7 +183,7 @@ impl Server {
         let answer = self
             .exchange(draft, true, &Meter::default(), control)
             .await?;
-        self.check_login(answer.status)?;
+        self.check(&answer)?;
         Ok(answer)
     }
 
@@ -224,13 +228,14 @@ impl Server {
             }
         })?;
         let status = answer.status;
+        let checked = self.check(&answer);
         if meter.is_handed_over() {
             answer.leave();
         } else if status.is_success() {
             // A server cannot have done what it has not been told yet.
             return Err(TargetError::Unknown);
         }
-        self.check_login(status)?;
+        checked?;
         Ok(status)
     }
 
@@ -248,34 +253,69 @@ impl Server {
         if self.login.is_none() || matches!(self.method, Some(login::Method::Basic)) {
             return Ok(());
         }
+        let method = self.method_of_login(control).await?;
+        let is_readable = self.is_readable(&method)?;
+        // Also if it was enough for the server at the setup to prove that the
+        // password is known. Whoever is on the way could ask for more.
+        if is_readable && !self.allows_readable_password {
+            return Err(TargetError::Unprotected);
+        }
+        self.method = Some(method);
+        Ok(())
+    }
+
+    /// Whether everybody on the way can read the password with this method.
+    fn is_readable(&self, method: &login::Method) -> Result<bool> {
+        let is_plain = matches!(method, login::Method::Basic);
+        Ok(is_plain && !self.address()?.is_encrypted())
+    }
+
+    /// Asks how the server wants to be told who is there, and says whether
+    /// everybody on the way could read the password then.
+    ///
+    /// # Errors
+    ///
+    /// The errors of the connection, and [`TargetError::Refused`] if there is no
+    /// way that both sides know.
+    pub(super) async fn wants_readable_password(&mut self, control: &dyn Control) -> Result<bool> {
+        let method = self.method_of_login(control).await?;
+        self.is_readable(&method)
+    }
+
+    async fn method_of_login(&mut self, control: &dyn Control) -> Result<login::Method> {
         let question = Draft::properties(Resource::Folder, Depth::Itself)?;
         let answer = self
             .exchange(question, false, &Meter::default(), control)
             .await?;
         let is_encrypted = self.address()?.is_encrypted();
-        self.method = Some(match answer.status.as_u16() {
+        let method = match answer.status.as_u16() {
             401 => {
                 let method = login::Method::choose(&answer.headers, is_encrypted);
                 method.ok_or(TargetError::Refused)?
             }
-            408 | 429 => return Err(of_question(answer.status)),
+            423 | 429 => return Err(answer.busy()),
+            408 => return Err(of_question(answer.status)),
             // It lets strangers in, or it does not say that a login would help.
             207 | 400..=499 => login::Method::Basic,
             // No WebDAV server says anything else, but the login page of a
             // wireless network does. It gets no password.
             _ => return Err(of_question(answer.status)),
-        });
+        };
         answer.leave();
-        Ok(())
+        Ok(method)
     }
 
-    /// After a refusal nothing is sent any more (NET-24).
-    fn check_login(&mut self, status: StatusCode) -> Result<()> {
-        if status == StatusCode::UNAUTHORIZED {
-            self.is_refused = true;
-            return Err(TargetError::SignInRefused);
+    /// Finds the answers that mean the same for every request. After a refused
+    /// login nothing is sent any more (NET-24).
+    fn check(&mut self, answer: &Answer) -> Result<()> {
+        match answer.status.as_u16() {
+            401 => {
+                self.is_refused = true;
+                Err(TargetError::SignInRefused)
+            }
+            423 | 429 => Err(answer.busy()),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     /// Sends one request through a new connection and waits for the head of the

@@ -194,6 +194,7 @@ fn no_answer_is_an_error(result: Result<()>) -> Result<Result<()>> {
     match result {
         Err(
             error @ (TargetError::NotReachable
+            | TargetError::Busy(_)
             | TargetError::Cancelled
             | TargetError::Unknown
             | TargetError::SignInRefused

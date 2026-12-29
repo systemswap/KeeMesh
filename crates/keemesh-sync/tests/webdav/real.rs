@@ -146,7 +146,7 @@ impl Scene {
         let login = Login::new(user, password.into());
         let login = login.expect("NOT RUN: the login cannot be sent");
         let target = WebDav::new(vec![route], Some(login)).unwrap();
-        self.run.watch(target)
+        self.run.watch(target.with_readable_password())
     }
 
     fn raw(&self) -> Raw {

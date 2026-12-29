@@ -1,6 +1,8 @@
 //! Whether and how a target is written, and what is known after that (SYNC-26,
 //! SYNC-26b, SYNC-29b, KDBX-02a).
 
+use std::time::Duration;
+
 use keemesh_sync::{
     decide::{
         AfterCall, Agreed, BeforeWrite, Method, after_error, after_withdrawal, after_write,
@@ -188,12 +190,13 @@ fn stopped(error: TargetError) -> AfterCall {
 fn after_every_answer() {
     use AfterCall::{Again, ReadBack};
     use TargetError::{
-        Cancelled, CannotRename, Certificate, Changed, Full, Missing, NoFolder, NotAllowed,
+        Busy, Cancelled, CannotRename, Certificate, Changed, Full, Missing, NoFolder, NotAllowed,
         NotReachable, Refused, SignInRefused, TooLarge, Unknown, Unprotected,
     };
     type Follows = Option<AfterCall>;
-    let table: [(TargetError, Follows, Follows, Follows); 14] = [
+    let table: [(TargetError, Follows, Follows, Follows); 15] = [
         (NotReachable, None, None, None),
+        (Busy(Duration::ZERO), None, None, None),
         (SignInRefused, None, None, None),
         (Certificate, None, None, None),
         (Unprotected, None, None, None),

@@ -84,8 +84,28 @@ impl Address {
         })
     }
 
+    /// The whole address in the notation of Windows, as [`Address::parse`] reads it.
+    /// It is only for the user of this device (SEC-43).
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let host = match &self.host {
+            Host::Name(name) => name.clone(),
+            Host::Number(IpAddr::V4(number)) => number.to_string(),
+            Host::Number(IpAddr::V6(number)) => format!("[{number}]"),
+        };
+        let port = if self.port == PORT {
+            String::new()
+        } else {
+            format!(":{}", self.port)
+        };
+        let names = [&self.share].into_iter().chain(&self.folder);
+        let names = names.chain([&self.name]).map(|name| format!("\\{name}"));
+        format!("\\\\{host}{port}{}", names.collect::<String>())
+    }
+
     /// The name of the file.
-    pub(super) fn file_name(&self) -> &str {
+    #[must_use]
+    pub fn file_name(&self) -> &str {
         &self.name
     }
 
@@ -159,6 +179,10 @@ mod tests {
         ] {
             let address = Address::parse(text).unwrap();
             assert_eq!(parts(&address), expected, "{text}");
+            // What is shown and kept is the same address.
+            let shown = address.shown();
+            assert!(shown.starts_with(r"\\"), "{shown}");
+            assert_eq!(Address::parse(&shown), Some(address), "{shown}");
         }
         let address = Address::of_file("nas", "My Share", "a/b\\50%25.kdbx").unwrap();
         assert_eq!(parts(&address), r"name nas|445|My Share|a\b\50%25.kdbx");

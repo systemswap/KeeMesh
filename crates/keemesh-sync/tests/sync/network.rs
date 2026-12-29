@@ -163,7 +163,9 @@ impl Wire {
             };
             let login = (login != LoginKind::None)
                 .then(|| Login::new("somebody".to_owned(), "secret".to_owned().into()).unwrap());
-            WebDav::new(vec![route], login).unwrap()
+            WebDav::new(vec![route], login)
+                .unwrap()
+                .with_readable_password()
         };
         let nowhere = Nowhere::new();
         Self {
@@ -419,7 +421,7 @@ impl Server {
                     TargetError::NotAllowed => (403, error),
                     TargetError::Missing => (404, error),
                     TargetError::Changed => (412, error),
-                    TargetError::Refused => (423, error),
+                    TargetError::Refused => (400, error),
                     TargetError::Full if self.is_change => (507, error),
                     // No answer to a question says this.
                     TargetError::Full => (507, TargetError::Refused),

@@ -334,7 +334,7 @@ fn the_status_of_an_answer_to_a_change() {
         (405, Err(E::NotAllowed)),
         (408, Err(E::Unknown)),
         (413, Err(E::TooLarge)),
-        (423, Err(E::Refused)),
+        (423, Err(E::Busy(Duration::ZERO))),
         (500, Err(E::Unknown)),
         (501, Err(E::Refused)),
         (502, Err(E::Unknown)),

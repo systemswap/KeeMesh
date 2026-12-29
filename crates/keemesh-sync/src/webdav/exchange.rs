@@ -12,16 +12,17 @@ use std::{
     io,
     pin::{Pin, pin},
     task::{Context, Poll},
+    time::Duration,
 };
 
 use hyper::{
     HeaderMap, Method, StatusCode, Uri,
     body::{Body, Bytes, Frame, Incoming, SizeHint},
     client::conn::http1::{Builder, Connection, SendRequest},
-    header::{CONTENT_ENCODING, HeaderName, TRANSFER_ENCODING},
+    header::{CONTENT_ENCODING, DATE, HeaderName, RETRY_AFTER, TRANSFER_ENCODING},
 };
 
-use super::pipe::Pipe;
+use super::{date, pipe::Pipe};
 use crate::{
     connection::Meter,
     target::{Result, TargetError},
@@ -31,6 +32,10 @@ use crate::{
 /// Largest head of an answer, with everything that comes before it. A server can
 /// send any number of preliminary answers.
 const MAX_HEAD: usize = 256 * 1024;
+
+/// The longest time for which a server can send us away. A mistake there must not
+/// end the sync for days.
+const LONGEST_WAIT: Duration = Duration::from_secs(60 * 60);
 
 /// So much of the content is handed over for sending at once.
 const PIECE: usize = 64 * 1024;
@@ -97,6 +102,19 @@ impl Answer {
     }
 
     /// The value of a header, if it is there once and is text.
+    /// What an answer means that asks to come back later (NET-18): how long to wait,
+    /// if the server says so, in seconds or as a date (RFC 9110, section 10.2.3).
+    pub(super) fn busy(&self) -> TargetError {
+        let text = self.header(RETRY_AFTER).unwrap_or_default().trim();
+        let seconds = text.parse().ok().or_else(|| {
+            // By the clock of the server, which can be another one than ours.
+            let now = date::parse(self.header(DATE)?)?;
+            let until = date::parse(text)?;
+            u64::try_from(until.seconds().checked_sub(now.seconds())?).ok()
+        });
+        TargetError::Busy(Duration::from_secs(seconds.unwrap_or(0)).min(LONGEST_WAIT))
+    }
+
     pub(super) fn header(&self, name: HeaderName) -> Option<&str> {
         let mut values = self.headers.get_all(name).iter();
         match (values.next(), values.next()) {

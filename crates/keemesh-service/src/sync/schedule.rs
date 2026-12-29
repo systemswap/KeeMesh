@@ -44,6 +44,17 @@ pub struct Schedule {
     /// How often it was tried again since the last occasion.
     retries: usize,
     running: Option<Scope>,
+    /// Whether the user has asked for the one that runs or ran last.
+    is_by_hand: bool,
+    quiet: Option<Quiet>,
+}
+
+/// A time in which nothing starts by itself, because a server wants that
+/// (NET-18).
+#[derive(Debug, Clone, Copy)]
+struct Quiet {
+    since: Moment,
+    lasts: Duration,
 }
 
 /// Which targets a sync asks.
@@ -89,6 +100,8 @@ impl Schedule {
             look: None,
             retries: 0,
             running: None,
+            is_by_hand: false,
+            quiet: None,
         }
     }
 
@@ -134,8 +147,11 @@ impl Schedule {
             return None;
         }
         let is_over = |rest: Option<Duration>| rest == Some(Duration::ZERO);
+        let is_by_hand = self.due.as_ref().is_some_and(|due| due.is_by_hand);
+        self.is_by_hand = false;
         let scope = if is_over(self.until_due(now, is_saved)) {
             self.due = None;
+            self.is_by_hand = is_by_hand;
             // It asks all targets, so this is the look as well.
             if is_over(self.until_look(now, is_saved)) {
                 self.look = None;
@@ -167,12 +183,32 @@ impl Schedule {
     fn until_due(&self, now: Moment, is_saved: bool) -> Option<Duration> {
         let due = self.due.as_ref()?;
         let may_start = is_saved || due.is_by_hand;
-        may_start.then(|| due.after.saturating_sub(now.since(due.since)))
+        let rest = due.after.saturating_sub(now.since(due.since));
+        let quiet = if due.is_by_hand {
+            Duration::ZERO
+        } else {
+            self.until_noise(now)
+        };
+        may_start.then(|| rest.max(quiet))
+    }
+
+    fn until_noise(&self, now: Moment) -> Duration {
+        self.quiet.map_or(Duration::ZERO, |quiet| {
+            quiet.lasts.saturating_sub(now.since(quiet.since))
+        })
+    }
+
+    /// Whether the user has asked for the sync that [`Schedule::start`] has given.
+    /// Only then a server that has refused the login is asked once more (NET-24).
+    #[must_use]
+    pub fn is_by_hand(&self) -> bool {
+        self.is_by_hand
     }
 
     fn until_look(&self, now: Moment, is_saved: bool) -> Option<Duration> {
         let look = self.look.as_ref().filter(|_| is_saved)?;
-        Some(LOOK_AGAIN_AFTER.saturating_sub(now.since(look.since)))
+        let rest = LOOK_AGAIN_AFTER.saturating_sub(now.since(look.since));
+        Some(rest.max(self.until_noise(now)))
     }
 
     /// A sync has ended. `result` is what [`crate::Session::synced`] gave, or
@@ -182,6 +218,7 @@ impl Schedule {
         let Some(result) = result else {
             return;
         };
+        self.quiet = result.wait().map(|lasts| Quiet { since: now, lasts });
         let written = result.targets.iter().filter(|target| target.needs_look);
         let written: Vec<TargetId> = written.map(|target| target.id).collect();
         if !written.is_empty() {
@@ -400,6 +437,42 @@ mod tests {
             assert!(schedule.start(at(0), true).is_some());
             schedule.ended(at(1), result.as_ref());
             assert_eq!(schedule.remaining(at(1), true), wait, "{result:?}");
+        }
+    }
+
+    /// The usual pauses count, unless the server names a longer one. The user can
+    /// still ask at once.
+    #[test]
+    fn a_server_that_is_busy_is_left_alone_for_as_long_as_it_wants() {
+        let busy = |seconds| {
+            let wait = Duration::from_secs(seconds);
+            failed(Status::Failed(Problem::Target(TargetError::Busy(wait))))
+        };
+        for (named, expected) in [(0, 30), (29, 30), (300, 300)] {
+            let mut schedule = Schedule::default();
+            schedule.triggered(at(0));
+            assert_eq!(schedule.start(at(0), true), Some(Scope::All));
+            assert!(!schedule.is_by_hand());
+            schedule.ended(at(1), Some(&busy(named)));
+            assert_eq!(schedule.remaining(at(1), true), seconds(expected));
+            // A save and another occasion do not come earlier than the server
+            // wants, but earlier than the usual pause.
+            schedule.saved(at(1));
+            assert_eq!(schedule.remaining(at(1), true), seconds(named.max(5)));
+            schedule.triggered(at(2));
+            assert_eq!(
+                schedule.remaining(at(2), true),
+                seconds(named.max(1) - 1),
+                "{named}"
+            );
+            schedule.requested(at(2));
+            assert_eq!(schedule.start(at(2), true), Some(Scope::All));
+            assert!(schedule.is_by_hand());
+            // That is over with the next answer.
+            schedule.ended(at(3), Some(&good()));
+            schedule.triggered(at(3));
+            assert_eq!(schedule.start(at(3), true), Some(Scope::All));
+            assert!(!schedule.is_by_hand());
         }
     }
 

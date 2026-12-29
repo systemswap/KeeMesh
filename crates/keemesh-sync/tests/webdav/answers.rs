@@ -235,7 +235,7 @@ fn the_status_of_an_answer() {
         (403, TargetError::NotAllowed),
         (404, TargetError::Missing),
         (410, TargetError::Missing),
-        (423, TargetError::Refused),
+        (423, TargetError::Busy(Duration::ZERO)),
         (500, TargetError::Refused),
         (502, TargetError::NotReachable),
         (503, TargetError::NotReachable),

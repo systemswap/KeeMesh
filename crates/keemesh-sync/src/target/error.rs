@@ -1,6 +1,6 @@
 //! What can go wrong at a target.
 
-use core::fmt;
+use core::{fmt, time::Duration};
 
 /// Why a call to a target has failed.
 ///
@@ -12,6 +12,10 @@ pub enum TargetError {
     /// There is no connection, or it ended before a request that changes
     /// something was sent.
     NotReachable,
+    /// The target has too much to do, or the file is locked for a moment. Nothing
+    /// was done. It works again later, after the time that the target has named,
+    /// or zero if it has named none (NET-18).
+    Busy(Duration),
     /// The target refuses the name or the password. This must not be tried
     /// again without the user: servers block devices after a few times
     /// (NET-24).
@@ -20,8 +24,8 @@ pub enum TargetError {
     /// confirmed, or it cannot be checked (NET-13b, NET-14).
     Certificate,
     /// The server offers only a connection with less protection than the user has
-    /// allowed: an old version of the protocol, or messages that are not signed
-    /// (NET-20, NET-21).
+    /// allowed: an old version of the protocol, messages that are not signed
+    /// (NET-20, NET-21), or a login that everybody on the way can read (NET-11).
     Unprotected,
     /// The target does not allow this to the user.
     NotAllowed,
@@ -51,9 +55,10 @@ pub enum TargetError {
 }
 
 impl TargetError {
-    /// Every value.
-    pub const ALL: [Self; 14] = [
+    /// Every value, those with a time without one.
+    pub const ALL: [Self; 15] = [
         Self::NotReachable,
+        Self::Busy(Duration::ZERO),
         Self::SignInRefused,
         Self::Certificate,
         Self::Unprotected,
@@ -75,6 +80,7 @@ impl TargetError {
     pub const fn code(self) -> &'static str {
         match self {
             Self::NotReachable => "target-not-reachable",
+            Self::Busy(_) => "target-busy",
             Self::SignInRefused => "target-sign-in-refused",
             Self::Certificate => "target-certificate",
             Self::Unprotected => "target-unprotected",

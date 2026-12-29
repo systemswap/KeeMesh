@@ -55,7 +55,7 @@ use crate::{
 };
 
 /// One of the addresses under which a database can be reached (NET-03).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Route {
     /// The address of the database.
     pub address: Address,
@@ -109,6 +109,19 @@ impl WebDav {
             name,
             server: Server::new(routes, login),
         })
+    }
+
+    /// The same target, but the password may go out in a form that everybody on the
+    /// way can read. The user has to have agreed to that (NET-11). It means nothing
+    /// for encrypted addresses.
+    ///
+    /// Without it, a call ends with [`TargetError::Unprotected`] before the login if
+    /// the server wants that. A server can also be satisfied with a proof that the
+    /// password is known.
+    #[must_use]
+    pub fn with_readable_password(mut self) -> Self {
+        self.server.allows_readable_password = true;
+        self
     }
 
     /// The same target, but it waits for another time.
@@ -210,6 +223,30 @@ pub fn certificate_of(
         let certificate = tls::look_at_certificate(server, line);
         watch.over(patience.silence, certificate).await
     })
+}
+
+/// Asks a server whether it wants the password in a form that everybody on the way
+/// can read, so that the user can be told before they agree (NET-11). Always `false`
+/// for an encrypted address. No login is sent.
+///
+/// # Errors
+///
+/// * [`TargetError::Refused`] if something else than WebDAV answers or there is no
+///   way to sign in that both sides know,
+/// * the errors of the connection.
+pub fn wants_readable_password(
+    address: &Address,
+    patience: Patience,
+    control: &dyn Control,
+) -> Result<bool> {
+    let route = Route {
+        address: address.clone(),
+        trust: Trust::Authorities,
+        checks_versions: false,
+    };
+    let mut server = Server::new(vec![route], None);
+    server.patience = patience;
+    block_on(server.wants_readable_password(control))
 }
 
 #[cfg(test)]

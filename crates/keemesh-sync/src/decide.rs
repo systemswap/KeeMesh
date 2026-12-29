@@ -319,7 +319,8 @@ pub fn after_error(error: TargetError) -> AfterCall {
         TargetError::NotReachable => Status::NotReachable,
         TargetError::Certificate => Status::Confirm(Question::Certificate),
         TargetError::Cancelled => Status::Cancelled,
-        TargetError::SignInRefused
+        TargetError::Busy(_)
+        | TargetError::SignInRefused
         | TargetError::Unprotected
         | TargetError::NotAllowed
         | TargetError::Full

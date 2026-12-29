@@ -1,5 +1,7 @@
 //! Targets that are not as they should be.
 
+use std::time::Duration;
+
 use keemesh_sync::{
     decide::Agreed,
     fingerprint::Checksum,
@@ -188,6 +190,10 @@ fn nobody_knocks_again_after_a_refused_login() {
             failed(TargetError::SignInRefused),
         ),
         (TargetError::Unprotected, failed(TargetError::Unprotected)),
+        (
+            TargetError::Busy(Duration::from_secs(9)),
+            failed(TargetError::Busy(Duration::from_secs(9))),
+        ),
         (
             TargetError::Certificate,
             Status::Confirm(Question::Certificate),

@@ -92,8 +92,30 @@ impl Address {
         self.is_encrypted
     }
 
+    /// The whole address, as [`Address::parse`] reads it.
+    #[must_use]
+    pub fn to_url(&self) -> String {
+        // The database always has a name.
+        self.url(Resource::Database).unwrap_or_default()
+    }
+
+    /// The address as a person reads it: without anything encoded. It is only for
+    /// the user of this device (SEC-43).
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let scheme = if self.is_encrypted { "https" } else { "http" };
+        let names = self.folder.iter().chain([&self.name]);
+        let names = names.map(|name| format!("/{}", String::from_utf8_lossy(name)));
+        format!(
+            "{scheme}://{}{}",
+            self.authority(),
+            names.collect::<String>()
+        )
+    }
+
     /// The name of the file, as far as it is text.
-    pub(super) fn file_name(&self) -> String {
+    #[must_use]
+    pub fn file_name(&self) -> String {
         String::from_utf8_lossy(&self.name).into_owned()
     }
 

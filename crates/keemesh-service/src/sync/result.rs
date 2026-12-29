@@ -1,6 +1,6 @@
 //! What a sync has done, for the user and for the next one (SYNC-29, SYNC-30).
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use keemesh_sync::{
     fingerprint::{Checksum, Known},
@@ -23,6 +23,13 @@ pub enum TargetState {
     /// The place of the target is the working copy itself, also over a link
     /// (NET-30). Nothing was done with it. The user has to choose another place.
     IsWorkingCopy,
+    /// The password for the server is not known: it was not to be kept, or the
+    /// system does not give it (CFG-02). Nothing was sent. The user has to enter
+    /// it.
+    NoPassword,
+    /// The connection to the target is not encrypted, and the user has not agreed
+    /// to that (NET-11). Nothing was sent.
+    NotAgreed,
 }
 
 /// What helps a target that is not in sync (SYNC-08).
@@ -46,6 +53,8 @@ impl TargetState {
             Self::Asked(status) => status.code(),
             Self::NoTrustedNetwork => "target-no-trusted-network",
             Self::IsWorkingCopy => "target-is-working-copy",
+            Self::NoPassword => "target-no-password",
+            Self::NotAgreed => TargetError::Unprotected.code(),
         }
     }
 
@@ -55,7 +64,16 @@ impl TargetState {
         match self {
             Self::Asked(status) => after(status),
             Self::NoTrustedNetwork => FollowUp::Nothing,
-            Self::IsWorkingCopy => FollowUp::User,
+            Self::IsWorkingCopy | Self::NoPassword | Self::NotAgreed => FollowUp::User,
+        }
+    }
+
+    /// How long the target wants to be left alone (NET-18).
+    #[must_use]
+    pub fn wait(&self) -> Option<Duration> {
+        match self {
+            Self::Asked(Status::Failed(Problem::Target(TargetError::Busy(wait)))) => Some(*wait),
+            _ => None,
         }
     }
 }
@@ -73,6 +91,7 @@ fn after(status: &Status) -> FollowUp {
                 | TargetError::CannotRename
                 | TargetError::TooLarge => FollowUp::User,
                 TargetError::NotReachable
+                | TargetError::Busy(_)
                 | TargetError::NotAllowed
                 | TargetError::Full
                 | TargetError::Missing
@@ -144,6 +163,12 @@ impl SyncResult {
         let all = self.targets.iter().map(|target| target.state.follow_up());
         all.max().unwrap_or(FollowUp::Nothing)
     }
+
+    /// The longest time for which a target wants to be left alone (NET-18).
+    #[must_use]
+    pub fn wait(&self) -> Option<Duration> {
+        self.targets.iter().filter_map(|it| it.state.wait()).max()
+    }
 }
 
 /// The end of a [`super::SyncJob`], for [`crate::Session::synced`].
@@ -172,6 +197,7 @@ mod tests {
             Status::Failed(Problem::Target(TargetError::Full)),
             Status::Failed(Problem::Target(TargetError::Unknown)),
             Status::Failed(Problem::Target(TargetError::NoFolder)),
+            Status::Failed(Problem::Target(TargetError::Busy(Duration::ZERO))),
         ];
         let user = [
             Status::Missing,

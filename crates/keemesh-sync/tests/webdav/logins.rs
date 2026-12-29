@@ -3,20 +3,25 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 
 use keemesh_sync::{
+    setup::Patience,
     target::{Condition, Existing, Folder, Place, Target, TargetError},
     tls::Trust,
-    webdav::Login,
+    webdav::{Login, WebDav, wants_readable_password},
 };
 use md5::Digest as _;
 
 use crate::{
     certificates::nas,
     disk::{Disk, Quirks},
-    server::Server,
+    server::{PATH, Server},
     support::{
         certificate::Version,
         control::User,
@@ -281,7 +286,7 @@ fn nobody_else_gets_the_password() {
         (Answer::new(401), TargetError::Refused),
         (Answer::new(500), TargetError::Refused),
         (Answer::new(503), TargetError::NotReachable),
-        (Answer::new(429), TargetError::NotReachable),
+        (Answer::new(429), TargetError::Busy(Duration::ZERO)),
     ] {
         let text = format!("{answer:?}");
         let server = Server::answering(move |_| answer.clone());
@@ -291,5 +296,133 @@ fn nobody_else_gets_the_password() {
         let write = target.write(Place::Database, b"1", Condition::IfMissing, &user);
         assert_eq!(write, Err(expected), "{text}");
         assert_eq!(authorizations(&server), [None], "{text}");
+    }
+}
+
+/// A target for which the user has not agreed that the password can be read on the
+/// way.
+fn careful(server: &Server) -> WebDav {
+    let route = server.route(Trust::Authorities);
+    WebDav::new(vec![route], Some(login())).unwrap()
+}
+
+/// The user has not agreed to it, so the server gets no login at all (NET-11).
+#[test]
+fn without_encryption_the_password_needs_the_consent_of_the_user() {
+    let user = User::new();
+    let basic = "Basic realm=\"NAS\"";
+    let digest = "Digest realm=\"NAS\", nonce=\"1\"";
+    for (offers, wants_password) in [
+        (&[basic][..], true),
+        (&[digest, basic], false),
+        // It lets strangers in, or it does not say how to sign in.
+        (&[], true),
+    ] {
+        let answer = offers.iter().fold(Answer::new(401), |answer, offer| {
+            answer.with("WWW-Authenticate", *offer)
+        });
+        let answer = if offers.is_empty() {
+            Answer::new(404)
+        } else {
+            answer
+        };
+        let server = Server::answering(move |_| answer.clone());
+        let address = server.address(PATH);
+        let wants = wants_readable_password(&address, Patience::default(), &user);
+        assert_eq!(wants, Ok(wants_password), "{offers:?}");
+        if wants_password {
+            let look = careful(&server).look(Place::Database, &user);
+            assert_eq!(look.err(), Some(TargetError::Unprotected));
+            assert_eq!(authorizations(&server), [None, None], "{offers:?}");
+        }
+    }
+    let own = nas();
+    let encrypted = Server::new(Some(own.server(Version::Tls13)), move |visit| {
+        let _ = visit.request();
+        Answer::new(401)
+            .with("WWW-Authenticate", basic)
+            .send(&mut *visit.stream);
+    });
+    let mut target = WebDav::new(vec![encrypted.route(own.trust())], Some(login())).unwrap();
+    let look = target.look(Place::Database, &user);
+    assert_eq!(look.err(), Some(TargetError::SignInRefused));
+    assert_eq!(authorizations(&encrypted), [None, Some(BASIC.to_owned())]);
+}
+
+/// At the setup a proof was enough. Whoever is on the way could ask for the
+/// password itself later, also in the middle of a sync.
+#[test]
+fn a_server_cannot_ask_for_more_than_at_the_setup() {
+    let user = User::new();
+    let guard = Guard::new();
+    let disk = Disk::new(Quirks::default());
+    disk.lock().unwrap().put("a b.kdbx", b"1");
+    let asked = AtomicUsize::new(0);
+    let server = Server::answering(move |request| match request.header("Authorization") {
+        Some(login) if login.starts_with("Digest ") => {
+            assert!(guard.allows(request, PASSWORD));
+            disk.lock().unwrap().answer(request)
+        }
+        Some(_) => panic!("the password has arrived"),
+        None if asked.fetch_add(1, Ordering::SeqCst) < 1 => guard.challenge(),
+        None => Answer::new(401).with("WWW-Authenticate", "Basic realm=\"NAS\""),
+    });
+    let mut target = careful(&server);
+    assert!(target.look(Place::Database, &user).unwrap().is_some());
+    let error = target.load(Place::Database, 9, &user);
+    assert_eq!(error, Err(TargetError::Unprotected));
+}
+
+/// "Later" is no "no" (NET-18).
+#[test]
+fn a_busy_server_is_asked_later() {
+    let user = User::new();
+    let busy = |seconds| Err(TargetError::Busy(Duration::from_secs(seconds)));
+    let now = ("Date", "Sun, 06 Nov 1994 08:49:37 GMT");
+    for (status, headers, seconds) in [
+        (429, &[][..], 0),
+        (423, &[], 0),
+        (429, &[("Retry-After", "120")], 120),
+        (423, &[("Retry-After", " 7 ")], 7),
+        (429, &[("Retry-After", "soon")], 0),
+        (429, &[("Retry-After", "-5")], 0),
+        // Nobody sends us away for days.
+        (429, &[("Retry-After", "99999999")], 3600),
+        (
+            429,
+            &[now, ("Retry-After", "Sun, 06 Nov 1994 08:50:37 GMT")],
+            60,
+        ),
+        (
+            429,
+            &[now, ("Retry-After", "Sun, 06 Nov 1994 08:48:37 GMT")],
+            0,
+        ),
+        (429, &[("Retry-After", "Sun, 06 Nov 1994 08:48:37 GMT")], 0),
+    ] {
+        let answer = headers
+            .iter()
+            .fold(Answer::new(status), |it, (name, value)| {
+                it.with(name, *value)
+            });
+        // Once it is busy at once, and once after the login.
+        for is_late in [false, true] {
+            let answer = answer.clone();
+            let server = Server::answering(move |request| {
+                if is_late && request.header("Authorization").is_none() {
+                    return Answer::new(401).with("WWW-Authenticate", "Basic realm=\"NAS\"");
+                }
+                answer.clone()
+            });
+            let mut target = server.target_for(login());
+            let look = target.look(Place::Database, &user);
+            assert_eq!(look.map(|_| ()), busy(seconds), "{status} {headers:?}");
+            let new = Place::Beside("new");
+            let written = target.write(new, b"1", Condition::IfMissing, &user);
+            assert_eq!(written, busy(seconds), "{status} {headers:?}");
+            let place = (new, Place::Database);
+            let renamed = target.rename(place.0, place.1, Existing::Replace, &user);
+            assert_eq!(renamed, busy(seconds), "{status} {headers:?}");
+        }
     }
 }
