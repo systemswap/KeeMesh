@@ -11,7 +11,7 @@ use keemesh_core::model::Uuid;
 
 /// Longest name of a file in bytes. It is the limit of the usual file
 /// systems.
-const MAX_NAME: usize = 255;
+pub(crate) const MAX_NAME: usize = 255;
 
 /// The end of the name of every new file until it gets its real one. Sync
 /// clients leave files with this extension alone.

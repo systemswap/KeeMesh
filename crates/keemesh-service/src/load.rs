@@ -8,6 +8,7 @@ use keemesh_platform::AppPaths;
 
 use crate::{
     error::{Error, Result},
+    file_name,
     storage::{
         Watch, check_folder_of, create_folder, create_new, follow_links, no_watch, read_settled,
         suggest_free,
@@ -27,7 +28,7 @@ pub struct LookAtCentralJob {
 
 impl LookAtCentralJob {
     /// Runs the job. Returns a free name in the folder that resembles the one of
-    /// the central file.
+    /// the central file and is possible on every device.
     ///
     /// # Errors
     ///
@@ -35,7 +36,7 @@ impl LookAtCentralJob {
     /// that this program cannot open.
     pub fn run(self) -> Result<PathBuf> {
         read_database(&self.central)?;
-        let name = self.central.file_name().unwrap_or_default();
+        let name = file_name::suggestion(&self.central, "");
         Ok(suggest_free(&self.folder.join(name)))
     }
 }

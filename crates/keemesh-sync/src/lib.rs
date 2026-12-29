@@ -13,6 +13,7 @@
 //! * [`webdav`]: a file on a WebDAV server as a target.
 //! * [`tls`]: encrypted connections, and which certificate a server has to have.
 //! * [`setup`]: what the setup of the targets in a network has in common.
+//! * [`names`]: what no name of a file may contain.
 //!
 //! # Nothing gets lost
 //!
@@ -40,6 +41,7 @@ mod connection;
 pub mod decide;
 pub mod fingerprint;
 pub mod local;
+pub mod names;
 pub mod procedure;
 pub mod setup;
 pub mod smb;

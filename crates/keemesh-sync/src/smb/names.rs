@@ -4,27 +4,23 @@
 //! could stand for another file than the one that it looks like, is no name: it
 //! neither goes to the server nor comes from there.
 
+use crate::names::is_forbidden;
+
 /// Longest name in units of UTF-16. No file system in use allows more.
 const MAX_NAME: usize = 255;
-
-/// Characters that a server for Windows allows in no name ([MS-FSCC], section
-/// 2.1.5). Two of them separate folders, a colon would name another stream of
-/// the same file, and the others stand for any characters in a search.
-///
-/// A server can offer a file with such a character under a replacement. That one
-/// is used as it is.
-const FORBIDDEN: [char; 9] = ['"', '*', '/', ':', '<', '>', '?', '\\', '|'];
 
 /// Whether this can be the name of a file or folder.
 ///
 /// A dot or a space at the end is refused. Windows leaves them out, so the name
 /// would stand for another file there.
+///
+/// A server can offer a file with a forbidden character under a replacement. That
+/// one is used as it is.
 pub(super) fn is_name(name: &str) -> bool {
-    let is_right = |c: char| !c.is_control() && !FORBIDDEN.contains(&c);
     !name.is_empty()
         && !name.ends_with(['.', ' '])
         && name.encode_utf16().count() <= MAX_NAME
-        && name.chars().all(is_right)
+        && !name.contains(is_forbidden)
 }
 
 /// The path of a file or folder below the share, as it is sent to a server.

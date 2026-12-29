@@ -12,6 +12,7 @@ mod control;
 mod credentials;
 mod derivation;
 mod error;
+pub mod file_name;
 mod jobs;
 mod keys;
 mod load;
