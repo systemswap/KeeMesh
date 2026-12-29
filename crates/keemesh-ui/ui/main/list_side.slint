@@ -16,6 +16,10 @@ export component ListSide inherits Rectangle {
     // An entry follows the mouse, and is let go.
     callback dragged(index: int, x: length, y: length);
     callback dropped();
+    // What follows the mouse is at this position of the window.
+    in property <bool> is-held;
+    in property <length> held-x;
+    in property <length> held-y;
 
     // The title of the columns with two entries, and a few details. In a low window the list gets
     // less than the user has chosen.
@@ -54,6 +58,7 @@ export component ListSide inherits Rectangle {
         entries: Browser.entries;
         current: Browser.current-entry;
         show-path: Browser.content != ListContent.group;
+        own-order: Browser.own-order;
         sorted-by: Browser.sorted-by;
         descending: Browser.descending;
         empty-text: Browser.empty-text(Browser.content);
@@ -63,6 +68,13 @@ export component ListSide inherits Rectangle {
         menu(index, x, y) => { root.menu(x, y); }
         dragged(index, x, y) => { root.dragged(index, x, y); }
         dropped => { root.dropped(); }
+        can-order: Browser.can-order;
+        is-held: root.is-held;
+        held-x: root.held-x;
+        held-y: root.held-y;
+        gap: Browser.list-gap;
+        held-at(row) => { Browser.mark-in-list(row); }
+        shifted(by) => { Browser.shift-entry(by, false); }
     }
     DetailPane {
         y: root.list-height + Metrics.hairline;

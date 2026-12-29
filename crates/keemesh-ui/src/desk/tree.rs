@@ -208,7 +208,13 @@ impl Desk {
             part,
             level: place(level).unwrap_or(0),
         };
-        let place = drop_place(&tab.view.tree, database, object, pointer)?;
+        let place = drop_place(
+            &tab.view.tree,
+            database,
+            tab.view.tree_order,
+            object,
+            pointer,
+        )?;
         Some((object, place))
     }
 
@@ -245,8 +251,8 @@ impl Desk {
         }
     }
 
-    /// Moves a group or an entry, to this number among the groups there or to
-    /// the end. Returns whether it was somewhere else before.
+    /// Moves a group or an entry, to this number among those of its kind there
+    /// or to the end. Returns whether it was somewhere else before.
     pub(super) fn move_to(
         &mut self,
         id: TabId,

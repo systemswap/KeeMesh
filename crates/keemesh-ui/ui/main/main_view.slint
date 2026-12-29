@@ -20,13 +20,14 @@ export component MainView inherits Rectangle {
     // press on a row beside it does nothing further.
     property <bool> has-list: Shell.page == Page.main;
     property <bool> dragging;
-    property <length> drag-x;
-    property <length> drag-y;
+    // Where it is, as a position of the window.
+    property <length> held-x;
+    property <length> held-y;
 
     function follow(x: length, y: length) {
         root.dragging = true;
-        root.drag-x = x - root.absolute-position.x;
-        root.drag-y = y - root.absolute-position.y;
+        root.held-x = x;
+        root.held-y = y;
         tree.drag-to(x, y);
     }
 
@@ -83,7 +84,12 @@ export component MainView inherits Rectangle {
                     }
                     mark-at(row, part, level) => { return Browser.mark-drop(row, part, level); }
                     dropped(row, part, level) => { Browser.drop-at(row, part, level); }
-                    let-go => { root.dragging = false; }
+                    let-go => {
+                        if (Browser.list-gap >= 0) {
+                            Browser.drop-in-list();
+                        }
+                        root.dragging = false;
+                    }
                 }
                 Rectangle {
                     height: Metrics.hairline;
@@ -120,6 +126,9 @@ export component MainView inherits Rectangle {
                 // Only one of them exists. A hidden one would keep the content of its fields.
                 if Shell.page == Page.main: ListSide {
                     keyboard-is-elsewhere: tree.has-focus || toolbar.has-focus;
+                    is-held: root.dragging;
+                    held-x: root.held-x;
+                    held-y: root.held-y;
                     menu(x, y) => { entry-menu.show-at(x, y); }
                     dragged(index, x, y) => {
                         if (!root.dragging) {
@@ -168,8 +177,8 @@ export component MainView inherits Rectangle {
 
     // What is dragged follows the mouse.
     if root.dragging: Rectangle {
-        x: root.drag-x + 12px;
-        y: root.drag-y + 8px;
+        x: root.held-x - root.absolute-position.x + 12px;
+        y: root.held-y - root.absolute-position.y + 8px;
         width: name.preferred-width + 20px;
         height: Metrics.row-button;
         border-radius: Metrics.control-radius;

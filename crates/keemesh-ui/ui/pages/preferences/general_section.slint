@@ -122,6 +122,11 @@ export component GeneralSection inherits CardColumn {
             checked: Preferences.tree-lines;
             toggled(on) => { Preferences.set-tree-lines(on); }
         }
+        Switch {
+            text: @tr("Sort the tree by title");
+            checked: Preferences.sort-tree-by-title;
+            toggled(on) => { Preferences.set-sort-tree-by-title(on); }
+        }
     }
     SettingsCard {
         title: @tr("Saving");

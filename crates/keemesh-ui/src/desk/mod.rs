@@ -42,6 +42,7 @@ mod leaving;
 mod lists;
 mod load;
 mod menus;
+mod ordering;
 mod pictures;
 mod preferences;
 mod questions;
@@ -315,6 +316,7 @@ impl Desk {
         commands::connect(window, &handle);
         browse::connect(window, &handle);
         tree::connect(window, &handle);
+        ordering::connect(window, &handle);
         details::connect(window, &handle);
         editor_input::connect(window, &handle);
         history::connect(window, &handle);

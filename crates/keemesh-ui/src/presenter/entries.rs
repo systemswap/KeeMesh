@@ -29,10 +29,9 @@ pub(crate) struct EntryRow {
     pub(crate) is_merged: bool,
 }
 
-/// What the list is sorted by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// What the list can be sorted by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Column {
-    #[default]
     Title,
     /// The address, or the path in lists with entries of several groups.
     Address,
@@ -41,22 +40,37 @@ pub(crate) enum Column {
 
 /// The order of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct Order {
-    pub(crate) column: Column,
-    pub(crate) is_descending: bool,
+pub(crate) enum Order {
+    /// That of the file, which the user can change in the list of a group.
+    #[default]
+    Own,
+    By {
+        column: Column,
+        is_descending: bool,
+    },
 }
 
 impl Order {
-    /// The order after a click on the title of a column.
+    /// The order after a click on the title of a column: by this column, then the
+    /// other way round, then the own order again.
     pub(crate) fn after_click(self, column: Column) -> Self {
-        Self {
+        // The newest first is what is looked for in a list by date.
+        let first = column == Column::Modified;
+        let is_descending = match self {
+            Self::By {
+                column: current,
+                is_descending,
+            } if current == column => {
+                if is_descending != first {
+                    return Self::Own;
+                }
+                !first
+            }
+            Self::Own | Self::By { .. } => first,
+        };
+        Self::By {
             column,
-            // The newest first is what is looked for in a list by date.
-            is_descending: if self.column == column {
-                !self.is_descending
-            } else {
-                column == Column::Modified
-            },
+            is_descending,
         }
     }
 }
@@ -176,8 +190,15 @@ fn row<'a>(
 }
 
 fn sort(rows: &mut [EntryRow], order: Order) {
+    let Order::By {
+        column,
+        is_descending,
+    } = order
+    else {
+        return;
+    };
     let by_title = |row: &EntryRow| sort_key(&row.title);
-    match order.column {
+    match column {
         Column::Title => rows.sort_by_cached_key(by_title),
         Column::Address => {
             rows.sort_by_cached_key(|row| {
@@ -186,7 +207,7 @@ fn sort(rows: &mut [EntryRow], order: Order) {
         }
         Column::Modified => rows.sort_by(compare_times),
     }
-    if order.is_descending {
+    if is_descending {
         rows.reverse();
     }
 }
@@ -233,7 +254,7 @@ mod tests {
         let database = database(&["pear", "Äpple", "melon", "Quince", "bread"]);
         let none = BTreeSet::new();
         let rows = |order| of_group(&database, &database.root, &none, order).unwrap();
-        let order = Order::default();
+        let order = Order::default().after_click(Column::Title);
         assert_eq!(
             titles(&rows(order)),
             ["Äpple", "bread", "melon", "pear", "Quince"]
@@ -249,6 +270,33 @@ mod tests {
             titles(&rows(order)),
             ["pear", "Äpple", "melon", "Quince", "bread"]
         );
+    }
+
+    /// After both directions of a column the order is that of the file again.
+    #[test]
+    fn a_third_click_leads_back_to_the_own_order() {
+        let database = database(&["pear", "Äpple", "melon"]);
+        let none = BTreeSet::new();
+        for (column, first, second) in [
+            (Column::Title, "Äpple", "pear"),
+            (Column::Address, "Äpple", "pear"),
+            // Added one after the other, each with an earlier time.
+            (Column::Modified, "pear", "melon"),
+        ] {
+            let mut order = Order::Own;
+            for expected in [first, second, "pear"] {
+                order = order.after_click(column);
+                let rows = of_group(&database, &database.root, &none, order).unwrap();
+                assert_eq!(rows[0].title, expected, "{order:?}");
+            }
+            assert_eq!(order, Order::Own);
+        }
+        // Another column begins with its first direction.
+        let order = Order::Own.after_click(Column::Title);
+        let other = order.after_click(Column::Modified);
+        assert_eq!(other, Order::Own.after_click(Column::Modified));
+        let rows = of_group(&database, &database.root, &none, Order::Own).unwrap();
+        assert_eq!(titles(&rows), ["pear", "Äpple", "melon"]);
     }
 
     #[test]

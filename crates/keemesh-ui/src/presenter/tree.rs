@@ -72,13 +72,22 @@ pub(crate) enum Members<'a> {
     All { expired: &'a BTreeSet<Uuid> },
 }
 
+/// The order of what is in a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TreeOrder {
+    /// That of the file, which the user can change.
+    #[default]
+    Own,
+    ByTitle,
+}
+
 /// The rows that are visible if the groups in `expanded` are open. In a group
-/// its subgroups come first, in the order of the file, then its entries by
-/// title.
+/// its subgroups come first, then its entries.
 pub(crate) fn visible(
     database: &Database,
     expanded: &BTreeSet<Uuid>,
     members: Members<'_>,
+    order: TreeOrder,
     now: Time,
 ) -> Vec<TreeRow> {
     enum Next<'a> {
@@ -98,7 +107,9 @@ pub(crate) fn visible(
                 let new = entries.map(|entry| entry_row(&mut references, entry, level, expired));
                 let first = rows.len();
                 rows.extend(new);
-                rows[first..].sort_by_cached_key(|row: &TreeRow| sort_key(&row.title));
+                if order == TreeOrder::ByTitle {
+                    rows[first..].sort_by_cached_key(|row: &TreeRow| sort_key(&row.title));
+                }
                 continue;
             }
             (Next::EntriesOf(_), Members::Groups) => continue,
@@ -123,7 +134,11 @@ pub(crate) fn visible(
         });
         if is_expanded {
             open.push((Next::EntriesOf(group), level + 1));
-            let groups = group.groups.iter().rev();
+            let mut groups: Vec<&Group> = group.groups.iter().collect();
+            if order == TreeOrder::ByTitle {
+                groups.sort_by_cached_key(|group| sort_key(group.name()));
+            }
+            let groups = groups.into_iter().rev();
             open.extend(groups.map(|group| (Next::Group(group), level + 1)));
         }
     }
@@ -317,8 +332,17 @@ pub(super) mod tests {
         open: &[u8],
         members: Members<'_>,
     ) -> Vec<TreeRow> {
+        rows_in(database, open, members, TreeOrder::Own)
+    }
+
+    pub(in crate::presenter) fn rows_in(
+        database: &Database,
+        open: &[u8],
+        members: Members<'_>,
+        order: TreeOrder,
+    ) -> Vec<TreeRow> {
         let open = open.iter().map(|&number| id(number)).collect();
-        visible(database, &open, members, Time::now())
+        visible(database, &open, members, order, Time::now())
     }
 
     pub(in crate::presenter) fn numbers(rows: &[TreeRow]) -> Vec<u8> {
@@ -330,17 +354,30 @@ pub(super) mod tests {
     };
 
     #[test]
-    fn a_group_shows_its_groups_and_then_its_entries_by_title() {
+    fn a_group_shows_its_groups_and_then_its_entries() {
         let database = database();
         let rows = |open: &[u8]| rows_of(&database, open, NONE_EXPIRED);
         assert_eq!(numbers(&rows(&[])), [1]);
         assert_eq!(numbers(&rows(&[1])), [1, 2, 5, 10]);
-        // Upper case and lower case are the same, no title comes first.
-        assert_eq!(numbers(&rows(&[1, 5])), [1, 2, 5, 52, 51, 50, 10]);
+        // In the order of the file.
+        assert_eq!(numbers(&rows(&[1, 5])), [1, 2, 5, 50, 51, 52, 10]);
         // An open group in a closed one waits for that one.
         assert_eq!(numbers(&rows(&[2])), [1]);
         let levels: Vec<usize> = rows(&[1, 2, 3]).iter().map(|row| row.level).collect();
         assert_eq!(levels, [0, 1, 2, 3, 2, 1, 1]);
+    }
+
+    #[test]
+    fn the_tree_can_be_sorted_by_title() {
+        let mut database = database();
+        for (group, name) in database.root.groups.iter_mut().zip(["b", "A"]) {
+            group.name = Some(SharedText::copy_of(name).unwrap());
+        }
+        let rows = |members| rows_in(&database, &[1, 5], members, TreeOrder::ByTitle);
+        // Upper case and lower case are the same, no title comes first. The
+        // groups are still before the entries.
+        assert_eq!(numbers(&rows(NONE_EXPIRED)), [1, 5, 52, 51, 50, 2, 10]);
+        assert_eq!(numbers(&rows(Members::Groups)), [1, 5, 2]);
     }
 
     #[test]

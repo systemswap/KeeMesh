@@ -1212,6 +1212,10 @@ msgid "Lines in the tree"
 msgstr "Linien im Baum"
 
 #: ui/pages/preferences/general_section.slint
+msgid "Sort the tree by title"
+msgstr "Baum nach Titel sortieren"
+
+#: ui/pages/preferences/general_section.slint
 msgid "Layout"
 msgstr "Ansicht"
 

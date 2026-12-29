@@ -21,8 +21,8 @@ fn with_groups() -> (Bench, std::path::PathBuf) {
         let cards = sample::group(database, bank, "Cards", 1, now)?;
         for (group, title) in [
             (root, "Mail"),
-            (shops, "Garden"),
             (shops, "Books"),
+            (shops, "Garden"),
             (cards, "Credit"),
         ] {
             let usual = sample::usual(title, title, "", 0);
@@ -102,7 +102,7 @@ fn a_filter_shows_the_entries_with_attachments() {
     let browser = bench.window.global::<Browser>();
     assert_eq!(browser.get_attached_count(), 2);
     bench.press("Attachments");
-    assert_eq!(bench.rows(LIST), ["Credit", "Garden"]);
+    assert_eq!(bench.rows(LIST), ["Garden", "Credit"]);
     // The list and the number follow every change.
     bench.select("Garden");
     bench.run(Command::DeleteEntry);

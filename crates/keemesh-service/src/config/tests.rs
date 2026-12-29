@@ -97,6 +97,7 @@ fn full() -> Config {
             save_automatically: false,
             text_size_offset: 4,
             tree_lines: false,
+            sort_tree_by_title: true,
         },
         databases: vec![
             registered("/example/one.kdbx", "One"),
@@ -136,7 +137,7 @@ fn the_first_start_writes_nothing() {
     assert_eq!(notice, ConfigNotice::Fine);
     assert_eq!(config, Config::default());
     assert!(config.settings.save_automatically && config.settings.lock_with_screen);
-    assert!(config.settings.tree_lines);
+    assert!(config.settings.tree_lines && !config.settings.sort_tree_by_title);
     assert!(!place.paths.config.exists());
 }
 
@@ -156,6 +157,7 @@ fn everything_comes_back() {
         json!({
             "language": "de", "theme": "dark", "layout": "wide", "lock_min": null,
             "text_size_offset": 4, "tree_lines": false,
+            "sort_tree_by_title": true,
             "lock_with_screen": false, "clear_clipboard_s": 30,
             "save_automatically": false,
         })
@@ -203,7 +205,7 @@ fn what_is_unknown_stays() {
     assert_eq!(config.settings.lock_after_minutes, Some(7));
     // A field that is missing has its default.
     assert!(config.settings.save_automatically && config.settings.lock_with_screen);
-    assert!(config.settings.tree_lines);
+    assert!(config.settings.tree_lines && !config.settings.sort_tree_by_title);
     assert_eq!(config.databases.len(), 2);
 
     config.settings.theme = Theme::Light;
@@ -237,7 +239,8 @@ fn one_wrong_value_takes_nothing_else_with_it() {
     let place = Place::with(
         r#"{ "schema": 1, "window": 7,
              "settings": { "language": 3, "theme": "dark", "lock_min": "x", "lock_with_screen": 0,
-                           "clear_clipboard_s": -1, "save_automatically": "no", "tree_lines": 0 },
+                           "clear_clipboard_s": -1, "save_automatically": "no", "tree_lines": 0,
+                           "sort_tree_by_title": 1 },
              "generator": { "length": 100000, "digits": 1, "exclude": "abc" },
              "databases": [ null, 5, { "name": "no file" }, { "working_copy": "" },
                { "working_copy": "/example/a.kdbx", "name": 5, "key_file": [],

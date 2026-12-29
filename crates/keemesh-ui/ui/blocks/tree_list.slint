@@ -53,6 +53,8 @@ export component TreeList inherits Rectangle {
     callback navigate(move: TreeMove, page: int) -> int;
     // Enter on the current row.
     callback accepted();
+    // Alt with an arrow moves the current entry up or down in its group.
+    callback shifted(by: int);
     // The user drags a row of the tree; the owner draws what is dragged.
     callback dragged(index: int, x: length, y: length);
     // Where what is dragged falls. `row` can be beyond the end, `part` is how far down the mouse
@@ -147,6 +149,10 @@ export component TreeList inherits Rectangle {
         accessible-delegate-focus: root.current;
 
         key-pressed(event) => {
+            if (event.modifiers.alt && !event.modifiers.control && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+                root.shifted(event.text == Key.UpArrow ? -1 : 1);
+                return accept;
+            }
             if (event.modifiers.control || event.modifiers.alt) {
                 return reject;
             }

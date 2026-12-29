@@ -1,12 +1,22 @@
 //! Where something falls that is dragged over the tree (UI-15).
 //!
 //! The mouse is either on a group, and what is dragged goes into it, or at a
-//! gap between two rows. A line in this gap then says how deep it falls, and
-//! for a group also at which place.
+//! gap between two rows. A line then says how deep it falls and at which place.
+//! It is always where the row really comes: a group has first its groups and
+//! then its entries, so an entry that is held between two groups falls before
+//! the entries.
 
-use keemesh_core::model::{Database, Uuid};
+use keemesh_core::{
+    edit,
+    model::{Database, Entry, Group, Uuid, field_name},
+    refs::References,
+};
 
-use super::tree::{TreeRow, around, is_inside};
+use super::{
+    entries::EntryRow,
+    shown_text, sort_key,
+    tree::{TreeOrder, TreeRow, around, is_inside},
+};
 
 /// The part of a row at its upper and at its lower edge that means the gap
 /// beside it.
@@ -27,8 +37,8 @@ pub(crate) struct Pointer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DropPlace {
     pub(crate) group: Uuid,
-    /// The number that a group will have among the groups there. Without it,
-    /// and always for an entry, the end.
+    /// The number that the object will have among the groups or the entries
+    /// there, see [`edit::move_to`]. Without it, the end.
     pub(crate) position: Option<usize>,
     /// The row of the group.
     pub(crate) row: usize,
@@ -56,10 +66,11 @@ enum Spot {
 /// Where a group or an entry falls that is let go now. `None` if it cannot be
 /// moved there, or is there already.
 ///
-/// `rows` are the visible ones of `database`, with the entries.
+/// `rows` are the visible ones of `database` in this order, with the entries.
 pub(crate) fn drop_place(
     rows: &[TreeRow],
     database: &Database,
+    order: TreeOrder,
     object: Uuid,
     pointer: Pointer,
 ) -> Option<DropPlace> {
@@ -73,25 +84,147 @@ pub(crate) fn drop_place(
     if is_inside(database, group, object) {
         return None;
     }
-    // Entries are sorted by title, so a line says nothing about their order.
-    let mut position = line
-        .filter(|_| database.group(object).is_some())
-        .map(|line| groups_before(rows, row, line));
-    if group == parent {
-        let mut siblings = database.group(parent)?.groups.iter();
-        let own = siblings.position(|group| group.uuid == object)?;
-        // Without the group itself, those behind it move up.
-        let new = position.map(|new| if own < new { new - 1 } else { new })?;
-        if new == own {
+    let Some(line) = line else {
+        return (group != parent).then_some(DropPlace {
+            group,
+            position: None,
+            row,
+            line: None,
+        });
+    };
+    let is_group = database.group(object).is_some();
+    let members = Members::of(rows, row, line.level, is_group);
+    let can_choose = order == TreeOrder::Own && !is_in_recycle_bin(database, group);
+    let (position, number) = if can_choose {
+        let number = members.above(line.gap);
+        let own = own_place(database, parent, object).filter(|_| group == parent);
+        // Without the object itself, those behind it move up.
+        let new = own.map_or(number, |own| number - usize::from(own < number));
+        if own == Some(new) {
             return None;
         }
-        position = Some(new);
-    }
+        (Some(new), number)
+    } else if group == parent {
+        return None;
+    } else if order == TreeOrder::ByTitle {
+        (
+            None,
+            members.place_by_title(rows, &title(database, object)?),
+        )
+    } else {
+        (None, members.rows.len())
+    };
     Some(DropPlace {
         group,
         position,
         row,
-        line,
+        line: Some(Line {
+            gap: members.gap(number),
+            level: line.level,
+        }),
+    })
+}
+
+/// Whether a group is the recycle bin or lies in it. Its content has no order
+/// of its own.
+pub(crate) fn is_in_recycle_bin(database: &Database, group: Uuid) -> bool {
+    edit::recycle_bin(database).is_some_and(|bin| is_inside(database, group, bin.uuid))
+}
+
+/// The number of a group or an entry among those of its kind in its group.
+pub(crate) fn own_place(database: &Database, parent: Uuid, object: Uuid) -> Option<usize> {
+    let parent = database.group(parent)?;
+    let mut groups = parent.groups.iter().map(|group| group.uuid);
+    let mut entries = parent.entries.iter().map(Entry::uuid);
+    let is_object = |uuid| uuid == object;
+    groups
+        .position(is_object)
+        .or_else(|| entries.position(is_object))
+}
+
+/// What the tree shows of a group or an entry, and what it is sorted by.
+fn title(database: &Database, object: Uuid) -> Option<String> {
+    if let Some(group) = database.group(object) {
+        return Some(Group::name(group).to_owned());
+    }
+    let entry = database.entry(object)?;
+    shown_text(&mut References::new(database), entry, field_name::TITLE).ok()
+}
+
+/// The groups or the entries of an open group.
+struct Members {
+    /// Their rows.
+    rows: Vec<usize>,
+    /// The gap behind the last one of them.
+    end: usize,
+}
+
+impl Members {
+    /// Those of one kind in the group in `row`, whose members have this level.
+    fn of(rows: &[TreeRow], row: usize, level: usize, are_groups: bool) -> Self {
+        let inside = rows.iter().enumerate().skip(row + 1);
+        let inside = inside.take_while(|(_, other)| other.level >= level);
+        let mut members = Self {
+            rows: Vec::new(),
+            end: row + 1,
+        };
+        for (place, other) in inside {
+            let is_member = other.level == level;
+            if is_member && other.is_group() == are_groups {
+                members.rows.push(place);
+            } else if is_member && are_groups {
+                // The entries begin here.
+                break;
+            }
+            members.end = place + 1;
+        }
+        members
+    }
+
+    /// How many of them are above a gap.
+    fn above(&self, gap: usize) -> usize {
+        self.rows.iter().filter(|row| **row < gap).count()
+    }
+
+    /// The gap before the one with this number, or behind the last one.
+    fn gap(&self, number: usize) -> usize {
+        self.rows.get(number).copied().unwrap_or(self.end)
+    }
+
+    /// How many of them come before a title. What falls into a group is the last
+    /// one there with the same title.
+    fn place_by_title(&self, rows: &[TreeRow], title: &str) -> usize {
+        let title = sort_key(title);
+        let titles = self.rows.iter().filter_map(|row| rows.get(*row));
+        titles
+            .take_while(|row| sort_key(&row.title) <= title)
+            .count()
+    }
+}
+/// Where an entry falls in the list of its group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ListPlace {
+    /// The number of rows above the line.
+    pub(crate) gap: usize,
+    /// The number that the entry will have.
+    pub(crate) position: usize,
+    /// The entry above the line.
+    pub(crate) above: Option<Uuid>,
+}
+
+/// Where an entry falls that is let go at a gap of the list, which shows its
+/// group in the order of the file. `None` if it is there already or is not in
+/// the list. A gap beyond the end is the end.
+pub(crate) fn place_in_list(entries: &[EntryRow], entry: Uuid, gap: usize) -> Option<ListPlace> {
+    let own = entries.iter().position(|row| row.uuid == entry)?;
+    let gap = gap.min(entries.len());
+    // Without the entry itself, those behind it move up.
+    let position = gap - usize::from(own < gap);
+    let above = gap.checked_sub(1).and_then(|above| entries.get(above));
+    (position != own).then_some(ListPlace {
+        gap,
+        position,
+        above: above.map(|row| row.uuid),
     })
 }
 
@@ -149,14 +282,6 @@ fn spot(rows: &[TreeRow], pointer: Pointer) -> Option<Spot> {
 fn row_around(rows: &[TreeRow], line: Line) -> Option<usize> {
     let mut above = rows.iter().take(line.gap);
     above.rposition(|row| row.level < line.level)
-}
-
-/// How many groups of the group in `row` are above a line in it.
-fn groups_before(rows: &[TreeRow], row: usize, line: Line) -> usize {
-    let above = rows.iter().take(line.gap).skip(row + 1);
-    above
-        .filter(|other| other.is_group() && other.level == line.level)
-        .count()
 }
 
 #[cfg(test)]

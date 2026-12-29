@@ -68,6 +68,9 @@ pub struct Settings {
     pub text_size_offset: i32,
     /// Whether lines in the tree show what belongs to a group (UI-15).
     pub tree_lines: bool,
+    /// Whether the tree is sorted by title. Otherwise it has the order of the
+    /// file, which the user can change (UI-15).
+    pub sort_tree_by_title: bool,
 }
 
 impl Settings {
@@ -91,6 +94,7 @@ impl Default for Settings {
             save_automatically: true,
             text_size_offset: 0,
             tree_lines: true,
+            sort_tree_by_title: false,
         }
     }
 }

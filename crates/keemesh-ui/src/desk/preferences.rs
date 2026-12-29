@@ -52,6 +52,10 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_set_tree_lines => |desk, is_on| desk.change_settings(|settings| {
             settings.tree_lines = is_on;
         });
+        on_set_sort_tree_by_title => |desk, is_on| {
+            desk.change_settings(|settings| settings.sort_tree_by_title = is_on);
+            desk.apply_tree_order();
+        };
         on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
         on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
         on_set_lock_after_minutes => |desk, minutes| desk.set_lock_minutes(minutes);
@@ -245,6 +249,7 @@ impl Desk {
         page.set_layout(layout_choice(settings.layout));
         page.set_text_size(settings.text_size_offset);
         page.set_tree_lines(settings.tree_lines);
+        page.set_sort_tree_by_title(settings.sort_tree_by_title);
         page.set_save_automatically(settings.save_automatically);
         page.set_locks_automatically(settings.lock_after_minutes.is_some());
         let minutes = settings.lock_after_minutes.unwrap_or(USUAL_MINUTES);

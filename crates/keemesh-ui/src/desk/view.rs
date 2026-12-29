@@ -10,9 +10,9 @@ use super::{switching::Wish, tab::Tab};
 use crate::presenter::{
     details::{self, Details},
     draft::Target,
-    drop_place::DropPlace,
+    drop_place::{DropPlace, ListPlace},
     entries::{self, EntryRow, Order},
-    tree::{self, Members, TreeRow},
+    tree::{self, Members, TreeOrder, TreeRow},
 };
 
 /// What the list shows.
@@ -56,6 +56,7 @@ pub(super) struct View {
     pub(super) list_revision: u64,
     pub(super) expanded: BTreeSet<Uuid>,
     pub(super) tree: Vec<TreeRow>,
+    pub(super) tree_order: TreeOrder,
     pub(super) group: Uuid,
     pub(super) content: Content,
     pub(super) entries: Vec<EntryRow>,
@@ -85,6 +86,8 @@ pub(super) struct View {
     pub(super) dragged: Option<Uuid>,
     /// Where the tree shows that it falls.
     pub(super) announced: Option<DropPlace>,
+    /// Where the list shows that it falls.
+    pub(super) announced_in_list: Option<ListPlace>,
     /// What the user has chosen while the editor has changes. It waits for the
     /// answer to the question about them.
     pub(super) wish: Option<Wish>,
@@ -102,6 +105,7 @@ impl Default for View {
             list_revision: 0,
             expanded: BTreeSet::new(),
             tree: Vec::new(),
+            tree_order: TreeOrder::default(),
             group: Uuid::ZERO,
             content: Content::default(),
             entries: Vec::new(),
@@ -119,6 +123,7 @@ impl Default for View {
             attached_count: 0,
             dragged: None,
             announced: None,
+            announced_in_list: None,
             wish: None,
             looked_at: None,
             minute: 0,
@@ -152,7 +157,7 @@ impl View {
         let members = Members::All {
             expired: &self.expired,
         };
-        self.tree = tree::visible(database, &self.expanded, members, now);
+        self.tree = tree::visible(database, &self.expanded, members, self.tree_order, now);
         self.tree_revision += 1;
     }
 

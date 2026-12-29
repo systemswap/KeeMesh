@@ -21,6 +21,7 @@ export component BrowserTree inherits TreeList {
     activated(index) => { Browser.select-row(index); }
     opened(index) => { Browser.open-row(index); }
     toggled(index) => { Browser.toggle-row(index); }
+    shifted(by) => { Browser.shift-entry(by, true); }
     navigate(move, page) => { return Browser.navigate-tree(move, page); }
 
     changed row-requests => { root.answer(); }

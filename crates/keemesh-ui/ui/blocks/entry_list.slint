@@ -4,6 +4,7 @@
 import { ListView } from "std-widgets.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { Icon, IconName } from "../theme/icons.slint";
+import { DropLine } from "drop_line.slint";
 import { EntryRow, EntryRowView } from "entry_row.slint";
 import { Label } from "label.slint";
 import { RowMetrics } from "row_text.slint";
@@ -11,7 +12,8 @@ import { ScrollBar } from "scroll_bar.slint";
 
 export enum EntryColumn { title, address, modified }
 
-// Title of a column. A click sorts by it, a second one turns the order around.
+// Title of a column. A click sorts by it, a second one turns the order around, and a third one
+// leads back to the order that the user has made.
 component ColumnTitle inherits TouchArea {
     in property <string> text;
     in property <bool> sorted;
@@ -51,11 +53,20 @@ export component EntryList inherits Rectangle {
     in property <int> current: -1;
     // Entries of several groups: the path of the group in place of the address (UI-16).
     in property <bool> show-path;
+    // The order is that of the user and not that of a column.
+    in property <bool> own-order;
     in property <EntryColumn> sorted-by;
     in property <bool> descending;
     // Shown if there are no entries.
     in property <string> empty-text;
     in property <bool> two-lines;
+    // An entry is held at this position of the window, and can fall between two rows (UI-15).
+    in property <bool> can-order;
+    in property <bool> is-held;
+    in property <length> held-x;
+    in property <length> held-y;
+    // The number of rows above the line where it falls. -1: no line.
+    in property <int> gap: -1;
     callback activated(index: int);
     // Double-click, or a tap in the compact layout.
     callback opened(index: int);
@@ -63,12 +74,32 @@ export component EntryList inherits Rectangle {
     callback sort(column: EntryColumn);
     callback dragged(index: int, x: length, y: length);
     callback dropped();
+    // How many rows are above what is held, less than 0 if it is not over the list.
+    callback held-at(row: float);
+    // Alt with an arrow moves the selected entry up or down.
+    callback shifted(by: int);
 
     out property <bool> has-focus: keys.has-focus;
 
     in-out property <length> content-y <=> list.content-y;
 
-    property <int> page: Math.max(1, Math.floor(list.visible-height / (root.two-lines ? Metrics.finger-row : Metrics.two-lines)) - 1);
+    property <length> row-height: root.two-lines ? Metrics.finger-row : Metrics.two-lines;
+    property <int> page: Math.max(1, Math.floor(list.visible-height / root.row-height) - 1);
+    property <length> from-left: root.held-x - keys.absolute-position.x;
+    property <length> from-top: root.held-y - keys.absolute-position.y;
+    property <bool> is-over: root.is-held && root.can-order && root.from-left >= 0 && root.from-left <= keys.width && root.from-top >= 0 && root.from-top <= keys.height;
+    property <float> held-row: root.is-over ? (root.from-top - list.content-y) / root.row-height : -1;
+    changed held-row => { root.held-at(root.held-row); }
+    // -1 or 1 while something is held near the upper or lower edge.
+    property <int> edge: !root.is-over ? 0 : root.from-top < 24px ? -1 : root.from-top > keys.height - 24px ? 1 : 0;
+
+    Timer {
+        interval: 30ms;
+        running: root.edge != 0;
+        triggered => {
+            list.content-y = min(0px, max(min(0px, list.visible-height - list.content-height), list.content-y - root.edge * 8px));
+        }
+    }
 
     public function show-row(index: int) {
         if (index >= 0) {
@@ -101,14 +132,14 @@ export component EntryList inherits Rectangle {
                 ColumnTitle {
                     text: @tr("Title");
                     horizontal-stretch: 3;
-                    sorted: root.sorted-by == EntryColumn.title;
+                    sorted: !root.own-order && root.sorted-by == EntryColumn.title;
                     descending: root.descending;
                     clicked => { root.sort(EntryColumn.title); }
                 }
                 ColumnTitle {
                     text: root.show-path ? @tr("Group") : @tr("Address");
                     horizontal-stretch: 2;
-                    sorted: root.sorted-by == EntryColumn.address;
+                    sorted: !root.own-order && root.sorted-by == EntryColumn.address;
                     descending: root.descending;
                     clicked => { root.sort(EntryColumn.address); }
                 }
@@ -116,7 +147,7 @@ export component EntryList inherits Rectangle {
                     text: @tr("Modified");
                     width: RowMetrics.date-width;
                     right: true;
-                    sorted: root.sorted-by == EntryColumn.modified;
+                    sorted: !root.own-order && root.sorted-by == EntryColumn.modified;
                     descending: root.descending;
                     clicked => { root.sort(EntryColumn.modified); }
                 }
@@ -131,6 +162,10 @@ export component EntryList inherits Rectangle {
             accessible-delegate-focus: root.current;
 
             key-pressed(event) => {
+                if (event.modifiers.alt && !event.modifiers.control && (event.text == Key.UpArrow || event.text == Key.DownArrow)) {
+                    root.shifted(event.text == Key.UpArrow ? -1 : 1);
+                    return accept;
+                }
                 if (event.modifiers.control || event.modifiers.alt) {
                     return reject;
                 }
@@ -196,6 +231,11 @@ export component EntryList inherits Rectangle {
                     dragged(x, y) => { root.dragged(index, x, y); }
                     dropped => { root.dropped(); }
                 }
+            }
+            if root.is-held && root.gap >= 0: DropLine {
+                x: RowMetrics.entry-icon;
+                gap-y: list.content-y + root.gap * root.row-height;
+                width: max(0px, parent.width - self.x - 10px);
             }
             ScrollBar {
                 x: parent.width - self.width;

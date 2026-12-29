@@ -15,7 +15,7 @@ use crate::{
     generated::{self, Browser, Compact, EntryColumn, MainWindow, StandardIcons},
     presenter::{
         date::{self, DateForm},
-        entries::{Column, EntryRow},
+        entries::{Column, EntryRow, Order},
         tree,
     },
     system::LocalTime,
@@ -77,6 +77,7 @@ impl Desk {
             list_revision: self.shown.list + 1,
             expanded: self.expanded_at_first(tab.session.path(), database),
             group: database.root.uuid,
+            tree_order: self.tree_order(),
             ..View::default()
         };
         if let Some(tab) = self.tab_mut(id) {
@@ -217,12 +218,20 @@ impl Desk {
             }
         }
         browser.set_current_entry(index(view.entry_place()));
-        browser.set_sorted_by(match view.order.column {
-            Column::Title => EntryColumn::Title,
-            Column::Address => EntryColumn::Address,
-            Column::Modified => EntryColumn::Modified,
-        });
-        browser.set_descending(view.order.is_descending);
+        browser.set_own_order(view.order == Order::Own);
+        if let Order::By {
+            column,
+            is_descending,
+        } = view.order
+        {
+            browser.set_sorted_by(match column {
+                Column::Title => EntryColumn::Title,
+                Column::Address => EntryColumn::Address,
+                Column::Modified => EntryColumn::Modified,
+            });
+            browser.set_descending(is_descending);
+        }
+        browser.set_can_order(tab.can_order_list());
         self.shown.list = revision;
         if let Some(tab) = self.tab_mut(id) {
             tab.view.are_matches_new = false;

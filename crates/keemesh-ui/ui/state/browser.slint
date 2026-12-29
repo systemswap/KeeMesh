@@ -24,6 +24,8 @@ export global Browser {
     in property <int> expired-count;
     // Entries with attachments.
     in property <int> attached-count;
+    // The list has the order of the file, not that of a column.
+    in property <bool> own-order: true;
     in property <EntryColumn> sorted-by;
     in property <bool> descending;
     in-out property <string> search-text;
@@ -69,6 +71,16 @@ export global Browser {
     in property <string> dragged-name;
     callback mark-drop(row: int, part: float, level: int) -> DropMark;
     callback drop-at(row: int, part: float, level: int);
+
+    // The order that the user gives to the entries of a group. It can be changed in the list.
+    in property <bool> can-order;
+    // Where an entry falls that is held over the list: the number of rows above the line. -1: no
+    // line. `mark-in-list` says how many rows are above the mouse, less than 0 beside the list.
+    in property <int> list-gap: -1;
+    callback mark-in-list(row: float);
+    callback drop-in-list();
+    // Moves the selected entry up or down.
+    callback shift-entry(by: int, in-tree: bool);
 }
 
 export struct DetailField {

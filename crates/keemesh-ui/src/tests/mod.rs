@@ -29,6 +29,7 @@ mod loading;
 mod meanwhile;
 mod moving;
 mod names;
+mod ordering;
 mod pictograms;
 mod pictures;
 mod pictures_central;

@@ -11,6 +11,7 @@ mod flow;
 mod foreign;
 mod locked;
 mod long_names;
+mod order;
 mod places;
 mod random;
 mod servers;

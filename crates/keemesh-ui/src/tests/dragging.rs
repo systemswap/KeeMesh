@@ -87,7 +87,7 @@ impl Bench {
     }
 
     /// Drags a row to a place of the tree.
-    fn drag_to(&self, from: &ElementHandle, to: LogicalPosition) {
+    pub(super) fn drag_to(&self, from: &ElementHandle, to: LogicalPosition) {
         self.carry(from, to);
         self.let_go(to);
     }
@@ -100,7 +100,7 @@ impl Bench {
 
     /// The gap at which the line is, as the number of rows above it, and the
     /// level of its beginning.
-    fn line(&self) -> Option<(usize, usize)> {
+    pub(super) fn line(&self) -> Option<(usize, usize)> {
         let mut lines = ElementHandle::find_by_element_type_name(&self.window, "DropLine");
         let line = lines.next()?;
         assert!(lines.next().is_none(), "one line");
@@ -122,14 +122,14 @@ impl Bench {
 ///  1   Shops
 ///  2     Online
 ///  3       Auction
-///  4     Books
-///  5     Garden
+///  4     Garden
+///  5     Books
 ///  6   Bank
 ///  7     Cards
 ///  8       Credit
 ///  9   Club
-/// 10   Mail
-/// 11   Zoo
+/// 10   Zoo
+/// 11   Mail
 /// ```
 pub(super) fn with_groups() -> (Bench, PathBuf) {
     let opened = open_filled_on_shelf(Vec::new(), |database, now| {
@@ -163,7 +163,7 @@ fn members(group: &Group) -> String {
 }
 
 /// What is in the group with this name, in the order of the file.
-fn inside(file: &Path, name: &str) -> String {
+pub(super) fn inside(file: &Path, name: &str) -> String {
     let look = |database: &Database| {
         let mut groups = database.groups();
         groups.find(|group| group.name() == name).map(members)
@@ -181,11 +181,11 @@ fn takes_an_entry_one_level_higher(text_size: i32) {
     bench.let_go(to);
     assert_eq!(bench.line(), None);
     assert_eq!(inside(&file, "Online"), "");
-    assert_eq!(inside(&file, "Shops"), "Online Garden Books Auction");
-    // It is marked, at its place by title.
+    assert_eq!(inside(&file, "Shops"), "Online Auction Garden Books");
+    // It is marked, where the line has been.
     assert_eq!(bench.marked(TREE).as_deref(), Some("Auction"));
     assert_eq!(bench.marked(LIST).as_deref(), Some("Auction"));
-    assert_eq!(bench.rows(TREE)[2..5], ["Online", "Auction", "Books"]);
+    assert_eq!(bench.rows(TREE)[2..5], ["Online", "Auction", "Garden"]);
 }
 
 #[test]
@@ -212,7 +212,8 @@ fn an_entry_falls_between_two_groups_of_the_topmost_level() {
     // Below the upper group and above the lower one is the same gap.
     for (row, part) in [("Bank", Lower), ("Club", Upper)] {
         bench.carry(&bench.row("Auction", TREE), bench.beside(row, part, 5));
-        assert_eq!(bench.line(), Some((7, 1)), "{row}");
+        // Entries come behind all groups.
+        assert_eq!(bench.line(), Some((8, 1)), "{row}");
         // Back again, where nothing falls.
         let back = bench.beside("Auction", Middle, 3);
         bench.send(WindowEvent::PointerMoved { position: back });
@@ -221,9 +222,9 @@ fn an_entry_falls_between_two_groups_of_the_topmost_level() {
         assert_eq!(inside(&file, "Online"), "Auction");
     }
     bench.drag_to(&bench.row("Auction", TREE), bench.beside("Bank", Lower, 5));
-    assert_eq!(inside(&file, "Example"), "Shops Bank Club Zoo Mail Auction");
+    assert_eq!(inside(&file, "Example"), "Shops Bank Club Auction Zoo Mail");
     assert_eq!(bench.marked(TREE).as_deref(), Some("Auction"));
-    assert_eq!(bench.rows(TREE)[6..], ["Club", "Auction", "Mail", "Zoo"]);
+    assert_eq!(bench.rows(TREE)[6..], ["Club", "Auction", "Zoo", "Mail"]);
 }
 
 #[test]
@@ -239,7 +240,7 @@ fn something_goes_up_to_the_topmost_group() {
     let names = "Cards Shops Bank Club Zoo Mail Auction";
     assert_eq!(inside(&file, "Example"), names);
     // Below the last row.
-    let mut to = bench.beside("Zoo", Lower, 4);
+    let mut to = bench.beside("Auction", Lower, 4);
     to.y += 60.0;
     bench.carry(&bench.row("Garden", TREE), to);
     assert_eq!(bench.line(), Some((12, 1)));
@@ -256,7 +257,7 @@ fn groups_change_their_order() {
     bench.let_go(to);
     assert_eq!(inside(&file, "Example"), "Club Shops Bank Zoo Mail");
     // Behind a group that is open: at the end of what is in it.
-    bench.drag_to(&bench.row("Club", TREE), bench.beside("Garden", Lower, 1));
+    bench.drag_to(&bench.row("Club", TREE), bench.beside("Books", Lower, 1));
     assert_eq!(inside(&file, "Example"), "Shops Club Bank Zoo Mail");
     assert_eq!(bench.marked(TREE).as_deref(), Some("Club"));
 }
@@ -272,14 +273,16 @@ fn nothing_happens_where_nothing_can_fall() {
         ("Shops", "Books", Middle, 1),
         ("Shops", "Garden", Lower, 2),
         // Where it is.
-        ("Shops", "Garden", Lower, 1),
+        ("Shops", "Books", Lower, 1),
         ("Shops", "Example", Lower, 1),
         ("Bank", "Bank", Upper, 1),
         ("Bank", "Example", Middle, 1),
         ("Auction", "Online", Middle, 1),
         ("Auction", "Auction", Lower, 3),
-        ("Mail", "Zoo", Upper, 1),
-        ("Mail", "Club", Lower, 1),
+        ("Zoo", "Club", Lower, 1),
+        ("Zoo", "Mail", Upper, 1),
+        ("Mail", "Zoo", Lower, 1),
+        ("Mail", "Mail", Lower, 1),
         // The topmost group.
         ("Example", "Club", Middle, 1),
         ("Example", "Zoo", Lower, 1),
@@ -330,7 +333,7 @@ fn a_closed_group_opens_below_the_mouse() {
     let (bench, file) = with_groups();
     bench.toggle("Bank");
     let rest = |part| {
-        bench.carry(&bench.row("Books", TREE), bench.beside("Bank", part, 1));
+        bench.carry(&bench.row("Garden", TREE), bench.beside("Bank", part, 1));
         // Longer than it takes until a group opens.
         bench.rest(1_000);
         bench.settle();
@@ -338,13 +341,13 @@ fn a_closed_group_opens_below_the_mouse() {
     };
     // Beside the group is not on it.
     assert!(!rest(Lower));
-    assert_eq!(bench.line(), Some((7, 1)));
+    assert_eq!(bench.line(), Some((8, 1)));
     bench.let_go(bench.beside("Bank", Lower, 1));
     assert!(rest(Middle));
     let to = bench.beside("Cards", Middle, 1);
     bench.send(WindowEvent::PointerMoved { position: to });
     bench.let_go(to);
-    assert_eq!(inside(&file, "Cards"), "Credit Books");
+    assert_eq!(inside(&file, "Cards"), "Credit Garden");
 }
 
 #[test]
@@ -352,7 +355,7 @@ fn nothing_falls_where_the_line_has_not_been() {
     let (bench, file) = with_groups();
     let to = bench.beside("Club", Upper, 1);
     bench.carry(&bench.row("Auction", TREE), to);
-    assert_eq!(bench.line(), Some((9, 1)));
+    assert_eq!(bench.line(), Some((10, 1)));
     // The rows below the mouse change while it is still.
     bench.toggle("Shops");
     bench.let_go(to);
@@ -405,7 +408,7 @@ fn what_has_fallen_is_brought_into_view() {
         sample::entry(database, group, &usual, now, |_| Ok(()))?;
         Ok(())
     });
-    // It falls at the top, and its place by title is at the end.
+    // The mouse is at the top, and the end of the entries is far below.
     bench.drag(&bench.row("Zoo", TREE), "Example");
     assert!(inside(&file, "Example").ends_with(" Zoo"));
     assert_eq!(bench.marked(TREE).as_deref(), Some("Zoo"));
@@ -449,6 +452,15 @@ fn pictures_of_the_line() {
         bench.stage.save_picture(&Path::new(&out).join(file));
         // Back again, where nothing falls.
         let back = bench.beside("Mail", Middle, 1);
+        bench.send(WindowEvent::PointerMoved { position: back });
+        bench.let_go(back);
+        // In the list, where the entry stays as well.
+        let mut to = middle(&bench.row("Mail", LIST));
+        to.y += 12.0;
+        bench.carry(&bench.row("Zoo", LIST), to);
+        let file = format!("line-in-list-{name}.png");
+        bench.stage.save_picture(&Path::new(&out).join(file));
+        let back = middle(&bench.row("Zoo", LIST));
         bench.send(WindowEvent::PointerMoved { position: back });
         bench.let_go(back);
     }

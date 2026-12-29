@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     generated::{MainWindow, TargetGroup, TreeMove},
-    presenter::tree::{self, Members, Outcome, TreeRow},
+    presenter::tree::{self, Members, Outcome, TreeOrder, TreeRow},
 };
 
 /// The dialog with a tree of its own.
@@ -23,6 +23,7 @@ pub(super) struct TargetDialog {
     /// The group or the entry that is moved.
     object: Uuid,
     expanded: BTreeSet<Uuid>,
+    order: TreeOrder,
     groups: Vec<TreeRow>,
     group: Uuid,
 }
@@ -33,7 +34,13 @@ impl TargetDialog {
     }
 
     fn refresh(&mut self, database: &Database) {
-        self.groups = tree::visible(database, &self.expanded, Members::Groups, Time::now());
+        self.groups = tree::visible(
+            database,
+            &self.expanded,
+            Members::Groups,
+            self.order,
+            Time::now(),
+        );
     }
 
     fn select(&mut self, index: usize) {
@@ -99,6 +106,7 @@ impl Desk {
             tab: id,
             object,
             expanded,
+            order: tab.view.tree_order,
             groups: Vec::new(),
             group,
         };
