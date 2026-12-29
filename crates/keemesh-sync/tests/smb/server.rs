@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeMap,
-    io::{Read, Write},
+    io::Read,
     net::{Shutdown, TcpListener, TcpStream},
     sync::{
         Arc, Condvar, Mutex, MutexGuard,
@@ -15,7 +15,12 @@ use std::{
 use keemesh_sync::smb::{Address, Login, Smb};
 use smb2::types::{Command, Dialect};
 
-use super::{connection::Connection, disk::Disk, shares::Shares, support::reading::has_more};
+use super::{
+    connection::Connection,
+    disk::Disk,
+    shares::Shares,
+    support::reading::{has_more, send},
+};
 
 pub(crate) const SHARE: &str = "My Share";
 pub(crate) const FOLDER: &str = "Fächer & Co";
@@ -485,7 +490,7 @@ impl Line {
         let mut between = self.between.take();
         let size = if between.is_some() { 10 } else { 1 };
         for part in bytes[..part].chunks(part.div_ceil(size).max(1)) {
-            self.stream.write_all(part).ok()?;
+            send(&self.stream, part).ok()?;
             if let Some(between) = &mut between {
                 between();
             }

@@ -3,7 +3,7 @@
 //! same for every protocol, encrypted or not.
 
 use std::{
-    io::{Read, Write},
+    io::Read,
     net::{Shutdown, SocketAddr, TcpListener, TcpStream},
     sync::{
         Arc, Condvar, Mutex, MutexGuard,
@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 
-use super::reading::has_more;
+use super::reading::{has_more, send};
 
 /// Which way the bytes go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -312,7 +312,7 @@ impl Wire {
                 continue;
             }
             let kept = std::mem::take(&mut *line.kept.lock().unwrap());
-            let _ = (&line.server).write_all(&kept);
+            let _ = send(&line.server, &kept);
             line.finish();
         }
     }
@@ -378,7 +378,7 @@ fn connect(shared: &Arc<Shared>, device: TcpStream) {
 
 /// Passes on what comes from one side until it is over.
 fn pump(shared: &Shared, line: &Line, direction: Direction) {
-    let (mut from, mut to) = match direction {
+    let (mut from, to) = match direction {
         Direction::ToServer => (&line.device, &line.server),
         Direction::ToDevice => (&line.server, &line.device),
     };
@@ -398,7 +398,7 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
         }
         (shared.witness)();
         let Some((sync, part, event)) = arrive(shared, direction) else {
-            if to.write_all(bytes).is_err() {
+            if send(to, bytes).is_err() {
                 break;
             }
             continue;
@@ -408,11 +408,11 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
             Part::Half => count / 2,
             Part::All => count,
         });
-        let _ = to.write_all(now);
+        let _ = send(to, now);
         shared.reach(event);
         match event {
             Break::Meanwhile | Break::Expires | Break::Locked => {
-                let _ = to.write_all(later);
+                let _ = send(to, later);
                 continue;
             }
             Break::Ends | Break::Gone | Break::Restarts => {
