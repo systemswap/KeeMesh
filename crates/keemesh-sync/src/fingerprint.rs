@@ -240,11 +240,11 @@ mod tests {
             (1470, true),
             (1469, false),
         ] {
-            assert_eq!(is_proven(&fingerprint(20), now), expected, "{now}");
+            assert_eq!(is_proven(&fingerprint(43), now), expected, "{now}");
         }
         let without_time = Fingerprint {
             seen_at: None,
-            ..fingerprint(20)
+            ..fingerprint(43)
         };
         assert!(!is_proven(&without_time, 1500));
     }

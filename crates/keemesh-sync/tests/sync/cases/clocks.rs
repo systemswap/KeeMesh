@@ -121,6 +121,29 @@ fn a_clock_that_is_set_back_during_a_sync_is_noticed() {
     }
 }
 
+/// A small step is enough if the file was new at the look that is remembered, and
+/// somebody writes into the file itself.
+#[test]
+fn a_small_step_back_to_the_time_of_a_new_file_is_noticed() {
+    for seconds in [4, 10, 29] {
+        let scene = Scene::in_sync(SHARE_DIRECTLY);
+        let other = scene.file_with(1, "from device 1");
+        scene.enter(0, "from device 0");
+        assert_eq!(scene.sync(0), [Status::Synced]);
+        let written = scene.looks();
+        scene.set_clock(seconds * 1000);
+        assert_eq!(scene.sync(0), [Status::Synced]);
+        scene.set_clock(0);
+        overwritten(other)(&mut scene.stage.world());
+        assert_eq!(scene.looks(), written, "the files have to look the same");
+
+        scene.wait(3600);
+        assert_eq!(scene.sync(0), [Status::Synced]);
+        assert!(scene.has_device(0, "from device 1"), "{seconds}");
+        assert!(scene.has_target(0, "from device 0"), "{seconds}");
+    }
+}
+
 /// While the database is locked, nothing is sent over such a file: it has to be
 /// merged first (SYNC-07).
 #[test]

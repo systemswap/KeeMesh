@@ -40,9 +40,8 @@ pub const RENAMED_WITHIN: Duration = Duration::from_secs(WRITTEN_BEFORE.as_secs(
 /// its way, and far below [`WRITTEN_BEFORE`]: a smaller step back never gives a new
 /// file the time of one that is that old.
 ///
-/// Where [`SETTLED_AFTER`] counts, a step between both limits can stay unnoticed.
-/// It matters only if somebody writes into the file itself, in the same step of the
-/// clock and with the same size: a file that takes its place has another number.
+/// If the file was younger than that at the first look, less is allowed: see
+/// [`Look::is_clock_steady`].
 pub const CLOCKS_MAY_PART: Duration = Duration::from_secs(30);
 
 /// What a target tells about a file without giving its content.
@@ -159,6 +158,10 @@ impl Look {
     /// the same time a second time, and a file from then can look like the one
     /// before. That the clock is behind shows this only until it has caught up.
     /// Without a time nobody knows.
+    ///
+    /// For that it has to go back by the age that the file had at the first look, or
+    /// by a little less if it goes in large steps. So a smaller difference is
+    /// allowed for a file that was new then.
     #[must_use]
     pub fn is_clock_steady(&self, then: Moment, later: &Self, now: Moment) -> bool {
         let passed_there = later.clock.zip(self.clock);
@@ -170,7 +173,8 @@ impl Look {
             // The clock of the device was set back.
             None => there.saturating_add(then.distance(now)),
         };
-        apart <= CLOCKS_MAY_PART
+        let age = self.age().unwrap_or_default();
+        apart <= CLOCKS_MAY_PART.min(age.saturating_sub(SETTLED_AFTER))
     }
 
     /// How long ago the file was written, or `None` if the target does not say
@@ -357,8 +361,8 @@ mod tests {
             (-7200, -7200, false),
             (i64::MAX - 10, i64::MIN + 10, false),
         ] {
-            let first = look(at(10, 0), Some(5), None);
-            let later = look(at(10 + there, 0), Some(5), None);
+            let first = look(at(10, 0), Some(-23), None);
+            let later = look(at(10 + there, 0), Some(-23), None);
             let then = Moment::from_seconds(0);
             let is_steady = first.is_clock_steady(then, &later, Moment::from_seconds(here));
             assert_eq!(is_steady, expected, "{there} {here}");
@@ -371,10 +375,30 @@ mod tests {
         // One step beyond the limit, in both directions.
         let then = Moment::from_seconds(0);
         let now = Moment::from_seconds(1000);
-        let first = look(at(10, 0), Some(5), None);
+        let first = look(at(10, 0), Some(-23), None);
         for clock in [at(1040, 1), at(979, 999_999_999)] {
-            assert!(!first.is_clock_steady(then, &look(clock, Some(5), None), now));
+            assert!(!first.is_clock_steady(then, &look(clock, Some(-23), None), now));
         }
+    }
+
+    /// A step back that is as long as the file was old gives a new file the same time.
+    #[test]
+    fn less_is_allowed_for_a_file_that_was_new() {
+        let then = Moment::from_seconds(0);
+        for (age, allowed) in [(3, 0), (4, 1), (13, 10), (32, 29), (33, 30), (600, 30)] {
+            let first = look(at(1000, 0), Some(1000 - age), None);
+            for (apart, expected) in [(allowed, true), (allowed + 1, false)] {
+                for apart in [apart, -apart] {
+                    let later = look(at(2000 + apart, 0), Some(1000 - age), None);
+                    let is_steady = first.is_clock_steady(then, &later, Moment::from_seconds(1000));
+                    assert_eq!(is_steady, expected, "{age} {apart}");
+                }
+            }
+        }
+        // Without a time of writing nobody knows how old it was.
+        let first = look(at(1000, 0), None, None);
+        let later = look(at(2001, 0), None, None);
+        assert!(!first.is_clock_steady(then, &later, Moment::from_seconds(1000)));
     }
 
     /// If a target does not tell its time at one of the looks, nobody knows whether
