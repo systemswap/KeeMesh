@@ -166,10 +166,11 @@ pub struct Known {
     /// The last working copy that certainly includes the file of the
     /// fingerprint.
     ///
-    /// Only this one may replace that file without a merge (SYNC-07). If
-    /// somebody has put back an older working copy from a backup, it is another
-    /// one. The same holds for everything that the user adds to the older one:
-    /// it still lacks what the target has.
+    /// Only this one may replace that file without a merge (SYNC-07), and it always
+    /// does: an older state must not decide anything. If somebody has put back an
+    /// older working copy from a backup, it is another one. The same holds for
+    /// everything that the user adds to the older one: it still lacks what the target
+    /// has.
     pub includes: Option<Checksum>,
     /// What was sent and has perhaps arrived only in part.
     pub sent: Option<Sent>,
@@ -196,7 +197,8 @@ impl Known {
     /// checksum of the file that was replaced, read from the medium and not
     /// remembered. The result is stored after the file. If the working copy is
     /// saved while a sync runs, the call is made for the result of the sync as
-    /// well.
+    /// well. For its own saves the sync has made it already, and a second one
+    /// changes nothing.
     ///
     /// It must not be called if a file that does **not** have everything from
     /// before gets its place, such as a whole backup.

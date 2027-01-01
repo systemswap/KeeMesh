@@ -10,8 +10,8 @@ use keemesh_core::kdbx::is_cut_off;
 
 use crate::{
     decide::{
-        AfterLook, BeforeLook, BeforeWrite, LockedLoad, after_load_while_locked,
-        before_look_while_locked, is_unchanged,
+        AfterLook, BeforeLook, LockedLoad, after_load_while_locked, before_look_while_locked,
+        is_unchanged,
     },
     fingerprint::Checksum,
     local::WorkingCopy,
@@ -90,8 +90,6 @@ impl Run<'_> {
                 (Checksum::of(&file), is_rest)
             }
         };
-        let known = fingerprint.filter(|known| known.checksum == checksum);
-        let is_old_format = known.is_some_and(|known| known.is_old_format);
         let basis = Basis { seen, checksum };
         match after_load_while_locked(checksum, is_rest, &self.known, copy.checksum) {
             LockedLoad::UpToDate => {
@@ -103,14 +101,10 @@ impl Run<'_> {
                     mark: None,
                 };
                 self.note_up_to_date(basis, copy);
-                return Ok(());
+                Ok(())
             }
-            LockedLoad::Write => {}
-            LockedLoad::Stop(status) => return Err(Halt::Stop(status)),
-        }
-        match self.may_write(true, is_old_format, copy) {
-            BeforeWrite::Stop(status) => Err(Halt::Stop(status)),
-            BeforeWrite::Nothing | BeforeWrite::Write => self.send(Some(&basis), copy),
+            LockedLoad::Write => self.replace_included(&basis, copy, is_rest),
+            LockedLoad::Stop(status) => Err(Halt::Stop(status)),
         }
     }
 }

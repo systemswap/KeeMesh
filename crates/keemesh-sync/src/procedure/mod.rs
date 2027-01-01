@@ -2,7 +2,8 @@
 //! (SYNC-33).
 //!
 //! 1. **Collect.** Every target is asked whether anything is new. If so, the
-//!    file is loaded, opened and merged into the open database.
+//!    file is loaded, opened and merged into the open database. A file that the
+//!    working copy certainly includes is an older state, and nothing is merged.
 //! 2. **Save.** The working copy gets everything that is new.
 //! 3. **Distribute.** Every target that lacks something gets the bytes of the
 //!    working copy, and has to prove that it has them.
@@ -116,7 +117,7 @@ pub fn sync<'t, L: Local>(
             run.collect(local, *known, &mut summary);
         }
         if runs.iter().any(Run::is_waiting) {
-            working_copy = distribute(local, &mut runs);
+            working_copy = distribute(local, *known, &mut runs);
         }
     }
     Outcome {
@@ -126,9 +127,10 @@ pub fn sync<'t, L: Local>(
 }
 
 /// Saves what was collected and sends it to every target that lacks something.
-/// Returns the new working copy.
+/// `before` is the working copy until then. Returns the new one.
 fn distribute<L: Local>(
     local: &mut L,
+    before: WorkingCopy,
     runs: &mut [Run<'_>],
 ) -> Result<WorkingCopy, WorkingCopyFailed> {
     let saved = local.save()?;
@@ -137,6 +139,9 @@ fn distribute<L: Local>(
         checksum: Checksum::of(&saved.file),
         is_old_format: saved.is_old_format,
     };
+    for run in &mut *runs {
+        run.note_save(before.checksum, copy.checksum);
+    }
     for run in &mut *runs {
         run.distribute(copy, saved.revision);
     }

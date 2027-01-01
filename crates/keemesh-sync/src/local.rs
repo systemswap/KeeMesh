@@ -84,7 +84,8 @@ pub trait Local {
     /// The working copy as it is on the medium at this moment.
     ///
     /// It has to be read for that. A value that is remembered would hide what
-    /// another program has done.
+    /// another program has done. If it is not the one that this program has written
+    /// last, the next [`Local::save`] merges it.
     ///
     /// # Errors
     ///
@@ -125,6 +126,11 @@ pub trait Local {
     ///   devices would send new files to each other for ever.
     /// * If another program has changed the file in the meantime, both states are
     ///   merged first (DB-09).
+    /// * The result has everything that was in the file of the last call of
+    ///   [`Local::working_copy`] or of this function. The procedure relies on that: it
+    ///   replaces a target without a merge if the working copy includes what is there
+    ///   (SYNC-07). A whole backup must not take the place of the database while a sync
+    ///   runs.
     ///
     /// # Errors
     ///

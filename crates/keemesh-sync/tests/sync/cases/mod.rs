@@ -6,6 +6,7 @@ mod order;
 mod partial;
 mod rules;
 mod targets;
+mod ties;
 
 use std::sync::Arc;
 

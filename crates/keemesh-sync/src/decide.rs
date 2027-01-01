@@ -116,6 +116,10 @@ pub enum AfterLoad {
     /// It is what is expected, and the target has everything. Only the
     /// attributes are new.
     UpToDate,
+    /// It is the known file, or one that was sent from here, and the working copy
+    /// certainly includes it: an older state of the same database and no other side.
+    /// Replace it without a merge.
+    Included,
     /// It is the version that has just been merged.
     Merged,
     /// Open it.
@@ -124,6 +128,11 @@ pub enum AfterLoad {
 
 /// Decides by the content of a file. `merged` is the version of this target that
 /// is already in the open database.
+///
+/// An older state must not be merged. What both sides have changed in the same
+/// second is decided in favour of the target (SYNC-17a, SYNC-20), so a second
+/// change in one second would be taken back here. With two targets, the one that has
+/// not changed would undo what has just come from the other one.
 #[must_use]
 pub fn after_load(
     loaded: Checksum,
@@ -132,15 +141,19 @@ pub fn after_load(
     merged: Option<Checksum>,
 ) -> AfterLoad {
     let fingerprint = known.fingerprint.as_ref().map(|it| it.checksum);
-    let is_known = fingerprint == Some(loaded) && !known.is_pending(working_copy);
-    if loaded == working_copy || is_known {
+    let is_known = fingerprint == Some(loaded);
+    if loaded == working_copy || is_known && !known.is_pending(working_copy) {
         AfterLoad::UpToDate
+    } else if is_known && known.includes == Some(working_copy)
+        || known.has_sent(loaded, working_copy)
+    {
+        AfterLoad::Included
     } else if merged == Some(loaded) {
         AfterLoad::Merged
     } else {
-        // Also if it is the known version and only the working copy is new.
-        // Another program can have put an older one there, which lacks
-        // something that this version has.
+        // Also if it is the known version and only the working copy is another one.
+        // Somebody can have put back an older working copy from a backup, which
+        // lacks something that the target has.
         AfterLoad::Open
     }
 }

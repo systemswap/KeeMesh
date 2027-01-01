@@ -63,6 +63,8 @@ enum State {
 enum Waiting {
     /// There is no file yet.
     Create,
+    /// This version is an older state of the working copy. It is replaced.
+    Included(Basis),
     /// This version was merged, or it is what has arrived of a file from here. If
     /// the target lacks something, it is replaced.
     Merged(Basis),
@@ -159,6 +161,7 @@ impl<'t> Run<'t> {
                 self.note_up_to_date(basis, working_copy);
                 Ok(State::Done(working_copy.checksum))
             }
+            AfterLoad::Included => Ok(State::Waiting(Waiting::Included(basis))),
             AfterLoad::Merged => Ok(State::Waiting(Waiting::Merged(basis))),
             AfterLoad::Open => {
                 let mark = SaveMark::of(&file);
@@ -217,6 +220,13 @@ impl<'t> Run<'t> {
         self.note_synced(basis, is_old_format, working_copy.checksum);
     }
 
+    /// The working copy `after` has taken the place of `before` and has everything
+    /// that was in it. This counts for every target, also for one that is done: it
+    /// may have to be written once more because of another one.
+    pub(super) fn note_save(&mut self, before: Checksum, after: Checksum) {
+        self.known.note_save(before, after);
+    }
+
     /// Sends the working copy, if the target waits for it and lacks something.
     /// `revision` is the state of the database that is in it.
     pub(super) fn distribute(&mut self, copy: Sendable<'_>, revision: Revision) {
@@ -240,6 +250,11 @@ impl<'t> Run<'t> {
                 self.set_aside(&basis)?;
                 None
             }
+            Waiting::Included(basis) => {
+                self.replace_included(&basis, copy, false)?;
+                self.note_sent(copy, revision);
+                return Ok(());
+            }
             Waiting::Merged(basis) => {
                 // It lacks something also if anything was added to the database
                 // since this version was merged: from another target or by the
@@ -262,13 +277,45 @@ impl<'t> Run<'t> {
             }
         };
         self.send(basis.as_ref(), copy)?;
+        self.note_sent(copy, revision);
+        Ok(())
+    }
+
+    /// The target has the working copy now, so this needs no merge.
+    fn note_sent(&mut self, copy: Sendable<'_>, revision: Revision) {
         self.merged = Some(Merged {
             checksum: copy.checksum,
             is_old_format: copy.is_old_format,
             is_target_behind: false,
             revision,
         });
-        Ok(())
+    }
+
+    /// Replaces the file of the target, whose content is `basis`, by a working copy
+    /// that certainly includes it (SYNC-07). Nothing has to be merged for that. It is
+    /// the known file, or one that was sent from here. `is_rest` says whether only a
+    /// part of it has arrived.
+    ///
+    /// Whether the file lacks anything is not asked: nobody has looked into it.
+    pub(super) fn replace_included(
+        &mut self,
+        basis: &Basis,
+        copy: Sendable<'_>,
+        is_rest: bool,
+    ) -> Step<()> {
+        let fingerprint = self.known.fingerprint.as_ref();
+        let known = fingerprint.filter(|it| it.checksum == basis.checksum);
+        let is_included = known.is_some() && self.known.includes == Some(copy.checksum)
+            || self.known.has_sent(basis.checksum, copy.checksum);
+        if !is_included && !is_rest {
+            // The next look finds out what has to be merged.
+            return Err(Halt::Restart);
+        }
+        let is_old_format = known.is_some_and(|it| it.is_old_format);
+        match self.may_write(true, is_old_format, copy) {
+            BeforeWrite::Stop(status) => Err(Halt::Stop(status)),
+            BeforeWrite::Nothing | BeforeWrite::Write => self.send(Some(basis), copy),
+        }
     }
 
     /// The working copy includes the file `basis`.
@@ -293,12 +340,7 @@ impl<'t> Run<'t> {
         self.known.sent = None;
     }
 
-    pub(super) fn may_write(
-        &self,
-        needs_file: bool,
-        is_old_format: bool,
-        copy: Sendable<'_>,
-    ) -> BeforeWrite {
+    fn may_write(&self, needs_file: bool, is_old_format: bool, copy: Sendable<'_>) -> BeforeWrite {
         before_write(
             needs_file,
             is_old_format,

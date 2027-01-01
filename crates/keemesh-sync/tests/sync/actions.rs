@@ -6,7 +6,7 @@ use keemesh_core::{
     crypto::Cipher,
     edit::{
         GroupProperties, add_entry, add_group, change_entry, change_group, delete_permanently,
-        move_to, note_settings_change,
+        move_to, note_settings_change, set_colour, set_name,
     },
     model::{Database, EntryVersion, Time, Uuid},
     secret::SharedText,
@@ -89,7 +89,7 @@ impl Device {
         let entries: Vec<Uuid> = database.entries().map(|entry| entry.uuid()).collect();
         let group = rng.one_of(&groups);
         let has_entries = !entries.is_empty();
-        match rng.below(20) {
+        match rng.below(22) {
             0..4 if entries.len() < 12 => {
                 state.add_entry(group, uuid(rng), text(rng), now);
             }
@@ -132,6 +132,15 @@ impl Device {
                     _ => Cipher::Aes256,
                 };
                 note_settings_change(database, now);
+            }
+            // Several devices change these in the same second (SYNC-20).
+            20 => {
+                let now = same_for_all(now);
+                assert_eq!(set_name(database, &text(rng), now), Ok(true));
+            }
+            21 => {
+                let colour = [0, 1, 2].map(|_| u8::try_from(rng.below(256)).unwrap());
+                set_colour(database, Some(colour), same_for_all(now));
             }
             _ => return,
         }
@@ -309,6 +318,11 @@ impl Device {
             let _ = world.servers[link.server].carry_out(request, now, step);
         });
     }
+}
+
+/// A time that is the same one on all devices for some minutes.
+fn same_for_all(now: Time) -> Time {
+    Time::from_seconds(now.seconds() / 900 * 900)
 }
 
 fn time_of(database: &Database, entry: Uuid) -> Time {

@@ -12,7 +12,7 @@ use keemesh_core::{
 };
 use keemesh_sync::{
     decide::{AfterLoad, AfterOpen, Agreed, after_load, after_open, because_of},
-    fingerprint::{Fingerprint, Known},
+    fingerprint::{Fingerprint, Known, SaveMark, Sent, SentFile},
     status::{Problem, Question, Status},
     target::{Capabilities, Moment},
 };
@@ -24,8 +24,11 @@ use crate::{BOTH, NOTHING_TOLD, NOW, all_capabilities, all_permissions, at, chec
 struct Loaded {
     fingerprint: Option<u8>,
     arrived: Option<u8>,
+    includes: Option<u8>,
     working_copy: u8,
     merged: Option<u8>,
+    /// It was sent from here, and the working copy includes it.
+    is_sent: bool,
 }
 
 impl Loaded {
@@ -38,8 +41,14 @@ impl Loaded {
                 is_old_format: false,
             }),
             arrived: self.arrived.map(sum),
-            includes: None,
-            sent: None,
+            includes: self.includes.map(sum),
+            sent: self.is_sent.then(|| Sent {
+                files: vec![SentFile {
+                    mark: SaveMark::from_bytes([1; 32]),
+                    checksum: sum(1),
+                }],
+                included_in: sum(self.working_copy),
+            }),
         }
     }
 
@@ -57,6 +66,13 @@ impl Loaded {
         self.arrived != Some(self.working_copy)
     }
 
+    /// Whether the working copy certainly includes the file: it is the known one and was
+    /// merged, or it was sent from here.
+    fn is_older_state(&self) -> bool {
+        let is_included = self.includes == Some(self.working_copy);
+        self.is_known() && is_included || self.is_sent
+    }
+
     fn is_merged(&self) -> bool {
         self.merged == Some(1)
     }
@@ -68,13 +84,18 @@ fn after_every_load() {
     let some = [None, Some(1), Some(2), Some(3)];
     for fingerprint in some {
         for arrived in some {
-            for working_copy in [1, 2, 3] {
-                cases.extend(some.map(|merged| Loaded {
-                    fingerprint,
-                    arrived,
-                    working_copy,
-                    merged,
-                }));
+            for includes in some {
+                for working_copy in [1, 2, 3] {
+                    let both = some.map(|merged| BOTH.map(|is_sent| (merged, is_sent)));
+                    cases.extend(both.into_iter().flatten().map(|(merged, is_sent)| Loaded {
+                        fingerprint,
+                        arrived,
+                        includes,
+                        working_copy,
+                        merged,
+                        is_sent,
+                    }));
+                }
             }
         }
     }
@@ -92,23 +113,43 @@ fn after_every_load() {
                 AfterLoad::UpToDate,
             ),
             (
-                "something was changed only here, and the file is merged already",
-                |it| it.is_other() && it.is_known() && it.is_changed_here() && it.is_merged(),
+                "something was changed only here",
+                |it| {
+                    let is_known = it.is_known() && !it.is_changed_here();
+                    it.is_other() && !is_known && it.is_older_state()
+                },
+                AfterLoad::Included,
+            ),
+            (
+                "another working copy is here, and the file is merged already",
+                |it| {
+                    let is_other = it.is_other() && it.is_changed_here() && !it.is_older_state();
+                    is_other && it.is_known() && it.is_merged()
+                },
                 AfterLoad::Merged,
             ),
             (
-                "something was changed only here",
-                |it| it.is_other() && it.is_known() && it.is_changed_here() && !it.is_merged(),
+                "another working copy is here, perhaps an older one",
+                |it| {
+                    let is_other = it.is_other() && it.is_changed_here() && !it.is_older_state();
+                    is_other && it.is_known() && !it.is_merged()
+                },
                 AfterLoad::Open,
             ),
             (
                 "another device has written, and that is merged already",
-                |it| it.is_other() && !it.is_known() && it.is_merged(),
+                |it| {
+                    let is_new = it.is_other() && !it.is_known() && !it.is_older_state();
+                    is_new && it.is_merged()
+                },
                 AfterLoad::Merged,
             ),
             (
                 "another device has written",
-                |it| it.is_other() && !it.is_known() && !it.is_merged(),
+                |it| {
+                    let is_new = it.is_other() && !it.is_known() && !it.is_older_state();
+                    is_new && !it.is_merged()
+                },
                 AfterLoad::Open,
             ),
         ],
