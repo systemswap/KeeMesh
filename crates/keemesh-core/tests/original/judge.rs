@@ -222,6 +222,11 @@ fn always(parent: &str) -> &'static [(&'static str, &'static str)] {
     }
 }
 
+/// Whether the format has this element below the other one.
+pub(crate) fn is_known(parent: &str, name: &str) -> bool {
+    known(parent).contains(&name) || always(parent).iter().any(|(other, _)| *other == name)
+}
+
 fn element(name: &str, text: &str) -> Node {
     Node {
         name: name.into(),
@@ -501,7 +506,7 @@ impl Judge {
 }
 
 /// Whether XML 1.0 can hold this character.
-fn in_xml(c: char) -> bool {
+pub(crate) fn in_xml(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | ' '..='\u{FFFD}' | '\u{10000}'..)
 }
 

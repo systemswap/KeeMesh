@@ -8,13 +8,16 @@ use keemesh_core::{
 };
 
 use crate::{
+    cli::Cli,
     compare,
     corpus::{saved, that_the_original_opens},
     example,
     forge::{self, Forge},
     judge::{
-        As, Judge, Rule, child_mut, compare_versions, document, exported, take_settings_changed,
+        As, Judge, Rule, child_mut, compare_versions, document, exported, in_xml,
+        take_settings_changed,
     },
+    second,
     support::{CLASSIC, PASSWORD, TestKey, default_key, unlock},
     tool::{KDBX_3_1, Made, Original, each},
     xml::Node,
@@ -171,6 +174,41 @@ fn the_original_reads_every_character() {
         let (said, _) = said.unwrap();
         assert!(said.starts_with(&format!("{text}\n")), "{name}: {said:?}");
     });
+}
+
+/// All characters that XML can hold, in groups, arrive in both programs: in a
+/// readable field and in a protected one, whose text is not XML at all.
+#[test]
+fn both_programs_read_all_of_unicode() {
+    let (Some(original), Some(cli)) = (Original::find(), Cli::find()) else {
+        return;
+    };
+    let all: Vec<char> = ('\u{20}'..=char::MAX).filter(|c| in_xml(*c)).collect();
+    let mut database = example::database();
+    let entry = database.entry_mut(example::uuid(10)).unwrap();
+    for (number, part) in all.chunks(5000).enumerate() {
+        // Another program could take the first or the last one for a sign of
+        // its own.
+        let text = format!("<{}>", part.iter().collect::<String>());
+        let version = &mut entry.current;
+        version.set_field(&format!("Own {number}"), (&*text).into(), number % 2 == 0);
+        version.set_field(&format!("Too {number}"), (&*text).into(), number % 2 == 1);
+    }
+    let (data, key) = (example::file(&database), default_key());
+    let ours = document(&data, &key);
+    let export = original.export(&data, &key).unwrap();
+    let theirs = exported(&export.data);
+    Judge::default().compare("export", &ours, (As::Export, &theirs), export.span);
+    let back = original.change(&data, &key, "AddEntry", &[&format!("-Title:{ADDED}")]);
+    let back = back.unwrap();
+    let theirs = without_added(document(&back.data, &key));
+    Judge::default().compare("file", &ours, (As::File, &theirs), back.span);
+
+    let export = cli.export_data(&data, &key).unwrap();
+    let mut export = crate::xml::parse(&export);
+    compare::times_to_kdbx_4(&mut export);
+    let lost = second::lost(&ours, &export);
+    assert!(lost.is_empty(), "{:.2000}", format!("{lost:?}"));
 }
 
 /// It keeps such characters only where it writes a protected value. A title

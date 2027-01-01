@@ -22,6 +22,9 @@
 )]
 
 // The helpers of the other tests. Not all of them are needed here.
+#[path = "../file_layer/cli.rs"]
+#[allow(dead_code)]
+mod cli;
 #[path = "../file_layer/compare.rs"]
 #[allow(dead_code)]
 mod compare;
@@ -66,5 +69,9 @@ mod key_files;
 mod names;
 mod random;
 mod references;
+mod second;
+mod settings;
 mod there_and_back;
 mod tool;
+mod unusual;
+mod unusual_documents;

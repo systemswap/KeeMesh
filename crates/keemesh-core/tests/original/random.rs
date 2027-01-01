@@ -23,7 +23,7 @@ const DEEPEST: usize = 127;
 const STEPS: usize = 40;
 
 /// A database that was made directly as a model.
-fn from_model(seed: u64) -> (String, Database) {
+pub(crate) fn from_model(seed: u64) -> (String, Database) {
     let database = crate::models::Maker::new(seed, false).database();
     (format!("model {seed}"), database)
 }
