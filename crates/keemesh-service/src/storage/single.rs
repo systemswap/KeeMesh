@@ -110,8 +110,20 @@ fn replace(target: &Path, old: Option<File>, content: &[u8], watch: Watch<'_>) -
     let mut new = Temporary::write(target, content, access, watch)?;
     watch(Step::Rename)?;
     when_free(|| new.replace(target))?;
+    make_permanent(target, watch)
+}
+
+/// Makes sure that a file has its name after a power failure as well. For a file
+/// that is already as it should be: it can come from a write whose last step has
+/// failed.
+///
+/// # Errors
+///
+/// The errors of the system.
+pub(crate) fn make_permanent(path: &Path, watch: Watch<'_>) -> io::Result<()> {
+    let target = follow_links(path)?;
     watch(Step::FlushFolder)?;
-    sync_folder(folder_of(target))
+    sync_folder(folder_of(&target))
 }
 
 /// Gives a damaged file another name, so that it is kept when a new one is

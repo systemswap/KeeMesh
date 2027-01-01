@@ -2,6 +2,8 @@
 //! name is complete, and nothing that somebody has written is lost.
 
 mod former;
+#[cfg(unix)]
+mod power;
 
 use std::{cell::Cell, fs};
 

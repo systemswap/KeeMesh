@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     error::{Error, Result},
-    storage::{Latest, StoredFile, Watch, move_aside, no_watch, replace_any},
+    storage::{Latest, StoredFile, Watch, make_permanent, move_aside, no_watch, replace_any},
 };
 
 /// The name of the file.
@@ -160,7 +160,7 @@ impl ConfigFile {
         let path = self.folder.join(FILE);
         // Looked at again: another program or the user may have been there.
         match read(&path) {
-            Ok(present) if present == data => return Ok(()),
+            Ok(present) if present == data => return make_permanent(&path, watch).map_err(error),
             Ok(present) => match judge(&present) {
                 Found::Valid(_) => {
                     let backup = self.folder.join(BACKUP);

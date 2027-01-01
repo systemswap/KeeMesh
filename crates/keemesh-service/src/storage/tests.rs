@@ -6,6 +6,8 @@ pub(crate) mod disks;
 mod foreign;
 #[cfg(windows)]
 mod in_use;
+#[cfg(unix)]
+pub(crate) mod power;
 
 use std::{
     cell::{Cell, RefCell},

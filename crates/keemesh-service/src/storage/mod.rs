@@ -60,7 +60,7 @@ pub use names::Leftover;
 pub(crate) use names::{MAX_NAME, folder_of, follow_links, leftovers, suggest_free};
 pub(crate) use reading::{GRACE, read_settled};
 pub(crate) use single::{
-    check_folder_of, create_beside, create_new, export, move_aside, replace_any,
+    check_folder_of, create_beside, create_new, export, make_permanent, move_aside, replace_any,
 };
 pub(crate) use stored::{OnMedium, StoredFile, Written};
 

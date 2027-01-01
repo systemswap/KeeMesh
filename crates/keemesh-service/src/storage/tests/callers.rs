@@ -132,7 +132,7 @@ const KNOWN: [(&str, &[(&str, usize)]); 13] = [
 
 /// All files with program code of these crates. What is only for tests is left
 /// out.
-fn sources() -> Vec<(String, String)> {
+pub(super) fn sources() -> Vec<(String, String)> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut sources = Vec::new();
     for name in ["keemesh-app", "keemesh-service", "keemesh-ui"] {
