@@ -1,13 +1,14 @@
-//! A disk that is full, and one that is taken away.
+//! A disk that is full, one that is taken away, and one that can only be read all of
+//! a sudden.
 //!
-//! Both are real: the tests run themselves again in a namespace of their own,
+//! They are real: the tests run themselves again in a namespace of their own,
 //! where a user without rights may mount a file system in memory.
 
-use std::{env, fs, io, path::Path, process::Command};
+use std::{cell::Cell, env, fs, io, path::Path, process::Command};
 
 use keemesh_platform::testing::{TestFolder, skip};
 
-use super::{NAME, OLD, new_content, read};
+use super::{NAME, OLD, STEPS, at, new_content, read};
 use crate::storage::{FileState, Written, create_beside, create_new, no_watch, replace_any};
 
 /// Names the empty folder in which a test may mount something.
@@ -125,5 +126,78 @@ fn a_disk_that_was_taken_away_is_missed() {
         assert_eq!(stored.look().unwrap(), FileState::Unchanged);
         assert_eq!(stored.write(b"new", &no_watch).unwrap(), Written::Replaced);
         unmount(place);
+    });
+}
+
+/// Lets something happen to the disk before each step of a save, and looks at what is
+/// there afterwards, in the folder and on the disk.
+fn with_trouble_at_any_step(place: &Path, trouble: fn(&Path) -> bool, repair: fn(&Path)) {
+    let mut reached = 0;
+    for wanted in 0..STEPS.len() {
+        // What lies below the disk is another folder, which stays empty.
+        let disk = place.join("disk");
+        let _ = fs::create_dir(&disk);
+        mount(&disk, "9m");
+        let second = place.join("second");
+        let _ = fs::create_dir(&second);
+        let mut bind = Command::new("mount");
+        bind.arg("--bind").args([&disk, &second]);
+        assert!(bind.status().unwrap().success());
+
+        let path = disk.join(NAME);
+        fs::write(&path, OLD).unwrap();
+        let mut stored = read(&path);
+        let new = new_content();
+        let is_hit = Cell::new(false);
+        let result = stored.write(
+            &new,
+            &at(wanted, || {
+                is_hit.set(trouble(&disk));
+                Ok(())
+            }),
+        );
+        if is_hit.get() {
+            reached += 1;
+            // The second name shows the disk whatever has happened to the first one.
+            let content = fs::read(second.join(NAME)).unwrap();
+            let is_there = content == new;
+            assert!(is_there || content == OLD, "step {wanted}");
+            assert!(is_there || result.is_err(), "step {wanted}: {result:?}");
+            repair(&disk);
+        }
+        unmount(&second);
+        unmount(&disk);
+        // Nothing was written where the disk is missing.
+        assert_eq!(fs::read_dir(&disk).unwrap().count(), 0, "step {wanted}");
+    }
+    assert!(reached > 6, "{reached}");
+}
+
+#[test]
+fn a_disk_that_is_pulled_out_at_any_step_has_a_complete_file() {
+    let name = "storage::tests::disks::a_disk_that_is_pulled_out_at_any_step_has_a_complete_file";
+    with_disk(name, |place| {
+        let pull = |disk: &Path| {
+            let pulled = Command::new("umount").arg("--lazy").arg(disk).status();
+            pulled.unwrap().success()
+        };
+        // Something has to be there that can be unmounted.
+        with_trouble_at_any_step(place, pull, |disk| mount(disk, "1m"));
+    });
+}
+
+/// A file system does that with itself when it finds an error.
+#[test]
+fn a_disk_that_can_only_be_read_from_any_step_on_has_a_complete_file() {
+    let name =
+        "storage::tests::disks::a_disk_that_can_only_be_read_from_any_step_on_has_a_complete_file";
+    with_disk(name, |place| {
+        let protect = |disk: &Path| {
+            let mut command = Command::new("mount");
+            command.args(["-o", "remount,bind,ro"]).arg(disk);
+            // It is not possible while a file is open for writing.
+            command.output().unwrap().status.success()
+        };
+        with_trouble_at_any_step(place, protect, |_| ());
     });
 }
