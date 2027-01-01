@@ -143,7 +143,7 @@ impl Maker {
                 }
             }),
             location_changed: self.value(Self::time),
-            ..Times::default()
+            unknown: Default::default(),
         }
     }
 
@@ -160,10 +160,10 @@ impl Maker {
                     } else {
                         Value::Absent
                     },
-                    ..CustomDataItem::default()
+                    unknown: Default::default(),
                 }
             }),
-            ..CustomData::default()
+            unknown: Default::default(),
         }
     }
 
@@ -224,6 +224,24 @@ impl Maker {
             unknown: Default::default(),
         });
         version.custom_data = self.maybe(|maker| maker.custom_data(false));
+        // Names every part, so that a new one cannot be forgotten above.
+        let EntryVersion {
+            uuid: _,
+            icon: _,
+            custom_icon: _,
+            foreground: _,
+            background: _,
+            override_url: _,
+            quality_check: _,
+            tags: _,
+            previous_parent: _,
+            times: _,
+            fields: _,
+            attachments: _,
+            auto_type: _,
+            custom_data: _,
+            unknown: _,
+        } = &version;
         version
     }
 
@@ -233,7 +251,7 @@ impl Maker {
         entry.current = self.version(uuid);
         entry.history = self.maybe(|maker| History {
             versions: maker.list(3, |maker| maker.version(uuid)),
-            ..History::default()
+            unknown: Default::default(),
         });
         entry
     }
@@ -258,7 +276,7 @@ impl Maker {
         times.last_modified = Time::from_seconds(63_700_001_000).into();
         entry.history = Some(History {
             versions,
-            ..History::default()
+            unknown: Default::default(),
         });
         entry
     }
@@ -289,6 +307,26 @@ impl Maker {
         if depth > 0 {
             group.groups = self.list(3, |maker| maker.group(depth - 1));
         }
+        // As above.
+        let Group {
+            uuid: _,
+            name: _,
+            notes: _,
+            icon: _,
+            custom_icon: _,
+            times: _,
+            expanded: _,
+            default_auto_type_sequence: _,
+            auto_type_enabled: _,
+            searching_enabled: _,
+            last_top_visible_entry: _,
+            previous_parent: _,
+            tags: _,
+            custom_data: _,
+            entries: _,
+            groups: _,
+            unknown: _,
+        } = &group;
         group
     }
 
@@ -319,7 +357,7 @@ impl Maker {
                 password: maker.value(Self::is),
                 url: maker.value(Self::is),
                 notes: maker.value(Self::is),
-                ..MemoryProtection::default()
+                unknown: Default::default(),
             }),
             custom_icons: Some(CustomIcons {
                 icons: icons
@@ -332,7 +370,7 @@ impl Maker {
                         unknown: Default::default(),
                     })
                     .collect(),
-                ..CustomIcons::default()
+                unknown: Default::default(),
             }),
             recycle_bin_enabled: self.value(Self::is),
             recycle_bin: self.value(Self::uuid),
@@ -359,7 +397,7 @@ impl Maker {
                 deleted: maker.time().into(),
                 unknown: Default::default(),
             }),
-            ..DeletedObjects::default()
+            unknown: Default::default(),
         });
         database
     }
