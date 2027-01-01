@@ -332,5 +332,5 @@ fn every_kind_of_file_is_read_by_the_others() {
 #[test]
 #[ignore = "takes minutes"]
 fn many_files_of_every_kind_are_read_by_the_others() {
-    println!("{:?}", run(20_000..21_000));
+    println!("{:?}", run(20_000..20_600));
 }

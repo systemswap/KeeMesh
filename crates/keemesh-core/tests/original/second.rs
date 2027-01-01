@@ -15,8 +15,8 @@ use crate::{
 /// The UUID of zeros, which means "none".
 const ZERO: &str = "AAAAAAAAAAAAAAAAAAAAAA==";
 
-/// Elements that name another object. It writes zeros if there is no such
-/// object.
+/// Elements that name another object. If there is no such object, it writes
+/// zeros, or leaves out the group before the last move.
 const REFERENCES: [&str; 6] = [
     "RecycleBinUUID",
     "EntryTemplatesGroup",
@@ -123,6 +123,7 @@ fn walk(ours: &Node, theirs: &Node, path: &str, out: &mut Vec<String>) {
                 }
             }
             Some(other) => walk(child, other, &path, out),
+            None if child.name == "PreviousParentGroup" => {}
             None => out.push(format!("{path}: no {} {:?}", child.name, mark(child))),
         }
     }
