@@ -12,6 +12,7 @@ import { IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 
 export global DetailMetrics {
+    // The column of the names in the wide layout, if all of them are short.
     out property <length> label-width: Metrics.scaled(148px);
     out property <length> row-height: Metrics.row-height;
     // The surface of a button in a row.
@@ -19,12 +20,17 @@ export global DetailMetrics {
 }
 
 // One row: `ValueCell` first, then the buttons.
+//
+// Its smallest height is that of a part without a width and not its `min-height`: a list does not
+// count that when it adds up how high it wants to be. A row with a name or a value in several lines
+// would then lose the space that the short rows take in addition.
 export component DetailRow inherits Rectangle {
     in property <string> name;
+    // The column of the names. It is the same in all rows of a list.
+    in property <length> name-width: DetailMetrics.label-width;
     // In the compact layout the rows stand in a card, with a line between them.
     in property <bool> separated;
 
-    min-height: Metrics.compact ? Metrics.finger-row : DetailMetrics.row-height;
     vertical-stretch: 0;
 
     if root.separated: Rectangle {
@@ -39,14 +45,28 @@ export component DetailRow inherits Rectangle {
         padding-right: Metrics.compact ? 4px : 0px;
         spacing: Metrics.compact ? 0px : 12px;
 
-        if !Metrics.compact: Label {
-            width: DetailMetrics.label-width;
-            height: DetailMetrics.row-height;
-            text: root.name;
-            muted: true;
-            horizontal-alignment: right;
-            accessible-role: AccessibleRole.none;
+        // A name that is too long for the column breaks. Its first line stays beside the first
+        // one of the content.
+        if !Metrics.compact: VerticalLayout {
+            width: root.name-width;
+            alignment: start;
+
+            HorizontalLayout {
+                cross-axis-alignment: center;
+
+                Rectangle { width: 0px; height: DetailMetrics.row-height; }
+                Label {
+                    horizontal-stretch: 1;
+                    text: root.name;
+                    muted: true;
+                    horizontal-alignment: right;
+                    wrap: word-wrap;
+                    overflow: clip;
+                    accessible-role: AccessibleRole.none;
+                }
+            }
         }
+        if Metrics.compact: Rectangle { width: 0px; height: Metrics.finger-row; }
         HorizontalLayout {
             horizontal-stretch: 1;
             spacing: Metrics.compact ? 0px : 4px;
@@ -72,10 +92,36 @@ export component ValueCell inherits VerticalLayout {
     padding-right: Metrics.compact ? 12px : 0px;
 
     if Metrics.compact && root.name != "": Caption {
+        min-width: 0px;
         text: root.name;
+        wrap: word-wrap;
+        overflow: clip;
         accessible-role: AccessibleRole.none;
     }
     @children
+}
+
+// The value of a field. The address of a website opens with a click on it.
+component FieldValue inherits Label {
+    in property <bool> openable;
+    callback open();
+
+    color: root.openable ? Theme.accent : root.muted ? Theme.text-muted : Theme.text;
+    overflow: clip;
+
+    if root.openable: TouchArea {
+        // Only the text, not the free space beside it.
+        x: 0px;
+        width: min(parent.width, parent.preferred-width);
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+
+        if self.has-hover: Rectangle {
+            y: parent.height - self.height;
+            height: Metrics.hairline;
+            background: Theme.accent;
+        }
+    }
 }
 
 component UnresolvedNote inherits Label {
@@ -126,12 +172,13 @@ export component FieldRow inherits DetailRow {
                 accessible-role: AccessibleRole.none;
             }
         }
-        if !root.hidden || root.field.length == 0: Label {
+        if !root.hidden || root.field.length == 0: FieldValue {
             text: root.field.length == 0 ? "–" : root.field.value;
             muted: root.field.length == 0;
+            openable: root.field.openable;
             font-family: root.field.protected && root.field.length > 0 ? Metrics.font-secret : "";
             wrap: root.field.protected ? char-wrap : word-wrap;
-            overflow: clip;
+            open => { root.open(); }
             accessible-label: root.name;
             accessible-value: root.field.value;
         }

@@ -11,13 +11,39 @@ import { Command, Commands } from "../state/commands.slint";
 import { IconName } from "../theme/icons.slint";
 import { ObjectIconView } from "../theme/standard_icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
-import { AttachmentRowView, CodeRowView, DetailMetrics, FieldRow, TextRow } from "detail_rows.slint";
+import { PartNames } from "../state/parts.slint";
+import { AttachmentRowView, CodeRowView, DetailMetrics, DetailRow, FieldRow, TextRow } from "detail_rows.slint";
+
+// Measures the names that come from the user, without showing anything.
+component OwnNames inherits Rectangle {
+    out property <length> widest: names.preferred-width;
+
+    visible: false;
+    width: 0px;
+    height: 0px;
+
+    names := VerticalLayout {
+        for field in Details.fields: Label {
+            text: PartNames.text(field.kind, field.name);
+            accessible-role: AccessibleRole.none;
+        }
+        for code in Details.codes: Label {
+            text: code.issuer;
+            accessible-role: AccessibleRole.none;
+        }
+    }
+}
 
 export component DetailPane inherits Rectangle {
+    // Long names get more space, but the larger part is for the content.
+    property <length> name-width: max(DetailMetrics.label-width, min(names.widest, root.width * 40%));
+
     background: Theme.surface;
     clip: true;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Details");
+
+    names := OwnNames { }
 
     if !Details.has-entry: Label {
         text: @tr("Select an entry to see its details.");
@@ -88,53 +114,53 @@ export component DetailPane inherits Rectangle {
                 spacing: 1px;
 
                 if Details.expired: TextRow {
+                    name-width: root.name-width;
                     name: @tr("Expired");
                     text: Details.expiry;
                     warning: true;
                 }
                 for field[index] in Details.fields: FieldRow {
+                    name-width: root.name-width;
                     field: field;
                     reveal => { Details.reveal(index); }
                     copy => { Details.copy(index); }
                     open => { Details.open(index); }
                 }
                 for code[index] in Details.codes: CodeRowView {
+                    name-width: root.name-width;
                     code: code;
                     copy => { Details.copy-code(index); }
                 }
                 if Details.expiry != "" && !Details.expired: TextRow {
+                    name-width: root.name-width;
                     name: @tr("Expires");
                     text: Details.expiry;
                 }
                 if Details.notes != "": TextRow {
+                    name-width: root.name-width;
                     name: @tr("Notes");
                     text: Details.notes;
                 }
-                if Details.tags.length > 0: HorizontalLayout {
-                    spacing: 12px;
-                    height: DetailMetrics.row-height;
+                if Details.tags.length > 0: DetailRow {
+                    name-width: root.name-width;
+                    name: @tr("Tags");
 
-                    Label {
-                        width: DetailMetrics.label-width;
-                        text: @tr("Tags");
-                        muted: true;
-                        horizontal-alignment: right;
-                    }
                     HorizontalLayout {
                         horizontal-stretch: 1;
                         spacing: 6px;
                         alignment: start;
-                        cross-axis-alignment: center;
 
                         for tag in Details.tags: Chip { text: tag; }
                     }
                 }
                 for attachment[index] in Details.attachments: AttachmentRowView {
+                    name-width: root.name-width;
                     attachment: attachment;
                     first: index == 0;
                     save => { Details.save-attachment(index); }
                 }
                 TextRow {
+                    name-width: root.name-width;
                     name: @tr("Modified");
                     text: Details.created == "" ? Details.modified : @tr("{0}, created {1}", Details.modified, Details.created);
                 }

@@ -11,6 +11,7 @@ mod compact;
 mod contrast;
 mod daily;
 mod dates;
+mod details;
 mod dragging;
 mod events;
 mod file_names;

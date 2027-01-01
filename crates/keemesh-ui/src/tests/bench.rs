@@ -99,6 +99,8 @@ pub(super) struct Setup {
     /// Nobody has confirmed the note before the first use yet. Otherwise this
     /// is done before the test begins.
     pub(super) is_first_start: bool,
+    /// What opens an address. Otherwise nothing happens.
+    pub(super) open_address: Option<fn(&WebAddress) -> std::io::Result<()>>,
 }
 
 /// There is a folder for documents if the test has made one.
@@ -230,7 +232,7 @@ impl Bench {
                     .map_or_else(FolderTrash::default, FolderTrash::new),
             ),
             secrets: Arc::new(setup.secrets.clone()),
-            open_address: open_nothing,
+            open_address: setup.open_address.unwrap_or(open_nothing),
             events: events.into(),
             clock: Box::new(move || Moment::from_start(time.get())),
             local_time: Box::new(TwoHoursAhead),
