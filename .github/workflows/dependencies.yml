@@ -1,10 +1,9 @@
-# Licences and known vulnerabilities of the dependencies. A new problem can appear without
-# a change here, so it can also be started by hand.
+# Licences and known vulnerabilities of the dependencies (SEC-40). A new problem can appear
+# without a change here, so this runs on every push and can also be started by hand.
 name: Dependencies
 
 on:
   push:
-    paths: [Cargo.lock, deny.toml, .github/workflows/dependencies.yml]
   pull_request:
   workflow_dispatch:
 
