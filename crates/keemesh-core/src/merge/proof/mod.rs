@@ -77,6 +77,8 @@ pub(super) fn proven(
 ///   a file can lack although nobody has taken it away, see `forms`.
 /// * Every icon that something in the result refers to is there, if one of the
 ///   sides had it.
+/// * No limit for the histories leaves less room than on the local side. The next
+///   change of an entry would remove versions otherwise.
 ///
 /// # Errors
 ///
@@ -108,7 +110,8 @@ fn prove(
         && proof.has_all_objects(Side::Remote)
         && proof.has_all_versions(Side::Local)?
         && proof.has_all_versions(Side::Remote)?
-        && proof.has_all_used_icons();
+        && proof.has_all_used_icons()
+        && proof.keeps_limits();
     if is_proven {
         Ok(())
     } else {
@@ -354,6 +357,18 @@ impl Proof<'_, '_> {
             let had = |side: Side| self.sides.get(side).icons.contains_key(&icon);
             self.merged.icons.contains_key(&icon) || !(had(Side::Local) || had(Side::Remote))
         })
+    }
+}
+
+impl Proof<'_, '_> {
+    fn keeps_limits(&self) -> bool {
+        let limits = [self.merged, &self.sides.local].map(|side| {
+            let meta = &side.database.meta;
+            [meta.history_max_items(), meta.history_max_size()]
+        });
+        let mut both = limits[0].iter().zip(limits[1]);
+        // No limit at all is more than every other one.
+        both.all(|(merged, own)| merged.is_none() || own.is_some() && own <= *merged)
     }
 }
 

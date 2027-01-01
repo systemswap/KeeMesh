@@ -14,7 +14,8 @@
 //!
 //! * the target lacks something that `fuller` lists,
 //! * it lacks an earlier version of an entry, but has another one of the same
-//!   second. There are programs that keep one version for each second.
+//!   second. There are programs that keep one version for each second,
+//! * it has other limits for the histories.
 //!
 //! The local side keeps all of it, and it goes to the target with the next file
 //! that is written for another reason.

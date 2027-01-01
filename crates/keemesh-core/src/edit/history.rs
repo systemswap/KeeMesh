@@ -98,13 +98,23 @@ pub(crate) struct HistoryLimits {
 }
 
 impl HistoryLimits {
+    pub(crate) fn new(items: Option<u64>, size: Option<u64>) -> Self {
+        Self { items, size }
+    }
+
     /// The limits of a database. Absent ones have the default of the
     /// original; negative and unreadable ones mean that there is none.
     pub(crate) fn of(meta: &Meta) -> Self {
-        Self {
-            items: meta.history_max_items(),
-            size: meta.history_max_size(),
-        }
+        Self::new(meta.history_max_items(), meta.history_max_size())
+    }
+
+    /// Whether each of the limits leaves at least as much room as that of the
+    /// others.
+    pub(crate) fn cover(self, others: Self) -> bool {
+        let covers = |own: Option<u64>, other: Option<u64>| {
+            own.is_none_or(|own| other.is_some_and(|other| other <= own))
+        };
+        covers(self.items, others.items) && covers(self.size, others.size)
     }
 
     /// Shortens a history to whose end a change has just added the version that

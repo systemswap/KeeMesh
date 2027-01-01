@@ -343,6 +343,43 @@ fn a_limit_explains_a_missing_version_only_if_the_history_is_full() {
     assert!(!is_proven(&sides, |merged| versions_mut(merged).clear()));
 }
 
+/// The next change of an entry would remove versions if a limit of the local side was
+/// smaller now, whatever the other side has.
+#[test]
+fn no_limit_becomes_smaller() {
+    let sides = |own: [i32; 2], others: [i32; 2]| {
+        let both = [own, others].map(|[items, size]| {
+            let mut database = Database::new(group(1, Vec::new(), Vec::new()));
+            database.meta.history_max_items = items.into();
+            database.meta.history_max_size = i64::from(size).into();
+            database
+        });
+        both.into()
+    };
+    let with = |items: i32, size: i64| {
+        move |merged: &mut Merged| {
+            merged.database.meta.history_max_items = items.into();
+            merged.database.meta.history_max_size = size.into();
+        }
+    };
+    for others in [[3, 300], [7, 700], [-1, -1]] {
+        let sides = sides([5, 500], others);
+        for (items, size, is_enough) in [
+            (5, 500, true),
+            (6, -1, true),
+            (4, 500, false),
+            (5, 499, false),
+            (-1, 0, false),
+        ] {
+            assert_eq!(is_proven(&sides, with(items, size)), is_enough);
+        }
+    }
+    let unlimited = sides([-1, -1], [5, 500]);
+    assert!(is_proven(&unlimited, |_| {}));
+    assert!(!is_proven(&unlimited, with(i32::MAX, -1)));
+    assert!(!is_proven(&unlimited, with(-1, i64::MAX)));
+}
+
 /// Without a history the losing version is gone, but the log says so.
 #[test]
 fn a_version_that_the_log_names_may_be_missing() {

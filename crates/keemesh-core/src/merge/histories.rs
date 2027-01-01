@@ -15,7 +15,8 @@
 //! * the version that was replaced last on each side. It would be the last to
 //!   go there as well.
 //! * versions beyond the limits that a side has already with the same current
-//!   version. They are there because of an earlier merge.
+//!   version. They are there because of an earlier merge, unless the limits of
+//!   this side leave more room than the merged ones.
 //!
 //! They come on top of the limits. If they took the place of others, the next
 //! merge would find these others again at the other device, take them back, and
@@ -24,6 +25,7 @@
 
 use super::{
     encoding::Digester,
+    limits::Limits,
     side::{Both, Side},
     unknown::unite,
     versions::{Key, Versioned, changed, key, same_form},
@@ -34,13 +36,6 @@ use crate::{
     memory::{collect, out_of_memory, push, try_collect},
     model::{Entry, EntryVersion, History, NOTHING, Time},
 };
-
-/// The limits of both sides and those of the merged database.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Limits {
-    pub(super) merged: HistoryLimits,
-    pub(super) sides: Both<HistoryLimits>,
-}
 
 /// The version that was the current one on one side and is not any more,
 /// although the history of the other side does not have it.
@@ -151,7 +146,7 @@ pub(super) fn unite_histories(
         }
         for side in [winner, loser] {
             let is_current = keys.get(side) == keys.get(winner);
-            if is_current && *limits.sides.get(side) == limits.merged {
+            if is_current && limits.merged.cover(*limits.sides.get(side)) {
                 let list = lists.get(side);
                 let within = collect(list.iter().copied())?;
                 let within = newest(within, current.time, limits.merged, digester)?;

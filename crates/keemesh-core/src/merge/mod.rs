@@ -7,8 +7,9 @@
 //!
 //! [`merge`] uses nothing but the two databases, no clock and no random
 //! numbers. Merging the result again with one of them changes nothing, and
-//! devices that merge with the same target come to the same state. Without that,
-//! they would upload new files for ever (SYNC-23).
+//! devices that merge with the same target come to rest: each one has everything
+//! that is there, and nothing that the target needs. Without that, they would
+//! upload new files for ever (SYNC-23).
 //!
 //! # Ties
 //!
@@ -39,7 +40,9 @@
 //! * **Custom icons** (SYNC-19): the later one of two with the same identifier.
 //!   An icon whose deletion the other device does not know yet is gone if no
 //!   version refers to it that was changed after the deletion (SYNC-19a).
-//! * **Settings** (SYNC-20): each one with the time that the format has for it.
+//! * **Settings** (SYNC-20): each one with the time that the format has for it. The
+//!   limits for the histories never become smaller because of the other side, see
+//!   `limits`.
 //! * **Unknown content**: inside an object it belongs to that object. Of the
 //!   database it is united, element by element (KDBX-05).
 //!
@@ -67,6 +70,7 @@ mod fuller;
 mod histories;
 mod icon_references;
 mod icons;
+mod limits;
 mod lists;
 mod log;
 mod meta;
@@ -93,8 +97,8 @@ pub use side::Side;
 use self::{
     assemble::assemble,
     encoding::Digester,
-    histories::Limits,
     icons::Icons,
+    limits::Limits,
     meta::Settings,
     objects::{Rules, merge_objects},
     proof::proven,
@@ -103,7 +107,7 @@ use self::{
     unknown::unite,
 };
 use crate::{
-    edit::{HistoryLimits, check_elements_of},
+    edit::check_elements_of,
     error::{Error, Result},
     memory::add,
     model::{Database, Uuid},
@@ -193,11 +197,7 @@ fn unite_databases(
     let databases = sides.as_ref().map(|side| side.database);
     let meta = databases.map(|database| &database.meta);
     let settings = Settings::of(&meta);
-    let limits = meta.map(HistoryLimits::of);
-    let limits = Limits {
-        merged: *limits.get(settings.newer()),
-        sides: limits,
-    };
+    let limits = Limits::of(&meta, settings.newer());
     let icons = Icons::judge(sides)?;
     let mut rules = Rules {
         limits: &limits,
@@ -213,7 +213,7 @@ fn unite_databases(
     let newer = settings.newer();
     let deleted_objects = unite_records(sides, &objects.kept, newer, digester)?;
     let has_group = |uuid: &Uuid| objects.groups.contains_key(uuid);
-    let mut meta = settings.unite(&meta, has_group, digester, &mut log.conflicts)?;
+    let mut meta = settings.unite(&meta, &limits, has_group, digester, &mut log.conflicts)?;
     meta.custom_icons = icons.unite(sides, newer, digester, &mut log.conflicts)?;
     let root = assemble(sides, objects)?;
     check_elements_of(&root)?;

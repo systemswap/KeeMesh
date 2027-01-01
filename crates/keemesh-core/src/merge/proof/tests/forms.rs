@@ -29,8 +29,8 @@ fn a_replaced_version_with_the_reference_to_a_deleted_icon() {
     entry.history.as_mut().unwrap().versions = vec![earlier];
     sides.1.entry_mut(uuid(10)).unwrap().current = version(10, "older", 5);
     records(&mut sides.1).push(record(90, 9));
+    sides.0.meta.history_max_items = 0.into();
     sides.1.meta.history_max_items = 0.into();
-    sides.1.meta.settings_changed = at(9).into();
     assert!(is_proven(&sides, |merged| {
         assert_eq!(merged.log, Log::default());
         assert!(entry_mut(merged, 10).earlier_versions().is_empty());

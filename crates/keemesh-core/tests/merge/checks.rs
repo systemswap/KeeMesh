@@ -8,7 +8,7 @@ use keemesh_core::{
 
 use crate::{
     example::{at, database, uuid},
-    ties::{is_a_group_missing, settle, without_forms},
+    ties::{Limits, is_a_group_missing, limits, settle, without_forms},
 };
 
 /// A copy of the example with a change.
@@ -188,13 +188,21 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
         let groups = [local, remote].map(|side| chosen(&side.meta));
         is_a_group_missing(groups, &merged.database)
     };
-    let is_expected = |own: &Conflict| own.discarded == Side::Local || is_a_group_missing(own);
+    assert_no_smaller_limit(&merged, local, remote);
+    let general = Conflict {
+        subject: Subject::Setting(Setting::General),
+        discarded: Side::Remote,
+    };
+    let is_expected = |own: &Conflict| {
+        let is_known = *own == general || is_a_group_missing(own);
+        own.discarded == Side::Local || is_known
+    };
     let conflicts = &merged.log.conflicts;
     assert!(conflicts.iter().all(is_expected), "{conflicts:?}");
     assert_nothing_more(&merged.database, remote, Direction::Same);
 
     let settled = settle(local, remote, &merged.database);
-    let without_ties = in_both_directions(&settled.database, remote);
+    let without_ties = in_both_directions(&settled.local, &settled.remote);
     // An item without a time is named although the settings decide about it.
     let is_left = |conflict: &Conflict| {
         matches!(conflict.subject, Subject::CustomData(_)) || is_a_group_missing(conflict)
@@ -205,15 +213,55 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
     // in the settled database.
     if !settled.has_moves || merged.log.discarded_moves.is_empty() {
         let what = "a tie is not the only reason for a difference";
+        let mut both = [&merged.database, &without_ties.database].map(Database::clone);
         if settled.has_references || settled.has_moves {
-            let bare = [&merged.database, &without_ties.database].map(without_forms);
-            assert_same(&bare[0], &bare[1], what);
-        } else {
-            assert_same(&merged.database, &without_ties.database, what);
+            both = both.map(|own| without_forms(&own));
         }
-        assert_eq!(merged.remote, without_ties.remote);
+        if settled.limits == Limits::Lower {
+            both = both.map(without_histories);
+        }
+        if settled.limits != Limits::Same {
+            // The attributes of a limit go where the limit goes. The model does not
+            // show whose they are.
+            both.iter_mut()
+                .for_each(|own| own.meta.unknown = Unknown::default());
+        }
+        assert_same(&both[0], &both[1], what);
+        // With other limits the target has other room for earlier versions.
+        assert_eq!(merged.remote.objects, without_ties.remote.objects);
+        if settled.limits == Limits::Same {
+            assert_eq!(merged.remote, without_ties.remote);
+        }
     }
     merged
+}
+
+/// A merge never makes a limit for the histories smaller, whatever the target says.
+/// If the local settings are newer, they count. The log names a smaller limit of the
+/// other side that would have counted otherwise.
+fn assert_no_smaller_limit(merged: &Merged, local: &Database, remote: &Database) {
+    let [result, own, others] = [&merged.database, local, remote].map(limits);
+    let changed = [local, remote].map(|side| side.meta.settings_changed.get());
+    for ((result, own), other) in result.into_iter().zip(own).zip(others) {
+        let is_newer = changed[0] > changed[1];
+        assert_eq!(result, if is_newer { own } else { own.max(other) });
+    }
+    let is_smaller = others[0] < own[0] || others[1] < own[1];
+    let conflict = Conflict {
+        subject: Subject::Setting(Setting::General),
+        discarded: Side::Remote,
+    };
+    let is_named = merged.log.conflicts.contains(&conflict);
+    assert_eq!(is_named, is_smaller && changed[0] <= changed[1]);
+}
+
+fn without_histories(mut database: Database) -> Database {
+    let mut open = vec![&mut database.root];
+    while let Some(group) = open.pop() {
+        group.entries.iter_mut().for_each(|own| own.history = None);
+        open.extend(&mut group.groups);
+    }
+    database
 }
 
 /// Merges two sides without ties. The direction makes no difference.

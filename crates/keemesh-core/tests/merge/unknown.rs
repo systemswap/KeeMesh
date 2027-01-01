@@ -141,6 +141,34 @@ fn the_attributes_of_a_setting_belong_to_its_value() {
     assert!(document.contains(expected), "{document}");
 }
 
+/// The same with a limit for the histories, which can come from the side with the
+/// older settings (SYNC-20).
+#[test]
+fn the_attributes_of_a_limit_belong_to_its_value() {
+    let limit = |name: &str, value: i32, note: &str, seconds| {
+        document(seconds, &format!("<{name}{note}>{value}</{name}>"), "", "")
+    };
+    for name in ["HistoryMaxItems", "HistoryMaxSize"] {
+        for (own, other, expected) in [
+            ((20, " note=\"a\""), (5, " note=\"b\""), " note=\"a\">20<"),
+            ((5, " note=\"a\""), (20, " note=\"b\""), " note=\"b\">20<"),
+            ((20, " note=\"a\""), (5, ""), " note=\"a\">20<"),
+            ((5, " note=\"a\""), (20, ""), ">20<"),
+            // With the same value one of the files only lacks it.
+            ((20, " note=\"a\""), (20, ""), " note=\"a\">20<"),
+            ((20, ""), (20, " note=\"b\""), " note=\"b\">20<"),
+        ] {
+            let (local, remote) = (
+                limit(name, own.0, own.1, 10),
+                limit(name, other.0, other.1, 20),
+            );
+            let document = write(&merged(&local, &remote).database);
+            let expected = format!("<{name}{expected}");
+            assert!(document.contains(&expected), "{expected} {document}");
+        }
+    }
+}
+
 /// An entry and a group from the other side come with everything in them, also
 /// with names whose prefixes are declared further out in the document.
 #[test]

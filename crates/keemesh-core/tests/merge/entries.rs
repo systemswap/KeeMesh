@@ -226,15 +226,22 @@ fn different_limits_for_the_history() {
             }
         })
     };
-    let short = merged(&long(Some(10), 1), &long(Some(2), 2)).database;
+    let short = merged(&long(Some(2), 2), &long(Some(10), 1)).database;
     assert_eq!(short.meta.history_max_items(), Some(2));
     assert_eq!(titles(&short), ["four", "two", "three"]);
-    let all = merged(&long(Some(10), 2), &long(Some(2), 1)).database;
-    assert_eq!(all.meta.history_max_items(), Some(10));
-    assert_eq!(
-        titles(&all),
-        ["four", "Earlier 10", "Example 10", "one", "two", "three"]
-    );
+    // Only the side on which somebody has lowered the limit loses versions.
+    for (local, remote) in [
+        (long(Some(10), 2), long(Some(2), 1)),
+        (long(Some(10), 1), long(Some(2), 2)),
+        (long(Some(2), 1), long(Some(10), 2)),
+    ] {
+        let all = merged(&local, &remote).database;
+        assert_eq!(all.meta.history_max_items(), Some(10));
+        assert_eq!(
+            titles(&all),
+            ["four", "Earlier 10", "Example 10", "one", "two", "three"]
+        );
+    }
 }
 
 /// The version that the merge has replaced is never the one that a limit

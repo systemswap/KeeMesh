@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use keemesh_core::model::{
-    CustomData, Database, EntryVersion, Group, Time, Times, Unknown, Uuid, Value,
+    CustomData, Database, EntryVersion, Group, Meta, Time, Times, Unknown, Uuid, Value,
 };
 
 use crate::contents::numbers_of_unknown;
@@ -152,6 +152,7 @@ fn drop_from_data(data: Option<&mut CustomData>, lacks: Lacks) {
 /// that is different then would have been a reason to write the file there.
 pub(crate) fn filled(target: &Database, full: &Database) -> Database {
     let mut filled = target.clone();
+    fill_limits(&mut filled.meta, &full.meta);
     fill_unknown(&mut filled.unknown, &full.unknown);
     fill_unknown(&mut filled.root_unknown, &full.root_unknown);
     fill_unknown(&mut filled.meta.unknown, &full.meta.unknown);
@@ -211,6 +212,17 @@ pub(crate) fn filled(target: &Database, full: &Database) -> Database {
         open.extend(&mut group.groups);
     }
     filled
+}
+
+/// A program can keep smaller limits although all other settings are new to it.
+fn fill_limits(own: &mut Meta, other: &Meta) {
+    let no_limit = |limit: Option<u64>| limit.unwrap_or(u64::MAX);
+    if no_limit(own.history_max_items()) < no_limit(other.history_max_items()) {
+        own.history_max_items.clone_from(&other.history_max_items);
+    }
+    if no_limit(own.history_max_size()) < no_limit(other.history_max_size()) {
+        own.history_max_size.clone_from(&other.history_max_size);
+    }
 }
 
 fn changed(version: &EntryVersion) -> Option<Time> {

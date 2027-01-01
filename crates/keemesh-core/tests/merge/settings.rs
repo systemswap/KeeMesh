@@ -70,8 +70,6 @@ const SETTINGS: [(Setting, Change, IsSecond); 6] = [
         Setting::General,
         |meta, second, time| {
             meta.maintenance_history_days = if second { 2 } else { 1 }.into();
-            meta.history_max_items = if second { 20 } else { 30 }.into();
-            meta.history_max_size = if second { 200_000 } else { 300_000 }.into();
             meta.master_key_change_recommended = if second { 7 } else { 8 }.into();
             meta.master_key_change_forced = if second { 9 } else { 10 }.into();
             meta.memory_protection = Some(MemoryProtection {
@@ -81,9 +79,7 @@ const SETTINGS: [(Setting, Change, IsSecond); 6] = [
             meta.settings_changed = time;
         },
         |meta| {
-            let limits = (meta.history_max_items(), meta.history_max_size());
             meta.maintenance_history_days() == 2
-                && limits == (Some(20), Some(200_000))
                 && meta.master_key_change_recommended_after() == Some(7)
                 && meta.master_key_change_forced_after() == Some(9)
                 && meta.protects("Notes")

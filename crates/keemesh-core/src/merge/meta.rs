@@ -14,12 +14,14 @@ use super::{
     compare::has_unknown,
     encoding::Digester,
     fuller::{attributes, fill_item},
+    limits::Limits,
     lists::{numbered, unite_lists},
     side::{Both, Side},
     unknown::unite,
     versions::Key,
 };
 use crate::{
+    edit::HistoryLimits,
     error::Result,
     memory::{add, insert, push},
     model::{
@@ -114,7 +116,8 @@ const BLOCKS: [Block; 6] = [
     GENERAL,
 ];
 
-/// Everything without a time of its own.
+/// Everything without a time of its own. The limits for the histories have rules of
+/// their own, see `limits`.
 const GENERAL: Block = Block {
     setting: Setting::General,
     elements: &[
@@ -123,8 +126,6 @@ const GENERAL: Block = Block {
         "Color",
         "MasterKeyChangeRec",
         "MasterKeyChangeForce",
-        "HistoryMaxItems",
-        "HistoryMaxSize",
     ],
     changed: |meta| &meta.settings_changed,
     group: |_| None,
@@ -143,8 +144,6 @@ const GENERAL: Block = Block {
             .as_ref()
             .map(MemoryProtection::copy)
             .transpose()?;
-        to.history_max_items.clone_from(&from.history_max_items);
-        to.history_max_size.clone_from(&from.history_max_size);
         Ok(())
     },
 };
@@ -157,8 +156,7 @@ fn write_general(meta: &Meta, out: &mut Digester) -> Result<()> {
     for name in crate::model::field_name::STANDARD {
         out.flag(meta.protects(name))?;
     }
-    out.optional(meta.history_max_items(), Digester::number)?;
-    out.optional(meta.history_max_size(), Digester::number)
+    Ok(())
 }
 
 impl Block {
@@ -202,7 +200,7 @@ impl Block {
 }
 
 /// Gives certain values the attributes that they have elsewhere.
-fn give_attributes(elements: &[&str], from: &Unknown, to: &mut Unknown) -> Result<()> {
+pub(super) fn give_attributes(elements: &[&str], from: &Unknown, to: &mut Unknown) -> Result<()> {
     if from.is_empty() && to.is_empty() {
         return Ok(());
     }
@@ -239,6 +237,7 @@ impl Settings {
     pub(super) fn unite(
         &self,
         meta: &Both<&Meta>,
+        limits: &Limits,
         has_group: impl Fn(&Uuid) -> bool,
         digester: &mut Digester,
         conflicts: &mut Vec<Conflict>,
@@ -274,6 +273,7 @@ impl Settings {
                 push(conflicts, conflict)?;
             }
         }
+        limits.give(meta, &mut united, conflicts)?;
         let protection = meta.map(unknown_protection);
         let protection = unite(&protection, self.newer(), digester)?;
         if !protection.is_empty() || united.memory_protection.is_some() {
@@ -409,7 +409,11 @@ fn unite_data(
 }
 
 /// Whether a side has the settings of the merged database, apart from the state
-/// of the view and the custom icons. The target may lack what `fuller` lists.
+/// of the view and the custom icons.
+///
+/// The target may lack what `fuller` lists. It may also have other limits for the
+/// histories: there are programs that keep their own ones although everything else
+/// is new to them.
 pub(super) fn has_all_settings(
     merged: &Meta,
     known: &Meta,
@@ -429,7 +433,8 @@ pub(super) fn has_all_settings(
         let is_forced = meta.is_master_key_change_forced_once();
         (meta.master_key_changed.get(), is_forced)
     });
-    if !master_key.is_same() || !has_all_data(&meta, is_target, digester)? {
+    let has_limits = is_target || meta.map(HistoryLimits::of).is_same();
+    if !master_key.is_same() || !has_limits || !has_all_data(&meta, is_target, digester)? {
         return Ok(false);
     }
     let data = meta.map(|meta| {

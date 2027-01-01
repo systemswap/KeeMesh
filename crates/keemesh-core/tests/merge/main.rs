@@ -46,6 +46,7 @@ mod fuller;
 mod groups;
 mod icons;
 mod lacking;
+mod limits;
 mod performance;
 mod places;
 mod properties;

@@ -278,7 +278,7 @@ fn a_merged_database_in_a_file() {
         let again = file::open(&locked, key, &Limits::DESKTOP).unwrap().database;
         assert_same(&again, &as_saved(&merged), "after saving");
         let settled = settle(local, remote, &merged);
-        let local = (!settled.has_moves).then_some(&settled.database);
+        let local = (!settled.has_moves).then_some(&settled.local);
         for side in local.into_iter().chain([remote]) {
             let next = merge(&again, side).unwrap();
             // Only the name of the program that has written the file is new.

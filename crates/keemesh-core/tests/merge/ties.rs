@@ -25,9 +25,13 @@ use crate::{
     lacking::{Lacks, bare, drop_parts, fill_version},
 };
 
-/// The local side without ties.
+/// Both sides without ties.
 pub(crate) struct Settled {
-    pub(crate) database: Database,
+    pub(crate) local: Database,
+    /// This one only gets the merged limits for the histories.
+    pub(crate) remote: Database,
+    /// The other limits, and what they mean for the comparison.
+    pub(crate) limits: Limits,
     /// Whether an object was moved on both sides in the same second.
     pub(crate) has_moves: bool,
     /// Whether a version refers to another icon on each side. The merge can still
@@ -35,6 +39,45 @@ pub(crate) struct Settled {
     /// one has other attributes and marks for protection then: the tests cannot give
     /// an attribute to the reference alone.
     pub(crate) has_references: bool,
+}
+
+/// What there is to say about the limits for the histories.
+///
+/// The larger one counts, but if the local settings are newer, the local one does.
+/// So the direction makes a difference. Without other limits it makes none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Limits {
+    Same,
+    /// The merged ones leave at least as much room as those of the remote side.
+    Others,
+    /// The local ones are newer, and one of them is smaller. What is beyond it at
+    /// the target is gone then, but not if the target had this limit already.
+    Lower,
+}
+
+/// The limits of a database. None is the largest one.
+pub(crate) fn limits(database: &Database) -> [u64; 2] {
+    let meta = &database.meta;
+    [meta.history_max_items(), meta.history_max_size()].map(|limit| limit.unwrap_or(u64::MAX))
+}
+
+/// Gives both sides the merged limits if they have others.
+fn settle_limits(own: &mut Database, remote: &mut Database, result: &Database) -> Limits {
+    let (own_limits, others, merged) = (limits(own), limits(remote), limits(result));
+    if own_limits == others {
+        return Limits::Same;
+    }
+    for database in [own, remote] {
+        let meta = &mut database.meta;
+        let result = &result.meta;
+        meta.history_max_items.clone_from(&result.history_max_items);
+        meta.history_max_size.clone_from(&result.history_max_size);
+    }
+    if merged[0] < others[0] || merged[1] < others[1] {
+        Limits::Lower
+    } else {
+        Limits::Others
+    }
 }
 
 /// A database without what a file can lack, without the marks for protection and,
@@ -74,12 +117,15 @@ pub(crate) fn without_forms(database: &Database) -> Database {
 
 /// Settles the ties of a merge with this result.
 pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> Settled {
+    let (mut own, mut other) = (local.clone(), remote.clone());
     let mut settled = Settled {
-        database: local.clone(),
+        limits: settle_limits(&mut own, &mut other, result),
+        local: own,
+        remote: other,
         has_moves: false,
         has_references: false,
     };
-    let own = &mut settled.database;
+    let own = &mut settled.local;
     if has_other_unknown(own, remote)
         && is_tie(&own.meta.settings_changed, &remote.meta.settings_changed)
     {
@@ -231,9 +277,18 @@ fn settings(own: &mut Meta, other: &Meta, result: &Database) {
     if !is_a_group_missing(groups, result) {
         block!(entry_templates_group_changed: entry_templates_group);
     }
-    block!(settings_changed: maintenance_history_days, colour, master_key_change_recommended,
-        master_key_change_forced, master_key_change_forced_once, memory_protection,
-        history_max_items, history_max_size);
+    // The demand to change the master key once ends when that happens. If only one
+    // side knows that, the settings do not decide.
+    let keys = [&own.master_key_changed, &other.master_key_changed].map(Value::get);
+    let changed = [&own.settings_changed, &other.settings_changed].map(Value::get);
+    if keys[0] != keys[1] && keys.into_iter().max() > changed.into_iter().max() {
+        block!(settings_changed: maintenance_history_days, colour, memory_protection,
+            master_key_change_recommended, master_key_change_forced);
+    } else {
+        block!(settings_changed: maintenance_history_days, colour, memory_protection,
+            master_key_change_recommended, master_key_change_forced,
+            master_key_change_forced_once);
+    }
     let own = own.custom_data.iter_mut().flat_map(|own| &mut own.items);
     let others = other.custom_data.iter().flat_map(|other| &other.items);
     let others: BTreeMap<_, &CustomDataItem> = others.map(|item| (&item.key, item)).collect();
