@@ -134,3 +134,69 @@ fn a_replaced_version_without_a_history() {
         assert_eq!(merged.log, Log::default());
     }));
 }
+
+/// An entry that came back after its deletion gets a later time. It is still the
+/// same version, and a file can lack something of it as well. If that were not
+/// proven, both files could never be merged again.
+#[test]
+fn an_entry_that_came_back_in_a_fuller_form() {
+    for has_local_record in [false, true] {
+        let (mut local, mut remote) = sides_with_two_forms();
+        let side = if has_local_record {
+            &mut local
+        } else {
+            &mut remote
+        };
+        records(side).push(record(10, 7));
+        let sides = (local, remote);
+        assert!(is_proven(&sides, |merged| {
+            let current = &entry_mut(merged, 10).current;
+            assert_eq!(changed(current), Some(at(8)));
+            assert!(!current.is_quality_checked() && !current.fields[1].unknown.is_empty());
+        }));
+        assert!(!is_proven(&sides, |merged| {
+            entry_mut(merged, 10).current.quality_check = Value::Absent;
+        }));
+        assert!(!is_proven(&sides, |merged| {
+            entry_mut(merged, 10).current.fields[1].unknown = Unknown::default();
+        }));
+    }
+}
+
+/// Without its protection, a version can be the current one and an earlier one of
+/// the same second as well. Both are in the result then, and each has its own
+/// marks.
+#[test]
+fn a_form_that_is_there_with_and_without_protection() {
+    let mut open = version(10, "same", 5);
+    for field in &mut open.fields {
+        field.protected = false;
+    }
+    let fuller = EntryVersion {
+        unknown: attribute("version"),
+        ..open.clone()
+    };
+    let database = |current: EntryVersion, earlier: EntryVersion| {
+        let versions = vec![earlier];
+        let history = Some(History {
+            versions,
+            ..History::default()
+        });
+        Database::new(group(1, vec![Entry { current, history }], Vec::new()))
+    };
+    let local = database(open, version(10, "same", 5));
+    let remote = database(version(10, "old", 3), fuller);
+    let sides = (local, remote);
+    assert!(is_proven(&sides, |merged| {
+        let entry = entry_mut(merged, 10);
+        assert!(!entry.current.unknown.is_empty() && !entry.current.fields[0].protected);
+        let earlier = entry.earlier_versions().last().unwrap();
+        assert!(!earlier.unknown.is_empty() && earlier.fields[0].protected);
+    }));
+    assert!(!is_proven(&sides, |merged| {
+        let history = entry_mut(merged, 10).history.as_mut().unwrap();
+        for field in &mut history.versions.last_mut().unwrap().fields {
+            field.protected = false;
+        }
+    }));
+}

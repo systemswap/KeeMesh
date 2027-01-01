@@ -14,6 +14,9 @@
 //! as they are, so nothing says which icon is right. An earlier version of the local
 //! side can therefore also be there with the icon that the remote side has for it,
 //! if each side has exactly one form apart from the icon.
+//!
+//! An object that came back after its deletion gets a later time (SYNC-18a). Its
+//! current version is then compared as the newest one of both sides.
 
 use std::collections::{HashMap, HashSet};
 
@@ -63,10 +66,12 @@ enum Form<'v> {
 /// The forms that both sides have of the same version.
 type Forms<'v> = HashMap<Common, Both<Form<'v>>>;
 
-/// The versions of the result that can be another form, each form once.
+/// The versions of the result that can be another form, each form once in the
+/// history. The current version can be one of them with other marks for protection,
+/// which the checksum does not show.
 #[derive(Default)]
 struct Found<'v> {
-    known: HashSet<(Common, Checksum)>,
+    known: HashSet<(Common, Checksum, bool)>,
     versions: HashMap<Common, Vec<&'v EntryVersion>>,
 }
 
@@ -176,22 +181,41 @@ impl<'d> Proof<'_, 'd> {
         let times = seconds_of(versions)?;
         let mut found = Found::default();
         for version in merged.versions() {
-            if !times.contains(&changed(version)) {
+            let time = self.time_on_a_side(version, merged);
+            let is_current = core::ptr::eq(version, &merged.current);
+            if !times.contains(&time) {
                 continue;
             }
             for common in self.commons(version)? {
+                let common = Common { time, ..common };
                 let form = if common.icon == Icon::Deleted {
                     self.form(version)?
                 } else {
                     version.checksum(self.digester)?
                 };
-                if add(&mut found.known, (common, form))? {
+                if add(&mut found.known, (common, form, is_current))? {
                     found.versions.try_reserve(1).map_err(out_of_memory)?;
                     push(found.versions.entry(common).or_default(), version)?;
                 }
             }
         }
         Ok(found)
+    }
+
+    /// The time of a version of the merged entry, as it was before it may have got a
+    /// later one because the entry came back.
+    fn time_on_a_side(&self, version: &EntryVersion, merged: &Entry) -> Option<Time> {
+        let time = changed(version);
+        let uuid = merged.uuid();
+        let sides = [&self.sides.local, &self.sides.remote];
+        let currents = sides.iter().filter_map(|side| side.entries.get(&uuid));
+        let newest = currents.map(|entry| changed(&entry.object.current)).max();
+        let is_current = core::ptr::eq(version, &merged.current);
+        let came_back = sides.iter().any(|side| side.records.contains_key(&uuid));
+        match newest {
+            Some(newest) if is_current && came_back && time > newest => newest,
+            _ => time,
+        }
     }
 
     /// What a version has in common with its other forms.
