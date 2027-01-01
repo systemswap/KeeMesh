@@ -7,7 +7,7 @@ use std::{
     time::SystemTime,
 };
 
-use keemesh_platform::files::{check_writable, is_in_use, sync_folder, when_free};
+use keemesh_platform::files::{check_writable, claim, is_in_use, sync_folder, when_free};
 use keemesh_sync::fingerprint::Checksum;
 
 use super::{
@@ -102,6 +102,7 @@ impl Candidate {
         delete: impl FnOnce(&Path, &File) -> io::Result<()>,
     ) -> Result<(), NotDeleted> {
         let is_there = follow_links(&self.name).is_ok_and(|target| target == self.target);
+        let _claim = claim(&self.target);
         let present = match compare(&self.target, self.checksum) {
             Found::Same(present) => present,
             Found::InUse(error) => return Err(NotDeleted::Failed(error)),

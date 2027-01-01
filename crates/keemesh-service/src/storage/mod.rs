@@ -27,10 +27,12 @@
 //!
 //! Between the last look in step 4 and the renaming in step 5 lie two calls
 //! of the system. If another program replaces the file exactly there, its
-//! version is lost. The kernel could exchange both files instead, so that
-//! nothing is ever overwritten. For programs that watch the folder, such as a
-//! sync client, every save would then look as if the database had been moved
-//! away. That happens with every save, the other case practically never.
+//! version is lost. This program itself does not get in there when it runs
+//! twice, see [`keemesh_platform::files::claim`]. The kernel could exchange
+//! both files instead, so that nothing is ever overwritten. For programs that
+//! watch the folder, such as a sync client, every save would then look as if
+//! the database had been moved away. That happens with every save, the other
+//! case practically never.
 //!
 //! A program that opens the file before the renaming and writes into it
 //! afterwards writes into a file without a name. No procedure can prevent

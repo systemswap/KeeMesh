@@ -4,7 +4,15 @@
 //! replacing of a file as long as it has the file open. Virus scanners, sync clients
 //! and previews do so for a moment with every file that has just changed.
 
-use std::{fs::File, io, path::Path, thread, time::Duration};
+use std::{
+    fs::{File, TryLockError},
+    io,
+    path::Path,
+    thread,
+    time::Duration,
+};
+
+use super::{Medium, medium_of};
 
 /// How often something is tried again, and how long the pause before that is.
 /// Together it is one second: whoever scans a file is done by then, and a user does
@@ -49,6 +57,33 @@ fn when_free_after<T>(
         }
     }
     act()
+}
+
+/// Keeps everybody who asks in this way from replacing or deleting a file, until the
+/// result is released. For the time from the look whether a file is still the known one
+/// until it has gone: after the claim it is looked at once more.
+///
+/// It is this program that asks: started twice, by another user or from a helper. Two
+/// saves that begin at the same moment also come to their last step at the same
+/// moment, because the medium takes both together, and one of them would be lost
+/// without a word. Programs of others do not ask, and nothing keeps them away.
+///
+/// If somebody else has the claim, it is waited for, for a moment. `None` if that takes
+/// too long, if there is no such file, and where a claim could do harm: Windows would
+/// refuse everybody the reading, and a server the renaming.
+#[must_use]
+pub fn claim(path: &Path) -> Option<File> {
+    if cfg!(windows) || medium_of(path).ok()? != Medium::ThisDevice {
+        return None;
+    }
+    let file = File::open(path).ok()?;
+    let lock = || match file.try_lock() {
+        Err(TryLockError::WouldBlock) => Err(io::ErrorKind::ResourceBusy.into()),
+        Err(TryLockError::Error(error)) => Err(error),
+        Ok(()) => Ok(()),
+    };
+    when_free(lock).ok()?;
+    Some(file)
 }
 
 /// Opens a file for reading if nobody is about to write into it.
@@ -151,6 +186,24 @@ mod tests {
             assert_eq!(is_in_use(&error), cfg!(windows), "{number}");
         }
         assert!(!is_in_use(&io::Error::from_raw_os_error(5)));
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn only_one_has_a_claim() {
+        use crate::testing::TestFolder;
+
+        let folder = TestFolder::new();
+        let path = folder.path().join("file");
+        assert!(claim(&path).is_none());
+        std::fs::write(&path, "content").unwrap();
+        let first = claim(&path).unwrap();
+        assert!(claim(&path).is_none());
+        // Nobody else notices it.
+        std::fs::write(&path, "other").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"other");
+        drop(first);
+        assert!(claim(&path).is_some());
     }
 
     #[cfg(windows)]

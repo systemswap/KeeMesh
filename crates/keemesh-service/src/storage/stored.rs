@@ -6,7 +6,9 @@ use std::{
     thread,
 };
 
-use keemesh_platform::files::{FileRights, check_writable, device_of, is_in_use, sync_folder};
+use keemesh_platform::files::{
+    FileRights, check_writable, claim, device_of, is_in_use, sync_folder,
+};
 use keemesh_sync::fingerprint::Checksum;
 
 use super::{
@@ -306,6 +308,7 @@ impl StoredFile {
         watch: Watch<'_>,
     ) -> io::Result<Option<Written>> {
         for round in 0..ROUNDS {
+            let _claim = claim(target);
             watch(Step::Compare)?;
             let found = compare(target, self.journal.present());
             watch(Step::Rename)?;

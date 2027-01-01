@@ -8,6 +8,8 @@ mod foreign;
 mod in_use;
 #[cfg(unix)]
 pub(crate) mod power;
+#[cfg(target_os = "linux")]
+mod twice;
 
 use std::{
     cell::{Cell, RefCell},
