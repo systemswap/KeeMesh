@@ -1,13 +1,17 @@
 //! The document against the schema of the format, `KDBX_XML.xsd`.
 //!
 //! `conformance.tsv` has a line for every element, every attribute and every
-//! rule of the schema and names the tests that prove it for reading and for
-//! writing. An element that is used in two places has two lines. Where the
-//! schema itself comes from is described in `schema.rs`.
+//! rule of the schema. It says which version of the format a file needs for it
+//! and names the tests that prove it for reading and for writing. An element
+//! that is used in two places has two lines. Where the schema itself comes
+//! from is described in `schema.rs`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use keemesh_core::{kdbx::Limits, xml as product};
+use keemesh_core::{
+    kdbx::{FormatVersion, Limits},
+    xml as product,
+};
 
 use crate::{
     doc::{read_with, unlocked},
@@ -19,18 +23,19 @@ use crate::{
 
 const TABLE: &str = include_str!("conformance.tsv");
 
-/// A line of the table: type, how often, test for reading, test for writing.
-type Row = [&'static str; 4];
+/// A line of the table: type, how often, version, test for reading, test for
+/// writing.
+type Row = [&'static str; 5];
 
 /// The lines by the path of the element.
 fn rows() -> BTreeMap<&'static str, Row> {
     let mut rows = BTreeMap::new();
     for line in TABLE.lines().filter(|line| !line.starts_with('#')) {
         let parts: Vec<&str> = line.split('\t').collect();
-        let [path, kind, occurs, read, write] = parts[..] else {
-            panic!("not five columns: {line}");
+        let [path, kind, occurs, version, read, write] = parts[..] else {
+            panic!("not six columns: {line}");
         };
-        let before = rows.insert(path, [kind, occurs, read, write]);
+        let before = rows.insert(path, [kind, occurs, version, read, write]);
         assert!(before.is_none(), "twice: {path}");
     }
     rows
@@ -162,7 +167,7 @@ fn source_of(test: &str) -> &'static str {
 /// attribute in their text.
 #[test]
 fn every_line_has_its_tests() {
-    for (path, [_, occurs, read, write]) in rows() {
+    for (path, [_, occurs, _, read, write]) in rows() {
         for test in [read, write] {
             let source = source_of(test);
             let name = path.rsplit('/').next().unwrap();
@@ -177,17 +182,15 @@ fn every_line_has_its_tests() {
     }
 }
 
-/// Which lines of the table a document uses.
-fn uses(rows: &BTreeMap<&str, Row>, node: &Node, prefix: &str, out: &mut BTreeSet<String>) {
+/// The line of an element and what the paths of its children begin with.
+/// `None` is unknown content.
+fn place(rows: &BTreeMap<&str, Row>, node: &Node, prefix: &str) -> Option<(String, String)> {
     let path = if prefix.is_empty() {
         node.name.clone()
     } else {
         format!("{prefix}/{}", node.name)
     };
-    let Some(row) = rows.get(path.as_str()) else {
-        // Unknown content.
-        return;
-    };
+    let row = rows.get(path.as_str())?;
     // Below an element with a named type the paths begin with that type.
     let is_named = rows
         .keys()
@@ -197,6 +200,14 @@ fn uses(rows: &BTreeMap<&str, Row>, node: &Node, prefix: &str, out: &mut BTreeSe
     } else {
         path.clone()
     };
+    Some((path, below))
+}
+
+/// Which lines of the table a document uses.
+fn uses(rows: &BTreeMap<&str, Row>, node: &Node, prefix: &str, out: &mut BTreeSet<String>) {
+    let Some((path, below)) = place(rows, node, prefix) else {
+        return;
+    };
     for (name, _) in &node.attrs {
         out.insert(format!("{below}/@{name}"));
     }
@@ -204,6 +215,65 @@ fn uses(rows: &BTreeMap<&str, Row>, node: &Node, prefix: &str, out: &mut BTreeSe
         uses(rows, child, &below, out);
     }
     out.insert(path);
+}
+
+/// Removes the elements of these lines.
+fn remove(rows: &BTreeMap<&str, Row>, node: &mut Node, prefix: &str, lines: &BTreeSet<&str>) {
+    let Some((_, below)) = place(rows, node, prefix) else {
+        return;
+    };
+    node.children.retain(|child| {
+        place(rows, child, &below).is_none_or(|(path, _)| !lines.contains(path.as_str()))
+    });
+    for child in &mut node.children {
+        remove(rows, child, &below, lines);
+    }
+}
+
+/// Everything that came after KDBX 4.0, each once. The previous group of a
+/// moved object is no reason for a newer version.
+const NEWER: &str = "<KeePassFile><Meta>\
+     <CustomIcons><Icon><UUID>aWNvbi0tLS0tLS0tLS0tMQ==</UUID><Data>AAAA</Data>\
+     <Name>Example</Name><LastModificationTime>AAAAAAAAAAA=</LastModificationTime>\
+     </Icon></CustomIcons><CustomData><Item><Key>Example</Key><Value>1</Value>\
+     <LastModificationTime>AAAAAAAAAAA=</LastModificationTime></Item></CustomData></Meta>\
+     <Root><Group><UUID>dG9wLWdyb3VwLS0tLS0tMQ==</UUID><Tags>example</Tags>\
+     <PreviousParentGroup>dG9wLWdyb3VwLS0tLS0tMQ==</PreviousParentGroup>\
+     <Entry><UUID>ZW50cnktLS0tLS0tLS0tMQ==</UUID><QualityCheck>False</QualityCheck>\
+     <PreviousParentGroup>dG9wLWdyb3VwLS0tLS0tMQ==</PreviousParentGroup>\
+     </Entry></Group></Root></KeePassFile>";
+
+/// Every element that asks for a newer version of the format does so alone,
+/// and without all of them the lowest version is enough (KDBX-01). A file with
+/// too low a number would claim that older programs understand all of it.
+#[test]
+fn every_line_gets_the_version_it_asks_for() {
+    let rows = rows();
+    let whole = xml::parse(NEWER.as_bytes());
+    let mut used = BTreeSet::new();
+    uses(&rows, &whole, "", &mut used);
+    let newer: BTreeSet<&str> = rows
+        .iter()
+        .filter(|(_, row)| row[2] != "4.0")
+        .map(|(path, _)| *path)
+        .collect();
+    let version_without = |lines: &BTreeSet<&str>| {
+        let mut document = whole.clone();
+        remove(&rows, &mut document, "", lines);
+        let document = String::from_utf8(xml::write(&document)).unwrap();
+        let (database, remarks) = read_with(&document, &[]).unwrap();
+        assert_eq!(remarks.unknown_content, 0);
+        product::version_for(&database, FormatVersion::V4_0)
+    };
+    assert_eq!(version_without(&newer), FormatVersion::V4_0);
+    for line in &newer {
+        assert!(used.contains(*line), "{line} is not in the document");
+        let mut others = newer.clone();
+        others.remove(line);
+        let version = version_without(&others);
+        let version = format!("{}.{}", version.major, version.minor);
+        assert_eq!(version, rows[line][2], "{line}");
+    }
 }
 
 /// What no file of the corpus has. The demand for a new master key is gone as
