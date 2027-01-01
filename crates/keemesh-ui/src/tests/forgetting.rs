@@ -100,7 +100,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         ErrorTexts: get_date_example get_forbidden_characters;
         History: get_title get_versions get_parts get_problem;
         Preferences: get_unwatched;
-        Shell: get_version get_window_title get_tabs get_notices;
+        Shell: get_version get_repository get_window_title get_tabs get_notices;
         StartPage: get_databases;
         NewDatabase: get_name get_path get_key_file get_name_problem get_path_problem
             get_path_problem_detail get_password_problem get_problem;

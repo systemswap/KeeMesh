@@ -67,6 +67,8 @@ export struct Notice {
 
 export global Shell {
     in property <string> version;
+    // The address of the original page, as it is shown.
+    in property <string> repository;
     in property <string> window-title: "KeeMesh";
     in property <Page> page;
     in property <Dialog> dialog;
@@ -97,6 +99,8 @@ export global Shell {
     callback discard-changes();
     callback clear-clipboard();
     callback close-dialog();
+    // Opens the original page in the browser.
+    callback open-repository();
     // The user is there: the period until the automatic lock starts again (SEC-01).
     callback activity();
     callback tick();

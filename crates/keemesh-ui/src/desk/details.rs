@@ -160,7 +160,7 @@ impl Desk {
         self.open_address(address);
     }
 
-    fn open_address(&mut self, address: Option<WebAddress>) {
+    pub(super) fn open_address(&mut self, address: Option<WebAddress>) {
         let Some(address) = address else { return };
         let (open, tab) = (self.open_address, self.current_tab());
         self.jobs.run(

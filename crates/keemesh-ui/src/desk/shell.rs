@@ -3,7 +3,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use keemesh_core::model::Time;
-use keemesh_platform::Moment;
+use keemesh_platform::{Moment, WebAddress};
 use keemesh_service::{FileState, Occasion};
 use slint::ComponentHandle;
 
@@ -48,6 +48,7 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_discard_changes => |desk| desk.ask_to_discard();
         on_clear_clipboard => |desk| desk.clear_clipboard();
         on_close_dialog => |desk| desk.close_dialog();
+        on_open_repository => |desk| desk.open_repository();
         on_tick => |desk| desk.tick();
     }
     // Called for every movement of the mouse, and it changes nothing that is
@@ -65,6 +66,14 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
 /// The program in the title of the window. Whoever has a question about it can
 /// see there which version it is (UI-10a).
 const PROGRAM: &str = concat!("KeeMesh ", env!("CARGO_PKG_VERSION"));
+
+/// Where KeeMesh comes from: the original page with its source code.
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+/// The address of the original page without what every address begins with.
+pub(super) fn shown_repository() -> &'static str {
+    REPOSITORY.trim_start_matches("https://")
+}
 
 /// Whether the page shows the content of a database.
 fn is_inside(page: Page) -> bool {
@@ -84,6 +93,12 @@ pub(super) fn outlives_lock(topic: Topic) -> bool {
 }
 
 impl Desk {
+    /// Opens the original page of the program in the browser. The program itself
+    /// makes no connection (G-08).
+    fn open_repository(&mut self) {
+        self.open_address(WebAddress::new(REPOSITORY));
+    }
+
     /// The page that is shown.
     pub(super) fn page(&self) -> Page {
         match self.place {

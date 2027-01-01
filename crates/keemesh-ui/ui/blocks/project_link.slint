@@ -1,0 +1,75 @@
+// The way to the original page of KeeMesh. It stands out: whoever has got the program from
+// somewhere else finds here where it comes from (UI-58).
+
+import { Shell } from "../state/shell.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { FocusRing } from "focus_ring.slint";
+import { Paragraph } from "label.slint";
+
+export component ProjectLink inherits FocusScope {
+    vertical-stretch: 0;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: @tr("Open the original page of KeeMesh");
+    accessible-description: Shell.repository;
+    accessible-action-default => { Shell.open-repository(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            Shell.open-repository();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-radius: Metrics.card-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.accent;
+        background: touch.pressed || touch.has-hover ? Theme.hover : Theme.accent-surface;
+    }
+    HorizontalLayout {
+        padding: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 14px;
+        cross-axis-alignment: center;
+
+        // On a narrow screen the address needs the room: it breaks after a slash, and the name of
+        // the project stays in one piece.
+        if !Metrics.compact: Icon { name: IconName.globe; tint: Theme.accent; size: Metrics.icon-heading; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+
+            Paragraph {
+                min-width: 0px;
+                text: @tr("The original page of KeeMesh");
+                font-weight: 600;
+                accessible-role: AccessibleRole.none;
+            }
+            Paragraph {
+                min-width: 0px;
+                text: Shell.repository;
+                color: Theme.accent;
+                font-size: Metrics.compact ? Metrics.font-body + 1px : Metrics.font-heading;
+                font-weight: 600;
+                accessible-role: AccessibleRole.none;
+            }
+            Paragraph {
+                min-width: 0px;
+                text: @tr("Source code, new versions and information by the author.");
+                muted: true;
+                font-size: Metrics.font-small;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+        Icon { name: IconName.open-link; tint: Theme.accent; size: Metrics.icon-text; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Shell.open-repository(); }
+    }
+    FocusRing { active: root.has-focus; }
+}

@@ -238,9 +238,9 @@ use connect;
 impl Desk {
     /// Reads the configuration and connects the window.
     pub(crate) fn start(window: &MainWindow, system: System) -> Rc<RefCell<Self>> {
-        window
-            .global::<Shell>()
-            .set_version(env!("CARGO_PKG_VERSION").into());
+        let frame = window.global::<Shell>();
+        frame.set_version(env!("CARGO_PKG_VERSION").into());
+        frame.set_repository(shell::shown_repository().into());
         window
             .global::<ErrorTexts>()
             .set_forbidden_characters(file_name::listed(&file_name::FORBIDDEN).into());

@@ -1,6 +1,8 @@
-// Which version this is, and what everybody has to know who uses it (UI-56).
+// Which version this is, where it comes from (UI-58), and what everybody has to know who uses it
+// (UI-56).
 
 import { Button } from "../../blocks/button.slint";
+import { ProjectLink } from "../../blocks/project_link.slint";
 import { Command, Commands } from "../../state/commands.slint";
 import { FirstNote } from "../../state/first_note.slint";
 import { Shell } from "../../state/shell.slint";
@@ -18,6 +20,7 @@ export component AboutSection inherits CardColumn {
                 clicked => { Commands.run(Command.about); }
             }
         }
+        ProjectLink { }
         Note { text: FirstNote.text(); }
     }
 }

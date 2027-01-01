@@ -256,6 +256,18 @@ msgstr "Version {}"
 msgid "Password manager for KeePass databases. It sends no data about you and what you do to anybody."
 msgstr "Passwortmanager für KeePass-Datenbanken. Er sendet niemandem Daten über Sie und das, was Sie tun."
 
+#: ui/blocks/project_link.slint
+msgid "Open the original page of KeeMesh"
+msgstr "Originalseite von KeeMesh öffnen"
+
+#: ui/blocks/project_link.slint
+msgid "The original page of KeeMesh"
+msgstr "Die Originalseite von KeeMesh"
+
+#: ui/blocks/project_link.slint
+msgid "Source code, new versions and information by the author."
+msgstr "Quelltext, neue Versionen und Informationen vom Urheber."
+
 #: ui/dialogs/about_dialog.slint
 msgid "KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program."
 msgstr "KeeMesh enthält freie Software anderer Urheber. Ihre Namen und Lizenzen stehen in der Datei THIRD-PARTY-NOTICES.md, die dem Programm beiliegt."

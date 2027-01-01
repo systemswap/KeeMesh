@@ -1,12 +1,37 @@
-// About the program, with the note on Slint that its licence asks for (LIC-03).
+// About the program: what it is, where it comes from, and the note on Slint that its licence asks
+// for (UI-58, LIC-03).
 
 import { AboutSlint, Palette } from "std-widgets.slint";
 import { Button } from "../blocks/button.slint";
 import { Card, CardButtons, CardContent } from "../blocks/card.slint";
+import { HeadBar } from "../blocks/head_bar.slint";
 import { Heading, Label, Paragraph } from "../blocks/label.slint";
+import { ProjectLink } from "../blocks/project_link.slint";
 import { Logo } from "../pages/logo.slint";
 import { Shell } from "../state/shell.slint";
-import { Metrics } from "../theme/theme.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+// The element must be shown as it is, but it may be small. It takes its colours from the system
+// and not from the choice in the settings, so it gets the background that goes with them.
+component SlintNote inherits Rectangle {
+    width: 128px;
+    height: note.min-height;
+    border-radius: Metrics.card-radius;
+    background: Palette.background;
+
+    note := AboutSlint {
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+component OtherAuthors inherits Paragraph {
+    min-width: 0px;
+    horizontal-stretch: 1;
+    text: @tr("KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program.");
+    muted: true;
+    font-size: Metrics.font-small;
+}
 
 export component AboutDialog inherits Card {
     title: @tr("About KeeMesh");
@@ -16,39 +41,43 @@ export component AboutDialog inherits Card {
     init => { close.focus(); }
 
     CardContent {
-        HorizontalLayout {
-            spacing: 16px;
-            cross-axis-alignment: center;
+        HeadBar {
+            spacing: 14px;
 
-            Logo { size: Metrics.scaled(55px); }
+            Rectangle {
+                width: Metrics.scaled(60px);
+                height: self.width;
+                border-radius: Metrics.card-radius;
+                background: Theme.surface;
+
+                Logo { size: parent.width - 10px; }
+            }
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 2px;
 
-                Heading { text: "KeeMesh"; }
-                Label { text: @tr("Version {}", Shell.version); muted: true; font-size: Metrics.font-small; }
+                Heading { text: "KeeMesh"; on-band: true; font-size: Metrics.font-title; }
+                Label { text: @tr("Version {}", Shell.version); on-band: true; muted: true; font-size: Metrics.font-small; }
             }
         }
         Paragraph {
             text: @tr("Password manager for KeePass databases. It sends no data about you and what you do to anybody.");
         }
-        Paragraph {
-            text: @tr("KeeMesh contains free software of other authors. Their names and licences are in the file THIRD-PARTY-NOTICES.md that comes with the program.");
-            muted: true;
-            font-size: Metrics.font-small;
+        ProjectLink { }
+        Rectangle { height: Metrics.hairline; background: Theme.line; }
+        if !Metrics.compact: HorizontalLayout {
+            spacing: 16px;
+            cross-axis-alignment: center;
+
+            OtherAuthors { }
+            SlintNote { }
         }
-        HorizontalLayout {
+        if Metrics.compact: OtherAuthors { }
+        if Metrics.compact: HorizontalLayout {
             alignment: center;
 
-            // It takes its colours from the system and not from the choice in the settings, so
-            // it gets the background that goes with them.
-            Rectangle {
-                border-radius: Metrics.card-radius;
-                background: Palette.background;
-
-                AboutSlint { }
-            }
+            SlintNote { }
         }
     }
     CardButtons {
