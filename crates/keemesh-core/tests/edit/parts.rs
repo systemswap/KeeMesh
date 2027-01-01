@@ -9,6 +9,7 @@ use keemesh_core::{
     },
     error::EditProblem,
     kdbx::Limits,
+    merge::checksum,
     model::{
         AutoType, Colour, CustomData, Database, Entry, EntryVersion, Field, Group, Time, Unknown,
         Uuid, Value,
@@ -462,7 +463,9 @@ fn unknown_elements(version: &EntryVersion) -> Vec<String> {
 /// Every version of every entry in random databases, some of them with
 /// everything that other programs could write. Taking back one part after the
 /// other leads to the earlier version, each step changes only what it says,
-/// and nothing is lost on the way.
+/// and nothing is lost on the way. No value of a version is without a part:
+/// whoever changes only that value would be told that there is no change, and
+/// it would not be stored.
 #[test]
 fn all_parts_together_are_the_whole_version() {
     let (taken, refused) = std::thread::scope(|scope| {
@@ -533,6 +536,10 @@ fn take_back_everything(seeds: core::ops::Range<u64>) -> (usize, usize) {
                     assert_eq!(unknown_elements(&wanted), unknown_elements(&found));
                     let is_same = is_same_content(&wanted, &found).unwrap();
                     assert!(is_same || seed % 2 == 1);
+                    // The checksum names every value of a version by itself, so
+                    // it finds what no part stands for.
+                    let checksums = [&wanted, &found].map(|version| checksum(version).unwrap());
+                    assert!(!is_same || checksums[0] == checksums[1]);
                 }
             }
         }
