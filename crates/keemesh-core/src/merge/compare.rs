@@ -13,55 +13,30 @@
 //! anything. So these differences alone are none:
 //!
 //! * the target lacks something that `fuller` lists,
-//! * it lacks an earlier version of an entry, but has another one of the same
-//!   second. There are programs that keep one version for each second,
-//! * it has other limits for the histories.
+//! * it lacks an earlier version of an entry that it does not need, see `target`,
+//! * it has other limits for the histories, or it does not know that the master key
+//!   was changed.
 //!
 //! The local side keeps all of it, and it goes to the target with the next file
 //! that is written for another reason.
-//!
-//! A version that has lost in this very merge is always a reason. Nobody at the
-//! target has seen it yet, and it may hold a new password.
 
 use std::collections::{HashMap, HashSet};
 
 use super::{
-    Change, Changes, Checksum, Log, ObjectChange, ObjectKind,
+    Change, Changes, Checksum, ObjectChange, ObjectKind,
     encoding::Digester,
     fuller::{fill_icon, fill_unknown},
     meta::has_all_settings,
     side::{Both, Index, Placed, Side},
-    versions::{Key, Versioned, changed, key},
+    target::{Losers, Target},
+    versions::{Versioned, changed, key},
 };
 use crate::{
-    edit::is_same_content,
+    edit::{HistoryLimits, is_same_content},
     error::Result,
-    memory::{add, insert, push, try_collect},
+    memory::{insert, push, try_collect},
     model::{CustomIcon, CustomIcons, Entry, EntryVersion, Group, NOTHING, Time, Unknown, Uuid},
 };
-
-/// The versions that have lost in a merge and are in the history now, with
-/// their entries.
-#[derive(Default)]
-pub(super) struct Losers(HashSet<(Uuid, Key)>);
-
-impl Losers {
-    /// # Errors
-    ///
-    /// [`crate::Error::OutOfMemory`].
-    pub(super) fn of(log: &Log) -> Result<Self> {
-        let mut losers = HashSet::new();
-        let possible = &log.possibly_changed_on_both_sides;
-        for lost in log.changed_on_both_sides.iter().chain(possible) {
-            let key = Key {
-                time: lost.modified,
-                checksum: lost.checksum,
-            };
-            add(&mut losers, (lost.entry, key))?;
-        }
-        Ok(Self(losers))
-    }
-}
 
 /// What a side lacks or has in an older form. `unchanged` are the entries that
 /// it has exactly as they are in the result.
@@ -198,7 +173,8 @@ impl Comparison<'_, '_> {
         Ok(Some(filled))
     }
 
-    /// Whether a side has all earlier versions of an entry, in any order.
+    /// Whether a side has all earlier versions of an entry that it needs, in any
+    /// order.
     fn has_history(&mut self, merged: &Entry, known: &Entry, losers: &Losers) -> Result<bool> {
         if merged.history == known.history {
             return Ok(true);
@@ -211,17 +187,22 @@ impl Comparison<'_, '_> {
         if !self.has_unknown(unknown.local, unknown.remote)? {
             return Ok(false);
         }
-        let versions = histories.try_map(|entry| {
+        let mut versions = histories.try_map(|entry| {
             let versions = entry.earlier_versions().iter();
-            let versions = versions.map(|version| Ok((key(version, self.digester)?, version)));
-            let mut versions = try_collect(versions)?;
+            try_collect(versions.map(|version| Ok((key(version, self.digester)?, version))))
+        })?;
+        if self.is_target {
+            let target = Target {
+                entry: merged.uuid(),
+                versions: &versions.remote,
+                limits: HistoryLimits::of(&self.known.database.meta),
+            };
+            return target.has_enough(&versions.local, losers);
+        }
+        for versions in [&mut versions.local, &mut versions.remote] {
             // Of several with the same key always the same one is left.
             versions.sort_unstable();
             versions.dedup_by_key(|(key, _)| *key);
-            Ok(versions)
-        })?;
-        if self.is_target {
-            return has_every_second(merged.uuid(), &versions, losers);
         }
         if versions.local.len() != versions.remote.len() {
             return Ok(false);
@@ -272,28 +253,6 @@ fn is_same_version(
     }
     // The checksum does not count the marks for protection.
     Ok(key(left, digester)? == key(right, digester)? && is_same_content(left, right)?)
-}
-
-/// Whether the target has a version of every second in which the merged history
-/// has one, and no others. It has to have exactly those that have lost.
-fn has_every_second(
-    entry: Uuid,
-    versions: &Both<Vec<(Key, &EntryVersion)>>,
-    losers: &Losers,
-) -> Result<bool> {
-    let seconds = versions.as_ref().try_map(|versions| {
-        let mut seconds = HashSet::new();
-        for (key, _) in versions {
-            add(&mut seconds, key.time)?;
-        }
-        Ok(seconds)
-    })?;
-    let has_loser = |key: &Key| {
-        let known = &versions.remote;
-        known.binary_search_by_key(key, |(key, _)| *key).is_ok()
-    };
-    let mut merged = versions.local.iter().map(|(key, _)| *key);
-    Ok(seconds.is_same() && merged.all(|key| !losers.0.contains(&(entry, key)) || has_loser(&key)))
 }
 
 /// Everything that is not a group and not an entry.

@@ -412,8 +412,8 @@ fn unite_data(
 /// of the view and the custom icons.
 ///
 /// The target may lack what `fuller` lists. It may also have other limits for the
-/// histories: there are programs that keep their own ones although everything else
-/// is new to them.
+/// histories and not know that the master key was changed: there are programs that
+/// keep their own values of these although everything else is new to them.
 pub(super) fn has_all_settings(
     merged: &Meta,
     known: &Meta,
@@ -429,12 +429,12 @@ pub(super) fn has_all_settings(
             return Ok(false);
         }
     }
-    let master_key = meta.map(|meta| {
+    let own_values = meta.map(|meta| {
         let is_forced = meta.is_master_key_change_forced_once();
-        (meta.master_key_changed.get(), is_forced)
+        let limits = HistoryLimits::of(meta);
+        (meta.master_key_changed.get(), is_forced, limits)
     });
-    let has_limits = is_target || meta.map(HistoryLimits::of).is_same();
-    if !master_key.is_same() || !has_limits || !has_all_data(&meta, is_target, digester)? {
+    if !is_target && !own_values.is_same() || !has_all_data(&meta, is_target, digester)? {
         return Ok(false);
     }
     let data = meta.map(|meta| {

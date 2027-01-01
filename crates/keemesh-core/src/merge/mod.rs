@@ -81,6 +81,7 @@ mod repair;
 mod same_version;
 mod settings;
 mod side;
+mod target;
 mod tree;
 mod unknown;
 mod versions;

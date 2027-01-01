@@ -236,6 +236,20 @@ impl HistoryLimits {
         collect(fits)
     }
 
+    /// How many of the newest versions another program leaves that removes the
+    /// oldest ones until the rest is within the limits, also the last one if that
+    /// is too large. `sizes` are those of the versions, the newest one first.
+    pub(crate) fn newest(self, sizes: impl IntoIterator<Item = u64>) -> usize {
+        let is_within = |value: u64, limit: Option<u64>| limit.is_none_or(|limit| value <= limit);
+        let (mut count, mut total) = (0u64, 0u64);
+        let kept = sizes.into_iter().take_while(|size| {
+            count = count.saturating_add(1);
+            total = total.saturating_add(*size);
+            is_within(count, self.items) && is_within(total, self.size)
+        });
+        kept.count()
+    }
+
     /// Applies the limits to every entry of a database. Returns how many
     /// versions were removed.
     pub(super) fn apply_to_all(self, database: &mut Database) -> usize {

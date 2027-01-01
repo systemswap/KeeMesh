@@ -11,10 +11,10 @@ mod forms;
 use std::collections::HashSet;
 
 use super::{
-    Checksum, Log, MergeProblem, Merged,
-    compare::{self, Losers},
+    Checksum, Log, MergeProblem, Merged, compare,
     encoding::Digester,
     side::{Both, Index, Side},
+    target::Losers,
     versions::{Versioned, changed},
 };
 use crate::{

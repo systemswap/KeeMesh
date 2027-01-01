@@ -3,8 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use keemesh_core::model::{
-    CustomData, Database, EntryVersion, Group, Meta, Time, Times, Unknown, Uuid, Value,
+use keemesh_core::{
+    edit::estimated_size,
+    model::{
+        CustomData, Database, EntryVersion, Group, Meta, Time, Times, Unknown, Uuid, Value,
+        field_name,
+    },
 };
 
 use crate::contents::numbers_of_unknown;
@@ -152,7 +156,7 @@ fn drop_from_data(data: Option<&mut CustomData>, lacks: Lacks) {
 /// that is different then would have been a reason to write the file there.
 pub(crate) fn filled(target: &Database, full: &Database) -> Database {
     let mut filled = target.clone();
-    fill_limits(&mut filled.meta, &full.meta);
+    fill_own_values(&mut filled.meta, &full.meta);
     fill_unknown(&mut filled.unknown, &full.unknown);
     fill_unknown(&mut filled.root_unknown, &full.root_unknown);
     fill_unknown(&mut filled.meta.unknown, &full.meta.unknown);
@@ -201,11 +205,8 @@ pub(crate) fn filled(target: &Database, full: &Database) -> Database {
                 continue;
             };
             fill_version(&mut entry.current, &other.current);
-            let seconds = |versions: &[EntryVersion]| -> BTreeSet<Option<Time>> {
-                versions.iter().map(changed).collect()
-            };
-            // Every second is there: more is not needed.
-            if seconds(entry.earlier_versions()) == seconds(other.earlier_versions()) {
+            let others = other.earlier_versions();
+            if !has_room_for(entry.earlier_versions(), others, target) {
                 entry.history.clone_from(&other.history);
             }
         }
@@ -214,8 +215,9 @@ pub(crate) fn filled(target: &Database, full: &Database) -> Database {
     filled
 }
 
-/// A program can keep smaller limits although all other settings are new to it.
-fn fill_limits(own: &mut Meta, other: &Meta) {
+/// The values that a program keeps although all other settings are new to it: smaller
+/// limits, and that the master key was not changed.
+fn fill_own_values(own: &mut Meta, other: &Meta) {
     let no_limit = |limit: Option<u64>| limit.unwrap_or(u64::MAX);
     if no_limit(own.history_max_items()) < no_limit(other.history_max_items()) {
         own.history_max_items.clone_from(&other.history_max_items);
@@ -223,6 +225,50 @@ fn fill_limits(own: &mut Meta, other: &Meta) {
     if no_limit(own.history_max_size()) < no_limit(other.history_max_size()) {
         own.history_max_size.clone_from(&other.history_max_size);
     }
+    if own.master_key_changed.get() < other.master_key_changed.get() {
+        own.master_key_changed.clone_from(&other.master_key_changed);
+        let forced = &other.master_key_change_forced_once;
+        own.master_key_change_forced_once.clone_from(forced);
+    }
+}
+
+/// Whether one of the other versions would stay at the target, which keeps one of
+/// each second and, of those, the newest ones within its limits.
+fn has_room_for(own: &[EntryVersion], others: &[EntryVersion], target: &Database) -> bool {
+    let known: BTreeSet<_> = own.iter().map(changed).collect();
+    let mut all: Vec<_> = own.iter().map(|own| (changed(own), false, own)).collect();
+    for other in others {
+        let time = changed(other);
+        if !known.contains(&time) && all.iter().all(|(known, ..)| *known != time) {
+            all.push((time, true, other));
+        }
+    }
+    all.sort_by_key(|(time, ..)| *time);
+    let limits = [
+        target.meta.history_max_items(),
+        target.meta.history_max_size(),
+    ];
+    let is_too_much = |all: &[(_, _, &EntryVersion)]| {
+        let sizes = all.iter().map(|(.., version)| size_when_saved(version));
+        let taken = [u64::try_from(all.len()).unwrap(), sizes.sum()];
+        let mut both = taken.into_iter().zip(limits);
+        both.any(|(taken, limit)| limit.is_some_and(|limit| taken > limit))
+    };
+    while is_too_much(&all) {
+        all.remove(0);
+    }
+    all.iter().any(|(_, is_missing, _)| *is_missing)
+}
+
+/// The size with the standard fields, which every program writes.
+pub(crate) fn size_when_saved(version: &EntryVersion) -> u64 {
+    let mut saved = version.clone();
+    for name in field_name::STANDARD {
+        if saved.field(name).is_none() {
+            saved.set_field(name, "".into(), false);
+        }
+    }
+    estimated_size(&saved)
 }
 
 fn changed(version: &EntryVersion) -> Option<Time> {
