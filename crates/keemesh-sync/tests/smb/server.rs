@@ -19,7 +19,10 @@ use super::{
     connection::Connection,
     disk::Disk,
     shares::Shares,
-    support::reading::{has_more, send},
+    support::{
+        reading::{has_more, send},
+        waking::wake,
+    },
 };
 
 pub(crate) const SHARE: &str = "My Share";
@@ -371,8 +374,7 @@ pub(crate) fn path(name: &str) -> String {
 impl Drop for Server {
     fn drop(&mut self) {
         self.is_over.store(true, Ordering::SeqCst);
-        // Wakes the thread that waits for connections.
-        let _ = TcpStream::connect(("127.0.0.1", self.port));
+        wake(([127, 0, 0, 1], self.port).into());
         let result = self.listener.take().unwrap().join();
         if !thread::panicking() {
             result.unwrap();

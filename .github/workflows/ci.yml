@@ -94,6 +94,15 @@ jobs:
           tools/kdbx-schema.sh "$RUNNER_TEMP/downloaded.xsd" "$RUNNER_TEMP/KDBX_XML.xsd"
           echo "KEEMESH_KDBX_SCHEMA=$RUNNER_TEMP/KDBX_XML.xsd" >>"$GITHUB_ENV"
           echo "KEEMESH_NO_SKIPS=all except original" >>"$GITHUB_ENV"
+      # The tests with servers make tens of thousands of connections. Windows remembers each one
+      # for two minutes and has 16384 ports for all of them, whatever they connect to.
+      - name: More ports for the connections of the tests
+        if: runner.os == 'Windows' && matrix.part == 'sync'
+        shell: pwsh
+        run: |
+          netsh int ipv4 set dynamicport tcp start=10000 num=55535
+          if ($LASTEXITCODE -ne 0) { throw "netsh has ended with $LASTEXITCODE." }
+          netsh int ipv4 show dynamicport tcp
       # All of them even if one has failed, so that a run tells everything. One that never ends
       # is stopped, and the end of the output names it.
       - name: Tests

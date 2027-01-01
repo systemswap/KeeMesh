@@ -31,6 +31,7 @@ use crate::{
         http::{self, Answer, Stream, date, encrypted, read_request},
         nowhere::Nowhere,
         rng::Rng,
+        waking::wake,
     },
 };
 
@@ -205,9 +206,8 @@ impl Wire {
         };
         let result = std::thread::scope(|scope| {
             let client = scope.spawn(move || {
-                let result = act(target);
-                TcpStream::connect(address).unwrap().write_all(END).unwrap();
-                result
+                let _end = TellsTheEnd(address);
+                act(target)
             });
             loop {
                 let (stream, _) = listener.accept().unwrap();
@@ -228,6 +228,16 @@ impl Wire {
             world.fail(format!("the network has changed a result: {error:?}"));
         }
         result
+    }
+}
+
+/// Tells the server that the client is ready, also after a panic. It would wait for
+/// ever otherwise.
+struct TellsTheEnd(SocketAddr);
+
+impl Drop for TellsTheEnd {
+    fn drop(&mut self) {
+        wake(self.0).write_all(END).unwrap();
     }
 }
 

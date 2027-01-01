@@ -13,7 +13,10 @@ use std::{
     time::Duration,
 };
 
-use super::reading::{has_more, send};
+use super::{
+    reading::{has_more, send},
+    waking::wake,
+};
 
 /// Which way the bytes go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -330,8 +333,7 @@ impl Wire {
 impl Drop for Wire {
     fn drop(&mut self) {
         self.is_over.store(true, Ordering::SeqCst);
-        // Wakes the thread that waits for connections.
-        let _ = TcpStream::connect(self.address);
+        wake(self.address);
         let listener = self.listener.take().unwrap().join();
         self.shared.lock().is_over = true;
         self.shared.changed.notify_all();

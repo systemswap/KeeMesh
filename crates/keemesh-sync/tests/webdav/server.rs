@@ -1,7 +1,7 @@
 //! A server on this computer that does what a test wants.
 
 use std::{
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{SocketAddr, TcpListener},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -18,6 +18,7 @@ use rustls::ServerConfig;
 use super::support::{
     http::{Answer, Request, Stream, encrypted, read_request},
     nowhere::Nowhere,
+    waking::wake,
 };
 
 /// The database of the tests. The path has something in it that has to be
@@ -171,7 +172,7 @@ impl Server {
 impl Drop for Server {
     fn drop(&mut self) {
         self.log.is_over.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.address);
+        wake(self.address);
     }
 }
 
