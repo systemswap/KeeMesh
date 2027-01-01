@@ -375,13 +375,13 @@ fn connect(shared: &Arc<Shared>, device: TcpStream) {
         has_ended: AtomicBool::new(false),
         is_asked_in_vain: AtomicBool::new(false),
     });
+    // Before anything goes through: whoever asks for the line of an answer finds it.
+    shared.lock().lines.push(Arc::clone(&line));
     let pumps = [Direction::ToServer, Direction::ToDevice].map(|direction| {
         let (shared, line) = (Arc::clone(shared), Arc::clone(&line));
         thread::spawn(move || pump(&shared, &line, direction))
     });
-    let mut state = shared.lock();
-    state.lines.push(line);
-    state.pumps.extend(pumps);
+    shared.lock().pumps.extend(pumps);
 }
 
 /// Passes on what comes from one side until it is over.
