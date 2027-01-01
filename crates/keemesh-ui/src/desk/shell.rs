@@ -62,6 +62,10 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     });
 }
 
+/// The program in the title of the window. Whoever has a question about it can
+/// see there which version it is (UI-10a).
+const PROGRAM: &str = concat!("KeeMesh ", env!("CARGO_PKG_VERSION"));
+
 /// Whether the page shows the content of a database.
 fn is_inside(page: Page) -> bool {
     matches!(
@@ -201,8 +205,8 @@ impl Desk {
         let tab = current.and_then(|id| self.tab(id));
         shell.set_current_tab(place.map_or(-1, int));
         shell.set_window_title(match tab {
-            Some(tab) => format!("{} – KeeMesh", tab.name).into(),
-            None => "KeeMesh".into(),
+            Some(tab) => format!("{} – {PROGRAM}", tab.name).into(),
+            None => PROGRAM.into(),
         });
         shell.set_saves_by_hand(is_by_hand);
         shell.set_unsaved(tab.is_some_and(|tab| !tab.session.is_saved()));

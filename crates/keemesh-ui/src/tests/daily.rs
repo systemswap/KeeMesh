@@ -123,9 +123,12 @@ fn a_file_has_only_one_tab() {
     bench.create_database("Other");
     assert_eq!(count(), 2);
     let title = || bench.window.global::<Shell>().get_window_title();
-    assert_eq!(title(), "Other – KeeMesh");
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(title(), format!("Other – KeeMesh {version}"));
     bench.run(Command::NextTab);
-    assert_eq!(title(), "Example – KeeMesh");
+    assert_eq!(title(), format!("Example – KeeMesh {version}"));
+    bench.run(Command::StartPage);
+    assert_eq!(title(), format!("KeeMesh {version}"));
 }
 
 #[test]
