@@ -56,6 +56,7 @@ mod keep;
 // The target `original` needs more of it.
 #[allow(dead_code)]
 mod models;
+mod newer;
 mod performance;
 mod random;
 mod references;

@@ -279,7 +279,9 @@ fn others_read_the_same() {
     });
 }
 
-fn open(data: &[u8]) -> Result<(file::Opened, keemesh_core::kdbx::TransformedKey), Error> {
+pub(crate) fn open(
+    data: &[u8],
+) -> Result<(file::Opened, keemesh_core::kdbx::TransformedKey), Error> {
     let locked = LockedFile::read(data, &Limits::DESKTOP)?;
     let confirmed = keemesh_core::kdbx::Confirmed::nothing();
     let key = locked.derive_key(&default_key().composite(), &confirmed, &NoControl)?;
