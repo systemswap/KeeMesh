@@ -4,7 +4,7 @@
 use keemesh_core::{
     edit::{change_entry, move_to},
     kdbx::Attachment,
-    model::{AttachedFile, EntryVersion, Unknown},
+    model::{AttachedFile, Database, EntryVersion, Unknown},
     secret::SecretBytes,
 };
 
@@ -158,4 +158,42 @@ fn the_newest_form_of_a_version_stays() {
     let merged = merged(&old, &new);
     assert!(merged.database == new);
     assert!(merged.remote.is_empty());
+}
+
+/// A file can have the same version several times, also with other places. It says
+/// nothing more than once. That is no change, so nobody writes a file for it.
+#[test]
+fn a_version_that_is_there_again_and_again_stays_once() {
+    let history = |own: &mut Database, order: &[(&str, i64, i64)]| {
+        let entry = own.entry_mut(uuid(10)).unwrap();
+        let versions = order.iter().map(|(title, changed, moved)| {
+            let mut version = entry.current.clone();
+            version.set_field("Title", (*title).into(), false);
+            let times = version.times.as_mut().unwrap();
+            times.last_modified = at(*changed).into();
+            times.location_changed = at(*moved).into();
+            version
+        });
+        let versions = versions.collect();
+        entry.history.as_mut().unwrap().versions = versions;
+    };
+    let (one, two) = (("one", -30, -900), ("two", -20, -900));
+    let moved = ("two", -20, -10);
+    let plain = with(|own| history(own, &[one, moved]));
+    let repeated = with(|own| history(own, &[one, two, one, moved, one]));
+    let used = {
+        let mut used = repeated.clone();
+        let times = &mut used.entry_mut(uuid(10)).unwrap().current.times;
+        times.as_mut().unwrap().usage_count = 77.into();
+        used
+    };
+    for (one, two) in [(&plain, &repeated), (&repeated, &used), (&plain, &used)] {
+        for (local, remote) in [(one, two), (two, one)] {
+            let merged = merged(local, remote);
+            let history = |own: &Database| own.entry(uuid(10)).unwrap().earlier_versions().to_vec();
+            assert!(history(&merged.database) == history(&plain));
+            assert!(merged.local.is_empty() && merged.remote.is_empty());
+            assert_eq!(merged.log, Default::default());
+        }
+    }
 }

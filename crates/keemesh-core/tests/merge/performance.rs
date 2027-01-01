@@ -161,6 +161,28 @@ fn long_histories(versions: usize) -> (Database, Database) {
     (make(0), make(versions / 2))
 }
 
+/// One entry whose history has the same version again and again. Each of them
+/// was moved at another time, which makes no other version of it. Both sides
+/// have them, and one has used the entry since.
+fn one_version_again_and_again(versions: usize) -> (Database, Database) {
+    let mut one = database(1, 0);
+    let entry = &mut one.root.groups[0].entries[0];
+    let history = &mut entry.history.as_mut().unwrap().versions;
+    for number in 0..versions {
+        let mut version = entry.current.clone();
+        version.times = Some(Times {
+            last_modified: at(-20).into(),
+            location_changed: at(i64::try_from(number).unwrap()).into(),
+            ..old_times()
+        });
+        history.push(version);
+    }
+    let mut other = one.clone();
+    let entry = &mut other.root.groups[0].entries[0];
+    entry.current.times.as_mut().unwrap().usage_count = 77.into();
+    (one, other)
+}
+
 /// One entry whose versions all have the same large attachment. The files of
 /// both sides were read one after the other and share nothing.
 fn one_attachment(versions: usize) -> (Database, Database) {
@@ -215,11 +237,17 @@ fn deleted(entries: usize) -> (Database, Database) {
 #[ignore = "measures time; needs an optimised build"]
 fn performance() {
     type Make = fn(usize) -> (Database, Database);
-    let cases: [(&str, Make, usize, f64); 6] = [
+    let cases: [(&str, Make, usize, f64); 7] = [
         ("two devices", two_devices, 10_000, 0.7),
         ("all entries changed", all_changed, 10_000, 1.5),
         ("turned chains of groups", turned_chains, 40_000, 1.2),
         ("histories of one second", long_histories, 20_000, 0.6),
+        (
+            "one version again and again",
+            one_version_again_and_again,
+            8_000,
+            0.3,
+        ),
         ("one large attachment", one_attachment, 8_000, 0.2),
         ("everything deleted", deleted, 10_000, 0.2),
     ];

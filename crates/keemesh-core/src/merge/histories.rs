@@ -22,6 +22,11 @@
 //! merge would find these others again at the other device, take them back, and
 //! two devices would never agree. The next change of the entry shortens the
 //! history as usual.
+//!
+//! A history can hold the same version several times. If the entry is not the same
+//! on both sides anyway, the merged history has each version once.
+
+use std::collections::HashSet;
 
 use super::{
     encoding::Digester,
@@ -33,7 +38,7 @@ use super::{
 use crate::{
     edit::{HistoryLimits, size_with_standard_fields},
     error::Result,
-    memory::{collect, out_of_memory, push, try_collect},
+    memory::{add, collect, out_of_memory, push, try_collect},
     model::{Entry, EntryVersion, History, NOTHING, Time},
 };
 
@@ -250,17 +255,33 @@ fn newest(
 /// The keys in the order of the new history: from the oldest version to the
 /// newest one.
 ///
-/// If a side has exactly these versions already, its list stays as it is. A
+/// If a side has exactly these versions already, its order stays as it is. A
 /// history in another order is no difference that a file would have to be
 /// written for.
+///
+/// Each key comes once. For every one of them all forms of the version are looked
+/// through, so the work would grow with the square of the number if a file has the
+/// same version again and again.
 fn in_order(kept: &[Key], lists: &Both<Vec<Known<'_>>>, sets: &Both<Vec<Key>>) -> Result<Vec<Key>> {
     let list = |side: Side| {
         let is_same = sets.get(side).as_slice() == kept;
         let keys = lists.get(side).iter().map(|known| known.key);
-        is_same.then(|| collect(keys)).transpose()
+        is_same.then(|| each_once(keys)).transpose()
     };
     match list(Side::Local)?.max(list(Side::Remote)?) {
         Some(order) => Ok(order),
         None => collect(kept.iter().copied()),
     }
+}
+
+/// The keys in the same order, without those that were there already.
+fn each_once(keys: impl Iterator<Item = Key>) -> Result<Vec<Key>> {
+    let mut seen = HashSet::new();
+    let mut once = Vec::new();
+    for key in keys {
+        if add(&mut seen, key)? {
+            push(&mut once, key)?;
+        }
+    }
+    Ok(once)
 }
