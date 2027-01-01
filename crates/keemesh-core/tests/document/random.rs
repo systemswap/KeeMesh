@@ -5,6 +5,7 @@
 use keemesh_core::{
     file,
     kdbx::{Limits, LockedFile},
+    merge::{merge, repair},
     model::Database,
     xml::{self, Remarks},
 };
@@ -106,6 +107,21 @@ fn a_copy_has_everything() {
         let unusual = with_unknown(&database);
         assert!(unusual != expected(&database), "{seed}");
         assert!(unusual.copy().unwrap() == unusual, "{seed}");
+    }
+}
+
+/// A merge puts a new database together. What nobody takes over there would be
+/// gone, although both sides have it (SYNC-20, SYNC-23).
+#[test]
+fn a_merge_with_itself_has_everything() {
+    for seed in 0..200 {
+        let database = Maker::new(seed, true).database();
+        let usual = expected(&database);
+        for mut database in [usual, with_unknown(&database)] {
+            repair(&mut database).unwrap();
+            let merged = merge(&database, &database).unwrap();
+            assert!(merged.database == database, "{seed}");
+        }
     }
 }
 
