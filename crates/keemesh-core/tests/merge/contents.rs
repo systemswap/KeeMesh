@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use keemesh_core::{
     edit::estimated_size,
     merge::Merged,
-    model::{Database, Entry, EntryVersion, Group, Time, Unknown, Uuid},
+    model::{Database, Entry, EntryVersion, Group, Time, Unknown, Uuid, field_name},
 };
 
 /// The times of a deletion record, by the identifier of the object. Of several
@@ -156,16 +156,25 @@ fn rescued(side: &Database, other: &Database) -> BTreeMap<Uuid, Time> {
 fn is_there(entry: &Entry, version: &EntryVersion) -> bool {
     let wanted = (changed(version), content(version));
     // A file can lack what its program does not know.
-    let is_fuller = |own: &EntryVersion| {
-        changed(own) == wanted.0
-            && known_content(own) == known_content(version)
-            && number_of_unknown(&own.unknown) > number_of_unknown(&version.unknown)
+    let is_form = |own: &EntryVersion| {
+        content(own) == wanted.1
+            || known_content(own) == known_content(version)
+                && number_of_unknown(&own.unknown) > number_of_unknown(&version.unknown)
     };
     entry
         .versions()
-        .any(|own| (changed(own), content(own)) == wanted || is_fuller(own))
+        .any(|own| changed(own) == wanted.0 && is_form(own))
         // The current version can count as changed a second after a deletion.
-        || content(&entry.current) == wanted.1 && changed(&entry.current) >= wanted.0
+        || changed(&entry.current) >= wanted.0 && is_form(&entry.current)
+}
+
+/// The size of a version for the limit of a history. A program can write empty
+/// standard fields or leave them out, so all of them count.
+fn size(version: &EntryVersion) -> u64 {
+    let missing = field_name::STANDARD.into_iter();
+    let missing = missing.filter(|name| version.field(name).is_none());
+    let size = |name: &str| 40 + 2 * u64::try_from(name.len()).unwrap();
+    estimated_size(version) + missing.map(size).sum::<u64>()
 }
 
 /// Whether the limits of the database have no room for one more version of
@@ -173,15 +182,12 @@ fn is_there(entry: &Entry, version: &EntryVersion) -> bool {
 fn is_full(database: &Database, entry: &Entry, version: &EntryVersion) -> bool {
     let earlier = entry.earlier_versions();
     let items = u64::try_from(earlier.len()).unwrap();
-    let size: u64 = earlier.iter().map(estimated_size).sum();
+    let taken: u64 = earlier.iter().map(size).sum();
     let meta = &database.meta;
-    // A database of today has the standard fields in every version, which the
-    // estimate can count as well.
-    let room = estimated_size(version) + 500;
     meta.history_max_items().is_some_and(|most| items >= most)
         || meta
             .history_max_size()
-            .is_some_and(|most| size + room > most)
+            .is_some_and(|most| taken + size(version) > most)
 }
 
 fn keeps_no_history(database: &Database) -> bool {

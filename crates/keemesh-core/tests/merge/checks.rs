@@ -8,7 +8,7 @@ use keemesh_core::{
 
 use crate::{
     example::{at, database, uuid},
-    ties::{Limits, is_a_group_missing, limits, settle, without_forms},
+    ties::{Limits, disputed, is_a_group_missing, limits, settle, without_forms},
 };
 
 /// A copy of the example with a change.
@@ -50,7 +50,7 @@ pub(crate) fn changed(version: &EntryVersion) -> Option<i64> {
 }
 
 pub(crate) fn seconds(time: Time) -> i64 {
-    time.seconds() - at(0).seconds()
+    time.seconds().saturating_sub(at(0).seconds())
 }
 
 /// The database without the state of the view, which is different on every
@@ -84,6 +84,13 @@ pub(crate) fn differences(left: &Database, right: &Database) -> Vec<String> {
         }
     };
     note(left.meta == right.meta, "meta".into());
+    note(
+        left.meta.custom_data == right.meta.custom_data,
+        format!(
+            "{:?} and {:?}",
+            left.meta.custom_data, right.meta.custom_data
+        ),
+    );
     note(
         left.meta.custom_icons == right.meta.custom_icons,
         "icons".into(),
@@ -152,7 +159,7 @@ pub(crate) fn differences(left: &Database, right: &Database) -> Vec<String> {
                         times
                             .last_modified
                             .get()
-                            .map(|time| time.seconds() - at(0).seconds())
+                            .map(|time| time.seconds().saturating_sub(at(0).seconds()))
                     })
                 });
                 versions.collect()
@@ -210,9 +217,17 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
     };
     let conflicts = &without_ties.log.conflicts;
     assert!(conflicts.iter().all(is_left), "{conflicts:?}");
+    // What was changed after the deletion of an icon keeps it. If that was a tie, the
+    // change is a second earlier in the settled database.
+    let kept = [&merged, &without_ties].map(|merged| {
+        let mut icons = disputed(local, remote);
+        icons.retain(|icon| merged.database.meta.custom_icon(*icon).is_some());
+        icons
+    });
     // The move that is left if the other one is not possible has an earlier time
     // in the settled database.
-    if !settled.has_moves || merged.log.discarded_moves.is_empty() {
+    let has_other_move = settled.has_moves && !merged.log.discarded_moves.is_empty();
+    if kept[0] == kept[1] && !has_other_move && !settled.has_disputed_group {
         let what = "a tie is not the only reason for a difference";
         let mut both = [&merged.database, &without_ties.database].map(Database::clone);
         if settled.has_references || settled.has_moves {

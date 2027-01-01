@@ -8,21 +8,21 @@
 //! the remote one. After that every rule holds again without an exception, and
 //! the merge must have the same result as with the ties.
 
+mod objects;
+
 use std::collections::BTreeMap;
 
 use keemesh_core::{
     kdbx::Attachment,
-    merge::{Checksum, checksum},
-    model::{
-        CustomDataItem, Database, Entry, EntryVersion, Group, Inheritable, Meta, Time, Times,
-        Unknown, Uuid, Value,
-    },
+    merge::checksum,
+    model::{CustomDataItem, Database, EntryVersion, Meta, Time, Times, Unknown, Uuid, Value},
     secret::{SecretBytes, SharedText},
 };
 
+use self::objects::{changed, icon_references, properties};
 use crate::{
     contents::numbers_of_unknown,
-    lacking::{Lacks, bare, drop_parts, fill_version},
+    lacking::{Lacks, drop_parts},
 };
 
 /// Both sides without ties.
@@ -39,6 +39,10 @@ pub(crate) struct Settled {
     /// one has other attributes and marks for protection then: the tests cannot give
     /// an attribute to the reference alone.
     pub(crate) has_references: bool,
+    /// Whether a group with a tie refers to an icon that one side has deleted. The
+    /// merge decides about the icon as in two equal groups, but the settled groups
+    /// have other times.
+    pub(crate) has_disputed_group: bool,
 }
 
 /// What there is to say about the limits for the histories.
@@ -81,8 +85,12 @@ fn settle_limits(own: &mut Database, remote: &mut Database, result: &Database) -
 }
 
 /// A database without what a file can lack, without the marks for protection and,
-/// in the histories, without the times of the moves: the settled local version can
-/// be one of the earlier ones.
+/// in the histories, without the times of the moves and the uses, which go with them:
+/// the settled local version can be one of the earlier ones.
+///
+/// The checksum decides about the order of versions from the same second, and what is
+/// left out here counts for it. So they are in an order without it. A history that is
+/// the same on both sides can have a version several times, and here it is there once.
 pub(crate) fn without_forms(database: &Database) -> Database {
     let mut database = database.clone();
     let everything = Lacks {
@@ -97,6 +105,8 @@ pub(crate) fn without_forms(database: &Database) -> Database {
             let earlier = earlier.map(|version| {
                 if let Some(times) = &mut version.times {
                     times.location_changed = Value::Absent;
+                    times.last_accessed = Value::Absent;
+                    times.usage_count = Value::Absent;
                 }
                 version
             });
@@ -108,6 +118,11 @@ pub(crate) fn without_forms(database: &Database) -> Database {
                     let content = file.content.data().expose().to_vec();
                     file.content = Attachment::new(SecretBytes::from(content), false);
                 }
+            }
+            if let Some(history) = &mut entry.history {
+                let order = |own: &EntryVersion| (changed(own), checksum(own).unwrap());
+                history.versions.sort_by_cached_key(order);
+                history.versions.dedup_by_key(|own| order(own));
             }
         }
         open.extend(&mut group.groups);
@@ -124,6 +139,7 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
         remote: other,
         has_moves: false,
         has_references: false,
+        has_disputed_group: false,
     };
     let own = &mut settled.local;
     if has_other_unknown(own, remote)
@@ -136,7 +152,7 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
         }
     }
     settings(&mut own.meta, &remote.meta, result);
-    icons(own, remote);
+    icons(own, remote, result);
     let disputed = disputed(local, remote);
     let parents = [local, remote].map(parents);
     let mut moved = |uuid: Uuid, own: &mut Option<Times>, previous: &Value<Uuid>, other| {
@@ -158,7 +174,12 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
             let place = (&other.times, &other.previous_parent);
             moved(group.uuid, &mut group.times, &group.previous_parent, place);
             let has_other_icon = group.custom_icon() != other.custom_icon();
-            settled.has_references |= properties(group, other, &disputed) && has_other_icon;
+            let merged = result.group(group.uuid);
+            let is_tie = properties(group, [Some(other), merged], &disputed);
+            settled.has_references |= is_tie && has_other_icon;
+            let icons = [group.custom_icon(), other.custom_icon()];
+            let is_disputed = icons.iter().flatten().any(|icon| disputed.contains(icon));
+            settled.has_disputed_group |= is_tie && has_other_icon && is_disputed;
         }
         for entry in &mut group.entries {
             let Some(other) = remote.entry(entry.uuid()) else {
@@ -167,7 +188,16 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
             let own = &mut entry.current;
             let place = (&other.current.times, &other.current.previous_parent);
             moved(own.uuid, &mut own.times, &own.previous_parent, place);
-            settled.has_references |= icon_references(entry, other, &disputed);
+            settled.has_references |= icon_references(entry, other, result, &disputed);
+            // What is unknown beside the versions has no time. It goes with the current
+            // version, or with the remote side if that is the same one.
+            let merged = result.entry(other.uuid());
+            if changed(&entry.current) == changed(&other.current)
+                && let Some(history) = &mut entry.history
+                && let Some(merged) = merged.and_then(|entry| entry.history.as_ref())
+            {
+                history.unknown.clone_from(&merged.unknown);
+            }
         }
         open.extend(&mut group.groups);
     }
@@ -176,7 +206,9 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
 
 /// Whether something that has no time of its own follows the settings and is
 /// different: unknown content of the database and items of the custom data
-/// without a time.
+/// without a time. What only one side has is no tie, but the model does not show the
+/// names of unknown elements, and an earlier time of the settings changes nothing if
+/// there is none.
 fn has_other_unknown(own: &Database, other: &Database) -> bool {
     let unknown = |database: &Database| -> Vec<Unknown> {
         let meta = &database.meta;
@@ -204,7 +236,7 @@ fn has_other_unknown(own: &Database, other: &Database) -> bool {
     };
     let (own_items, others) = (items(own), items(other));
     let mut unknown = unknown(own).into_iter().zip(unknown(other));
-    unknown.any(|(own, other)| is_other_unknown(&own, &other))
+    unknown.any(|(own, other)| own != other && !own.is_empty() && !other.is_empty())
         || own_items
             .iter()
             .any(|(key, value)| others.get(key).is_some_and(|other| other != value))
@@ -292,10 +324,15 @@ fn settings(own: &mut Meta, other: &Meta, result: &Database) {
     let own = own.custom_data.iter_mut().flat_map(|own| &mut own.items);
     let others = other.custom_data.iter().flat_map(|other| &other.items);
     let others: BTreeMap<_, &CustomDataItem> = others.map(|item| (&item.key, item)).collect();
+    let merged = result.meta.custom_data.iter().flat_map(|data| &data.items);
+    let merged: BTreeMap<_, &CustomDataItem> = merged.map(|item| (&item.key, item)).collect();
     for item in own {
         if let Some(other) = others.get(&item.key)
             && is_tie(&item.last_modified, &other.last_modified)
-            && item.value != other.value
+            // If one only has more unknown content than the other one, the result has
+            // all of it, and there is no tie.
+            && (item.value != other.value
+                || item.unknown != other.unknown && merged[&item.key].unknown == other.unknown)
         {
             // Without a time it follows the settings, which are settled.
             earlier(&mut item.last_modified);
@@ -303,14 +340,17 @@ fn settings(own: &mut Meta, other: &Meta, result: &Database) {
     }
 }
 
-fn icons(own: &mut Database, other: &Database) {
+fn icons(own: &mut Database, other: &Database, result: &Database) {
     let icons = own.meta.custom_icons.iter_mut();
     for icon in icons.flat_map(|all| &mut all.icons) {
         let other = icon.uuid.and_then(|uuid| other.meta.custom_icon(uuid));
         let Some(other) = other else { continue };
         let is_other = icon.data != other.data
             || is_other_text(icon.name.as_ref(), other.name.as_ref())
-            || is_other_unknown(&icon.unknown, &other.unknown);
+            || is_other_unknown(&icon.unknown, &other.unknown)
+            // If one only has more unknown content than the other one, the result has
+            // all of it, and there is no tie.
+            || icon.uuid.and_then(|uuid| result.meta.custom_icon(uuid)) == Some(other);
         if is_tie(&icon.last_modified, &other.last_modified) && is_other {
             if icon.last_modified.get().is_none() {
                 *icon = other.clone();
@@ -322,7 +362,7 @@ fn icons(own: &mut Database, other: &Database) {
 
 /// The icons that one side has and the other one has deleted. Other rules say
 /// what happens to the references to them.
-fn disputed(local: &Database, remote: &Database) -> Vec<Uuid> {
+pub(crate) fn disputed(local: &Database, remote: &Database) -> Vec<Uuid> {
     let icons = |database: &Database| -> Vec<Uuid> {
         let icons = database.meta.custom_icons.iter().flat_map(|all| &all.icons);
         icons.filter_map(|icon| icon.uuid).collect()
@@ -357,127 +397,4 @@ fn is_other_text(own: Option<&SharedText>, other: Option<&SharedText>) -> bool {
 /// it is.
 fn is_other_unknown(own: &Unknown, other: &Unknown) -> bool {
     own != other && numbers_of_unknown(own) == numbers_of_unknown(other)
-}
-
-/// Whether two groups differ in something that no file lacks, or in the value of
-/// something that both have.
-fn is_other_group(own: &Group, other: &Group, disputed: &[Uuid]) -> bool {
-    let icons = [own, other].map(Group::custom_icon);
-    let is_disputed = icons.iter().flatten().any(|icon| disputed.contains(icon));
-    let content = |group: &Group| {
-        let text = |text: &Option<SharedText>| {
-            let text = text.as_ref().map(|text| text.expose().to_owned());
-            text.unwrap_or_default()
-        };
-        let texts = [&group.name, &group.notes, &group.default_auto_type_sequence].map(text);
-        let values = [&group.auto_type_enabled, &group.searching_enabled];
-        let values = values.map(|value| value.get_or(Inheritable::Inherit));
-        let times = group.times.clone().unwrap_or_default();
-        let expiry = times.expires.get_or(false).then_some(times.expiry);
-        let items = group.custom_data.iter().flat_map(|data| &data.items);
-        let mut items: Vec<_> = items
-            .map(|item| (text(&item.key), text(&item.value)))
-            .collect();
-        items.sort_unstable();
-        let icon = group.custom_icon().filter(|_| !is_disputed);
-        (texts, values, group.icon(), icon, expiry, items)
-    };
-    let times = |group: &Group| group.times.clone().unwrap_or_default().unknown;
-    content(own) != content(other)
-        || is_other_text(own.tags.as_ref(), other.tags.as_ref())
-        || is_other_unknown(&own.unknown, &other.unknown)
-        || is_other_unknown(&times(own), &times(other))
-}
-
-/// The properties of a group. The place and the uses are none of them. Returns
-/// whether there was a tie.
-fn properties(own: &mut Group, other: &Group, disputed: &[Uuid]) -> bool {
-    let changed = |group: &Group| group.times.as_ref()?.last_modified.get();
-    if changed(own) != changed(other) || !is_other_group(own, other, disputed) {
-        return false;
-    }
-    if let Some(times) = own
-        .times
-        .as_mut()
-        .filter(|own| own.last_modified.get().is_some())
-    {
-        earlier(&mut times.last_modified);
-        return true;
-    }
-    let mut times = other.times.clone();
-    if let Some(own) = &own.times {
-        let times = times.get_or_insert_default();
-        times.location_changed.clone_from(&own.location_changed);
-        times.last_accessed.clone_from(&own.last_accessed);
-        times.usage_count.clone_from(&own.usage_count);
-    }
-    *own = Group {
-        entries: std::mem::take(&mut own.entries),
-        groups: std::mem::take(&mut own.groups),
-        previous_parent: own.previous_parent.clone(),
-        expanded: own.expanded.clone(),
-        last_top_visible_entry: own.last_top_visible_entry.clone(),
-        times,
-        ..other.clone()
-    };
-    true
-}
-
-fn changed(version: &EntryVersion) -> Option<Time> {
-    version.times.as_ref()?.last_modified.get()
-}
-
-/// Earlier versions that differ in nothing but the reference to an icon, apart
-/// from what a file can lack. There is no time of the reference. Returns whether
-/// there were any.
-fn icon_references(own: &mut Entry, other: &Entry, disputed: &[Uuid]) -> bool {
-    type Forms = BTreeMap<(Option<Time>, [u8; 32]), Vec<(Checksum, EntryVersion)>>;
-    let common = |version: &EntryVersion| {
-        let mut bare = bare(version);
-        bare.custom_icon = Value::Absent;
-        (changed(version), *checksum(&bare).unwrap().as_bytes())
-    };
-    let forms = |entry: &Entry| {
-        let mut forms = Forms::new();
-        for version in entry.versions() {
-            let forms = forms.entry(common(version)).or_default();
-            let checksum = checksum(version).unwrap();
-            if !forms.iter().any(|(known, _)| *known == checksum) {
-                forms.push((checksum, version.clone()));
-            }
-        }
-        forms
-    };
-    let newest = changed(&own.current).max(changed(&other.current));
-    let is_current = |version: &EntryVersion| {
-        [&own.current, &other.current].contains(&version) && changed(version) >= newest
-    };
-    let (own_forms, other_forms) = (forms(own), forms(other));
-    let mut replaced = BTreeMap::new();
-    for (common, own) in &own_forms {
-        if let ([(_, own)], Some([(_, other)])) =
-            (own.as_slice(), other_forms.get(common).map(Vec::as_slice))
-            && own.custom_icon != other.custom_icon
-            && ![own, other].into_iter().any(is_current)
-            && ![own, other].into_iter().any(|version| {
-                version
-                    .custom_icon()
-                    .is_some_and(|icon| disputed.contains(&icon))
-            })
-        {
-            replaced.insert(*common, other.clone());
-        }
-    }
-    let earlier = own.history.iter_mut().flat_map(|own| &mut own.versions);
-    for version in earlier.chain([&mut own.current]) {
-        if let Some(other) = replaced.get(&common(version)) {
-            let own = std::mem::replace(version, other.clone());
-            fill_version(version, &own);
-            // An attribute of the other reference could be in it.
-            version.unknown.clone_from(&other.unknown);
-            version.times.clone_from(&own.times);
-            version.previous_parent.clone_from(&own.previous_parent);
-        }
-    }
-    !replaced.is_empty()
 }

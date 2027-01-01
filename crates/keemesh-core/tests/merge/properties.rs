@@ -21,14 +21,14 @@ use crate::{
 };
 
 /// The seeds of a test. A long run gives the first one and the number of others.
-fn seeds(usual: u64) -> Range<u64> {
+pub(crate) fn seeds(usual: u64) -> Range<u64> {
     let number = |name: &str| Some(std::env::var(name).ok()?.parse().expect("a number"));
     let first = number("KEEMESH_FIRST_SEED").unwrap_or(0);
     first..first + number("KEEMESH_SEEDS").unwrap_or(usual)
 }
 
 /// Names the seed if the test fails, wherever that happens.
-struct Seed(u64);
+pub(crate) struct Seed(pub(crate) u64);
 
 impl Drop for Seed {
     fn drop(&mut self) {
@@ -38,7 +38,7 @@ impl Drop for Seed {
     }
 }
 
-fn change(maker: &mut Maker, database: &mut Database, count: usize, clock: i64) {
+pub(crate) fn change(maker: &mut Maker, database: &mut Database, count: usize, clock: i64) {
     for _ in 0..count {
         let now = i64::try_from(maker.below(300)).unwrap() + clock;
         // Steps that are not possible change nothing.
@@ -48,7 +48,7 @@ fn change(maker: &mut Maker, database: &mut Database, count: usize, clock: i64) 
 
 /// Another program has saved the file. It sets the marks for protection in its
 /// own way, and no time tells that.
-fn save_elsewhere(maker: &mut Maker, database: &mut Database) {
+pub(crate) fn save_elsewhere(maker: &mut Maker, database: &mut Database) {
     let (files, fields) = (maker.once_in(2), maker.once_in(2));
     let mut open = vec![&mut database.root];
     while let Some(group) = open.pop() {
@@ -205,12 +205,12 @@ fn a_device_that_is_only_late_changes_nothing() {
 }
 
 /// The settings, the tree and the content, without what is no reason to write
-/// a file: the state of the view, the uses, the order in the groups and
-/// histories, a second copy of the same earlier version, lists and times without
+/// a file: the state of the view, the uses, the order in the groups, histories
+/// and custom data, a second copy of the same earlier version, lists and times without
 /// anything in them, the place that an earlier version had, and the marks of the
 /// standard fields. No program shows that place, and the settings of the database
 /// say which standard fields are protected.
-fn normal(database: &Database) -> Database {
+pub(crate) fn normal(database: &Database) -> Database {
     let mut database = without_view(database);
     let mut open = vec![&mut database.root];
     while let Some(group) = open.pop() {
@@ -248,6 +248,9 @@ fn normal(database: &Database) -> Database {
     if let Some(icons) = &mut database.meta.custom_icons {
         icons.icons.sort_by_key(|icon| icon.uuid);
     }
+    if let Some(data) = &mut database.meta.custom_data {
+        data.items.sort();
+    }
     if database.deleted_objects == Some(DeletedObjects::default()) {
         database.deleted_objects = None;
     }
@@ -273,16 +276,35 @@ fn forget_uses(times: Option<&mut Times>) {
 
 /// What a device and the target have after the device was in sync: it takes
 /// what is new in the target, and writes the target if that lacks something.
-/// Returns whether it has written.
-fn sync(device: &mut Database, target: &mut Database, seed: u64) -> bool {
-    let merged = merge(device, target).unwrap_or_else(|error| panic!("seed {seed}: {error}"));
+/// Returns what was new for the device and for the target.
+pub(crate) fn sync(device: &mut Database, target: &mut Database) -> [bool; 2] {
+    let merged = merge(device, target).unwrap();
     assert_nothing_is_lost(&merged, [&*device, &*target]);
-    let writes = !merged.remote.is_empty();
+    let news = [&merged.local, &merged.remote].map(|changes| !changes.is_empty());
     *device = merged.database;
-    if writes {
+    if news[1] {
         *target = device.clone();
     }
-    writes
+    news
+}
+
+/// Nobody changes anything any more, and all devices are in sync one after the
+/// other until nothing is new for anybody. `most` is the number of rounds that may
+/// take. Returns the number of those in which somebody has written the target.
+///
+/// A device that takes something saves its own file, and that brings a new file to
+/// every target. So it is not enough that nobody writes the target for itself.
+pub(crate) fn come_to_rest(devices: &mut [Database], target: &mut Database, most: usize) -> usize {
+    let mut rounds_with_writes = 0;
+    for _ in 0..=most {
+        // All of them, also behind the first one that has written.
+        let news: Vec<_> = devices.iter_mut().map(|own| sync(own, target)).collect();
+        if news.iter().flatten().all(|is_new| !is_new) {
+            return rounds_with_writes;
+        }
+        rounds_with_writes += usize::from(news.iter().any(|[_, is_written]| *is_written));
+    }
+    panic!("the devices do not come to rest");
 }
 
 /// Three devices with wrong clocks change things and are in sync with one
@@ -319,21 +341,10 @@ fn three_devices_and_one_target() {
                 drop_parts(&mut target, lacks(&mut maker));
             }
             if maker.once_in(2) {
-                sync(device, &mut target, seed);
+                sync(device, &mut target);
             }
         }
-        let mut rounds = 0;
-        // All of them, also behind the first one that has written.
-        let mut around = || {
-            let writes = devices
-                .iter_mut()
-                .map(|device| sync(device, &mut target, seed));
-            writes.filter(|writes| *writes).count()
-        };
-        while around() > 0 {
-            rounds += 1;
-            assert!(rounds <= 3, "seed {seed}: the devices do not come to rest");
-        }
+        let rounds = come_to_rest(&mut devices, &mut target, 4);
         late += usize::from(rounds > 1);
         for (number, device) in devices.iter().enumerate() {
             let what = format!("seed {seed}, device {number}");
