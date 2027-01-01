@@ -12,7 +12,7 @@ use keemesh_sync::{
 };
 
 use crate::{
-    format::{HEADER, has_all_of, lacks},
+    format::{HEADER, has_all_of, lacks, needs_nothing},
     server::{DATABASE, File, Late, Request, Sender},
     stage::World,
 };
@@ -141,13 +141,15 @@ impl World {
 
     /// A target that counts as synced was so at some time during the sync, with
     /// the working copy that has arrived. `start` is the step in which the sync
-    /// began.
+    /// began, and `before` the working copy that had arrived until then. What another
+    /// program has left out of that one is not written again.
     pub(crate) fn judge_report(
         &mut self,
         server: usize,
         device: usize,
         report: &Report,
         start: u64,
+        before: Option<Checksum>,
     ) {
         if report.status != Status::Synced {
             return;
@@ -166,14 +168,22 @@ impl World {
             return;
         };
         let place = &self.servers[server];
+        let was_there = before == report.known.arrived;
         let is_there = place.versions_since(start).any(|version| {
-            format.read(&version.content).is_ok()
-                && self.contains(&version.content, arrived)
-                && self.contains(arrived, &version.content)
+            let Ok(content) = format.read(&version.content) else {
+                return false;
+            };
+            self.contains(arrived, &version.content)
+                && (self.contains(&version.content, arrived)
+                    || was_there && needs_nothing(&content, &format.read(arrived).unwrap()))
         });
         if !is_there {
+            let last = place.versions_since(start).last();
+            let last = last.and_then(|version| format.read(&version.content).ok());
+            let arrived = format.read(arrived).unwrap();
+            let lacks = last.map(|last| [lacks(&last, &arrived), lacks(&arrived, &last)]);
             self.fail(format!(
-                "target {server} was never in sync with device {device}"
+                "target {server} was never in sync with device {device} ({lacks:?})"
             ));
         }
     }

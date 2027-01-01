@@ -135,6 +135,9 @@ pub struct DiscardedMove {
 /// so the user has to be told while the old state of this side still exists. That
 /// is the local side, unless its recycle bin or its group with templates is the only
 /// one of the two that is still there.
+///
+/// A smaller limit for the histories that the other side has is named as well if it
+/// was not taken, also if the settings there are newer (KDBX-11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Conflict {
     /// What the value belongs to.

@@ -176,6 +176,11 @@ fn what_one_side_lacks_comes_from_the_other_one() {
             assert_same(&merged.database, &full, &format!("{place}: {text}"));
             assert_eq!(merged.log, Log::default(), "{place}: {text}");
             assert!(merged.remote.is_empty(), "{place}: {text}");
+            // If that file is the only one, it has to be written all the same. Only
+            // where an earlier version was does not matter.
+            let is_place = place == "earlier version" && text.contains("<PreviousParent");
+            let has_all = core::ptr::eq(remote, &full) || is_place;
+            assert_eq!(merged.is_remote_complete, has_all, "{place}: {text}");
         }
     }
 }

@@ -23,6 +23,18 @@ pub(crate) struct MergeResult {
     /// locked with another master key than the one with which the database is
     /// saved from now on (PW-11).
     pub(crate) is_other_behind: bool,
+    /// Whether the other version lacks anything at all, also what is no reason to
+    /// write a target. If it is the own file, nothing else has that.
+    pub(crate) is_other_incomplete: bool,
+}
+
+impl MergeResult {
+    /// The file of the other version has to be written in any case, for a reason
+    /// that the content does not show.
+    pub(crate) fn needs_file(&mut self) {
+        self.is_other_behind = true;
+        self.is_other_incomplete = true;
+    }
 }
 
 /// Merges another version into the open one. Neither of them is changed.
@@ -59,6 +71,7 @@ pub(crate) fn merge(own: &Content, other: &Content) -> Result<MergeResult> {
     // that file for ever.
     let context = FileContext::new(key.kdf().salt());
     let has_same_key = other.master_key.is_same(&key_from.master_key, &context)?;
+    let is_other_file = settings.is_remote_changed || !has_same_key;
     Ok(MergeResult {
         content: is_changed.then(|| Content {
             database: Arc::new(merged.database),
@@ -68,7 +81,8 @@ pub(crate) fn merge(own: &Content, other: &Content) -> Result<MergeResult> {
         }),
         changes: merged.local,
         log: merged.log,
-        is_other_behind: !merged.remote.is_empty() || settings.is_remote_changed || !has_same_key,
+        is_other_behind: !merged.remote.is_empty() || is_other_file,
+        is_other_incomplete: !merged.is_remote_complete || is_other_file,
     })
 }
 

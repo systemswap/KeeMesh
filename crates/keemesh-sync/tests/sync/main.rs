@@ -19,6 +19,7 @@ mod device;
 mod format;
 mod judge;
 mod network;
+mod other_program;
 mod random;
 mod server;
 mod stage;

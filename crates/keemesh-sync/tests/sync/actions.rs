@@ -29,7 +29,7 @@ fn uuid(rng: &mut Rng) -> Uuid {
     Uuid::from_bytes(numbers.concat().try_into().unwrap())
 }
 
-fn text(rng: &mut Rng) -> String {
+pub(crate) fn text(rng: &mut Rng) -> String {
     format!("text {:016x}", rng.number())
 }
 
@@ -45,6 +45,7 @@ pub(crate) const EVERYTHING: Agreed = Agreed {
 pub(crate) fn new_group(database: &mut Database, parent: Uuid, rng: &mut Rng, now: Time) {
     let properties = GroupProperties {
         name: SharedText::from(text(rng)),
+        tags: vec![SharedText::from("tag")],
         ..GroupProperties::default()
     };
     let group = add_group(database, parent, &properties, now).unwrap();
@@ -321,7 +322,7 @@ impl Device {
 }
 
 /// A time that is the same one on all devices for some minutes.
-fn same_for_all(now: Time) -> Time {
+pub(crate) fn same_for_all(now: Time) -> Time {
     Time::from_seconds(now.seconds() / 900 * 900)
 }
 

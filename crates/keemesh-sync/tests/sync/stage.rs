@@ -14,6 +14,7 @@ use crate::{
     connection::{Call, Rates, Scripted},
     contents::Ledger,
     format::{Content, Format},
+    other_program::OtherProgram,
     server::{DATABASE, Late, Request, Sender, Server},
     support::rng::Rng,
 };
@@ -35,6 +36,7 @@ pub(crate) struct World {
     pub(crate) step: u64,
     pub(crate) rng: Rng,
     pub(crate) servers: Vec<Server>,
+    pub(crate) other_program: Option<OtherProgram>,
     pub(crate) holdings: Vec<Holding>,
     pub(crate) ledger: Ledger,
     pub(crate) format: Arc<dyn Format>,
@@ -71,6 +73,7 @@ impl World {
             step: 0,
             rng,
             servers,
+            other_program: None,
             holdings: Vec::new(),
             ledger: Ledger::default(),
             format,

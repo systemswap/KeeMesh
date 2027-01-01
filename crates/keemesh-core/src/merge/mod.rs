@@ -125,7 +125,18 @@ pub struct Merged {
     pub local: Changes,
     /// What it changes on the other side. If nothing, the file there does not
     /// have to be written (SYNC-22).
+    ///
+    /// Some of what a file can lack is no reason to write it and is not in here:
+    /// what another program leaves out again with every save. See
+    /// [`Merged::is_remote_complete`].
     pub remote: Changes,
+    /// Whether the other side has everything that the merged database has.
+    ///
+    /// If not, the merged database must be kept somewhere else, even if `remote` is
+    /// empty. That matters to whoever merges a file into the open database because
+    /// another program has written it in the place of the own one (DB-09): this file
+    /// is the only place for what it lacks.
+    pub is_remote_complete: bool,
     /// What the merge had to decide.
     pub log: Log,
 }
@@ -166,13 +177,14 @@ impl MergeProblem {
 /// for the state of the view, which stays the local one, and for what both have
 /// changed in the same second: there the remote side counts.
 ///
-/// The identifiers in each of them must be unique, see [`repair`].
+/// The identifiers in each of them must be unique. [`repair`] makes them unique.
 ///
 /// # Errors
 ///
-/// * [`MergeProblem`] if the versions do not belong together or an identifier
-///   is not unique. [`repair`] makes them unique. The result is checked before
-///   it is given back; [`MergeProblem::NotProven`] if anything is missing in it,
+/// * [`MergeProblem`] if the versions do not belong together, if an identifier is
+///   not unique on one side, or if it belongs to objects of different kinds on the
+///   two sides, which nothing can repair. The result is checked before it is given
+///   back; [`MergeProblem::NotProven`] if anything is missing in it,
 /// * [`Error::LimitExceeded`] if unknown content would be nested more deeply
 ///   than a file can hold, because an object goes into a deeper group,
 /// * [`Error::OutOfMemory`].

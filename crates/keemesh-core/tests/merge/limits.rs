@@ -158,6 +158,8 @@ fn is_needed(local: &Database, remote: &Database) -> bool {
     let merged = merge(local, remote).unwrap();
     assert_eq!(later_titles(&merged.database), later_titles(local));
     assert!(merged.local.is_empty());
+    // It has other limits in any case, and perhaps fewer versions.
+    assert!(!merged.is_remote_complete);
     !merged.remote.is_empty()
 }
 

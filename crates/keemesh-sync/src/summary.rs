@@ -117,6 +117,7 @@ mod tests {
             },
             log: Log::default(),
             is_target_behind: false,
+            is_target_incomplete: false,
             revision: Revision(0),
         }
     }

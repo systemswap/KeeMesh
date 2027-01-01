@@ -1,6 +1,9 @@
 //! The working copy, if somebody else has been there (DB-09).
 
-use keemesh_core::model::Uuid;
+use keemesh_core::{
+    edit,
+    model::{Uuid, Value},
+};
 
 use super::*;
 use crate::{
@@ -51,6 +54,68 @@ fn a_foreign_file_with_everything_stays() {
     // The session saves over it from now on.
     one.enter("later");
     assert_eq!(titles_in(&one.path).len(), 3);
+}
+
+/// Another program leaves out what it does not know, and it keeps fewer earlier
+/// versions. For a target that is no reason to write it, but this is the only file
+/// of this device: what it lacks would be gone when the program ends.
+#[test]
+fn what_another_program_leaves_out_is_written_again() {
+    type Change = fn(&mut Database);
+    type Part = fn(&Database) -> bool;
+    let parts: [(Change, Part, Change); 3] = [
+        (
+            |own| own.root.tags = Some("one;two".into()),
+            |own| own.root.tags.is_some(),
+            |own| own.root.tags = None,
+        ),
+        (
+            |own| own.meta.master_key_changed = Time::now().into(),
+            |own| own.meta.master_key_changed.get().is_some(),
+            |own| own.meta.master_key_changed = Value::Absent,
+        ),
+        (
+            |own| {
+                let entry = &own.root.entries[0].current;
+                let (uuid, mut version) = (entry.uuid, entry.clone());
+                version.set_field("Title", "later".into(), false);
+                let later = Time::from_seconds(Time::now().seconds() + 5);
+                edit::change_entry(own, uuid, version, later).unwrap();
+            },
+            |own| own.root.entries[0].earlier_versions().len() == 1,
+            |own| {
+                own.meta.history_max_items = 0.into();
+                own.root.entries[0].history = None;
+            },
+        ),
+    ];
+    for (number, (add, has_part, leave_out)) in parts.into_iter().enumerate() {
+        let family = Family::new();
+        let mut one = family.device(&format!("first{number}"), &["one"]);
+        one.enter("here");
+        let change = one.session.change(|database, _| {
+            add(database);
+            Ok(())
+        });
+        change.unwrap();
+        one.save();
+        one.sync_well();
+        save_with_other_program(&one.path, PASSWORD, |database, _| {
+            assert!(has_part(database));
+            leave_out(database);
+        });
+        let result = one.sync_well();
+        assert_eq!(result.saved, Some(SaveReport::Done), "{number}");
+        for path in [&one.path, &family.target("one")] {
+            let session = testing::open(path);
+            assert!(has_part(session.database().unwrap()), "{number}");
+        }
+        // And then nothing is new any more.
+        let file = fs::read(&one.path).unwrap();
+        let result = one.sync_well();
+        assert!(!result.targets[0].has_written && result.saved.is_none());
+        assert_eq!(fs::read(&one.path).unwrap(), file);
+    }
 }
 
 /// Somebody has put back an older file. What it lacks is written again, and so

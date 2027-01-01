@@ -182,6 +182,7 @@ impl Local for Device {
             changes: merged.local,
             log: merged.log,
             is_target_behind: !merged.remote.is_empty(),
+            is_target_incomplete: !merged.is_remote_complete,
             revision: Revision(self.revision),
         })
     }

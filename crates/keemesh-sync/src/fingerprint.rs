@@ -160,8 +160,10 @@ pub struct Known {
     /// It is set only when the working copy that contains the file has been
     /// saved.
     pub fingerprint: Option<Fingerprint>,
-    /// The working copy of which it is proven that everything in it is in the
-    /// file of the fingerprint. With another file, this has to be proven again.
+    /// The working copy of which it is proven that everything in it was in a file
+    /// at the target, and that the file of the fingerprint lacks nothing of it but
+    /// what another program leaves out (SYNC-22). With another file, this has to be
+    /// proven again.
     pub arrived: Option<Checksum>,
     /// The last working copy that certainly includes the file of the
     /// fingerprint.

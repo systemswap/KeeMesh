@@ -10,10 +10,12 @@ use keemesh_core::{edit::set_history_limits, merge::repair, model::Time};
 use keemesh_sync::{decide::Agreed, status::Status};
 
 use crate::{
-    actions::{EVERYTHING, new_group},
+    actions::{EVERYTHING, new_group, same_for_all, text},
     connection::{Link, Protocol, Rates},
+    contents::texts,
     device::Device,
-    format::{Content, Format, Kdbx, Shelf, contains, settings},
+    format::{Content, Format, Kdbx, Shelf, lacks, needs_nothing, settings},
+    other_program::OtherProgram,
     server::{Condition, DATABASE, Request, Server},
     stage::{START, Stage, World},
     support::{
@@ -116,7 +118,14 @@ impl Play {
             .collect();
 
         let wildness = rng.one_of(&[0, 5, 20, 60]);
+        // At a strict target everything stays that was there once.
+        let has_other_program = !is_strict && rng.below(3) == 0;
         let mut world = World::new(rng.fork(), format, servers);
+        world.other_program = has_other_program.then(|| OtherProgram {
+            server: rng.below(server_count),
+            content: content.clone(),
+            file: 1 << 59,
+        });
         world.pace = if is_crowded { 30 } else { 300 };
         world.rates = Rates {
             fails: wildness,
@@ -202,6 +211,7 @@ impl Play {
         };
         let mut rounds = 0;
         loop {
+            self.stage.world().sync_other_program();
             let before = writes();
             for device in &self.devices {
                 let outcome = device.sync(EVERYTHING).ok_or_else(|| self.failure())?;
@@ -254,15 +264,34 @@ impl Play {
     fn check_contents(&self) -> Result<(), String> {
         let world = self.stage.world();
         let first = self.devices[0].state.borrow().memory.clone();
-        let missing = world.ledger.missing_in(&first.database);
+        let mut missing = world.ledger.missing_in(&first.database);
+        if world.other_program.is_some() {
+            // What it leaves out can stay on the device that has it.
+            for device in &self.devices[1..] {
+                let found = texts(&device.state.borrow().memory.database);
+                missing.retain(|entered| !found.contains(&(entered.entry, entered.text.clone())));
+            }
+        }
         if !missing.is_empty() && !world.is_ledger_void {
             return Err(format!("missing: {missing:?}"));
         }
-        let is_same = |other: &Content| contains(&first, other) && contains(other, &first);
+        let named = |content: &Content| {
+            let meta = &content.database.meta;
+            (meta.name.clone(), meta.colour.clone())
+        };
+        let is_same = |other: &Content| {
+            needs_nothing(&first, other)
+                && needs_nothing(other, &first)
+                && named(&first) == named(other)
+        };
         for device in &self.devices[1..] {
             let other = device.state.borrow();
             if !is_same(&other.memory) {
-                return Err(format!("device {} has something else", device.number));
+                let lacks = [lacks(&first, &other.memory), lacks(&other.memory, &first)];
+                return Err(format!(
+                    "device {} has something else ({lacks:?})",
+                    device.number
+                ));
             }
         }
         let used = self.devices.iter().flat_map(|device| &device.links);
@@ -306,7 +335,7 @@ fn live(device: &Device, is_strict: bool, is_crowded: bool) {
             // another clock.
             rng.one_of(&[0, 0, 12, 12, 12, 12, 12, 26, 38, 39])
         } else {
-            rng.below(44)
+            rng.below(48)
         };
         match action {
             0..11 => {
@@ -346,6 +375,16 @@ fn live(device: &Device, is_strict: bool, is_crowded: bool) {
             35 if !is_strict => device.meddle(),
             36..38 if is_strict => device.be_replaced(),
             38 => device.set_clock_of_target(),
+            44..48 => {
+                let now = same_for_all(device.time());
+                let _ = device.step(|world| {
+                    let name = (rng.below(2) == 0).then(|| text(&mut rng));
+                    if let (Some(name), Some(other)) = (name, &mut world.other_program) {
+                        other.rename(&name, now);
+                    }
+                    world.sync_other_program();
+                });
+            }
             39..41 => {
                 let _ = device.step(|world| world.wait_long(rng.milliseconds(1_200_000)));
             }

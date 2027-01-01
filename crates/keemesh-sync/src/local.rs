@@ -56,6 +56,10 @@ pub struct Adopted {
     /// (SYNC-22), or whether the file must be written for another reason: other
     /// settings (SYNC-20a) or an older master key (PW-11).
     pub is_target_behind: bool,
+    /// Whether the file lacks anything at all. Another program leaves some of it
+    /// out again with every save, so that alone is no reason to write the file each
+    /// time. But every working copy has to arrive once with everything in it.
+    pub is_target_incomplete: bool,
     /// The state of the database directly after the merge.
     pub revision: Revision,
 }

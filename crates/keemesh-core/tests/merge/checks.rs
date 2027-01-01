@@ -199,6 +199,7 @@ pub(crate) fn merged(local: &Database, remote: &Database) -> Merged {
     };
     let conflicts = &merged.log.conflicts;
     assert!(conflicts.iter().all(is_expected), "{conflicts:?}");
+    assert!(!merged.is_remote_complete || merged.remote.is_empty());
     assert_nothing_more(&merged.database, remote, Direction::Same);
 
     let settled = settle(local, remote, &merged.database);
@@ -275,6 +276,8 @@ fn in_both_directions(local: &Database, remote: &Database) -> Merged {
     );
     assert_target_needs_less(&back.remote, &merged.local);
     assert_target_needs_less(&merged.remote, &back.local);
+    assert_eq!(merged.is_remote_complete, back.local.is_empty());
+    assert_eq!(back.is_remote_complete, merged.local.is_empty());
     let result = &merged.database;
     for side in [local, remote] {
         assert_nothing_more(result, side, Direction::Same);

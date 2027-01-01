@@ -69,10 +69,11 @@ pub(crate) fn has_all_of(content: &Content, other: &Content) -> bool {
     is_same && (!merged.local.others || has_only_dropped(own, other))
 }
 
-/// Whether a merge takes nothing from the other content.
-pub(crate) fn contains(content: &Content, other: &Content) -> bool {
-    let (merged, settings) = content.merge(other).unwrap();
-    merged.local.is_empty() && !settings.is_local_changed
+/// Whether a target with this content does not have to be written for the other
+/// one (SYNC-22).
+pub(crate) fn needs_nothing(target: &Content, other: &Content) -> bool {
+    let (merged, settings) = other.merge(target).unwrap();
+    merged.remote.is_empty() && !settings.is_remote_changed
 }
 
 /// What a content lacks of another one, for the report of a failure.

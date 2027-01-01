@@ -1,8 +1,8 @@
-//! What two states have changed in the same second (SYNC-17a, SYNC-20). A merge takes
-//! the value of the target then, so an older state of the same database must not
-//! become a side of its own (SYNC-07).
+//! What two states have changed in the same second (SYNC-17a, SYNC-20, SYNC-22). A
+//! merge takes the value of the target then, so an older state of the same database
+//! must not become a side of its own (SYNC-07).
 
-use keemesh_core::model::Time;
+use keemesh_core::model::{Database, Time};
 use keemesh_sync::{status::Status, target::TargetError};
 
 use super::{PLAIN, SHARE, Scene, WEBDAV, before, overwritten, trouble};
@@ -185,5 +185,62 @@ fn an_older_working_copy_is_a_side_of_its_own() {
             assert_eq!(scene.name_at_device(0), "two");
             assert_eq!(scene.name_at_target(0), "two");
         }
+    }
+}
+
+/// The history of the first entry gets these versions, all of one second.
+fn versions_of_one_second(database: &mut Database, titles: &[&str]) {
+    let entry = &mut database.root.entries[0];
+    let versions = titles.iter().map(|title| {
+        let mut version = entry.current.clone();
+        version.set_field("Title", (*title).into(), false);
+        let second = Time::from_unix(START / 1000 - 500).unwrap();
+        version.times.as_mut().unwrap().last_modified = second.into();
+        version
+    });
+    let versions = versions.collect();
+    entry.history.get_or_insert_default().versions = versions;
+}
+
+/// Some programs keep one earlier version of each second. If the target lacks the
+/// other one, that is no reason to write it again and again. But it has to arrive
+/// once: nobody else has it until then.
+#[test]
+fn a_second_version_of_one_second_arrives_once() {
+    for link in [WEBDAV, PLAIN, SHARE] {
+        let scene = Scene::in_sync(link);
+        let device = &scene.devices[0];
+        let save_with_other_program = |number: u64| {
+            let mut content = device.state.borrow().memory.clone();
+            versions_of_one_second(&mut content.database, &["one"]);
+            let mut world = scene.stage.world();
+            let file = world.format.write(&content, (1 << 50) + number);
+            overwritten(file)(&mut world);
+        };
+        {
+            let mut state = device.state.borrow_mut();
+            versions_of_one_second(&mut state.memory.database, &["one", "two"]);
+            state.revision += 1;
+        }
+        device.publish();
+        device.save().unwrap();
+        save_with_other_program(1);
+        assert!(!scene.has_target(0, "two"));
+        assert_eq!(scene.sync(0), [SYNCED]);
+        assert!(scene.has_target(0, "one") && scene.has_target(0, "two"));
+
+        save_with_other_program(2);
+        scene.calls();
+        for _ in 0..2 {
+            assert_eq!(scene.sync(0), [SYNCED]);
+        }
+        let writes = [Call::WriteDatabase, Call::WriteBeside];
+        assert!(!scene.calls().iter().any(|call| writes.contains(call)));
+        assert!(!scene.has_target(0, "two") && scene.has_device(0, "two"));
+
+        // It goes along with the next change.
+        scene.enter(0, "later");
+        assert_eq!(scene.sync(0), [SYNCED]);
+        assert!(scene.has_target(0, "later") && scene.has_target(0, "two"));
     }
 }

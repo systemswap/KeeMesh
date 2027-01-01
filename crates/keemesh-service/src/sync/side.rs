@@ -203,7 +203,8 @@ impl Side<'_> {
     ///
     /// From then on it counts as the known file, so that the merged one can take
     /// its place. No save that began earlier must do so: it lacks what was
-    /// merged. If the foreign file has everything, it stays.
+    /// merged. Only if the foreign file has everything, it stays. What a target may
+    /// lack counts here as well: there is no other file that has it.
     fn take_in(&mut self, file: Vec<u8>) -> Result<()> {
         let checksum = Checksum::of(&file);
         let version = self.read_version(&file, self.control())?;
@@ -213,7 +214,7 @@ impl Side<'_> {
         }
         let adopted = self.merge(version, true)?;
         let Revision(merged) = adopted.revision;
-        let has_file = if adopted.is_target_behind {
+        let has_file = if adopted.is_target_incomplete {
             merged.saturating_sub(1)
         } else {
             merged
@@ -261,8 +262,10 @@ impl Side<'_> {
             ..
         } = version;
         let finish = move |mut merged: super::MergeResult| {
-            // The file still has two objects with one identifier.
-            merged.is_other_behind |= is_repaired;
+            if is_repaired {
+                // The file still has two objects with one identifier.
+                merged.needs_file();
+            }
             merged
         };
         for _ in 0..MERGES {

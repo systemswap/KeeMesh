@@ -18,7 +18,12 @@
 //!   was changed.
 //!
 //! The local side keeps all of it, and it goes to the target with the next file
-//! that is written for another reason.
+//! that is written for another reason. Until then it is nowhere else, so
+//! [`is_complete`] says whether the other side lacks anything at all.
+//!
+//! On no side it matters how often and when an object was used, and where an entry
+//! was when an earlier version of it was the current one. Nobody can see or restore
+//! that, and programs set it differently.
 
 use std::collections::{HashMap, HashSet};
 
@@ -35,7 +40,9 @@ use crate::{
     edit::{HistoryLimits, is_same_content},
     error::Result,
     memory::{insert, push, try_collect},
-    model::{CustomIcon, CustomIcons, Entry, EntryVersion, Group, NOTHING, Time, Unknown, Uuid},
+    model::{
+        CustomIcon, CustomIcons, Entry, EntryVersion, Group, NOTHING, Time, Unknown, Uuid, Value,
+    },
 };
 
 /// What a side lacks or has in an older form. `unchanged` are the entries that
@@ -62,6 +69,23 @@ pub(super) fn changes(
     let others = comparison.changes.others || !comparison.has_all_others()?;
     comparison.changes.others = others;
     Ok(comparison.changes)
+}
+
+/// Whether a side has everything that is in the result, also what is no reason to
+/// write a file.
+///
+/// # Errors
+///
+/// [`crate::Error::OutOfMemory`].
+pub(super) fn is_complete(
+    merged: &Index<'_>,
+    known: &Index<'_>,
+    unchanged: &HashSet<Uuid>,
+    digester: &mut Digester,
+) -> Result<bool> {
+    // The local side is the one that may lack nothing.
+    let side = (Side::Local, known);
+    Ok(changes(merged, side, unchanged, &Losers::default(), digester)?.is_empty())
 }
 
 struct Comparison<'c, 'd> {
@@ -132,9 +156,10 @@ impl Comparison<'_, '_> {
         if is_changed {
             self.note(uuid, kind, Change::Changed)?;
         }
+        let (place, known_place) = (own.object.place(), known.object.place());
         if own.parent != known.parent {
             self.note(uuid, kind, Change::Moved)?;
-        } else if own.object.moved() != known.object.moved() {
+        } else if place.0 != known_place.0 || !self.is_target && place != known_place {
             self.changes.others = true;
         }
         Ok(())
@@ -227,19 +252,22 @@ fn placed<'p, T>(
 }
 
 trait Located {
-    /// When the object was moved the last time.
-    fn moved(&self) -> Option<Time>;
+    /// When the object was moved the last time, and the group in which it was before.
+    /// Its checksum counts neither of them.
+    fn place(&self) -> (Option<Time>, &Value<Uuid>);
 }
 
-impl Located for Group {
-    fn moved(&self) -> Option<Time> {
-        self.times.as_ref()?.location_changed.get()
+impl<T: Versioned> Located for T {
+    fn place(&self) -> (Option<Time>, &Value<Uuid>) {
+        let times = self.times();
+        let moved = times.and_then(|times| times.location_changed.get());
+        (moved, self.previous_parent())
     }
 }
 
 impl Located for Entry {
-    fn moved(&self) -> Option<Time> {
-        self.current.times.as_ref()?.location_changed.get()
+    fn place(&self) -> (Option<Time>, &Value<Uuid>) {
+        self.current.place()
     }
 }
 

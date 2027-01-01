@@ -76,6 +76,7 @@ struct Merged {
     checksum: Checksum,
     is_old_format: bool,
     is_target_behind: bool,
+    is_target_incomplete: bool,
     revision: Revision,
 }
 
@@ -204,6 +205,7 @@ impl<'t> Run<'t> {
             checksum: basis.checksum,
             is_old_format: opened.is_old_format,
             is_target_behind: adopted.is_target_behind,
+            is_target_incomplete: adopted.is_target_incomplete,
             revision: adopted.revision,
         });
         Ok(State::Waiting(Waiting::Merged(basis)))
@@ -259,9 +261,18 @@ impl<'t> Run<'t> {
                 // It lacks something also if anything was added to the database
                 // since this version was merged: from another target or by the
                 // user.
+                //
+                // What another program leaves out with every save is asked for only
+                // until this working copy has been there. Two versions of the same
+                // second are such a case: what the user has entered would otherwise
+                // be on this device alone, and the target would count as synced.
                 let merged = self.merged.as_ref();
-                let needs_file =
-                    merged.is_none_or(|it| it.is_target_behind || it.revision != revision);
+                let is_pending = self.known.is_pending(copy.checksum);
+                let needs_file = merged.is_none_or(|it| {
+                    it.is_target_behind
+                        || it.revision != revision
+                        || it.is_target_incomplete && is_pending
+                });
                 let is_old_format = merged.is_some_and(|merged| merged.is_old_format);
                 match self.may_write(needs_file, is_old_format, copy) {
                     BeforeWrite::Write => Some(basis),
@@ -287,6 +298,7 @@ impl<'t> Run<'t> {
             checksum: copy.checksum,
             is_old_format: copy.is_old_format,
             is_target_behind: false,
+            is_target_incomplete: false,
             revision,
         });
     }

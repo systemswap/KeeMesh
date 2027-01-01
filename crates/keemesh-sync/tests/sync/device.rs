@@ -274,6 +274,7 @@ impl Device {
             changes: merged.local,
             log: merged.log,
             is_target_behind: !merged.remote.is_empty() || settings.is_remote_changed,
+            is_target_incomplete: !merged.is_remote_complete || settings.is_remote_changed,
             revision: Revision(state.revision),
         }
     }
@@ -360,7 +361,8 @@ impl Device {
                     continue;
                 };
                 if !world.is_lied_to[self.number] {
-                    world.judge_report(server, self.number, report, start);
+                    let before = state.config[number].arrived;
+                    world.judge_report(server, self.number, report, start, before);
                 }
                 state.config[number] = report.known.clone();
                 state.status[number] = report.status.clone();

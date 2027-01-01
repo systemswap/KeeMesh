@@ -156,9 +156,9 @@ impl Session {
     /// Puts the result of a merge in the place of the content, if this is still
     /// the state with the number `basis`. Otherwise the result comes back.
     ///
-    /// For a merge with the own file, a state that this file lacks gets a new
-    /// number even if the content is the old one: it has to be written again, and
-    /// a save that began earlier must not do it.
+    /// For a merge with the own file, a state of which this file lacks anything gets
+    /// a new number even if the content is the old one: it has to be written again,
+    /// and a save that began earlier must not do it.
     ///
     /// Also returns the old content, so that it goes away in another thread.
     pub(crate) fn take_over_merged(
@@ -172,7 +172,8 @@ impl Session {
         let Some(open) = open.filter(|_| self.revision == basis) else {
             return Err(Box::new(merged));
         };
-        let has_new_number = merged.content.is_some() || is_own_file && merged.is_other_behind;
+        let needs_file = is_own_file && merged.is_other_incomplete;
+        let has_new_number = merged.content.is_some() || needs_file;
         let old = merged
             .content
             .map(|content| std::mem::replace(&mut open.content, content));
@@ -181,6 +182,7 @@ impl Session {
             changes: merged.changes,
             log: merged.log,
             is_target_behind: merged.is_other_behind,
+            is_target_incomplete: merged.is_other_incomplete,
             revision: Revision(self.revision),
         };
         Ok((adopted, old))

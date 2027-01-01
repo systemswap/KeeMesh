@@ -53,11 +53,15 @@ pub(super) fn proven(
         local: changes(Side::Local)?,
         remote: changes(Side::Remote)?,
     };
+    // What is a reason to write the file is missing there in any case.
+    let is_remote_complete = changes.remote.is_empty()
+        && compare::is_complete(&merged, &sides.remote, &unchanged.remote, digester)?;
     drop(merged);
     Ok(Merged {
         database,
         local: changes.local,
         remote: changes.remote,
+        is_remote_complete,
         log,
     })
 }
