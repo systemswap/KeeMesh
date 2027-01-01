@@ -1,7 +1,7 @@
 //! What is used every day: shortcuts, the clipboard, tabs, the settings, the
 //! mouse (UI-13, SEC-10, UI-15).
 
-use std::path::PathBuf;
+use std::{fs, path::PathBuf};
 
 use slint::{ComponentHandle, Model, platform::Key};
 
@@ -10,7 +10,7 @@ use super::{
     sample,
 };
 use crate::generated::{
-    Command, LanguageChoice, Page, Preferences, Question, Shell, Theme, ThemeChoice,
+    Command, LanguageChoice, Page, Preferences, Question, Schemes, Shell, Theme, ThemeChoice,
 };
 
 fn with_an_entry() -> (Bench, PathBuf) {
@@ -142,12 +142,44 @@ fn a_database_that_is_removed_from_the_list_keeps_its_file() {
     assert!(path.exists());
 }
 
+fn colour_scheme(bench: &Bench) -> String {
+    let chosen = bench.window.global::<Theme>().get_colour_scheme();
+    let schemes = bench.window.global::<Schemes>().get_all();
+    let scheme = schemes.row_data(usize::try_from(chosen).unwrap());
+    scheme.unwrap().key.into()
+}
+
+/// One that is not known, for example from a newer version, is no error.
+#[test]
+fn an_unknown_colour_scheme_stands_for_the_default() {
+    let bench = Bench::new();
+    assert_eq!(colour_scheme(&bench), "sunny-glade");
+    bench
+        .window
+        .global::<Preferences>()
+        .invoke_set_colour_scheme(0);
+    bench.settle();
+    let chosen = colour_scheme(&bench);
+    assert_ne!(chosen, "sunny-glade");
+    start_again(&bench.folder, move |bench| {
+        assert_eq!(colour_scheme(bench), chosen);
+        let file = bench.folder.path().join("config/config.json");
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(text.contains(&chosen), "{text}");
+        fs::write(&file, text.replace(&chosen, "from-the-future")).unwrap();
+    });
+    start_again(&bench.folder, |bench| {
+        assert_eq!(colour_scheme(bench), "sunny-glade");
+    });
+}
+
 #[test]
 fn the_settings_are_kept() {
     let bench = Bench::new();
     bench.run(Command::Preferences);
     let page = bench.window.global::<Preferences>();
     page.invoke_set_theme(ThemeChoice::Dark);
+    page.invoke_set_colour_scheme(3);
     page.invoke_set_clear_clipboard_after(30);
     page.invoke_set_lock_after_minutes(9);
     page.invoke_set_save_automatically(false);
@@ -162,6 +194,7 @@ fn the_settings_are_kept() {
         bench.run(Command::Preferences);
         let page = bench.window.global::<Preferences>();
         assert_eq!(page.get_theme(), ThemeChoice::Dark);
+        assert_eq!(bench.window.global::<Theme>().get_colour_scheme(), 3);
         assert_eq!(page.get_clear_clipboard_after(), 30);
         assert_eq!(page.get_lock_after_minutes(), 9);
         assert!(!page.get_save_automatically());

@@ -1,10 +1,12 @@
-// The only place with colour values and control dimensions (UI-42).
+// The only place with colour values and control dimensions (UI-42), together with the colour
+// schemes in `schemes.slint`.
 //
 // Text colours keep a contrast of at least 4.5:1 on every surface they are used on (UI-43);
-// the test `text_contrast` checks this. Green is the only accent colour, red stands for
-// deleting and errors, orange for warnings (UI-40).
+// the test `text_contrast` checks this. Each scheme has one accent colour. Red stands
+// for deleting and errors, orange for warnings (UI-40).
 
 import { Palette } from "std-widgets.slint";
+import { Colours, Schemes } from "schemes.slint";
 
 export enum ThemeChoice { system, light, dark }
 
@@ -12,51 +14,59 @@ export global Theme {
     in property <ThemeChoice> choice;
     out property <bool> dark: root.choice == ThemeChoice.dark || (root.choice == ThemeChoice.system && Palette.color-scheme == ColorScheme.dark);
 
-    out property <color> accent: dark ? #74DB90 : #197838;
-    out property <color> accent-hover: dark ? #8FE6A6 : #146530;
-    out property <color> accent-surface: dark ? #21472D : #D5EEDC;
-    out property <color> background: dark ? #111612 : #F8FBF8;
-    out property <color> surface: dark ? #1A201B : #FFFFFF;
-    out property <color> text: dark ? #E3E8E4 : #1A1D1A;
-    out property <color> text-muted: dark ? #A6B0A8 : #525C54;
-    out property <color> warning: dark ? #FFB95C : #A35600;
+    // The place of the chosen scheme in `Schemes.all`. The program finds it by its key.
+    in property <int> colour-scheme;
+    property <Colours> colours: root.dark ? Schemes.all[root.colour-scheme].dark : Schemes.all[root.colour-scheme].light;
+
+    // The colour that stands for a scheme where one is chosen.
+    public pure function swatch(index: int) -> color {
+        return root.dark ? Schemes.all[index].dark.band : Schemes.all[index].light.band;
+    }
+
+    out property <color> accent: colours.accent;
+    out property <color> accent-hover: colours.accent-hover;
+    out property <color> accent-surface: colours.accent-surface;
+    out property <color> background: colours.background;
+    out property <color> surface: colours.surface;
+    out property <color> text: colours.text;
+    out property <color> text-muted: colours.text-muted;
+    out property <color> warning: dark ? #FFB95C : #934D00;
     out property <color> warning-surface: dark ? #33260F : #FFF4E5;
     out property <color> error: dark ? #FF8A80 : #B3261E;
     out property <color> error-surface: dark ? #3A1D1B : #FDECEA;
     // Names and icons of groups in a tree, to tell them from the entries between them. It
     // asks for nothing, so it is no second accent colour.
-    out property <color> group: dark ? #9DC0E0 : #2A5A88;
+    out property <color> group: colours.group;
 
     // Behind what names the things below it: the titles of the columns, the head of the details.
-    // In the light theme the green of the most important button.
-    out property <color> band: dark ? #1B6E37 : #197838;
+    out property <color> band: colours.band;
     // Text on it, and the mark of a button on it that has the keyboard.
-    out property <color> on-band: #FFFFFF;
-    out property <color> band-muted: #DDF2E3;
+    out property <color> on-band: colours.on-band;
+    out property <color> band-muted: colours.band-muted;
     // Every second row of a list, on each of the two grounds that a list can have. Much fainter
     // than the colours of a row that is selected or below the mouse.
-    out property <color> surface-stripe: dark ? #1B271E : #F3FBF5;
-    out property <color> background-stripe: dark ? #142018 : #EFF7F1;
+    out property <color> surface-stripe: colours.surface-stripe;
+    out property <color> background-stripe: colours.background-stripe;
     // Beside the rows of a group in the tree, also where such a row is selected.
-    out property <color> tree-line: dark ? #3B4C3F : #BBD3C1;
+    out property <color> tree-line: colours.tree-line;
 
     // Text and icons on a surface filled with the accent or the error colour.
-    out property <color> on-accent: dark ? #0B2413 : #FFFFFF;
+    out property <color> on-accent: colours.on-accent;
     out property <color> on-error: dark ? #3A0B07 : #FFFFFF;
     out property <color> error-hover: dark ? #FFA59D : #99201A;
 
     // Hairlines: `line` separates areas, `outline` frames controls.
-    out property <color> line: dark ? #2A332C : #E0E8E1;
-    out property <color> outline: dark ? #3D4A40 : #C6D2C8;
-    out property <color> outline-hover: dark ? #586A5C : #9DB0A1;
+    out property <color> line: colours.line;
+    out property <color> outline: colours.outline;
+    out property <color> outline-hover: colours.outline-hover;
     // The part of a line by which it can be moved.
-    out property <color> handle: dark ? #6F8074 : #84968A;
+    out property <color> handle: colours.handle;
 
     // Neutral states of rows and icon buttons.
-    out property <color> hover: dark ? #272E28 : #E9F0EA;
-    out property <color> pressed: dark ? #303931 : #DAE5DC;
-    out property <color> text-selection: dark ? #2F6642 : #B2E0C0;
-    out property <color> scroll-thumb: dark ? #3D4A40 : #C6D2C8;
+    out property <color> hover: colours.hover;
+    out property <color> pressed: colours.pressed;
+    out property <color> text-selection: colours.text-selection;
+    out property <color> scroll-thumb: outline;
     out property <color> scrim: dark ? #00000099 : #1A1C1A40;
     out property <color> shadow: dark ? #00000066 : #1A1C1A24;
     out property <color> none: transparent;

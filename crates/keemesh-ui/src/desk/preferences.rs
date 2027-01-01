@@ -6,16 +6,17 @@ use keemesh_service::{
     Occasion,
     config::{Language, Layout, Settings, Theme},
 };
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use super::{
     Desk, Handle, Place, connect,
+    convert::int,
     questions::{Pending, Subject},
 };
 use crate::{
     generated::{
         self, Browser, ErrorTexts, LanguageChoice, LayoutChoice, MainWindow, Preferences, Question,
-        ThemeChoice, Unwatched,
+        Schemes, ThemeChoice, Unwatched,
     },
     presenter::date,
 };
@@ -40,6 +41,7 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
                 ThemeChoice::Dark => Theme::Dark,
             };
         });
+        on_set_colour_scheme => |desk, index| desk.set_colour_scheme(index);
         on_set_layout => |desk, layout| desk.change_settings(|settings| {
             settings.layout = match layout {
                 LayoutChoice::Automatic => Layout::Automatic,
@@ -132,6 +134,24 @@ impl Desk {
         self.apply_preferences();
     }
 
+    fn set_colour_scheme(&mut self, index: i32) {
+        let schemes = self.window().global::<Schemes>().get_all();
+        let chosen = usize::try_from(index).ok();
+        if let Some(scheme) = chosen.and_then(|index| schemes.row_data(index)) {
+            self.change_settings(|settings| settings.colour_scheme = scheme.key.into());
+        }
+    }
+
+    /// The place of the chosen colour scheme in the list of all. One that is not
+    /// known, for example from a newer version, stands for the default.
+    fn place_of_colour_scheme(&self, window: &MainWindow) -> i32 {
+        let schemes = window.global::<Schemes>().get_all();
+        let place_of = |key: &str| schemes.iter().position(|scheme| scheme.key == key);
+        let place = place_of(&self.config.settings.colour_scheme)
+            .or_else(|| place_of(&Settings::default().colour_scheme));
+        place.map_or(0, int)
+    }
+
     /// Makes the settings take effect, without a restart (I18N-06).
     pub(super) fn apply_preferences(&mut self) {
         let window = self.window();
@@ -142,6 +162,9 @@ impl Desk {
                 Theme::Light => ThemeChoice::Light,
                 Theme::Dark => ThemeChoice::Dark,
             });
+        window
+            .global::<generated::Theme>()
+            .set_colour_scheme(self.place_of_colour_scheme(&window));
         // The window then tells which layout that means, see `MainWindow`.
         let metrics = window.global::<generated::Metrics>();
         metrics.set_layout(layout_choice(self.config.settings.layout));

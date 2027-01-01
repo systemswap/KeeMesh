@@ -1,9 +1,12 @@
 //! Every text can be read on every surface it is used on (UI-43).
 
-use slint::{Color, ComponentHandle};
+use std::collections::BTreeSet;
+
+use keemesh_service::config::Settings;
+use slint::{Color, ComponentHandle, Model};
 
 use super::bench::Bench;
-use crate::generated::{Preferences, Theme, ThemeChoice};
+use crate::generated::{Preferences, Schemes, Theme, ThemeChoice};
 
 /// The brightness of a colour as the eye sees it (WCAG 2.2, relative
 /// luminance).
@@ -46,29 +49,59 @@ fn distance(one: Color, other: Color) -> u32 {
 
 /// A stripe is hardly to be seen, and nobody takes it for a row that is
 /// selected or below the mouse.
+/// Chooses every colour scheme, light and dark, and names it.
+fn every_look(bench: &Bench) -> impl Iterator<Item = (String, ThemeChoice)> {
+    let schemes = bench.window.global::<Schemes>().get_all();
+    let count = i32::try_from(schemes.row_count()).unwrap();
+    let choices = [ThemeChoice::Light, ThemeChoice::Dark];
+    let all = (0..count).flat_map(move |index| choices.map(|choice| (index, choice)));
+    all.map(move |(index, choice)| {
+        let preferences = bench.window.global::<Preferences>();
+        preferences.invoke_set_colour_scheme(index);
+        preferences.invoke_set_theme(choice);
+        let theme = bench.window.global::<Theme>();
+        assert_eq!(theme.get_colour_scheme(), index);
+        let scheme = schemes.row_data(usize::try_from(index).unwrap()).unwrap();
+        (scheme.key.into(), choice)
+    })
+}
+
+/// The key stands in the settings of the user.
+#[test]
+fn the_colour_schemes_can_be_told_apart() {
+    let bench = Bench::new();
+    let schemes: Vec<_> = bench.window.global::<Schemes>().get_all().iter().collect();
+    let default = Settings::default().colour_scheme;
+    assert!(schemes.iter().any(|scheme| scheme.key == default));
+    let keys: BTreeSet<_> = schemes.iter().map(|scheme| scheme.key.as_str()).collect();
+    let names: BTreeSet<_> = schemes.iter().map(|scheme| scheme.name.as_str()).collect();
+    assert_eq!((keys.len(), names.len()), (schemes.len(), schemes.len()));
+    let is_plain = |key: &&str| key.chars().all(|it| it.is_ascii_lowercase() || it == '-');
+    assert!(keys.iter().all(is_plain), "{keys:?}");
+}
+
 #[test]
 fn a_stripe_is_much_fainter_than_a_row_in_use() {
     let bench = Bench::new();
     let theme = bench.window.global::<Theme>();
-    for choice in [ThemeChoice::Light, ThemeChoice::Dark] {
-        bench
-            .window
-            .global::<Preferences>()
-            .invoke_set_theme(choice);
+    for (scheme, choice) in every_look(&bench) {
         bench.redraw();
         for (ground, stripe) in [
             (theme.get_surface(), theme.get_surface_stripe()),
             (theme.get_background(), theme.get_background_stripe()),
         ] {
             let faint = distance(ground, stripe);
-            assert!((1..=30).contains(&faint), "{choice:?}: {faint}");
+            assert!((1..=30).contains(&faint), "{scheme}, {choice:?}: {faint}");
             for strong in [
                 theme.get_hover(),
                 theme.get_pressed(),
                 theme.get_accent_surface(),
             ] {
                 let strong = distance(ground, strong);
-                assert!(strong >= 2 * faint, "{choice:?}: {strong}, {faint}");
+                assert!(
+                    strong >= 2 * faint,
+                    "{scheme}, {choice:?}: {strong}, {faint}"
+                );
             }
         }
     }
@@ -78,11 +111,7 @@ fn a_stripe_is_much_fainter_than_a_row_in_use() {
 fn text_contrast() {
     let bench = Bench::new();
     let theme = bench.window.global::<Theme>();
-    for choice in [ThemeChoice::Light, ThemeChoice::Dark] {
-        bench
-            .window
-            .global::<Preferences>()
-            .invoke_set_theme(choice);
+    for (scheme, choice) in every_look(&bench) {
         bench.redraw();
         assert_eq!(theme.get_dark(), choice == ThemeChoice::Dark);
         let plain = [
@@ -139,7 +168,7 @@ fn text_contrast() {
             let contrast = contrast(text, surface);
             assert!(
                 contrast >= 4.5,
-                "{name} on {surface_name}, {choice:?}: {contrast:.2}"
+                "{name} on {surface_name}, {scheme}, {choice:?}: {contrast:.2}"
             );
         }
     }

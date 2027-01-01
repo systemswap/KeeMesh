@@ -48,6 +48,9 @@ pub struct Settings {
     pub language: Language,
     /// The colours of the user interface.
     pub theme: Theme,
+    /// The key of the colour scheme (UI-40a). The user interface has the list of
+    /// them and decides what a key means that it does not know.
+    pub colour_scheme: String,
     /// The arrangement of the user interface.
     pub layout: Layout,
     /// Minutes without activity until everything is locked. `None`: never.
@@ -87,6 +90,7 @@ impl Default for Settings {
         Self {
             language: Language::Automatic,
             theme: Theme::System,
+            colour_scheme: "sunny-glade".to_owned(),
             layout: Layout::Automatic,
             lock_after_minutes: Some(5),
             lock_with_screen: true,

@@ -163,6 +163,18 @@ fn a_click_and_the_keyboard_choose_a_size() {
 fn a_finger_that_moves_the_page_changes_nothing() {
     let bench = with_settings((PHONE.0, 320));
     bench.scroll_to(NAME);
+    // The name comes into view before the slider below it does.
+    for _ in 0..20 {
+        if bench.knob_at_zero().y < 280.0 {
+            break;
+        }
+        bench.send(WindowEvent::PointerScrolled {
+            position: LogicalPosition::new(180.0, 160.0),
+            delta_x: 0.0,
+            delta_y: -40.0,
+        });
+        bench.settle();
+    }
     let before = bench.slider().absolute_position().y;
     bench.swipe_from(bench.knob_at_zero(), -80.0);
     bench.settle();

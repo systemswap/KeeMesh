@@ -1,6 +1,7 @@
 // The upper edge of the window: the tabs, how long the clipboard still has the last copied
-// text, the settings.
+// text, the colour scheme, the settings.
 
+import { ColourPicker } from "../blocks/colour_picker.slint";
 import { IconButton } from "../blocks/button.slint";
 import { ClipboardNote } from "../blocks/clipboard_note.slint";
 import { TabBar } from "../blocks/tab_bar.slint";
@@ -39,6 +40,10 @@ export component TopBar inherits Rectangle {
                 cross-axis-alignment: center;
 
                 if Shell.clipboard-seconds > 0: ClipboardNote { }
+                ColourPicker {
+                    align-right: true;
+                    swatch-only: Metrics.window-width < Metrics.scaled(850px);
+                }
                 IconButton {
                     name: Commands.text(Command.preferences);
                     icon: IconName.settings;

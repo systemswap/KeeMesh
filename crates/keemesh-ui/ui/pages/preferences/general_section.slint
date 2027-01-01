@@ -1,6 +1,7 @@
 // How the program looks and when it saves (UI-41, I18N-05, DB-08a).
 
 import { Button } from "../../blocks/button.slint";
+import { ColourPicker } from "../../blocks/colour_picker.slint";
 import { DropDown } from "../../blocks/drop_down.slint";
 import { Label } from "../../blocks/label.slint";
 import { Slider } from "../../blocks/slider.slint";
@@ -95,6 +96,11 @@ export component GeneralSection inherits CardColumn {
                     Preferences.set-theme(index == 1 ? ThemeChoice.light : index == 2 ? ThemeChoice.dark : ThemeChoice.system);
                 }
             }
+        }
+        Setting {
+            text: @tr("Colour scheme");
+
+            ColourPicker { }
         }
         Setting {
             text: @tr("Layout");

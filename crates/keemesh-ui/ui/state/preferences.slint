@@ -32,6 +32,8 @@ export global Preferences {
     callback choose-section(section: PreferencesSection);
     callback set-language(language: LanguageChoice);
     callback set-theme(theme: ThemeChoice);
+    // With the place of the scheme in `Schemes.all`.
+    callback set-colour-scheme(index: int);
     callback set-layout(layout: LayoutChoice);
     // Takes effect at once, and stays when `keep-text-size` follows.
     callback set-text-size(pixels: int);

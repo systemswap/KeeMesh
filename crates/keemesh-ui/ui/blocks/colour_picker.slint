@@ -1,0 +1,14 @@
+// The list of the colour schemes (UI-40a). The choice works at once.
+
+import { Preferences } from "../state/preferences.slint";
+import { Schemes } from "../theme/schemes.slint";
+import { Theme } from "../theme/theme.slint";
+import { DropDown } from "drop_down.slint";
+
+export component ColourPicker inherits DropDown {
+    name: @tr("Colour scheme");
+    count: Schemes.all.length;
+    choice-at(index) => { return { text: Schemes.all[index].name, swatch: Theme.swatch(index) }; }
+    current: Theme.colour-scheme;
+    chosen(index) => { Preferences.set-colour-scheme(index); }
+}

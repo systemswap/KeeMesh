@@ -203,6 +203,7 @@ fn read_settings(object: &Object) -> Settings {
     Settings {
         language: get(object, "language", default.language),
         theme: get(object, "theme", default.theme),
+        colour_scheme: get(object, "colour_scheme", default.colour_scheme),
         layout: get(object, "layout", default.layout),
         lock_after_minutes: minutes.map(|minutes| within(minutes, Settings::LOCK_AFTER_MINUTES)),
         lock_with_screen: get(object, "lock_with_screen", default.lock_with_screen),
@@ -223,6 +224,12 @@ fn write_settings(object: &mut Object, settings: &Settings) {
     let default = Settings::default();
     set(object, "language", &settings.language, default.language);
     set(object, "theme", &settings.theme, default.theme);
+    set(
+        object,
+        "colour_scheme",
+        &settings.colour_scheme,
+        default.colour_scheme,
+    );
     set(object, "layout", &settings.layout, default.layout);
     let minutes = settings.lock_after_minutes;
     set(object, "lock_min", &minutes, default.lock_after_minutes);

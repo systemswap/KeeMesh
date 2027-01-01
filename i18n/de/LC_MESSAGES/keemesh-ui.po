@@ -3472,3 +3472,236 @@ msgstr "Der Schlüsselbund des Systems wurde nicht entsperrt, deshalb wird das P
 #: ui/dialogs/central_setup/fields.slint
 msgid "User name"
 msgstr "Benutzername"
+
+#: ui/blocks/colour_picker.slint
+#: ui/pages/preferences/general_section.slint
+msgid "Colour scheme"
+msgstr "Farbthema"
+
+#: ui/theme/schemes.slint
+msgid "Spring meadow"
+msgstr "Frühlingswiese"
+
+#: ui/theme/schemes.slint
+msgid "Sage"
+msgstr "Salbei"
+
+#: ui/theme/schemes.slint
+msgid "Mint dew"
+msgstr "Minztau"
+
+#: ui/theme/schemes.slint
+msgid "Moss forest"
+msgstr "Mooswald"
+
+#: ui/theme/schemes.slint
+msgid "Pine grove"
+msgstr "Tannenhain"
+
+#: ui/theme/schemes.slint
+msgid "Lagoon"
+msgstr "Lagune"
+
+#: ui/theme/schemes.slint
+msgid "Mountain lake"
+msgstr "Bergsee"
+
+#: ui/theme/schemes.slint
+msgid "Lavender"
+msgstr "Lavendel"
+
+#: ui/theme/schemes.slint
+msgid "Wild rose"
+msgstr "Wildrose"
+
+#: ui/theme/schemes.slint
+msgid "Dune grass"
+msgstr "Dünengras"
+
+#: ui/theme/schemes.slint
+msgid "Bamboo"
+msgstr "Bambus"
+
+#: ui/theme/schemes.slint
+msgid "Pistachio"
+msgstr "Pistazie"
+
+#: ui/theme/schemes.slint
+msgid "Jade spring"
+msgstr "Jadequell"
+
+#: ui/theme/schemes.slint
+msgid "Sea breeze"
+msgstr "Meeresbrise"
+
+#: ui/theme/schemes.slint
+msgid "Summer sky"
+msgstr "Sommerhimmel"
+
+#: ui/theme/schemes.slint
+msgid "Cornflower"
+msgstr "Kornblume"
+
+#: ui/theme/schemes.slint
+msgid "Lilac breeze"
+msgstr "Fliederduft"
+
+#: ui/theme/schemes.slint
+msgid "Cherry blossom"
+msgstr "Kirschblüte"
+
+#: ui/theme/schemes.slint
+msgid "Coral reef"
+msgstr "Korallenriff"
+
+#: ui/theme/schemes.slint
+msgid "Apricot"
+msgstr "Aprikose"
+
+#: ui/theme/schemes.slint
+msgid "Sunflower"
+msgstr "Sonnenblume"
+
+#: ui/theme/schemes.slint
+msgid "Ice crystal"
+msgstr "Eiskristall"
+
+#: ui/theme/schemes.slint
+msgid "Periwinkle"
+msgstr "Immergrünblau"
+
+#: ui/theme/schemes.slint
+msgid "Beech leaves"
+msgstr "Buchenlaub"
+
+#: ui/theme/schemes.slint
+msgid "Forest clearing"
+msgstr "Waldlichtung"
+
+#: ui/theme/schemes.slint
+msgid "Young fern"
+msgstr "Junger Farn"
+
+#: ui/theme/schemes.slint
+msgid "Birch grove"
+msgstr "Birkenhain"
+
+#: ui/theme/schemes.slint
+msgid "Oak canopy"
+msgstr "Eichenkrone"
+
+#: ui/theme/schemes.slint
+msgid "Forest edge"
+msgstr "Waldrand"
+
+#: ui/theme/schemes.slint
+msgid "Woodland path"
+msgstr "Waldweg"
+
+#: ui/theme/schemes.slint
+msgid "Forest morning"
+msgstr "Waldmorgen"
+
+#: ui/theme/schemes.slint
+msgid "Hazel grove"
+msgstr "Haselhain"
+
+#: ui/theme/schemes.slint
+msgid "Shaded beech"
+msgstr "Buchenschatten"
+
+#: ui/theme/schemes.slint
+msgid "Moss cushion"
+msgstr "Moospolster"
+
+#: ui/theme/schemes.slint
+msgid "Wild herbs"
+msgstr "Wilde Kräuter"
+
+#: ui/theme/schemes.slint
+msgid "Meadow path"
+msgstr "Wiesenweg"
+
+#: ui/theme/schemes.slint
+msgid "Olive grove"
+msgstr "Olivenhain"
+
+#: ui/theme/schemes.slint
+msgid "Alder grove"
+msgstr "Erlenhain"
+
+#: ui/theme/schemes.slint
+msgid "Forest mist"
+msgstr "Waldnebel"
+
+#: ui/theme/schemes.slint
+msgid "North Sea dune"
+msgstr "Nordseedüne"
+
+#: ui/theme/schemes.slint
+msgid "Marram grass"
+msgstr "Strandhafer"
+
+#: ui/theme/schemes.slint
+msgid "Salt marsh"
+msgstr "Salzwiese"
+
+#: ui/theme/schemes.slint
+msgid "Tidal flats"
+msgstr "Wattenmeer"
+
+#: ui/theme/schemes.slint
+msgid "Coastal fog"
+msgstr "Küstennebel"
+
+#: ui/theme/schemes.slint
+msgid "Rain on slate"
+msgstr "Schieferregen"
+
+#: ui/theme/schemes.slint
+msgid "Driftwood"
+msgstr "Treibholz"
+
+#: ui/theme/schemes.slint
+msgid "Shell sand"
+msgstr "Muschelsand"
+
+#: ui/theme/schemes.slint
+msgid "Heather"
+msgstr "Heidekraut"
+
+#: ui/theme/schemes.slint
+msgid "Evening hills"
+msgstr "Abendhügel"
+
+#: ui/theme/schemes.slint
+msgid "Woodland lake"
+msgstr "Waldsee"
+
+#: ui/theme/schemes.slint
+msgid "Shore path"
+msgstr "Uferweg"
+
+#: ui/theme/schemes.slint
+msgid "Sunny glade"
+msgstr "Sonnenlichtung"
+
+#: ui/theme/schemes.slint
+msgid "Island morning"
+msgstr "Inselmorgen"
+
+#: ui/theme/schemes.slint
+msgid "Dune lake"
+msgstr "Dünensee"
+
+#: ui/theme/schemes.slint
+msgid "KeeMesh"
+msgstr "KeeMesh"
+
+#: ui/theme/schemes.slint
+msgid "Glacier ice"
+msgstr "Gletschereis"
+
+#: ui/theme/schemes.slint
+msgid "Business"
+msgstr "Business"

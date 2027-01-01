@@ -90,6 +90,7 @@ fn full() -> Config {
         settings: Settings {
             language: Language::German,
             theme: Theme::Dark,
+            colour_scheme: "mountain-lake".to_owned(),
             layout: Layout::Wide,
             lock_after_minutes: None,
             lock_with_screen: false,
@@ -155,7 +156,8 @@ fn everything_comes_back() {
     assert_eq!(
         content["settings"],
         json!({
-            "language": "de", "theme": "dark", "layout": "wide", "lock_min": null,
+            "language": "de", "theme": "dark", "colour_scheme": "mountain-lake",
+            "layout": "wide", "lock_min": null,
             "text_size_offset": 4, "tree_lines": false,
             "sort_tree_by_title": true,
             "lock_with_screen": false, "clear_clipboard_s": 30,
