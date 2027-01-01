@@ -89,9 +89,12 @@ impl HasIcons for Group {
     }
 }
 
-/// The icon that certain versions of an object get. They are named by a key
+/// The icon to which certain versions of an object refer. They are named by a key
 /// that does not depend on the icon.
 type References = HashMap<Key, Option<Uuid>>;
+
+/// The icon that certain versions of an object get, with the side that refers to it.
+type Common = HashMap<Key, (Option<Uuid>, Side)>;
 
 impl Disputed {
     /// Notes an icon that only `owner` has. It stays, unless
@@ -133,7 +136,7 @@ impl Disputed {
         if self.0.is_empty() || !versions.any(is_disputed) {
             return Ok(None);
         }
-        let mut common = References::new();
+        let mut common = Common::new();
         if let Both {
             local: Some(local),
             remote: Some(remote),
@@ -142,12 +145,17 @@ impl Disputed {
             let local = self.references(*local, digester)?;
             let remote = self.references(*remote, digester)?;
             for (key, icon) in local {
-                let icons = remote.get(&key).map(|other| Both {
+                let Some(other) = remote.get(&key) else {
+                    continue;
+                };
+                let icons = Both {
                     local: icon,
                     remote: *other,
-                });
-                if let Some(icon) = icons.and_then(|icons| self.common(&icons)) {
-                    insert(&mut common, key, icon)?;
+                };
+                if let Some(common_icon) = self.common(&icons) {
+                    let is_local = common_icon == icon;
+                    let side = if is_local { Side::Local } else { Side::Remote };
+                    insert(&mut common, key, (common_icon, side))?;
                 }
             }
         }
@@ -209,21 +217,23 @@ impl Disputed {
     ///
     /// Every other version keeps its reference. An entry can have two versions
     /// that differ in nothing but the icon, and the one that has nothing to do
-    /// with the deletion would be lost.
+    /// with the deletion would be lost. That is also why it does not count if only this
+    /// side itself still refers to the icon that it has deleted.
     fn replace<V: Versioned>(
         &self,
         version: &mut V,
         side: Side,
-        common: &References,
+        common: &Common,
         digester: &mut Digester,
     ) -> Result<()> {
         let own = self.get(version.custom_icon_mut().get());
         let is_gone = own.is_some_and(|dispute| !dispute.stays);
-        let common = common.get(&key_without_icon(version, digester)?);
-        let other = common.and_then(|icon| self.get(*icon));
-        let is_back = other.is_some_and(|dispute| dispute.stays && dispute.owner != side);
+        let common = common.get(&key_without_icon(version, digester)?).copied();
+        let others = common.filter(|(_, user)| *user != side);
+        let others = others.and_then(|(icon, _)| self.get(icon));
+        let is_back = others.is_some_and(|dispute| dispute.stays && dispute.owner != side);
         if is_gone || is_back {
-            let icon = common.copied().flatten();
+            let icon = common.and_then(|(icon, _)| icon);
             *version.custom_icon_mut() = icon.map_or(Value::Absent, Value::Known);
             version.tidy();
         }

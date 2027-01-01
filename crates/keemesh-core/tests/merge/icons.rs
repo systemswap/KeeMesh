@@ -6,7 +6,7 @@ use std::sync::Arc;
 use keemesh_core::{
     edit::{change_entry, delete_icons, replace_icon_image},
     merge::{Conflict, Log, Side, Subject},
-    model::{CustomIcon, CustomIcons, Database, EntryVersion, Uuid, Value},
+    model::{CustomIcon, CustomIcons, Database, DeletedObject, EntryVersion, Unknown, Uuid, Value},
     secret::SecretBytes,
 };
 
@@ -358,6 +358,31 @@ fn an_earlier_version_with_both_icons() {
     // Neither of the two is the one that the other side has.
     let third = with_earlier(&[None]);
     assert_eq!(earlier_icons(&merged(&both, &third).database).len(), 3);
+}
+
+/// A side can still refer to an icon that it has deleted itself. Of two versions that
+/// differ in nothing but the icon, the one with another icon has nothing to do with
+/// that and keeps it.
+#[test]
+fn a_reference_to_an_icon_that_the_same_side_has_deleted() {
+    let mut local = with_earlier(&[Some(201), Some(202)]);
+    let icons = &mut local.meta.custom_icons.as_mut().unwrap().icons;
+    icons.retain(|icon| icon.uuid != Some(uuid(201)));
+    let record = DeletedObject {
+        uuid: uuid(201),
+        deleted: at(-900).into(),
+        unknown: Unknown::default(),
+    };
+    let records = local.deleted_objects.get_or_insert_default();
+    records.objects.push(record);
+    let target = with_earlier(&[None]);
+    for (local, remote) in [(&local, &target), (&target, &local)] {
+        let merged = merged(local, remote).database;
+        assert!(merged.meta.custom_icon(uuid(201)).is_some());
+        let mut icons = earlier_icons(&merged);
+        icons.sort_unstable();
+        assert_eq!(icons, [None, Some(uuid(201)), Some(uuid(202))]);
+    }
 }
 
 /// The icon of the current version is what the user sees. Of two in the same
