@@ -19,7 +19,7 @@ use crate::{
     connection::{NOT_ENCRYPTED, packed},
     disk::status,
     server::{Act, Answer, Seen, Server, Settings},
-    support::{control::User, rng::Rng},
+    support::{control::User, rng::Rng, steps::Steps},
 };
 
 fn settings() -> [Settings; 3] {
@@ -124,17 +124,22 @@ fn step() -> usize {
 }
 
 fn damage_every_byte(call: Call, first: usize) {
+    let steps = Steps::new("damage_every_byte");
     for settings in settings() {
         let plan = plan(call, settings);
         for (number, length) in plan.lengths.iter().enumerate().skip(first) {
             for place in (number % step()..*length).step_by(step()) {
+                let about = format!("byte {place} of {length}");
+                let command = plan.seen[number].command;
+                steps.next(format!("{call:?} {command:?} {about}"), "begin");
                 let server = Server::with(settings, prepare);
                 at(&server, number, move || {
                     Act::Damage(Box::new(move |message| message[place] ^= 1 << (place % 8)))
                 });
                 let mut target = server.target().with_direct_overwriting();
+                steps.part("call");
                 let result = make(call, &mut target, &User::new());
-                let about = format!("byte {place} of {length}");
+                steps.part("end");
                 check(call, settings, &plan, number, result, &about);
                 assert!(server.state().visits.len() <= 1);
             }
@@ -195,6 +200,7 @@ fn answers_that_are_no_messages() {
         frame(64, &[&b"\xFESMB\x40\0"[..], &[0; 58]].concat()),
         frame(52, &[&b"\xFDSMB"[..], &[0; 48]].concat()),
     ];
+    let steps = Steps::new("answers_that_are_no_messages");
     for settings in settings() {
         for call in [
             Call::Look,
@@ -206,15 +212,18 @@ fn answers_that_are_no_messages() {
             let plan = plan(call, settings);
             for number in 0..plan.lengths.len() {
                 for (kind, bytes) in garbage.iter().enumerate() {
+                    let about = format!("garbage {kind}");
+                    let command = plan.seen[number].command;
+                    steps.next(format!("{call:?} {command:?} {about}"), "begin");
                     let server = Server::with(settings, prepare);
                     let bytes = bytes.clone();
                     at(&server, number, move || Act::SayAndLeave(bytes));
                     let mut target = server.target();
+                    steps.part("call");
                     let result = make(call, &mut target, &User::new());
-                    let about = format!("garbage {kind}");
+                    steps.part("end");
                     // Nobody is told that the server is not reachable: it has said
                     // something, and it makes no sense.
-                    let command = plan.seen[number].command;
                     let is_noticed = match result {
                         Err(TargetError::Refused) => true,
                         // The confirmation of the agreement is missing.
@@ -331,6 +340,7 @@ fn a_server_that_talks_nonsense() {
     const COMPARED: u64 = 10_000;
     let first = number("KEEMESH_FIRST_SEED").unwrap_or(0);
     let seeds = first..first + number("KEEMESH_ANSWERS").unwrap_or(1500);
+    let steps = Steps::new("a_server_that_talks_nonsense");
     let plans = ALL.map(|call| settings().map(|settings| plan(call, settings)));
     let mut inputs = HashSet::new();
     let mut results: BTreeMap<String, usize> = BTreeMap::new();
@@ -339,6 +349,8 @@ fn a_server_that_talks_nonsense() {
         let (one, other) = (rng.below(ALL.len()), rng.below(3));
         let (call, settings, plan) = (ALL[one], settings()[other], &plans[one][other]);
         let number = rng.below(plan.lengths.len());
+        let about = plan.seen[number].command;
+        steps.next(format!("{seed}: {call:?} {about:?}"), "begin");
         let server = Server::with(settings, prepare);
         let before = server.state().disk.contents();
         let altered = Arc::new(Mutex::new(None));
@@ -358,7 +370,9 @@ fn a_server_that_talks_nonsense() {
             }))
         });
         let mut target = server.target().with_direct_overwriting();
+        steps.part("call");
         let result = make(call, &mut target, &User::new());
+        steps.part("end");
         let ((status, command, body), is_status) = altered.lock().unwrap().take().unwrap();
         if seed - first < COMPARED {
             inputs.insert((status, format!("{command:?}"), body, one, other, number));

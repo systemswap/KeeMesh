@@ -15,4 +15,5 @@ pub(crate) mod plays;
 pub(crate) mod reading;
 pub(crate) mod real;
 pub(crate) mod rng;
+pub(crate) mod steps;
 pub(crate) mod wire;

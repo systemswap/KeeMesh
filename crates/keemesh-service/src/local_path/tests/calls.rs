@@ -230,7 +230,11 @@ fn a_server_tells_its_time_with_a_new_file() {
     let mut target = example.target();
     let server = Medium::Server;
     let folder = || fs::metadata(example.path("")).unwrap().modified().unwrap();
+    // The clock of a file system moves in steps, under Windows of up to 16 milliseconds.
+    // What happens within one of them has the same time.
+    let next_step = || std::thread::sleep(Duration::from_millis(50));
     let before = folder();
+    next_step();
     let first = look_at(&mut target, server, &example.control);
     let asked = folder();
     assert_ne!(asked, before, "there was a file");
@@ -238,6 +242,7 @@ fn a_server_tells_its_time_with_a_new_file() {
     let clock = first.clock.unwrap();
     assert!(clock.distance(Moment::from(SystemTime::now())) < Duration::from_secs(600));
     // The next one is reckoned.
+    next_step();
     let second = look_at(&mut target, server, &example.control);
     assert_eq!(folder(), asked);
     assert!(second.clock.unwrap() >= clock);
