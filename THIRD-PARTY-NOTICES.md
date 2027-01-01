@@ -444,12 +444,12 @@ hand: change the dependencies and run the script again.
 | yeslogic-fontconfig-sys | 6.0.2 | MIT | https://github.com/yeslogic/fontconfig-rs | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/yeslogic-fontconfig-sys-6.0.2/LICENSE` |
 | yoke | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/fixed_decimal-0.7.3/LICENSE` |
 | yoke-derive | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/fixed_decimal-0.7.3/LICENSE` |
-| zbus | 5.19.1 | MIT | https://github.com/z-galaxy/zbus/ | directly by `keemesh-platform` | `licenses/zbus-5.19.1/LICENSE` |
+| zbus | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ | directly by `keemesh-platform` | `licenses/zbus-5.19.3/LICENSE` |
 | zbus-lockstep | 0.5.2 | MIT | https://github.com/luukvanderduim/zbus-lockstep | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/accesskit-0.25.2/LICENSE-MIT` |
 | zbus-lockstep-macros | 0.5.2 | MIT | https://github.com/luukvanderduim/zbus-lockstep | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/accesskit-0.25.2/LICENSE-MIT` |
-| zbus_macros | 5.19.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.1/LICENSE` |
-| zbus_names | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.1/LICENSE` |
-| zbus_xml | 5.2.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/zbus-5.19.1/LICENSE` |
+| zbus_macros | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.3/LICENSE` |
+| zbus_names | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.3/LICENSE` |
+| zbus_xml | 5.2.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/zbus-5.19.3/LICENSE` |
 | zcheapstr | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zcheapstr-1.4.0/LICENSE` |
 | zeno | 0.3.3 | Apache-2.0 OR MIT | https://github.com/dfrg/zeno | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/ahash-0.8.17/LICENSE-APACHE`<br>`licenses/swash-0.2.11/LICENSE-MIT` |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy | indirectly by `keemesh-app`, `keemesh-ui` | `licenses/zerocopy-0.8.66/LICENSE-APACHE`<br>`licenses/zerocopy-0.8.66/LICENSE-BSD`<br>`licenses/zerocopy-0.8.66/LICENSE-MIT` |
@@ -462,9 +462,9 @@ hand: change the dependencies and run the script again.
 | zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij | indirectly by `keemesh-app`, `keemesh-service`, `keemesh-ui` | `licenses/accesskit-0.25.2/LICENSE-MIT` |
 | zune-core | 0.5.6 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/imgref-1.12.3/LICENSE-APACHE`<br>`licenses/zune-core-0.5.6/LICENSE-MIT`<br>`licenses/zune-core-0.5.6/LICENSE-ZLIB` |
 | zune-jpeg | 0.5.19 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg | indirectly by `keemesh-app`, `keemesh-core`, `keemesh-platform`, `keemesh-service`, `keemesh-sync`, `keemesh-ui` | `licenses/imgref-1.12.3/LICENSE-APACHE`<br>`licenses/zune-core-0.5.6/LICENSE-MIT`<br>`licenses/zune-core-0.5.6/LICENSE-ZLIB` |
-| zvariant | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.1/LICENSE` |
-| zvariant_derive | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.1/LICENSE` |
-| zvariant_utils | 4.2.0 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/accesskit-0.25.2/LICENSE-MIT` |
+| zvariant | 5.15.3 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.3/LICENSE` |
+| zvariant_derive | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/zbus-5.19.3/LICENSE` |
+| zvariant_utils | 4.2.2 | MIT | https://github.com/z-galaxy/zbus/ | indirectly by `keemesh-app`, `keemesh-platform`, `keemesh-service`, `keemesh-ui` | `licenses/accesskit-0.25.2/LICENSE-MIT` |
 
 ## Used by the tests only, not part of the program
 
