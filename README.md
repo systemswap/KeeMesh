@@ -1,25 +1,31 @@
 # KeeMesh
 
-**KeePass for families: one file, all devices up to date, no server.**
+**KeePass for families: one file for all devices, without a special server.**
 
 KeeMesh is a KeePass-compatible password manager for Windows, Linux and
 Android, written in Rust with Slint. iPhone and iPad may follow later.
 
-- Always works with a local copy of the `.kdbx` file, even offline.
+- Works with a local copy of the `.kdbx` file, also offline.
 - Merges the database with a NAS or storage service by itself (SMB, WebDAV,
   later cloud providers) and checks that the change has arrived.
-- Needs no server. The file remains a standard KDBX file and is 100% usable
-  with the original KeePass.
+- Needs no server of its own. The file stays a KDBX file without additions.
+  The tests let the original KeePass and KeePassXC read it.
 
 ## Status
 
-The programs for Windows and Linux are ready to use. KeeMesh exchanges the
-database over a folder or a drive, over WebDAV (HTTP and HTTPS) and over SMB.
-Nextcloud and ownCloud are set up over WebDAV and have not been tried with a
-real server yet. SFTP and the program for Android follow.
+KeeMesh is a **beta version**. There are programs for Windows and Linux. It
+exchanges the database over a folder or a drive, over WebDAV (HTTP and HTTPS)
+and over SMB. Nextcloud and ownCloud are set up over WebDAV and have not been
+tried with a real server yet. SFTP and the program for Android follow.
 
-Keep a backup of your database, as with every program that holds your
-passwords.
+## Your data
+
+No program can rule out that data gets lost, and neither can KeeMesh. Keep a
+copy of your database file yourself, in another place, and renew it from time
+to time.
+
+KeeMesh is free of charge and comes without any warranty. You use it at your
+own risk. The limits of the liability are in [LICENSE](LICENSE).
 
 ## Installing
 

@@ -121,6 +121,14 @@ impl Desk {
             return;
         };
         match (pending.question, pending.subject) {
+            (Question::FirstNote, _) => match answer {
+                Answer::Yes => {
+                    self.config.knows_first_note = true;
+                    self.save_config();
+                }
+                // There is no way around it.
+                _ => self.ask(Pending::about(Question::FirstNote, Subject::Program)),
+            },
             (Question::LeaveEditor, Subject::Tab(id)) => match answer {
                 Answer::Yes => self.save_editor_and_leave(id),
                 Answer::Other => self.drop_editor_and_leave(id),

@@ -5,7 +5,8 @@
 //! KEEMESH_PICTURES=<folder> cargo test -p keemesh-ui pictures -- --ignored
 //! ```
 //!
-//! `KEEMESH_TEXT_SIZE` makes the texts larger, for example `4`. The same ways
+//! `KEEMESH_TEXT_SIZE` makes the texts larger, for example `4`, and
+//! `KEEMESH_COLOUR_SCHEME` names another colour scheme by its key. The same ways
 //! are gone in every run of the tests to check that everything fits.
 
 use std::{
@@ -23,8 +24,8 @@ use super::{
 };
 use crate::generated::{
     Browser, Command, DatabaseSettings, DateOwner, DatePicker, EntryEditor, GroupForm, LoadCentral,
-    MainWindow, NewDatabase, Page, PathDialog, Preferences, Question, Questions, Shell, StartPage,
-    ThemeChoice, Unlock,
+    MainWindow, NewDatabase, Page, PathDialog, Preferences, Question, Questions, Schemes, Shell,
+    StartPage, ThemeChoice, Unlock,
 };
 
 /// How the program looks on a way through it.
@@ -70,6 +71,14 @@ impl<'a> Tour<'a> {
             ThemeChoice::Light
         };
         bench.window.global::<Preferences>().invoke_set_theme(theme);
+        if let (Purpose::Show(_), Ok(key)) = (&look.purpose, std::env::var("KEEMESH_COLOUR_SCHEME"))
+        {
+            let schemes = bench.window.global::<Schemes>().get_all();
+            let place = schemes.iter().position(|scheme| scheme.key == key);
+            let place = i32::try_from(place.expect("the key of a scheme")).unwrap();
+            let preferences = bench.window.global::<Preferences>();
+            preferences.invoke_set_colour_scheme(place);
+        }
         bench.enlarge(look.text_size);
         Self { bench, look }
     }
@@ -222,6 +231,11 @@ fn replace_paths(window: &MainWindow, places: &[(String, String)]) {
 fn beginning(look: &Look) {
     let tour = Tour::new(look, &[]);
     let bench = &tour.bench;
+    // The bench has confirmed it already.
+    let questions = bench.window.global::<Questions>();
+    questions.set_open(Question::FirstNote);
+    tour.picture("00-first-note");
+    questions.set_open(Question::None);
     tour.picture("01-start-empty");
     bench.press("New database");
     tour.picture("02-new-database");

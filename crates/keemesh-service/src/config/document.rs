@@ -84,6 +84,7 @@ fn object_in<'a>(object: &'a Object, name: &str) -> Cow<'a, Object> {
 pub(super) fn read(document: &Object) -> Config {
     let mut config = Config {
         settings: read_settings(&object_in(document, "settings")),
+        knows_first_note: get(document, "knows_first_note", false),
         window: read_window(&object_in(document, "window")),
         generator: read_generator(&object_in(document, "generator")),
         ..Config::default()
@@ -120,6 +121,12 @@ pub(super) fn read(document: &Object) -> Config {
 /// Brings a document up to date.
 pub(super) fn write(document: &mut Object, config: &Config) {
     document.insert(SCHEMA_FIELD.to_owned(), SCHEMA.into());
+    set(
+        document,
+        "knows_first_note",
+        &config.knows_first_note,
+        false,
+    );
     change_in(document, "settings", |object| {
         write_settings(object, &config.settings)
     });

@@ -100,6 +100,7 @@ fn full() -> Config {
             tree_lines: false,
             sort_tree_by_title: true,
         },
+        knows_first_note: true,
         databases: vec![
             registered("/example/one.kdbx", "One"),
             Registered {
@@ -153,6 +154,7 @@ fn everything_comes_back() {
     assert_eq!(place.names(), ["config.json"]);
     let content = place.json();
     assert_eq!(content["schema"], 1);
+    assert_eq!(content["knows_first_note"], true);
     assert_eq!(
         content["settings"],
         json!({

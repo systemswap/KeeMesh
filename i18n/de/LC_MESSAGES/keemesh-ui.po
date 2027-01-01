@@ -241,11 +241,13 @@ msgid "Empty"
 msgstr "Leer"
 
 #: ui/dialogs/about_dialog.slint
+#: ui/pages/preferences/general_section.slint
 #: ui/state/commands.slint
 msgid "About KeeMesh"
 msgstr "Über KeeMesh"
 
 #: ui/dialogs/about_dialog.slint
+#: ui/pages/preferences/general_section.slint
 msgid "Version {}"
 msgstr "Version {}"
 
@@ -1449,6 +1451,7 @@ msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. 
 msgid "Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”."
 msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. {0} Die Änderungen sind sicher in einer Kopie: „{1}“."
 
+#: ui/dialogs/question_dialog.slint
 #: ui/pages/unlock_page.slint
 msgid "Understood"
 msgstr "Verstanden"
@@ -3705,3 +3708,15 @@ msgstr "Gletschereis"
 #: ui/theme/schemes.slint
 msgid "Business"
 msgstr "Business"
+
+#: ui/state/first_note.slint
+msgid "KeeMesh is a beta version and free of charge. No program can rule out that data gets lost, and neither can KeeMesh.\nPlease keep a copy of your database file (.kdbx) yourself, in another place, and renew it from time to time.\nYou use KeeMesh at your own risk and without any warranty. The limits of the liability are in the file LICENSE that comes with the program."
+msgstr "KeeMesh ist eine Beta-Version und kostenlos. Kein Programm kann ausschließen, dass Daten verloren gehen, auch KeeMesh nicht.\nBitte bewahren Sie selbst eine Kopie Ihrer Datenbankdatei (.kdbx) an einem anderen Ort auf und erneuern Sie sie von Zeit zu Zeit.\nSie benutzen KeeMesh auf eigene Gefahr und ohne Gewährleistung. Die Grenzen der Haftung stehen in der Datei LICENSE, die dem Programm beiliegt."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Before you start"
+msgstr "Bevor Sie anfangen"
+
+#: ui/pages/preferences/general_section.slint
+msgid "More…"
+msgstr "Mehr…"

@@ -94,6 +94,9 @@ pub(super) struct Setup {
     pub(super) trash: Option<PathBuf>,
     /// The store of the system for passwords.
     pub(super) secrets: MemorySecrets,
+    /// Nobody has confirmed the note before the first use yet. Otherwise this
+    /// is done before the test begins.
+    pub(super) is_first_start: bool,
 }
 
 /// There is a folder for documents if the test has made one.
@@ -134,8 +137,23 @@ impl Drop for Blocked {
 /// Starts the program once more in the same folder. Slint knows one platform
 /// for each thread, so it is another thread.
 pub(super) fn start_again(folder: &Arc<TestFolder>, act: impl FnOnce(&Bench) + Send + 'static) {
+    start_again_as(folder, false, act);
+}
+
+/// The same, where `is_first_start` is that of [`Setup`].
+pub(super) fn start_again_as(
+    folder: &Arc<TestFolder>,
+    is_first_start: bool,
+    act: impl FnOnce(&Bench) + Send + 'static,
+) {
     let folder = Arc::clone(folder);
-    let start = move || act(&Bench::with(folder, Setup::default()));
+    let start = move || {
+        let setup = Setup {
+            is_first_start,
+            ..Setup::default()
+        };
+        act(&Bench::with(folder, setup));
+    };
     if let Err(panic) = std::thread::spawn(start).join() {
         std::panic::resume_unwind(panic);
     }
@@ -236,6 +254,9 @@ impl Bench {
             },
         };
         bench.settle();
+        if !setup.is_first_start && bench.question() == Question::FirstNote {
+            bench.press("Understood");
+        }
         bench
     }
 

@@ -103,6 +103,8 @@ export global Generator {
 
 export enum Question {
     none,
+    // Before the first use: what the user has to know (UI-56). There is no other answer than yes.
+    first-note,
     // The editor has changes: save, discard, back.
     leave-editor,
     leave-group-form,

@@ -10,12 +10,14 @@ import { Paragraph } from "../blocks/label.slint";
 import { Problem } from "../blocks/problem.slint";
 import { Answer, Question, Questions } from "../state/dialogs.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
+import { FirstNote } from "../state/first_note.slint";
 import { IconReplacement, IconTexts } from "../state/icons.slint";
 import { Metrics } from "../theme/theme.slint";
 import { IconRemovalView } from "icon_removal_view.slint";
 
 global QuestionTexts {
     pure public function title(question: Question) -> string {
+        if (question == Question.first-note) { return @tr("Before you start"); }
         if (question == Question.leave-editor) { return @tr("Save the entry?"); }
         if (question == Question.leave-group-form) { return @tr("Save the group?"); }
         if (question == Question.unsaved-lock || question == Question.unsaved-close || question == Question.unsaved-quit) {
@@ -51,6 +53,7 @@ global QuestionTexts {
     }
 
     pure public function text(question: Question) -> string {
+        if (question == Question.first-note) { return FirstNote.text(); }
         if (question == Question.leave-editor) { return @tr("What you have entered is not in the database yet."); }
         if (question == Question.leave-group-form) { return @tr("What you have entered for the group is not in the database yet."); }
         if (question == Question.unsaved-lock) { return @tr("The file does not have the last changes yet. After locking they would be gone."); }
@@ -86,6 +89,7 @@ global QuestionTexts {
     }
 
     pure public function yes(question: Question) -> string {
+        if (question == Question.first-note) { return @tr("Understood"); }
         if (question == Question.discard-changes) { return @tr("Discard changes"); }
         if (question == Question.delete-entry-for-good || question == Question.delete-group-for-good || question == Question.delete-file-for-good || question == Question.former-file-for-good) { return @tr("Delete for good"); }
         if (question == Question.empty-recycle-bin) { return @tr("Empty recycle bin"); }
@@ -120,7 +124,7 @@ global QuestionTexts {
     // Whether "yes" is what the program suggests. The keyboard starts there, because nothing
     // gets lost with it.
     pure public function suggests-yes(question: Question) -> bool {
-        return root.is-about-saving(question) || question == Question.other-name || question == Question.former-file || question == Question.former-file-as-central || question == Question.former-file-only-as-central;
+        return question == Question.first-note || root.is-about-saving(question) || question == Question.other-name || question == Question.former-file || question == Question.former-file-as-central || question == Question.former-file-only-as-central;
     }
 
     // The question is whether to save. Then "yes" is the answer with which nothing gets lost.
@@ -191,6 +195,7 @@ export component QuestionDialog inherits Card {
     }
     CardButtons {
         back := Button {
+            visible: root.open != Question.first-note;
             text: QuestionTexts.back(root.open);
             clicked => { Questions.answered(Answer.back); }
         }

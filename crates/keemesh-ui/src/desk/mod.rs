@@ -93,7 +93,7 @@ use self::{
     icon_removal::IconRemoval,
     icon_replacement::IconReplacement,
     lists::Lists,
-    questions::Pending,
+    questions::{Pending, Subject},
     removal::Doomed,
     secrets::Secrets,
     shell::Shown,
@@ -102,7 +102,7 @@ use self::{
     typed_path::PathRequest,
 };
 use crate::{
-    generated::{CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Shell},
+    generated::{CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Question, Shell},
     jobs::Jobs,
     presenter::date::DateForm,
     system::{LocalTime, System},
@@ -302,6 +302,9 @@ impl Desk {
         desk.apply_preferences();
         desk.restore_window();
         desk.look_for_files();
+        if !desk.config.knows_first_note {
+            desk.ask(Pending::about(Question::FirstNote, Subject::Program));
+        }
         desk.show();
 
         let desk = Rc::new(RefCell::new(desk));

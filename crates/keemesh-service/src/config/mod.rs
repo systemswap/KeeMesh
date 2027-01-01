@@ -30,6 +30,9 @@ pub use targets::{PENDING_AT_MOST, Target, is_overdue};
 pub struct Config {
     /// The settings of the program.
     pub settings: Settings,
+    /// Whether the user has confirmed what everybody is told before the first
+    /// use (UI-56).
+    pub knows_first_note: bool,
     /// The databases on the start page, in their order.
     pub databases: Vec<Registered>,
     /// The window as the user has left it.

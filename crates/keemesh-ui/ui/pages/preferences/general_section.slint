@@ -6,7 +6,10 @@ import { DropDown } from "../../blocks/drop_down.slint";
 import { Label } from "../../blocks/label.slint";
 import { Slider } from "../../blocks/slider.slint";
 import { Switch } from "../../blocks/switch.slint";
+import { Command, Commands } from "../../state/commands.slint";
+import { FirstNote } from "../../state/first_note.slint";
 import { LanguageChoice, Preferences } from "../../state/preferences.slint";
+import { Shell } from "../../state/shell.slint";
 import { LayoutChoice, Metrics, ThemeChoice } from "../../theme/theme.slint";
 import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
 
@@ -145,5 +148,18 @@ export component GeneralSection inherits CardColumn {
         Note {
             text: Preferences.save-automatically ? @tr("There is nothing else to do: what you change is in the file at once.") : @tr("Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them.");
         }
+    }
+    SettingsCard {
+        title: @tr("About KeeMesh");
+
+        Setting {
+            text: @tr("Version {}", Shell.version);
+
+            Button {
+                text: @tr("More…");
+                clicked => { Commands.run(Command.about); }
+            }
+        }
+        Note { text: FirstNote.text(); }
     }
 }

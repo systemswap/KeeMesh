@@ -45,7 +45,8 @@ fn next_step(step: SetupStep) -> Option<SetupStep> {
 /// The same for the questions.
 fn next_question(question: Question) -> Option<Question> {
     Some(match question {
-        Question::None => Question::LeaveEditor,
+        Question::None => Question::FirstNote,
+        Question::FirstNote => Question::LeaveEditor,
         Question::LeaveEditor => Question::LeaveGroupForm,
         Question::LeaveGroupForm => Question::UnsavedLock,
         Question::UnsavedLock => Question::UnsavedClose,

@@ -1,11 +1,14 @@
-The first public release of KeeMesh: one KeePass database for the whole family, up to date on every device, without a special server.
+The first public beta version of KeeMesh: one KeePass database for the whole family, on every device, without a special server.
+
+**This is a beta version, free of charge and without any warranty.** No program can rule out that data gets lost, and neither can KeeMesh. Before the first use, make a copy of your database file, keep it in another place, and renew it from time to time. You use KeeMesh at your own risk; the limits of the liability are in the file `LICENSE`.
 
 **What it does**
 
-- Opens and saves KeePass databases (KDBX 4), so that KeePass and the programs compatible with it can go on using the same file. A database in the older format KDBX 3.1 is converted after asking you.
+- Opens and saves KeePass databases (KDBX 4), which KeePass and the programs compatible with it use as well. A database in the older format KDBX 3.1 is converted after asking you.
 - Every device works with its own local copy, also offline. As soon as the central database can be reached, KeeMesh merges both sides, saves, and checks that the change has arrived.
 - The central database can be in a folder or on a drive, on a WebDAV server (HTTP or HTTPS) or on an SMB share, for example on a NAS.
 - Every entry shows its earlier versions; a version or a single field can be brought back.
+- 57 colour schemes, each one light and dark.
 - English and German.
 - No telemetry. KeeMesh connects only to the servers that you set up.
 
@@ -22,7 +25,6 @@ The first public release of KeeMesh: one KeePass database for the whole family, 
 
 **Good to know**
 
-- Keep a backup of your database.
 - Nextcloud and ownCloud can be set up, but have not been tried with a real server yet.
 - KeeMesh does not tell you about new versions yet.
 - The program for Android follows.

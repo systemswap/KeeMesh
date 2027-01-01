@@ -1,12 +1,13 @@
 //! What is used every day: shortcuts, the clipboard, tabs, the settings, the
 //! mouse (UI-13, SEC-10, UI-15).
 
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 
+use keemesh_platform::testing::TestFolder;
 use slint::{ComponentHandle, Model, platform::Key};
 
 use super::{
-    bench::{Bench, LIST, open_filled_on_shelf, open_on_shelf, start_again},
+    bench::{Bench, LIST, Setup, open_filled_on_shelf, open_on_shelf, start_again, start_again_as},
     sample,
 };
 use crate::generated::{
@@ -140,6 +141,39 @@ fn a_database_that_is_removed_from_the_list_keeps_its_file() {
     bench.press("Remove from the list");
     assert!(!bench.has("Example"));
     assert!(path.exists());
+}
+
+/// Everybody is told once that they have to keep a copy themselves (UI-56).
+#[test]
+fn the_note_before_the_first_use() {
+    let setup = Setup {
+        is_first_start: true,
+        ..Setup::default()
+    };
+    let bench = Bench::with(Arc::new(TestFolder::new()), setup);
+    assert_eq!(bench.question(), Question::FirstNote);
+    assert!(!bench.has("Back"));
+    // It does not go away without an answer.
+    bench.key(Key::Escape);
+    assert_eq!(bench.question(), Question::FirstNote);
+    // Who does not agree can close the window, and is asked again next time.
+    bench.window.invoke_close_asked();
+    assert!(bench.desk.borrow().has_quit());
+    start_again_as(&bench.folder, true, |bench| {
+        assert_eq!(bench.question(), Question::FirstNote);
+        // The keyboard is at the button already.
+        bench.key(Key::Return);
+        assert_eq!(bench.question(), Question::None);
+    });
+    start_again_as(&bench.folder, true, |bench| {
+        assert_eq!(bench.question(), Question::None);
+        // It can still be read.
+        bench.run(Command::Preferences);
+        bench.scroll_to("About KeeMesh");
+        bench.scroll_to("More…");
+        bench.press("More…");
+        assert!(bench.has("Close"));
+    });
 }
 
 fn colour_scheme(bench: &Bench) -> String {

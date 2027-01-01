@@ -377,8 +377,10 @@ impl Desk {
         if self.has_quit {
             return true;
         }
-        // The open question first. It can be about what would be lost.
-        if !self.questions.is_empty() || self.asks_about_the_dialog() {
+        // The open question first. It can be about what would be lost. Who does
+        // not confirm the note before the first use can still leave.
+        let is_first_note = |pending: &Pending| pending.question == Question::FirstNote;
+        if !self.questions.iter().all(is_first_note) || self.asks_about_the_dialog() {
             return false;
         }
         self.is_quitting = true;
