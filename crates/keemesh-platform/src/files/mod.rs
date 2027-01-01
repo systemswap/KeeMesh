@@ -4,6 +4,7 @@
 //! The functions say what a file system can do and fall back to what every
 //! one can. The procedure that uses them is part of the application logic.
 
+mod folder;
 mod in_use;
 mod kept_in_sync;
 mod medium;
@@ -17,6 +18,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub use folder::create_private_folder;
 pub use in_use::{is_in_use, open_to_overwrite, open_unwritten, when_free};
 pub use kept_in_sync::is_kept_in_sync;
 pub use medium::{Medium, is_same_file, medium_of, mount_point_of};

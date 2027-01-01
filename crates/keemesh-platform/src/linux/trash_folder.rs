@@ -6,17 +6,17 @@
 use std::{
     ffi::OsString,
     fmt::Write as _,
-    fs::{self, DirBuilder, OpenOptions},
+    fs::{self, OpenOptions},
     io::{self, Write as _},
     os::unix::{
         ffi::OsStrExt,
-        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+        fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     },
     path::{Path, PathBuf},
     time::SystemTime,
 };
 
-use crate::files::{device_of, mount_point_of, rename_new, sync_folder};
+use crate::files::{create_private_folder, device_of, mount_point_of, rename_new, sync_folder};
 
 /// The bit that lets everybody delete only their own files in a folder.
 const STICKY: u32 = 0o1000;
@@ -79,12 +79,7 @@ impl TrashFolders {
 
     /// The trash of the user, if the file is on the same drive.
     fn at_home(&self, path: &Path) -> Option<Place> {
-        let mut private = DirBuilder::new();
-        private
-            .recursive(true)
-            .mode(0o700)
-            .create(&self.home)
-            .ok()?;
+        create_private_folder(&self.home).ok()?;
         let device = |folder: &Path| device_of(folder).ok()?;
         (device(&self.home)? == device(path.parent()?)?).then(|| Place {
             trash: self.home.clone(),
@@ -95,7 +90,7 @@ impl TrashFolders {
     fn move_to(&self, path: &Path, place: &Place) -> io::Result<()> {
         let [files, info] = ["files", "info"].map(|name| place.trash.join(name));
         for folder in [&files, &info] {
-            create_private(folder)?;
+            create_private_folder(folder)?;
         }
         let note = format!(
             "[Trash Info]\nPath={}\nDeletionDate={}\n",
@@ -112,6 +107,8 @@ impl TrashFolders {
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                 result => result?,
             }
+            // No file manager shows a file without its note.
+            let _ = sync_folder(&info);
             let Err(error) = rename_new(path, &files.join(name)) else {
                 // The file is there whatever happens now.
                 let _ = sync_folder(&files);
@@ -153,16 +150,8 @@ fn on_drive(path: &Path, top: &Path, user: u32) -> Option<Place> {
     places.push(top.join(format!(".Trash-{user}")));
     let trash = places
         .into_iter()
-        .find(|place| create_private(place).is_ok() && is_mine(place))?;
+        .find(|place| create_private_folder(place).is_ok() && is_mine(place))?;
     Some(Place { trash, noted })
-}
-
-/// Creates a folder that only the user can open, unless there is one.
-fn create_private(folder: &Path) -> io::Result<()> {
-    match DirBuilder::new().mode(0o700).create(folder) {
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
-        result => result,
-    }
 }
 
 fn write_new(path: &Path, text: &str) -> io::Result<()> {

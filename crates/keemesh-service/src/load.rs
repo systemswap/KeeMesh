@@ -9,14 +9,13 @@ use std::{
 };
 
 use keemesh_core::kdbx::{Limits, LockedFile};
-use keemesh_platform::AppPaths;
+use keemesh_platform::{AppPaths, files::create_private_folder};
 
 use crate::{
     error::{Error, Result},
     file_name,
     storage::{
-        Watch, check_folder_of, create_folder, create_new, follow_links, no_watch, read_settled,
-        suggest_free,
+        Watch, check_folder_of, create_new, follow_links, no_watch, read_settled, suggest_free,
     },
     sync::{CheckedPlace, Expected, PlaceJob, ServerSetup},
 };
@@ -96,7 +95,7 @@ impl LoadJob {
     pub(crate) fn run_with(self, paths: &AppPaths, watch: Watch<'_>) -> Result<CheckedPlace> {
         let of_new = |error| Error::write(&error);
         if self.working_copy.parent() == Some(&paths.data) {
-            create_folder(&paths.data).map_err(of_new)?;
+            create_private_folder(&paths.data).map_err(of_new)?;
         }
         check_folder_of(&self.working_copy).map_err(of_new)?;
         let (checked, content) = match &self.central {

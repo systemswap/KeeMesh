@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use keemesh_platform::AppPaths;
+use keemesh_platform::{AppPaths, files::create_private_folder};
 
 use super::{
     Config,
@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     error::{Error, Result},
-    storage::{Latest, StoredFile, Watch, create_folder, move_aside, no_watch, replace_any},
+    storage::{Latest, StoredFile, Watch, move_aside, no_watch, replace_any},
 };
 
 /// The name of the file.
@@ -156,7 +156,7 @@ impl ConfigFile {
             return Err(refusal.clone());
         }
         let error = |error: io::Error| Error::write(&error);
-        create_folder(&self.folder).map_err(error)?;
+        create_private_folder(&self.folder).map_err(error)?;
         let path = self.folder.join(FILE);
         // Looked at again: another program or the user may have been there.
         match read(&path) {

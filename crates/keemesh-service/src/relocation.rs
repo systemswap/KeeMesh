@@ -32,15 +32,18 @@ use keemesh_core::{
     kdbx::{Confirmed, Limits},
     model::Database,
 };
-use keemesh_platform::{AppPaths, files::is_same_file};
+use keemesh_platform::{
+    AppPaths,
+    files::{create_private_folder, is_same_file},
+};
 use keemesh_sync::fingerprint::Checksum;
 
 use crate::{
     error::{Error, Result},
     keys::KeyRing,
     storage::{
-        Candidate, FileState, Latest, OnMedium, StoredFile, Watch, check_folder_of, create_folder,
-        create_new, delete_for_ever, no_watch, suggest_free,
+        Candidate, FileState, Latest, OnMedium, StoredFile, Watch, check_folder_of, create_new,
+        delete_for_ever, no_watch, suggest_free,
     },
 };
 
@@ -106,7 +109,7 @@ impl RelocateJob {
     pub(crate) fn run_with(self, paths: &AppPaths, watch: Watch<'_>) -> Result<Relocated> {
         let of_new = |error| Error::write(&error);
         if self.to.parent() == Some(&paths.data) {
-            create_folder(&paths.data).map_err(of_new)?;
+            create_private_folder(&paths.data).map_err(of_new)?;
         }
         check_folder_of(&self.to).map_err(of_new)?;
         for target in &self.targets {

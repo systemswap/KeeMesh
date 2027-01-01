@@ -20,7 +20,7 @@ use keemesh_core::{
     model::{Database, Time},
 };
 
-use keemesh_platform::AppPaths;
+use keemesh_platform::{AppPaths, files::create_private_folder};
 
 use crate::{
     credentials::Credentials,
@@ -30,7 +30,7 @@ use crate::{
     session::Unlocked,
     storage::{
         FileState, Latest, Step, StoredFile, Watch, Written, check_folder_of, create_beside,
-        create_folder, create_new, export, leftovers, no_watch,
+        create_new, export, leftovers, no_watch,
     },
 };
 
@@ -165,7 +165,7 @@ impl CreateJob {
     /// Those of [`CreateJob::run`]. A new folder stays.
     pub fn run_in(self, paths: &AppPaths, control: &dyn Control) -> Result<Unlocked> {
         if self.path.parent() == Some(&paths.data) {
-            create_folder(&paths.data).map_err(|error| Error::write(&error))?;
+            create_private_folder(&paths.data).map_err(|error| Error::write(&error))?;
         }
         self.run(control)
     }
@@ -391,7 +391,7 @@ impl RescueJob {
     pub fn run(self) -> Result<Rescued> {
         let data = self.content.to_file()?;
         let write = || {
-            create_folder(&self.folder)?;
+            create_private_folder(&self.folder)?;
             let name = self.original.file_name().unwrap_or_default();
             create_beside(&self.folder.join(name), &data, &no_watch)
         };
