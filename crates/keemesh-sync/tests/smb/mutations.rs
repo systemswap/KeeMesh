@@ -341,7 +341,12 @@ fn a_server_that_talks_nonsense() {
     let first = number("KEEMESH_FIRST_SEED").unwrap_or(0);
     let seeds = first..first + number("KEEMESH_ANSWERS").unwrap_or(1500);
     let steps = Steps::new("a_server_that_talks_nonsense");
-    let plans = ALL.map(|call| settings().map(|settings| plan(call, settings)));
+    let plans = ALL.map(|call| {
+        settings().map(|settings| {
+            steps.next(format!("{call:?}"), "plan");
+            plan(call, settings)
+        })
+    });
     let mut inputs = HashSet::new();
     let mut results: BTreeMap<String, usize> = BTreeMap::new();
     for seed in seeds.clone() {
