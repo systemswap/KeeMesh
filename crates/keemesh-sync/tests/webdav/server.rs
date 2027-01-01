@@ -1,6 +1,7 @@
 //! A server on this computer that does what a test wants.
 
 use std::{
+    io::Read as _,
     net::{SocketAddr, TcpListener},
     sync::{
         Arc, Mutex,
@@ -16,7 +17,7 @@ use keemesh_sync::{
 use rustls::ServerConfig;
 
 use super::support::{
-    http::{Answer, Request, Stream, encrypted, read_request},
+    http::{Answer, Request, Stream, encrypted, read_head, read_request},
     nowhere::Nowhere,
     waking::wake,
 };
@@ -57,6 +58,29 @@ impl Visit<'_> {
         let request = read_request(&mut *self.stream)?;
         self.log.requests.lock().unwrap().push(request.clone());
         Some(request)
+    }
+
+    /// Reads what arrives of a request, and tells whether that is all of it. Only a
+    /// whole one is noted. `None` if the connection ends in its head.
+    pub(crate) fn arrived(&mut self) -> Option<(Request, bool)> {
+        let mut request = read_head(&mut *self.stream)?;
+        let length = request.header("Content-Length");
+        let length = length.map_or(0, |length| length.parse().unwrap());
+        // After an error everything is there that came before it.
+        let content = &mut request.content;
+        let _ = (&mut *self.stream).take(length).read_to_end(content);
+        let is_whole = u64::try_from(request.content.len()) == Ok(length);
+        if is_whole {
+            self.log.requests.lock().unwrap().push(request.clone());
+        }
+        Some((request, is_whole))
+    }
+
+    /// The same, but half a request only counts if the server keeps the halves of files
+    /// and it is about one.
+    pub(crate) fn arrived_at(&mut self, keeps_halves: bool) -> Option<(Request, bool)> {
+        let arrived = self.arrived();
+        arrived.filter(|(request, is_whole)| *is_whole || keeps_halves && request.method == "PUT")
     }
 }
 
@@ -133,6 +157,7 @@ impl Server {
             address: self.address(PATH),
             trust,
             checks_versions: true,
+            writes_in_place: true,
         }
     }
 

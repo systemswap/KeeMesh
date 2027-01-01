@@ -3,10 +3,16 @@
 //! These rules know what really happens at the targets. The procedure does not:
 //! it only has the answers.
 
-use keemesh_sync::{fingerprint::Checksum, procedure::Report, status::Status};
+use std::sync::Arc;
+
+use keemesh_sync::{
+    fingerprint::{Checksum, SaveMark},
+    procedure::Report,
+    status::Status,
+};
 
 use crate::{
-    format::{has_all_of, lacks},
+    format::{HEADER, has_all_of, lacks},
     server::{DATABASE, File, Late, Request, Sender},
     stage::World,
 };
@@ -24,7 +30,8 @@ impl World {
     }
 
     /// A version may be replaced only by one that contains it (SYNC-26), and one
-    /// that nobody can read is never replaced (SYNC-29a).
+    /// that nobody can read is never replaced (SYNC-29a), unless it is what has
+    /// arrived of a file from the same device. Then the new one has to contain that.
     ///
     /// There is one exception. At a target that does not check versions, another
     /// device can write between the last look and the renaming. The last look
@@ -53,8 +60,15 @@ impl World {
             return;
         }
         let format = &self.format;
+        let new_content = Arc::clone(&new.content);
         let problem = match (format.read(&old.content), format.read(&new.content)) {
-            (Err(_), _) => "a file that nobody can read was overwritten".to_owned(),
+            (Err(_), new) => match self.sent_by(sender.device, &old.content) {
+                None => "a file that nobody can read was overwritten".to_owned(),
+                Some(whole) if new.is_ok() && !self.contains(&new_content, whole) => {
+                    "what has arrived only in part is not in the next file".to_owned()
+                }
+                Some(_) => return,
+            },
             (Ok(gone), Ok(there)) if !self.contains(&new.content, &old.content) => {
                 let lacks = lacks(&there, &gone);
                 format!("a version was overwritten that was not merged ({lacks})")
@@ -68,6 +82,17 @@ impl World {
             "{problem}: target {server}, by device {}",
             sender.device
         ));
+    }
+
+    /// The whole of a file that this device has made, of which perhaps only a part is
+    /// there. If that ends in the header, it has no content that anybody could lose, and
+    /// any file will do.
+    fn sent_by(&self, device: usize, part: &[u8]) -> Option<&[u8]> {
+        let mark = SaveMark::of(part);
+        let is_nothing = mark.is_none() && part.len() < HEADER;
+        let files = self.holdings[device].files.iter();
+        let mut files = files.filter(|file| is_nothing || SaveMark::of(file) == mark);
+        files.next().map(Vec::as_slice)
     }
 
     /// Only a damaged file is moved out of the way (SYNC-29a).

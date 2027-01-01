@@ -2,7 +2,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
 };
 
 use keemesh_sync::target::{Control, Moment};
@@ -60,6 +60,8 @@ pub(crate) struct Quirks {
     pub(crate) demands_extension: bool,
     /// Tells nobody what is in a folder.
     pub(crate) hides_content: bool,
+    /// Writes a file while it arrives, and keeps the half of it if the connection ends.
+    pub(crate) keeps_halves: bool,
 }
 
 struct File {
@@ -298,7 +300,45 @@ impl Disk {
 /// A server with these files.
 pub(crate) fn serve(disk: &Arc<Mutex<Disk>>) -> Server {
     let disk = Arc::clone(disk);
-    Server::answering(move |request| disk.lock().unwrap().answer(request))
+    let turns = Turns::default();
+    Server::new(None, move |visit| {
+        let _turn = turns.wait(visit.number);
+        let keeps_halves = disk.lock().unwrap().quirks.keeps_halves;
+        if let Some((request, is_whole)) = visit.arrived_at(keeps_halves) {
+            let answer = disk.lock().unwrap().answer(&request);
+            if is_whole {
+                answer.send(&mut *visit.stream);
+            }
+        }
+    })
+}
+
+/// Lets a server take one connection after the other, in the order in which they come.
+/// Whoever ends one in its middle and looks at once sees what the server has made of it.
+#[derive(Default)]
+pub(crate) struct Turns {
+    /// How many connections are over.
+    over: Mutex<usize>,
+    next: Condvar,
+}
+
+/// The turn of one connection. It is over when this goes.
+pub(crate) struct Turn<'a>(&'a Turns);
+
+impl Turns {
+    /// Waits until this connection is the next one.
+    pub(crate) fn wait(&self, number: usize) -> Turn<'_> {
+        let over = self.over.lock().unwrap();
+        drop(self.next.wait_while(over, |over| *over != number).unwrap());
+        Turn(self)
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *self.0.over.lock().unwrap() += 1;
+        self.0.next.notify_all();
+    }
 }
 
 /// An answer with these items.

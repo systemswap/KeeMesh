@@ -3,7 +3,9 @@
 //!
 //! Whatever happens and wherever, this always holds:
 //!
-//! * the file at the server is a whole database, at every moment,
+//! * the file at the server is a whole database, at every moment. If that is up to the
+//!   server and it does not care, it is at least a part of one that a device here has
+//!   sent, and the next sync of this device puts it right without a question,
 //! * no device loses anything, and neither does the server, unless another device
 //!   writes in the short time that nobody can guard without versions,
 //! * the next sync brings both together,
@@ -40,6 +42,12 @@ pub(crate) trait Site: Send + Sync {
     /// Whether the server itself checks in one step with every write that nobody
     /// else has written.
     fn checks_versions(&self) -> bool;
+
+    /// Whether the database can be half for a while, until the device that has sent it
+    /// puts it right.
+    fn can_be_half(&self) -> bool {
+        false
+    }
 
     /// The content of the database, if it is there.
     fn database(&self) -> Option<Vec<u8>>;
@@ -113,6 +121,7 @@ impl Case {
         if self.arrival == Arrival::AfterTheNextSync {
             play.deliver()?;
         }
+        play.demand_whole()?;
         play.enter(0);
         play.sync(0, None, 1)?;
         if self.arrival == Arrival::AfterAnotherDevice {

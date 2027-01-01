@@ -28,6 +28,7 @@ impl Target for Connection<'_> {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             checks_versions: self.link.protocol == Protocol::WebDav,
+            writes_in_place: self.link.writes_in_place,
             is_writable: self.link.is_writable && !self.device.is_read_only.get(),
             needs_extension: self.link.protocol == Protocol::WebDav,
         }

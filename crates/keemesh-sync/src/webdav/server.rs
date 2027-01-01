@@ -1,6 +1,8 @@
 //! Requests to a server: the way there, signing in, and what is certain
 //! afterwards.
 
+use std::{pin::pin, time::Duration};
+
 use hyper::{
     Method, StatusCode,
     body::Bytes,
@@ -9,6 +11,7 @@ use hyper::{
         HeaderValue, USER_AGENT,
     },
 };
+use tokio::time::timeout;
 
 use super::{
     Route,
@@ -27,6 +30,14 @@ use crate::{
     tls::Encryption,
     ways::{Failure, Ways},
 };
+
+/// So long something may take that was handed over for sending until it has reached
+/// the system.
+const FOR_THE_REST: Duration = Duration::from_millis(100);
+
+/// So long a connection stays open whose request has stopped. The first half should
+/// arrive even if the connection is slow.
+const BEFORE_THE_END: Duration = Duration::from_secs(1);
 
 pub(super) const DEPTH: HeaderName = HeaderName::from_static("depth");
 const DESTINATION: HeaderName = HeaderName::from_static("destination");
@@ -62,6 +73,8 @@ pub(super) struct Draft<'a> {
     pub(super) destination: Option<Resource<'a>>,
     pub(super) headers: Vec<(HeaderName, HeaderValue)>,
     pub(super) content: Bytes,
+    /// See [`Request::stops_after`].
+    pub(super) stops_after: Option<usize>,
 }
 
 /// How much is asked for.
@@ -81,6 +94,7 @@ impl<'a> Draft<'a> {
             destination: None,
             headers: Vec::new(),
             content: Bytes::new(),
+            stops_after: None,
         }
     }
 
@@ -137,6 +151,7 @@ impl<'a> Draft<'a> {
             path: address.path(self.resource).ok_or(TargetError::Refused)?,
             headers,
             content: self.content,
+            stops_after: self.stops_after,
         })
     }
 }
@@ -250,6 +265,44 @@ impl Server {
         }
         checked?;
         Ok(status)
+    }
+
+    /// Sends a request that [stops in its middle](Draft::stops_after), and then ends
+    /// the connection, as if the network was lost. What the server makes of that is
+    /// to be looked at afterwards: the answer says nothing, if there is one.
+    ///
+    /// # Errors
+    ///
+    /// The errors of the connection and of the login, if nothing was sent, and a
+    /// refused login.
+    pub(super) async fn break_off(
+        &mut self,
+        draft: Draft<'_>,
+        control: &dyn Control,
+    ) -> Result<()> {
+        self.prepare_login(control).await?;
+        let meter = Meter::default();
+        let answer = {
+            let mut exchange = pin!(self.exchange(draft, true, &meter, control));
+            loop {
+                let is_over = meter.is_handed_over();
+                match timeout(FOR_THE_REST, exchange.as_mut()).await {
+                    Ok(answer) => break Some(answer),
+                    Err(_) if is_over => {
+                        // What the system has accepted goes on its way while
+                        // nothing happens here.
+                        control.pause(BEFORE_THE_END);
+                        break None;
+                    }
+                    Err(_) => {}
+                }
+            }
+        };
+        match answer {
+            Some(Ok(answer)) => self.check(&answer),
+            Some(Err(error)) if !meter.has_begun() => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// Finds out how to sign in, unless that is known. For that, a request goes

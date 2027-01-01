@@ -43,6 +43,67 @@ fn a_refused_login_stops_a_target_until_the_user_acts() {
     assert_eq!(titles_at(&dav, "Shared.kdbx"), ["first", "second"]);
 }
 
+/// A server has kept the half of a file, and the connection was lost. Whatever comes
+/// next, the file is whole again and nobody is asked (SYNC-29a).
+#[test]
+fn a_half_file_from_here_is_replaced() {
+    for (kind, root) in [
+        (ServerKind::WebDav, "/dav/"),
+        (ServerKind::Nextcloud, "/remote.php/dav/files/maria/"),
+    ] {
+        for next in ["sync", "restart", "another save", "locked"] {
+            let what = format!("{kind:?}, {next}");
+            let home = Home::new();
+            let quirks = Quirks {
+                keeps_halves: true,
+                ..Quirks::default()
+            };
+            let dav = serve_with(&home.family, None, quirks);
+            dav.door().root = root;
+            let mut one = home.device("first");
+            let address = format!("{}{root}", dav.typed("http://"));
+            let entry = entry(&address, "Shared.kdbx");
+            let mut setup = entry.read(kind, Expected::Nothing).unwrap();
+            use_place(&mut one, set_up(&mut setup, LOGIN), LOGIN);
+            one.enter("first");
+            one.sync_well();
+
+            one.enter("second");
+            dav.door().line = Line::FailsInAFile;
+            assert_eq!(codes(&one.sync()), ["target-not-reachable"], "{what}");
+            let (here, there) = (fs::read(&one.path).unwrap(), {
+                let disk = dav.disk.lock().unwrap();
+                disk.get("Shared.kdbx").unwrap().to_vec()
+            });
+            let is_half = there.len() < here.len() && here.starts_with(&there);
+            assert_eq!(is_half, kind == ServerKind::Nextcloud, "{what}");
+            dav.door().line = Line::Good;
+            let mut titles = vec!["first", "second"];
+            match next {
+                "restart" => home.restart(&mut one),
+                "another save" => {
+                    one.enter("third");
+                    titles.push("third");
+                }
+                "locked" => {
+                    one.session.lock().unwrap();
+                    assert_eq!(codes(&one.catch_up()), ["synced"], "{what}");
+                    assert_eq!(titles_at(&dav, "Shared.kdbx"), titles, "{what}");
+                    one.unlock();
+                }
+                _ => {}
+            }
+            one.sync_well();
+            assert_eq!(titles_at(&dav, "Shared.kdbx"), titles, "{what}");
+            // The half of a temporary file goes when it is old enough.
+            let disk = dav.disk.lock().unwrap();
+            let mut names = disk.names();
+            names.retain(|name| !name.starts_with(".Shared-keemesh-tmp-"));
+            assert_eq!(names, ["Shared.kdbx"], "{what}");
+        }
+    }
+}
+
 #[test]
 fn the_password_comes_from_the_store_of_the_system() {
     let home = Home::new();
@@ -162,6 +223,25 @@ fn the_configuration_keeps_what_it_does_not_know() {
     reopen(&mut one);
     assert_eq!(one.config.targets(&one.path)[0].place(), &place);
     assert_eq!(home.configuration().matches("\"later\"").count(), 2);
+
+    // An earlier version has not written how the file gets there. Then it is the way
+    // that is always right, unless the server would lose something with it.
+    for (kind, in_place) in [("webdav", false), ("nextcloud", true), ("owncloud", true)] {
+        let earlier = text
+            .replace("\"webdav\"", &format!("\"{kind}\""))
+            .replace("\"writes_in_place\": true", "\"earlier\": true");
+        assert!(!earlier.contains("writes_in_place") && earlier.contains("\"earlier\""));
+        fs::write(&file, &earlier).unwrap();
+        reopen(&mut one);
+        let TargetPlace::Server(server) = one.config.targets(&one.path)[0].place() else {
+            panic!("no server");
+        };
+        let Addresses::WebDav(routes) = &server.addresses else {
+            panic!("no WebDAV");
+        };
+        assert!(routes[0].checks_versions);
+        assert_eq!(routes[0].writes_in_place, in_place, "{kind}");
+    }
 
     // A certificate or an address that is damaged is never read as none. The
     // target is not used then, and stays in the file.

@@ -7,7 +7,10 @@ use super::{
     names,
 };
 use crate::{
-    decide::{AfterCall, Method, after_withdrawal, after_write, because_of, method_for},
+    decide::{
+        AfterCall, Method, after_withdrawal, after_write, because_of, may_use_conditions,
+        method_for,
+    },
     fingerprint::Checksum,
     status::{Problem, Status},
     target::{Condition, Existing, Place, RENAMED_WITHIN, TargetError},
@@ -34,17 +37,25 @@ pub(super) struct Sending<'a> {
 
 impl Sending<'_> {
     /// Replaces the version `basis`, or creates the file if it is `None`.
-    /// Returns the look at the new file that belongs to its proof.
-    pub(super) fn send(self, access: &mut Access<'_>, basis: Option<&Basis>) -> Step<Seen> {
+    /// Returns the look at the new file that belongs to its proof, and how the file
+    /// got there.
+    pub(super) fn send(
+        self,
+        access: &mut Access<'_>,
+        basis: Option<&Basis>,
+    ) -> Step<(Seen, Method)> {
         let capabilities = access.capabilities();
         let settled = match basis {
             // The condition has to be true for one version only.
-            Some(basis) if capabilities.checks_versions => Some(settled(access, basis)?),
+            Some(basis) if may_use_conditions(capabilities, self.overwrites_directly) => {
+                Some(settled(access, basis)?)
+            }
             _ => None,
         };
         let basis = settled.as_ref().or(basis);
         let look = basis.map(|basis| &basis.seen.look);
-        let otherwise = match method_for(look, capabilities, self.overwrites_directly) {
+        let method = method_for(look, capabilities, self.overwrites_directly);
+        let otherwise = match method {
             Method::Conditional => {
                 let version = look.and_then(|look| look.attributes.version.as_ref());
                 let condition = version.map_or(Condition::IfMissing, Condition::IfVersion);
@@ -60,7 +71,7 @@ impl Sending<'_> {
             }
             Method::Renaming => self.write_beside_and_rename(access, basis)?,
         };
-        self.read_back(access, otherwise)
+        Ok((self.read_back(access, otherwise)?, method))
     }
 
     /// Writes the file in its place. Returns what follows if it turns out that it

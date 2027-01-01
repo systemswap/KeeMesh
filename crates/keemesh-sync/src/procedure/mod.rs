@@ -30,7 +30,7 @@ pub use names::{looks_temporary, temporary as temporary_name};
 use self::run::{Run, Sendable};
 use crate::{
     decide::Agreed,
-    fingerprint::{Checksum, Known},
+    fingerprint::{Checksum, Known, SaveMark},
     local::{Local, WorkingCopy, WorkingCopyFailed},
     status::Status,
     summary::Summary,
@@ -78,6 +78,9 @@ pub struct Report {
     pub known: Known,
     /// Whether the target has got a new file.
     pub has_written: bool,
+    /// Whether it has got one without checking itself that nobody else has written
+    /// in the same moment (SYNC-27a).
+    pub was_unchecked: bool,
 }
 
 /// How a sync has ended.
@@ -144,5 +147,6 @@ fn distribute<L: Local>(
     Ok(WorkingCopy {
         checksum: copy.checksum,
         is_old_format: copy.is_old_format,
+        mark: SaveMark::of(copy.file),
     })
 }

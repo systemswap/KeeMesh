@@ -301,6 +301,56 @@ fn a_server_that_cannot_replace_is_told_apart() {
     assert!(setup.finish().unwrap().overwrites_directly);
 }
 
+/// How the database will be written there, by the only address.
+fn way_of(setup: &ServerSetup) -> (bool, bool) {
+    let Addresses::WebDav(routes) = &setup.place().addresses else {
+        panic!("no WebDAV");
+    };
+    (routes[0].checks_versions, routes[0].writes_in_place)
+}
+
+/// A server that checks versions and keeps the half of a file is not written in place,
+/// except if it keeps more about a file than the file itself. If nothing else is
+/// possible, the user is asked (SYNC-26, SYNC-26b).
+#[test]
+fn a_server_that_keeps_halves_is_told_apart() {
+    use ServerKind::{Nextcloud, OwnCloud, WebDav};
+    let home = Home::new();
+    let control = JobControl::default();
+    for (kind, keeps_halves, has_no_move, in_place, is_asked) in [
+        (WebDav, false, false, true, false),
+        (WebDav, false, true, true, false),
+        (WebDav, true, false, false, false),
+        (WebDav, true, true, false, true),
+        (Nextcloud, true, false, true, false),
+        (OwnCloud, true, false, true, false),
+    ] {
+        let quirks = Quirks {
+            keeps_halves,
+            has_no_move,
+            ..Quirks::default()
+        };
+        let dav = serve_with(&home.family, None, quirks);
+        let (root, path) = match kind {
+            WebDav => ("/dav/", "/dav/Shared.kdbx"),
+            _ => ("/remote.php/dav/files/maria/", "Shared.kdbx"),
+        };
+        dav.door().root = root;
+        let entry = entry(&dav.typed("http://"), path);
+        let mut setup = entry.read(kind, Expected::Nothing).unwrap();
+        for concern in setup.look(&control).unwrap() {
+            setup.agree(&concern);
+        }
+        let concern = setup.sign_in(&secret(LOGIN), &control).unwrap();
+        let what = format!("{kind:?} {keeps_halves} {has_no_move}");
+        assert_eq!(way_of(&setup), (true, in_place), "{what}");
+        let expected = is_asked.then_some(Concern::OverwritesDirectly);
+        assert_eq!(concern, expected, "{what}");
+        // Nothing of the examination is left.
+        assert!(dav.disk.lock().unwrap().names().is_empty(), "{what}");
+    }
+}
+
 #[test]
 fn what_is_no_database_is_not_taken() {
     let home = Home::new();

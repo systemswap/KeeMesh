@@ -3,6 +3,7 @@
 mod clocks;
 mod locked;
 mod order;
+mod partial;
 mod rules;
 mod targets;
 
@@ -47,19 +48,26 @@ const WEBDAV: Link = Link {
     is_ahead_by: 0,
     is_writable: true,
     overwrites_directly: false,
+    writes_in_place: true,
+};
+
+/// A server with conditions that keeps the half of a file if the connection breaks.
+const HALVING: Link = Link {
+    writes_in_place: false,
+    ..WEBDAV
 };
 
 /// A server without conditions, where a renamed file is no different from any
 /// other one.
 const PLAIN: Link = Link {
     protocol: Protocol::PlainWebDav,
-    ..WEBDAV
+    ..HALVING
 };
 
 /// A shared folder.
 const SHARE: Link = Link {
     protocol: Protocol::Share,
-    ..WEBDAV
+    ..HALVING
 };
 
 /// A few devices and targets. No time passes but when somebody waits.

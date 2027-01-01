@@ -130,23 +130,22 @@ impl WebDav {
         condition: Condition<'_>,
         control: &dyn Control,
     ) -> Result<()> {
-        let mut draft =
-            Draft::new(Method::PUT, resource).with(CONTENT_TYPE, "application/octet-stream");
-        let header = match condition {
-            Condition::IfMissing => Some((IF_NONE_MATCH, HeaderValue::from_static("*"))),
-            Condition::IfVersion(version) if version::is_condition(version) => {
-                let value = HeaderValue::from_str(&version.value);
-                Some((IF_MATCH, value.map_err(|_| TargetError::Refused)?))
-            }
-            Condition::IfVersion(_) => return Err(TargetError::Refused),
-            Condition::OverwriteUnseen => None,
-        };
-        let change = Change::Write {
-            has_condition: header.is_some(),
-        };
-        draft.headers.extend(header);
-        draft.content = copy_of(content)?;
+        let (draft, change) = draft_of_write(resource, content, condition)?;
         self.change(draft, change, control).await
+    }
+
+    /// Begins to write, and ends the connection after half of the content, as if the
+    /// network was lost. See [`Server::break_off`](super::server::Server::break_off).
+    pub(super) async fn write_half(
+        &mut self,
+        resource: Resource<'_>,
+        content: &[u8],
+        condition: Condition<'_>,
+        control: &dyn Control,
+    ) -> Result<()> {
+        let (mut draft, _) = draft_of_write(resource, content, condition)?;
+        draft.stops_after = Some(content.len() / 2);
+        self.server.break_off(draft, control).await
     }
 
     pub(super) async fn rename_to(
@@ -237,6 +236,35 @@ impl WebDav {
             Err(TargetError::Refused)
         }
     }
+}
+
+/// The request to write a file.
+///
+/// # Errors
+///
+/// [`TargetError::Refused`] if the version cannot be a condition.
+fn draft_of_write<'a>(
+    resource: Resource<'a>,
+    content: &[u8],
+    condition: Condition<'_>,
+) -> Result<(Draft<'a>, Change)> {
+    let mut draft =
+        Draft::new(Method::PUT, resource).with(CONTENT_TYPE, "application/octet-stream");
+    let header = match condition {
+        Condition::IfMissing => Some((IF_NONE_MATCH, HeaderValue::from_static("*"))),
+        Condition::IfVersion(version) if version::is_condition(version) => {
+            let value = HeaderValue::from_str(&version.value);
+            Some((IF_MATCH, value.map_err(|_| TargetError::Refused)?))
+        }
+        Condition::IfVersion(_) => return Err(TargetError::Refused),
+        Condition::OverwriteUnseen => None,
+    };
+    let change = Change::Write {
+        has_condition: header.is_some(),
+    };
+    draft.headers.extend(header);
+    draft.content = copy_of(content)?;
+    Ok((draft, change))
 }
 
 fn copy_of(content: &[u8]) -> Result<Bytes> {

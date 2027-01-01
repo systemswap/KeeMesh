@@ -8,7 +8,7 @@ use keemesh_core::{
     merge,
 };
 use keemesh_sync::{
-    fingerprint::Checksum,
+    fingerprint::{Checksum, SaveMark},
     local::{Adopted, Local, Opened, Revision, Saved, WorkingCopy, WorkingCopyFailed},
     summary::Summary,
     target::Control,
@@ -298,6 +298,7 @@ impl Local for Side<'_> {
         Ok(WorkingCopy {
             checksum: Checksum::of(&saved.file),
             is_old_format: saved.is_old_format,
+            mark: SaveMark::of(&saved.file),
         })
     }
 

@@ -6,7 +6,7 @@ use keemesh_sync::{
     status::Status,
 };
 
-use crate::{NOTHING_TOLD, NOW, at, check, sum};
+use crate::{BOTH, NOTHING_TOLD, NOW, at, check, sum};
 
 /// Contents are numbers. The working copy is always number 1.
 #[derive(Debug)]
@@ -15,6 +15,8 @@ struct Case {
     includes: Option<u8>,
     fingerprint: Option<u8>,
     loaded: u8,
+    /// Whether it is what has arrived of a file from here.
+    is_from_here: bool,
 }
 
 fn all_cases() -> Vec<Case> {
@@ -23,12 +25,15 @@ fn all_cases() -> Vec<Case> {
     for arrived in some {
         for includes in some {
             for fingerprint in some {
-                cases.extend([1, 2, 3].map(|loaded| Case {
-                    arrived,
-                    includes,
-                    fingerprint,
-                    loaded,
-                }));
+                for loaded in [1, 2, 3] {
+                    cases.extend(BOTH.map(|is_from_here| Case {
+                        arrived,
+                        includes,
+                        fingerprint,
+                        loaded,
+                        is_from_here,
+                    }));
+                }
             }
         }
     }
@@ -46,6 +51,7 @@ impl Case {
             }),
             arrived: self.arrived.map(sum),
             includes: self.includes.map(sum),
+            sent: None,
         }
     }
 
@@ -100,11 +106,19 @@ fn only_the_known_version_is_replaced() {
                 LockedLoad::Write,
             ),
             (
+                "it is what has arrived of a file from here",
+                |it| it.loaded != 1 && it.fingerprint != Some(it.loaded) && it.is_from_here,
+                LockedLoad::Write,
+            ),
+            (
                 "another device has written",
-                |it| it.loaded != 1 && it.fingerprint != Some(it.loaded),
+                |it| it.loaded != 1 && it.fingerprint != Some(it.loaded) && !it.is_from_here,
                 LockedLoad::Stop(Status::Locked),
             ),
         ],
-        |case| after_load_while_locked(sum(case.loaded), &case.known(), sum(1)),
+        |case| {
+            let (loaded, known) = (sum(case.loaded), case.known());
+            after_load_while_locked(loaded, case.is_from_here, &known, sum(1))
+        },
     );
 }

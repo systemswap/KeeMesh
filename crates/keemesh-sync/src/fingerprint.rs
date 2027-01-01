@@ -6,6 +6,7 @@
 
 use core::fmt;
 
+use keemesh_core::kdbx::{is_cut_off, mark_of_save};
 use sha2::{Digest as _, Sha256};
 
 use crate::target::{Look, Moment};
@@ -96,6 +97,61 @@ impl Fingerprint {
     }
 }
 
+/// Tells one save of a database from every other one, whoever has made it, and
+/// also if only a part of the file is there. See
+/// [`keemesh_core::kdbx::mark_of_save`].
+///
+/// A checksum is no help for the second: nobody can compute it for a file that has
+/// arrived only in part, and for how large a part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SaveMark([u8; 32]);
+
+impl SaveMark {
+    /// The mark in a file, or `None` if its header is not there as a whole.
+    #[must_use]
+    pub fn of(file: &[u8]) -> Option<Self> {
+        mark_of_save(file).map(Self)
+    }
+
+    /// A mark that was stored.
+    #[must_use]
+    pub fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    /// The bytes to be stored.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+/// A file that was sent to a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SentFile {
+    /// Tells it if only a part of it is there.
+    pub mark: SaveMark,
+    /// Tells it if all of it is there.
+    pub checksum: Checksum,
+}
+
+/// The files that were sent to a target since the last proof that one has arrived.
+///
+/// Nobody knows how much of them is there. A server can keep the first half of a
+/// file if the connection breaks, and then the old file is gone (SYNC-26).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sent {
+    /// The latest one comes last.
+    pub files: Vec<SentFile>,
+    /// The last working copy that certainly includes all of them. As with
+    /// [`Known::includes`], no other one may replace what is left of them.
+    pub included_in: Checksum,
+}
+
+/// So many files are remembered that have not arrived. Every one of them needs a
+/// new save and a connection that breaks in the middle of its file.
+const MOST_SENT: usize = 8;
+
 /// Everything that is remembered of a target.
 #[derive(Debug, Clone, Default)]
 pub struct Known {
@@ -115,6 +171,8 @@ pub struct Known {
     /// one. The same holds for everything that the user adds to the older one:
     /// it still lacks what the target has.
     pub includes: Option<Checksum>,
+    /// What was sent and has perhaps arrived only in part.
+    pub sent: Option<Sent>,
 }
 
 impl Known {
@@ -150,6 +208,69 @@ impl Known {
         if self.includes == Some(before) {
             self.includes = Some(after);
         }
+        if let Some(sent) = &mut self.sent
+            && sent.included_in == before
+        {
+            sent.included_in = after;
+        }
+    }
+
+    /// Notes that this file is about to be sent. It has to be the working copy, and
+    /// everything that was sent before and is still noted has to be in it.
+    pub(crate) fn note_sending(&mut self, file: &[u8], checksum: Checksum) {
+        let sent = self.sent.get_or_insert_with(|| Sent {
+            files: Vec::new(),
+            included_in: checksum,
+        });
+        sent.included_in = checksum;
+        let Some(mark) = SaveMark::of(file) else {
+            return;
+        };
+        let file = SentFile { mark, checksum };
+        sent.files.retain(|other| *other != file);
+        sent.files.push(file);
+        let too_many = sent.files.len().saturating_sub(MOST_SENT);
+        sent.files.drain(..too_many);
+    }
+
+    /// Forgets what was sent unless this working copy includes it. Somebody has put
+    /// back an older one then, and what is left at the target is for the user to
+    /// decide about.
+    pub(crate) fn keep_sent_for(&mut self, working_copy: Checksum) {
+        self.sent.take_if(|sent| sent.included_in != working_copy);
+    }
+
+    /// Whether the file at the target is one that was sent from here and has arrived as
+    /// a whole, without anybody having told so. Everything in it is in this working
+    /// copy.
+    #[must_use]
+    pub fn has_sent(&self, file: Checksum, working_copy: Checksum) -> bool {
+        let mut files = self.sent_files(working_copy);
+        files.any(|sent| sent.checksum == file)
+    }
+
+    /// Whether the file at the target is what has arrived of one that was sent from
+    /// here, and everything in it is in this working copy. Nobody loses anything if
+    /// it is replaced then.
+    ///
+    /// This is only to be asked of a file that is certainly not whole: it cannot be
+    /// opened with the key, or it is cut off. The mark alone proves nothing. A program
+    /// that saves the database without a new mark would be overwritten otherwise.
+    #[must_use]
+    pub fn has_sent_rest(&self, rest: &[u8], working_copy: Checksum) -> bool {
+        let mut files = self.sent_files(working_copy);
+        match SaveMark::of(rest) {
+            Some(mark) => files.any(|sent| sent.mark == mark),
+            // Nothing tells where it comes from, and there is nothing in it.
+            None => is_cut_off(rest) && files.next().is_some(),
+        }
+    }
+
+    /// What was sent, if this working copy includes it.
+    fn sent_files(&self, working_copy: Checksum) -> impl Iterator<Item = &SentFile> {
+        let sent = self.sent.as_ref();
+        let sent = sent.filter(|sent| sent.included_in == working_copy);
+        sent.into_iter().flat_map(|sent| &sent.files)
     }
 }
 
@@ -262,6 +383,76 @@ mod tests {
         assert_eq!(known.includes, Some(two));
         known.note_save(older, three);
         assert_eq!(known.includes, Some(two));
+    }
+
+    /// A file with the structure of a database, and with this byte as its master seed.
+    fn file(seed: u8) -> Vec<u8> {
+        let signature = [0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5, 1, 0, 4, 0];
+        let mut file = signature.to_vec();
+        file.extend([4, 32, 0, 0, 0]);
+        file.extend([seed; 32]);
+        file.extend([0; 5]);
+        // The hash and the HMAC of the header, a block and the closing one.
+        file.extend([0; 64 + 32]);
+        file.extend([3, 0, 0, 0, 1, 2, 3]);
+        file.extend([0; 32 + 4]);
+        file
+    }
+
+    /// What was sent counts for the working copy that includes it, and for everything
+    /// that is saved in its place.
+    #[test]
+    fn what_was_sent_follows_the_working_copy() {
+        let [one, two, older] = [b"1", b"2", b"0"].map(|it| Checksum::of(it));
+        let (first, second) = (file(1), file(2));
+        // Whether the whole file is known, and the rest of it.
+        let has_sent = |known: &Known, file: &[u8], copy| {
+            let whole = known.has_sent(Checksum::of(file), copy);
+            let rest = known.has_sent_rest(&file[..file.len() - 1], copy);
+            assert_eq!(whole, rest);
+            whole
+        };
+        let mut known = Known::default();
+        assert!(!has_sent(&known, &first, one));
+        assert!(!known.has_sent_rest(b"", one));
+        known.note_sending(&first, Checksum::of(&first));
+        known.note_save(Checksum::of(&first), one);
+        known.keep_sent_for(one);
+        assert!(has_sent(&known, &first, one));
+        assert!(!has_sent(&known, &second, one) && !has_sent(&known, &first, two));
+        known.note_save(older, two);
+        assert!(has_sent(&known, &first, one));
+        known.note_save(one, two);
+        assert!(has_sent(&known, &first, two) && !has_sent(&known, &first, one));
+        known.note_sending(&second, Checksum::of(&second));
+        known.note_save(Checksum::of(&second), two);
+        assert!(has_sent(&known, &first, two) && has_sent(&known, &second, two));
+
+        // Cut in its header, it could be each of them. What is no beginning of a
+        // database is from somebody else.
+        for len in [0, 5, 20, 50] {
+            assert!(known.has_sent_rest(&file(3)[..len], two), "{len}");
+        }
+        assert!(!known.has_sent_rest(b"<html>", two));
+
+        known.keep_sent_for(older);
+        assert_eq!(known.sent, None);
+    }
+
+    #[test]
+    fn not_more_is_remembered_than_necessary() {
+        let mut known = Known::default();
+        let mut last = Checksum::of(b"");
+        for seed in 1..=20 {
+            last = Checksum::of(&file(seed));
+            known.note_sending(&file(seed), last);
+            known.note_sending(&file(seed), last);
+        }
+        assert_eq!(known.sent.as_ref().unwrap().files.len(), MOST_SENT);
+        for (seed, is_known) in [(20, true), (13, true), (12, false)] {
+            assert_eq!(known.has_sent_rest(&file(seed), last), is_known);
+            assert_eq!(known.has_sent(Checksum::of(&file(seed)), last), is_known);
+        }
     }
 
     #[test]

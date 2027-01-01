@@ -8,10 +8,10 @@ use super::{
 };
 use crate::{
     decide::{
-        AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, about_clocks, after_load, after_look,
-        after_open, because_of, before_write,
+        AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, Method, about_clocks, after_load,
+        after_look, after_open, because_of, before_write,
     },
-    fingerprint::{Checksum, Fingerprint, Known},
+    fingerprint::{Checksum, Fingerprint, Known, SaveMark},
     local::{Local, Opened, Revision, WorkingCopy},
     status::{Problem, Status},
     summary::Summary,
@@ -42,6 +42,8 @@ pub(super) struct Run<'t> {
     /// Whether a new file has waited too long for its place once.
     was_late: bool,
     has_written: bool,
+    /// Whether one of these files was written without a check by the target.
+    was_unchecked: bool,
 }
 
 enum State {
@@ -61,7 +63,8 @@ enum State {
 enum Waiting {
     /// There is no file yet.
     Create,
-    /// This version was merged. If the target lacks something, it is replaced.
+    /// This version was merged, or it is what has arrived of a file from here. If
+    /// the target lacks something, it is replaced.
     Merged(Basis),
     /// This version is damaged, and the user has agreed to replace it.
     SetAside(Basis),
@@ -87,6 +90,7 @@ impl<'t> Run<'t> {
             restarts: 0,
             was_late: false,
             has_written: false,
+            was_unchecked: false,
         }
     }
 
@@ -130,6 +134,7 @@ impl<'t> Run<'t> {
         working_copy: WorkingCopy,
         summary: &mut Summary,
     ) -> Step<State> {
+        self.known.keep_sent_for(working_copy.checksum);
         let seen = match self.look(working_copy.checksum)? {
             (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(State::Done(working_copy.checksum)),
@@ -156,8 +161,11 @@ impl<'t> Run<'t> {
             }
             AfterLoad::Merged => Ok(State::Waiting(Waiting::Merged(basis))),
             AfterLoad::Open => {
+                let mark = SaveMark::of(&file);
+                let is_rest = self.known.has_sent_rest(&file, working_copy.checksum)
+                    || (mark.is_some() && mark == working_copy.mark);
                 let opened = local.open(file, self.access.control());
-                self.merge(local, opened, basis, summary)
+                self.merge(local, opened, basis, is_rest, summary)
             }
         }
     }
@@ -168,14 +176,21 @@ impl<'t> Run<'t> {
         local: &mut L,
         opened: keemesh_core::Result<Opened<L::Version>>,
         basis: Basis,
+        is_rest: bool,
         summary: &mut Summary,
     ) -> Step<State> {
         let now = self.access.control().now();
         let latest = opened.as_ref().map(|opened| opened.latest_change);
-        let after = after_open(latest, self.access.capabilities(), self.agreed, now);
+        let capabilities = self.access.capabilities();
+        let after = after_open(latest, is_rest, capabilities, self.agreed, now);
         let opened = match (after, opened) {
             (AfterOpen::Merge, Ok(opened)) => opened,
             (AfterOpen::SetAside, _) => return Ok(State::Waiting(Waiting::SetAside(basis))),
+            (AfterOpen::Replace, _) => {
+                // Nothing of it is merged, so the target lacks everything.
+                self.merged = None;
+                return Ok(State::Waiting(Waiting::Merged(basis)));
+            }
             (AfterOpen::Stop(status), _) => return Err(Halt::Stop(status)),
             (AfterOpen::Merge, Err(error)) => return Err(Halt::Stop(because_of(&error))),
         };
@@ -275,6 +290,7 @@ impl<'t> Run<'t> {
     fn note_synced(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
         self.note_merged(basis, is_old_format, working_copy);
         self.known.arrived = Some(working_copy);
+        self.known.sent = None;
     }
 
     pub(super) fn may_write(
@@ -300,8 +316,12 @@ impl<'t> Run<'t> {
             checksum: copy.checksum,
             overwrites_directly: self.overwrites_directly,
         };
-        let seen = sending.send(&mut self.access, basis)?;
+        // Before it happens: whatever goes wrong from here on, the next look can find
+        // a part of this file.
+        self.known.note_sending(copy.file, copy.checksum);
+        let (seen, method) = sending.send(&mut self.access, basis)?;
         self.has_written = true;
+        self.was_unchecked |= method != Method::Conditional;
         let basis = Basis {
             seen,
             checksum: copy.checksum,
@@ -389,6 +409,7 @@ impl<'t> Run<'t> {
             },
             known: self.known,
             has_written: self.has_written,
+            was_unchecked: self.was_unchecked,
         }
     }
 }

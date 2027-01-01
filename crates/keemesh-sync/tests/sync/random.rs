@@ -94,6 +94,8 @@ impl Play {
             is_ahead_by: rng.one_of(&[0, 0, 0, -16, -400, -3000, -20_000]),
             is_writable: true,
             overwrites_directly: !is_strict && rng.below(6) == 0,
+            // The servers that are not strict can keep the half of a file.
+            writes_in_place: is_strict || rng.below(2) == 0,
         };
         // The first device reaches all targets, so there is always a way from
         // one device to another one.

@@ -287,6 +287,7 @@ fn route(address: webdav::Address) -> Route {
         address,
         trust: Trust::Authorities,
         checks_versions: false,
+        writes_in_place: false,
     }
 }
 

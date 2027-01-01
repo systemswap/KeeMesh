@@ -26,6 +26,7 @@ fn to_nowhere(nowhere: &Nowhere, scheme: &str, trust: Trust) -> Route {
         address: Address::parse(&address).unwrap(),
         trust,
         checks_versions: false,
+        writes_in_place: true,
     }
 }
 
@@ -65,6 +66,7 @@ fn a_silent_address_does_not_hold_up_the_others() {
         address: Address::parse(&address).unwrap(),
         trust: Trust::Authorities,
         checks_versions: false,
+        writes_in_place: true,
     };
     let outside = answering("outside");
     let mut second = outside.route(Trust::Authorities);

@@ -25,6 +25,12 @@ pub struct Findings {
     pub renames: bool,
     /// A file does not take the place of another one if that is not wanted.
     pub keeps_existing: bool,
+    /// The old file stays as it was if the connection breaks in the middle of a new
+    /// one. Some servers write over it while the new one arrives, and keep the half
+    /// of it. This is only tried out if the server checks versions: otherwise the
+    /// database is not written in its place anyway. It is the value for
+    /// [`Route::writes_in_place`](super::Route::writes_in_place).
+    pub keeps_whole: bool,
 }
 
 /// How often it is tried to get a version that is not marked as weak. A server
@@ -33,13 +39,22 @@ pub struct Findings {
 const ATTEMPTS: usize = 5;
 const BETWEEN_ATTEMPTS: Duration = Duration::from_secs(1);
 
+/// The size of the file that is sent only by half. A server usually writes larger
+/// pieces than a few bytes, and would seem to keep the old file otherwise.
+const BROKEN_OFF: usize = 128 * 1024;
+
+/// So often it is looked whether the old file is still there after the connection
+/// has ended. A server can need a moment to notice it.
+const LOOKS: usize = 3;
+
 /// The files for the examination all have the same size. A server could notice a
 /// change only by the size otherwise.
 const CONTENTS: [&[u8]; 4] = [b"KeeMesh 1", b"KeeMesh 2", b"KeeMesh 3", b"KeeMesh 4"];
 
 impl WebDav {
-    /// Tries out which conditions the server checks, and whether it can rename
-    /// files. For the setup of a target, with one address at a time.
+    /// Tries out which conditions the server checks, whether it can rename files, and
+    /// what it does if the connection breaks in the middle of a file. For the setup of
+    /// a target, with one address at a time.
     ///
     /// A server that does not know a condition ignores it silently. This can only
     /// be seen from what it does, so files are written that must not be written.
@@ -85,11 +100,42 @@ impl WebDav {
         let _ = self.try_rename(one, other, Existing::Replace, control)?;
         let is_there = self.content(other, control)?.is_some_and(|it| it != fourth);
         let is_gone = self.content(one, control)?.is_none();
+        // This comes last: the server can hold the file for a while afterwards.
+        let keeps_whole = checks_versions && self.keeps_whole(other, control)?;
         Ok(Findings {
             checks_versions,
             renames: is_there && is_gone,
             keeps_existing,
+            keeps_whole,
         })
+    }
+
+    /// Whether a file stays as it was if the connection breaks in the middle of a new
+    /// one.
+    fn keeps_whole(&mut self, name: &str, control: &dyn Control) -> Result<bool> {
+        let Some(old) = self.content(name, control)? else {
+            return Ok(false);
+        };
+        let Some(version) = self.strong_version(name, control)? else {
+            return Ok(false);
+        };
+        let resource = Resource::Beside(name);
+        let condition = Condition::IfVersion(&version);
+        let content = vec![b'K'; BROKEN_OFF];
+        block_on(self.write_half(resource, &content, condition, control))?;
+        for _ in 0..LOOKS {
+            control.pause(BETWEEN_ATTEMPTS);
+            match self.content(name, control) {
+                Ok(content) if content.as_ref() == Some(&old) => {}
+                // Gone, cut off, or still held by the server.
+                Ok(_)
+                | Err(TargetError::TooLarge | TargetError::Busy(_) | TargetError::Refused) => {
+                    return Ok(false);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(true)
     }
 
     fn try_rename(

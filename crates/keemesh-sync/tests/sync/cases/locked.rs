@@ -6,10 +6,10 @@ use keemesh_sync::{
     target::TargetError,
 };
 
-use super::{PLAIN, SHARE, Scene, WEBDAV, before, overwritten, trouble};
+use super::{HALVING, PLAIN, SHARE, Scene, WEBDAV, before, overwritten, trouble};
 use crate::connection::{Call, Link, Trouble};
 
-const ALL: [Link; 3] = [WEBDAV, PLAIN, SHARE];
+const ALL: [Link; 4] = [WEBDAV, HALVING, PLAIN, SHARE];
 
 /// The changes arrive byte for byte, and are proven as usual.
 #[test]

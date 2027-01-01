@@ -132,6 +132,7 @@ impl Target for Smb {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             checks_versions: false,
+            writes_in_place: false,
             is_writable: true,
             needs_extension: false,
         }

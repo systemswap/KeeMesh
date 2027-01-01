@@ -469,6 +469,19 @@ impl<'a> RawHeader<'a> {
     }
 }
 
+/// What tells this save of a database from every other one, or `None` if the
+/// header is not there as a whole.
+///
+/// It is the master seed: 32 random bytes that every program draws anew for
+/// every save. They are at the beginning of the file and not secret. Therefore
+/// they still tell which file it was to be if only a part of it has arrived
+/// somewhere. Nothing proves that they are right: without the key, they only say
+/// what somebody has written there.
+#[must_use]
+pub fn mark_of_save(file: &[u8]) -> Option<[u8; 32]> {
+    RawHeader::split(file).ok()?.array(id::MASTER_SEED).ok()
+}
+
 fn dictionary(id: u8, data: &[u8]) -> Result<VariantDictionary> {
     VariantDictionary::parse(data).map_err(|problem| match problem {
         dictionary::Problem::Malformed => damaged(FieldProblem::Dictionary(id)),

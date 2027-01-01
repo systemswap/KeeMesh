@@ -23,7 +23,7 @@ use rustls::ServerConfig;
 use sha2::Digest;
 
 use crate::{
-    connection::{Connection, Protocol, Trouble},
+    connection::{Connection, Link, Protocol, Trouble},
     server::{Condition, DATABASE, Request},
     stage::World,
     support::{
@@ -143,7 +143,7 @@ impl Outcome for () {
 }
 
 impl Wire {
-    pub(crate) fn new(rng: &mut Rng, protocol: Protocol) -> Self {
+    pub(crate) fn new(rng: &mut Rng, link: Link) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let is_encrypted = rng.below(4) == 0;
         let login = rng.one_of(&[LoginKind::None, LoginKind::Basic, LoginKind::Digest]);
@@ -160,7 +160,8 @@ impl Wire {
                 } else {
                     Trust::Authorities
                 },
-                checks_versions: protocol == Protocol::WebDav,
+                checks_versions: link.protocol == Protocol::WebDav,
+                writes_in_place: link.writes_in_place,
             };
             let login = (login != LoginKind::None)
                 .then(|| Login::new("somebody".to_owned(), "secret".to_owned().into()).unwrap());

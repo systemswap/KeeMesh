@@ -12,7 +12,7 @@ use std::{
 use base64::{Engine, prelude::BASE64_STANDARD};
 
 use super::{
-    disk::{Disk, Quirks},
+    disk::{Disk, Quirks, Turns},
     server::Server,
     support::{
         certificate::{Identity, Version},
@@ -30,6 +30,15 @@ pub(crate) enum Asks {
     Checksum,
 }
 
+/// How a connection to a server ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Line {
+    Good,
+    /// It is lost in the middle of the next file that is sent.
+    FailsInAFile,
+    Lost,
+}
+
 /// What a server does before it looks at its files.
 pub(crate) struct Door {
     pub(crate) asks: Asks,
@@ -38,6 +47,7 @@ pub(crate) struct Door {
     pub(crate) root: &'static str,
     /// An answer to every request.
     pub(crate) says: Option<Answer>,
+    pub(crate) line: Line,
     /// Is told of every request before the answer.
     pub(crate) watch: Box<dyn FnMut(&Request) + Send>,
 }
@@ -69,6 +79,7 @@ impl Dav {
             password: LOGIN,
             root: "/dav/",
             says: None,
+            line: Line::Good,
             watch: Box::new(|_| {}),
         }));
         let (logins, readable) = (Arc::<AtomicUsize>::default(), Arc::<AtomicUsize>::default());
@@ -76,19 +87,34 @@ impl Dav {
         let act = {
             let (disk, door) = (Arc::clone(&disk), Arc::clone(&door));
             let (logins, readable) = (Arc::clone(&logins), Arc::clone(&readable));
-            move |request: &Request| {
+            move |request: &mut Request| {
                 let mut door = door.lock().unwrap();
+                let was_good = door.line != Line::Lost;
+                if request.method == "PUT" && door.line == Line::FailsInAFile {
+                    request.content.truncate(request.content.len() / 2);
+                    door.line = Line::Lost;
+                }
+                let is_answered = door.line != Line::Lost;
+                if !was_good {
+                    return None;
+                }
                 (door.watch)(request);
                 if let Some(login) = request.header("Authorization") {
                     logins.fetch_add(1, Ordering::SeqCst);
                     readable.fetch_add(usize::from(login.starts_with("Basic")), Ordering::SeqCst);
                 }
-                door.answer(request, &disk)
+                let answer = door.answer(request, &disk);
+                is_answered.then_some(answer)
             }
         };
+        let turns = quirks.keeps_halves.then(Turns::default);
         let server = Server::new(encryption, move |visit| {
-            if let Some(request) = visit.request() {
-                act(&request).send(&mut *visit.stream);
+            let _turn = turns.as_ref().map(|turns| turns.wait(visit.number));
+            if let Some((mut request, is_whole)) = visit.arrived_at(quirks.keeps_halves)
+                && let Some(answer) = act(&mut request)
+                && is_whole
+            {
+                answer.send(&mut *visit.stream);
             }
         });
         Self {

@@ -136,6 +136,7 @@ impl ServerSetup {
             for (route, file) in routes.iter_mut().zip(files) {
                 route.address = file;
                 route.checks_versions = false;
+                route.writes_in_place = false;
             }
         }
         place

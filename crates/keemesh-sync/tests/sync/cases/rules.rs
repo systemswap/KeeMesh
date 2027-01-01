@@ -7,7 +7,8 @@ use keemesh_sync::{
 };
 
 use super::{
-    PLAIN, REPLACE, SHARE, Scene, WEBDAV, before, deleted, has_text, overwritten, renamed, trouble,
+    HALVING, PLAIN, REPLACE, SHARE, Scene, WEBDAV, before, deleted, has_text, overwritten, renamed,
+    trouble,
 };
 use crate::{
     connection::{Call, Link, Scripted, Trouble},
@@ -15,8 +16,9 @@ use crate::{
 };
 
 /// Every way to write.
-const ALL: [Link; 4] = [
+const ALL: [Link; 5] = [
     WEBDAV,
+    HALVING,
     PLAIN,
     SHARE,
     Link {
@@ -153,17 +155,21 @@ fn a_file_that_was_damaged_on_its_way_is_not_moved() {
 /// Rule 3. The target says that all is well, and has only half of the file.
 #[test]
 fn half_a_file_never_counts_as_arrived() {
-    for link in [WEBDAV, ALL[3]] {
+    for link in [WEBDAV, ALL[4]] {
         let scene = Scene::in_sync(link);
         scene.enter(0, "from device 0");
-        scene.script([trouble(Call::WriteDatabase, Trouble::HalfUnnoticed)]);
+        let always = || trouble(Call::WriteDatabase, Trouble::HalfUnnoticed);
+        scene.script([always(), always(), always()]);
         let before = scene.arrived(0);
-        let status = scene.sync(0);
-        assert!(
-            matches!(status[..], [Status::Failed(Problem::Unreadable(_))]),
-            "{status:?}"
-        );
+        let not_verified = Status::Failed(Problem::NotVerified);
+        assert_eq!(scene.sync(0), [not_verified]);
+        scene.assert_script_is_over();
         assert_eq!(scene.arrived(0), before);
+        // If it happens once, the next attempt puts it right.
+        scene.script([always()]);
+        assert_eq!(scene.sync(0), [Status::Synced]);
+        scene.assert_script_is_over();
+        assert!(scene.has_target(0, "from device 0"));
     }
     // Under another name it does not even get that far.
     let scene = Scene::in_sync(PLAIN);
@@ -288,7 +294,7 @@ fn a_second_file_from_the_same_moment_is_noticed() {
 /// have taken its look before or after the clock was set.
 #[test]
 fn a_time_that_comes_twice_is_noticed() {
-    for link in [WEBDAV, SHARE, ALL[3]] {
+    for link in [WEBDAV, HALVING, SHARE, ALL[4]] {
         for is_look_before in [true, false] {
             let scene = Scene::in_sync(link);
             let other = scene.file_with(1, "from device 1");

@@ -32,7 +32,7 @@ use keemesh_sync::{
     setup::Patience,
     target::{Condition, Control, Place, Target},
     tls::{CertificateFingerprint, Trust},
-    webdav::{Address, Login, Route, WebDav, certificate_of},
+    webdav::{Address, Findings, Login, Route, WebDav, certificate_of},
 };
 
 use crate::{
@@ -92,13 +92,15 @@ impl Scene {
 
     /// The target in the folder of the test, or in one below it. Its first question
     /// has no login.
-    fn target(&self, below: &str, checks_versions: bool) -> Watched<'_, WebDav> {
+    /// It writes in place only after both was found out.
+    fn target(&self, below: &str, found: Option<&Findings>) -> Watched<'_, WebDav> {
         let fingerprint = self.certificate.as_deref();
         let fingerprint = fingerprint.map(|it| CertificateFingerprint::parse(it).unwrap());
         let route = Route {
             address: self.address(below),
             trust: fingerprint.map_or(Trust::Authorities, Trust::Exactly),
-            checks_versions,
+            checks_versions: found.is_some_and(|found| found.checks_versions),
+            writes_in_place: found.is_some_and(|found| found.keeps_whole),
         };
         let (user, password) = self.login.clone();
         let login = Login::new(user, password.into());
@@ -169,7 +171,7 @@ fn run(scene: &Scene) {
         "NOT RUN: every request would need a question without a login"
     );
 
-    let mut one = scene.target("", false);
+    let mut one = scene.target("", None);
     steps.first_look(&mut one);
     steps.finish(&mut one, |one| {
         let findings = one.target.examine(&steps.person()).unwrap();
@@ -179,10 +181,10 @@ fn run(scene: &Scene) {
         versions(steps, one);
         a_folder(scene, &raw, one);
         steps.a_cancelled_write(one, 3);
-        steps.a_missing_folder(&mut scene.target(&steps.beside(" missing"), false));
+        steps.a_missing_folder(&mut scene.target(&steps.beside(" missing"), None));
         // One device writes beside the database and renames, the other one with a
         // condition if the server checks it.
-        let mut other = scene.target("", findings.checks_versions);
+        let mut other = scene.target("", Some(&findings));
         steps.two_devices(one, &mut other);
     });
     note(&format!(
@@ -377,13 +379,13 @@ mod with_our_own_server {
         let (server, _, fingerprint) = server(Quirks::default());
         let scene = scene(&server, Some(fingerprint));
         let run = catch_unwind(AssertUnwindSafe(|| {
-            let mut one = scene.target("", false);
+            let mut one = scene.target("", None);
             scene.run.first_look(&mut one);
             let mut stranger = Scene::new(&scene.folder, login(), scene.certificate.clone());
             stranger.login.1 = "wrong".to_owned();
             let count = |server: &Server| server.requests().len();
             scene.run.finish(&mut one, |one| {
-                let other = stranger.target("", false).target;
+                let other = stranger.target("", None).target;
                 let mut other = scene.run.watch(other);
                 assert!(other.look(Place::Database, &scene.run.person()).is_err());
                 let before = count(&server);

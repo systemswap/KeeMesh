@@ -130,6 +130,7 @@ impl Target for LocalPath {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             checks_versions: false,
+            writes_in_place: false,
             is_writable: !self.facts.is_read_only,
             needs_extension: false,
         }

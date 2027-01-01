@@ -2,7 +2,7 @@
 //! a loading. What is wrong would cost data.
 
 use keemesh_sync::{
-    fingerprint::{Checksum, Fingerprint, Known},
+    fingerprint::{Checksum, Fingerprint, Known, SaveMark, Sent, SentFile},
     target::{Attributes, Look, Moment, Version},
 };
 
@@ -39,6 +39,15 @@ fn known() -> Known {
         }),
         arrived: Some(sum(2)),
         includes: Some(sum(3)),
+        sent: Some(Sent {
+            files: [0xA5, 9]
+                .map(|byte| SentFile {
+                    mark: SaveMark::from_bytes([byte; 32]),
+                    checksum: sum(byte),
+                })
+                .into(),
+            included_in: sum(4),
+        }),
     }
 }
 
@@ -115,6 +124,56 @@ fn everything_about_a_target_comes_back() {
     store.save_job(&config).run().unwrap();
     let known = only_target(&place.read()).known.clone();
     assert!(known.fingerprint.is_none() && known.arrived.is_none() && known.includes.is_none());
+    assert!(known.sent.is_none());
+}
+
+/// What was sent is known as a whole or not at all: with a part of it, a file could seem
+/// to come from somebody else, and with a wrong one from here.
+#[test]
+fn what_was_sent_is_complete_or_forgotten() {
+    let (place, document) = document();
+    let sent = |document: &Value| document["databases"][0]["targets"][0]["sent"].clone();
+    let good = sent(&document);
+    let (file, included_in) = (&good["files"][0], &good["included_in"]);
+    let (mark, checksum) = (&file["mark"], &file["checksum"]);
+    for (is_known, value) in [
+        (true, good.clone()),
+        (false, Value::Null),
+        (false, json!([])),
+        (false, json!({ "files": [file] })),
+        (false, json!({ "included_in": included_in })),
+        (false, json!({ "files": file, "included_in": included_in })),
+        (
+            false,
+            json!({ "files": [file, 7], "included_in": included_in }),
+        ),
+        (false, json!({ "files": [file], "included_in": "ab" })),
+        (
+            false,
+            json!({ "files": [{ "mark": mark }], "included_in": included_in }),
+        ),
+        (
+            false,
+            json!({ "files": [{ "checksum": checksum }], "included_in": included_in }),
+        ),
+        (
+            false,
+            json!({ "files": [file, { "mark": "ab", "checksum": checksum }], "included_in": included_in }),
+        ),
+    ] {
+        let mut changed = document.clone();
+        changed["databases"][0]["targets"][0]["sent"] = value.clone();
+        place.put("config.json", &changed.to_string());
+        let known = only_target(&place.read()).known.clone();
+        assert_eq!(known.sent.is_some(), is_known, "{value}");
+        assert!(known.fingerprint.is_some() && known.includes.is_some());
+    }
+    // It does not need a fingerprint: of the first file only a part can have arrived.
+    let mut changed = document.clone();
+    changed["databases"][0]["targets"][0]["fingerprint"] = Value::Null;
+    place.put("config.json", &changed.to_string());
+    let known = only_target(&place.read()).known.clone();
+    assert!(known.sent.is_some() && known.includes.is_none());
 }
 
 /// What a target does not tell is remembered as such.
@@ -397,6 +456,7 @@ fn a_file_beside_knows_nothing_of_the_targets() {
     assert_eq!(target.id(), id);
     assert_eq!(target.place(), only_target(&config).place());
     assert!(target.known.arrived.is_none() && target.known.includes.is_none());
+    assert!(target.known.sent.is_none());
     // Without this, a file that has disappeared would be created again.
     assert!(target.known.fingerprint.is_some());
     assert_eq!(target.status(), Some("pending"));
@@ -419,7 +479,7 @@ fn with_same_id(id: TargetId) -> Config {
 #[test]
 fn targets_differ_in_everything() {
     let (config, id) = with_target();
-    let changes: [fn(&mut Target); 12] = [
+    let changes: [fn(&mut Target); 14] = [
         |it| it.place = TargetPlace::LocalPath("/other".into()),
         |it| it.overwrites_directly = false,
         |it| it.allows_other_clock = false,
@@ -428,6 +488,8 @@ fn targets_differ_in_everything() {
         |it| it.known.arrived = None,
         |it| it.known.includes = Some(sum(9)),
         |it| it.known.fingerprint = None,
+        |it| it.known.sent = None,
+        |it| it.known.sent.as_mut().unwrap().files.truncate(1),
         |it| it.known.fingerprint.as_mut().unwrap().is_old_format = false,
         |it| it.known.fingerprint.as_mut().unwrap().seen_at = None,
         |it| it.status = None,

@@ -356,6 +356,7 @@ impl Notes {
         for target in &mut targets {
             target.known.arrived = None;
             target.known.includes = None;
+            target.known.sent = None;
             if target.status.as_deref() == Some(Status::Synced.code()) {
                 target.status = Some(Status::Pending.code().to_owned());
             }

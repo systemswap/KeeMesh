@@ -6,7 +6,7 @@
 use keemesh_core::merge::{Changes, Log};
 
 use crate::{
-    fingerprint::Checksum,
+    fingerprint::{Checksum, SaveMark},
     target::{Control, Moment},
 };
 
@@ -23,6 +23,9 @@ pub struct WorkingCopy {
     pub checksum: Checksum,
     /// Whether it is of KDBX 3.1.
     pub is_old_format: bool,
+    /// What tells it from every other save, also if only a part of it has arrived
+    /// at a target. The program can have ended before it noted that it was sent.
+    pub mark: Option<SaveMark>,
 }
 
 /// Counts the states of the open database: two states with the same number are

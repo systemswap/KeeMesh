@@ -19,7 +19,7 @@ use crate::{
     JobControl,
     testing::webdav::{
         disk::Quirks,
-        door::{Asks, Dav, LOGIN, USER},
+        door::{Asks, Dav, LOGIN, Line, USER},
         support::{
             certificate::{Identity, Text},
             http::Answer,

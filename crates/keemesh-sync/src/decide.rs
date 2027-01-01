@@ -152,15 +152,20 @@ pub enum AfterOpen {
     Merge,
     /// Move it out of the way, and write a new file.
     SetAside,
+    /// Write the working copy over it. It is what has arrived of a file that was
+    /// sent from here, and everything in it is in the working copy (SYNC-29a).
+    Replace,
     /// Leave the target alone.
     Stop(Status),
 }
 
 /// Decides after a file was opened, with the time of the latest change in it, or
-/// after that has failed.
+/// after that has failed. `is_rest` says whether it was sent from here and has
+/// perhaps arrived only in part.
 #[must_use]
 pub fn after_open(
     opened: Result<Option<Moment>, &Error>,
+    is_rest: bool,
     capabilities: Capabilities,
     agreed: Agreed,
     now: Moment,
@@ -177,6 +182,7 @@ pub fn after_open(
             AfterOpen::Stop(Status::Confirm(Question::FromTheFuture { device, change }))
         }
         Ok(_) => AfterOpen::Merge,
+        Err(error) if is_damage(error) && is_rest => AfterOpen::Replace,
         Err(error) if is_damage(error) && may_replace => AfterOpen::SetAside,
         Err(error) => AfterOpen::Stop(because_of(error)),
     }
@@ -253,6 +259,14 @@ pub enum Method {
     Overwriting,
 }
 
+/// Whether a file may be written in its place with a condition, as soon as there is
+/// a version for it. If the target can do nothing else than overwrite the old file,
+/// a condition is always better than none.
+#[must_use]
+pub fn may_use_conditions(capabilities: Capabilities, overwrites_directly: bool) -> bool {
+    capabilities.checks_versions && (capabilities.writes_in_place || overwrites_directly)
+}
+
 /// Chooses the method. `look` is the file that is to be replaced, or `None` if
 /// there is none.
 #[must_use]
@@ -264,7 +278,7 @@ pub fn method_for(
     let version = look.map(|look| look.attributes.version.as_ref());
     // Without a file the condition is that there is none, and needs no version.
     let has_condition = version.is_none_or(|it| it.is_some_and(|version| !version.is_weak));
-    if capabilities.checks_versions && has_condition {
+    if may_use_conditions(capabilities, overwrites_directly) && has_condition {
         Method::Conditional
     } else if overwrites_directly {
         Method::Overwriting
@@ -365,23 +379,27 @@ pub fn before_look_while_locked(known: &Known, working_copy: Checksum) -> Before
 pub enum LockedLoad {
     /// The working copy is there already.
     UpToDate,
-    /// It is the known version, which is in the working copy. Write.
+    /// It is the known version, or it was sent from here and has arrived, perhaps only
+    /// in part. All of this is in the working copy. Write.
     Write,
     /// It has to be merged.
     Stop(Status),
 }
 
 /// Decides by the content of a file while the database is locked (SYNC-07).
+/// `is_rest` says whether it is certainly cut off and was sent from here, see
+/// [`Known::has_sent_rest`].
 #[must_use]
 pub fn after_load_while_locked(
     loaded: Checksum,
+    is_rest: bool,
     known: &Known,
     working_copy: Checksum,
 ) -> LockedLoad {
     let fingerprint = known.fingerprint.as_ref().map(|it| it.checksum);
     if loaded == working_copy {
         LockedLoad::UpToDate
-    } else if fingerprint == Some(loaded) {
+    } else if fingerprint == Some(loaded) || known.has_sent(loaded, working_copy) || is_rest {
         LockedLoad::Write
     } else {
         LockedLoad::Stop(Status::Locked)

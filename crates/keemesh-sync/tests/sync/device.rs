@@ -14,7 +14,7 @@ use keemesh_core::{
 };
 use keemesh_sync::{
     decide::Agreed,
-    fingerprint::{Checksum, Known},
+    fingerprint::{Checksum, Known, SaveMark},
     local::{Adopted, Local, Opened, Revision, Saved, WorkingCopy, WorkingCopyFailed},
     procedure::{Job, LockedCopy, Outcome, Report, send_while_locked, sync},
     status::Status,
@@ -406,6 +406,7 @@ impl Local for &Device {
         Ok(WorkingCopy {
             checksum: Checksum::of(&self.state.borrow().disk),
             is_old_format: false,
+            mark: SaveMark::of(&self.state.borrow().disk),
         })
     }
 

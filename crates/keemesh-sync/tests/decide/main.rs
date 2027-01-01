@@ -59,12 +59,11 @@ fn all_permissions() -> Vec<Agreed> {
 }
 
 fn all_capabilities() -> Vec<Capabilities> {
-    let all = BOTH.into_iter().flat_map(|checks_versions| {
-        BOTH.map(|is_writable| Capabilities {
-            checks_versions,
-            is_writable,
-            needs_extension: false,
-        })
+    let all = (0..8).map(|number| Capabilities {
+        checks_versions: number & 1 > 0,
+        writes_in_place: number & 2 > 0,
+        is_writable: number & 4 > 0,
+        needs_extension: false,
     });
     all.collect()
 }

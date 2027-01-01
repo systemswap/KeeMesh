@@ -114,11 +114,8 @@ impl Stop {
             Some(Access::LocalPath(path)) => Some(path),
             _ => None,
         };
-        let checks_versions = access.as_ref().map(|access| match access {
-            Access::LocalPath(path) => path.capabilities().checks_versions,
-            Access::Server(server) => server.capabilities().checks_versions,
-        });
         let has_written = report.as_ref().is_some_and(|report| report.has_written);
+        let needs_look = report.as_ref().is_some_and(|report| report.was_unchecked);
         let (state, known) = match report {
             Some(report) => (TargetState::Asked(report.status), report.known),
             None => (otherwise, target.known),
@@ -132,7 +129,7 @@ impl Stop {
                 state
             },
             has_written,
-            needs_look: has_written && checks_versions == Some(false),
+            needs_look,
             known,
             mount_point: mount_point.or(target.mount_point),
         }

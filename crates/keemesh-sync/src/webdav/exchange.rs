@@ -48,6 +48,9 @@ pub(super) struct Request {
     pub(super) path: String,
     pub(super) headers: HeaderMap,
     pub(super) content: Bytes,
+    /// So much of the content is sent, and then nothing more, although the server
+    /// was told its whole size. `None` for all of it.
+    pub(super) stops_after: Option<usize>,
 }
 
 /// An answer whose content has not been read yet.
@@ -73,7 +76,7 @@ impl Answer {
     /// Whether the request may have been sent is up to
     /// [`Meter::has_begun`].
     pub(super) async fn to(request: Request, pipe: Pipe, meter: &Meter) -> Result<Self> {
-        let content = Content::new(request.content, meter);
+        let content = Content::new(request.content, request.stops_after, meter);
         let mut message = hyper::Request::new(content);
         *message.method_mut() = request.method;
         *message.uri_mut() = Uri::try_from(request.path).map_err(|_| TargetError::Refused)?;
@@ -236,17 +239,25 @@ fn failure(error: &hyper::Error) -> TargetError {
 /// The content of a request.
 struct Content {
     rest: Bytes,
+    /// So much of it is still sent.
+    allowed: usize,
     meter: Meter,
 }
 
 impl Content {
-    fn new(content: Bytes, meter: &Meter) -> Self {
-        if content.is_empty() {
-            meter.set_handed_over();
-        }
-        Self {
+    fn new(content: Bytes, stops_after: Option<usize>, meter: &Meter) -> Self {
+        let this = Self {
+            allowed: stops_after.unwrap_or(content.len()).min(content.len()),
             rest: content,
             meter: meter.clone(),
+        };
+        this.note_end();
+        this
+    }
+
+    fn note_end(&self) {
+        if self.allowed == 0 {
+            self.meter.set_handed_over();
         }
     }
 }
@@ -263,10 +274,15 @@ impl Body for Content {
         if this.rest.is_empty() {
             return Poll::Ready(None);
         }
-        let piece = this.rest.split_to(this.rest.len().min(PIECE));
-        if this.rest.is_empty() {
-            this.meter.set_handed_over();
+        if this.allowed == 0 {
+            // Nothing wakes this up any more. Whoever wants a request that stops in
+            // its middle ends the connection.
+            return Poll::Pending;
         }
+        let size = this.allowed.min(PIECE);
+        let piece = this.rest.split_to(size);
+        this.allowed = this.allowed.saturating_sub(size);
+        this.note_end();
         Poll::Ready(Some(Ok(Frame::data(piece))))
     }
 

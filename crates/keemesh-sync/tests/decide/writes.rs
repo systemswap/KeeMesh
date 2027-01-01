@@ -130,6 +130,12 @@ impl Way {
     fn can_be_checked(&self) -> bool {
         self.capabilities.checks_versions && matches!(self.old, Old::NoFile | Old::StrongVersion)
     }
+
+    /// The condition can be checked, and a write that breaks off costs nothing, or the
+    /// file would be overwritten without a condition otherwise.
+    fn is_conditional(&self) -> bool {
+        self.can_be_checked() && (self.capabilities.writes_in_place || self.overwrites_directly)
+    }
 }
 
 /// The safest way that the target offers. Nobody overwrites directly if there is
@@ -151,18 +157,18 @@ fn every_way_to_write() {
         &cases,
         &[
             (
-                "the target can check the condition",
-                Way::can_be_checked,
+                "the target can check the condition, and the old file is safe",
+                Way::is_conditional,
                 Method::Conditional,
             ),
             (
-                "it cannot, and it can rename",
-                |it| !it.can_be_checked() && !it.overwrites_directly,
+                "it cannot, or it keeps the half of a file, and it can rename",
+                |it| !it.is_conditional() && !it.overwrites_directly,
                 Method::Renaming,
             ),
             (
                 "it can do neither",
-                |it| !it.can_be_checked() && it.overwrites_directly,
+                |it| !it.is_conditional() && it.overwrites_directly,
                 Method::Overwriting,
             ),
         ],

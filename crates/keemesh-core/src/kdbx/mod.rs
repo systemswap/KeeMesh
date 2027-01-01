@@ -32,6 +32,7 @@
 mod blocks;
 mod compression;
 mod dictionary;
+mod extent;
 mod header;
 mod header_hash;
 mod inner_header;
@@ -46,7 +47,8 @@ mod settings;
 pub use compression::Compression;
 pub(crate) use compression::PayloadReader;
 pub use dictionary::{VariantDictionary, VariantValue};
-pub use header::{FileHeader, FormatVersion};
+pub use extent::is_cut_off;
+pub use header::{FileHeader, FormatVersion, mark_of_save};
 pub use inner_header::Attachment;
 pub use keys::TransformedKey;
 pub use limits::{Confirmed, Cost, CostKind, LimitKind, Limits, Threshold};

@@ -33,11 +33,13 @@ fn examine(quirks: Quirks) -> Result<Findings, TargetError> {
     findings
 }
 
+/// The test server keeps no halves. Where no versions are checked, nobody asks.
 fn findings(checks_versions: bool, renames: bool, keeps_existing: bool) -> Findings {
     Findings {
         checks_versions,
         renames,
         keeps_existing,
+        keeps_whole: checks_versions,
     }
 }
 
@@ -100,6 +102,31 @@ fn a_server_that_cannot_rename_as_it_should() {
         let result = examine(quirks);
         assert_eq!(result, Ok(findings(true, false, false)), "{quirks:?}");
     }
+}
+
+/// It checks versions and does everything else right, but a connection that breaks leaves
+/// half a file. Nobody would notice without trying it (SYNC-26).
+#[test]
+fn a_server_that_keeps_halves() {
+    let quirks = Quirks {
+        keeps_halves: true,
+        ..Quirks::default()
+    };
+    let expected = Findings {
+        keeps_whole: false,
+        ..findings(true, true, true)
+    };
+    assert_eq!(examine(quirks), Ok(expected));
+    // The same if a file cannot take the place of another one.
+    let quirks = Quirks {
+        has_no_move: true,
+        ..quirks
+    };
+    let expected = Findings {
+        keeps_whole: false,
+        ..findings(true, false, false)
+    };
+    assert_eq!(examine(quirks), Ok(expected));
 }
 
 #[test]

@@ -38,6 +38,8 @@ pub(crate) struct Link {
     pub(crate) is_ahead_by: i64,
     pub(crate) is_writable: bool,
     pub(crate) overwrites_directly: bool,
+    /// Whether the device writes the database in its place, with a condition.
+    pub(crate) writes_in_place: bool,
 }
 
 /// What goes wrong with one call.
@@ -135,7 +137,7 @@ impl<'d> Connection<'d> {
             device,
             number,
             link,
-            wire: is_http.then(|| Wire::new(&mut device.rng.borrow_mut(), link.protocol)),
+            wire: is_http.then(|| Wire::new(&mut device.rng.borrow_mut(), link)),
             last_look: 0,
             vague: None,
             written_beside: 0,

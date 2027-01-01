@@ -68,6 +68,12 @@ pub struct Route {
     /// way. If nobody has tried it, this is `false`. It belongs to the address and
     /// not to the server, because something in between can remove a condition.
     pub checks_versions: bool,
+    /// Whether the database may be written in its place. This is
+    /// [`Findings::keeps_whole`], or `true` for a server that keeps more about a file
+    /// than the file itself and would lose that with every new one in its place. It
+    /// means something only together with [`Route::checks_versions`]. If nobody has
+    /// tried it, this is `false`.
+    pub writes_in_place: bool,
 }
 
 /// A database on a WebDAV server.
@@ -144,6 +150,7 @@ impl Target for WebDav {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             checks_versions: self.server.routes().all(|route| route.checks_versions),
+            writes_in_place: self.server.routes().all(|route| route.writes_in_place),
             is_writable: true,
             needs_extension: true,
         }
@@ -245,6 +252,7 @@ pub fn wants_readable_password(
         address: address.clone(),
         trust: Trust::Authorities,
         checks_versions: false,
+        writes_in_place: false,
     };
     let mut server = Server::new(vec![route], None);
     server.patience = patience;
@@ -260,6 +268,7 @@ mod tests {
             address: Address::parse(address).unwrap(),
             trust: Trust::Authorities,
             checks_versions: false,
+            writes_in_place: false,
         }
     }
 
@@ -312,8 +321,12 @@ mod tests {
             let mut routes = vec![route("https://nas/a.kdbx"), route("https://x/a.kdbx")];
             routes[0].checks_versions = one;
             routes[1].checks_versions = other;
+            // The other ability does not depend on this one.
+            routes[0].writes_in_place = other;
+            routes[1].writes_in_place = true;
             let target = WebDav::new(routes, None).unwrap();
             assert_eq!(target.capabilities().checks_versions, one && other);
+            assert_eq!(target.capabilities().writes_in_place, other);
             assert_eq!(target.name(), "a.kdbx");
         }
     }

@@ -8,7 +8,7 @@ use std::{
 use keemesh_core::{
     Error, Result,
     crypto::{AesKdf, KdfParams, NoControl},
-    error::Damage,
+    error::{Damage, FieldProblem},
     file,
     kdbx::{Limits, LockedFile, Settings, TransformedKey},
     key::{CompositeKey, KeyComponent, PasswordKey},
@@ -82,7 +82,9 @@ pub(crate) fn lacks(content: &Content, other: &Content) -> String {
     format!("{:?}, settings: {is_changed}", merged.local)
 }
 
-/// Files with nothing in them but a number. The content is kept elsewhere.
+/// Files with nothing in them but a number. The content is kept elsewhere. They have the
+/// structure of a database: the number is where a real one has its master seed, and the
+/// closing block tells whether all of it is there.
 ///
 /// All have the same size, so only time and number tell two versions apart.
 #[derive(Default)]
@@ -92,8 +94,20 @@ pub(crate) struct Shelf {
     contained: Mutex<HashMap<(Checksum, Checksum), bool>>,
 }
 
-const START: &[u8] = b"cheap file\0";
-const SIZE: usize = 64;
+/// The signature, the version 4.1, and the field with the master seed, which has 32
+/// bytes.
+const START: &[u8] = b"\x03\xD9\xA2\x9A\x67\xFB\x4B\xB5\x01\x00\x04\x00\x04\x20\x00\x00\x00";
+/// The rest of the master seed, and the field that ends the header.
+const REST: &[u8] = &[0; 32 - size_of::<u64>() + 5];
+pub(crate) const HEADER: usize = START.len() + size_of::<u64>() + REST.len();
+/// The header is in the first half.
+pub(crate) const SIZE: usize = 256;
+/// The hash and the HMAC of the header, and the HMAC of the only block.
+const HASHES: usize = 3 * 32;
+/// The closing block: its HMAC and its size.
+const CLOSING: usize = 32 + size_of::<i32>();
+/// Where the checksum is that tells a damaged file. Nothing of it comes before.
+const SUM_AT: usize = SIZE - CLOSING - 8;
 
 fn sum(bytes: &[u8]) -> [u8; 8] {
     let checksum = Checksum::of(bytes);
@@ -104,8 +118,13 @@ impl Format for Shelf {
     fn write(&self, content: &Content, number: u64) -> Vec<u8> {
         let mut file = START.to_vec();
         file.extend(number.to_le_bytes());
-        file.resize(SIZE - 8, 0);
+        file.extend(REST);
+        file.resize(HEADER + HASHES, 0);
+        let block = SIZE - CLOSING - file.len() - size_of::<i32>();
+        file.extend(i32::try_from(block).unwrap().to_le_bytes());
+        file.resize(SUM_AT, 0);
         file.extend(sum(&file));
+        file.resize(SIZE, 0);
         let mut contents = self.contents.lock().unwrap();
         let before = contents.insert(number, Arc::new(content.clone()));
         assert!(before.is_none(), "the number {number} is not new");
@@ -113,17 +132,20 @@ impl Format for Shelf {
     }
 
     fn read(&self, file: &[u8]) -> Result<Arc<Content>> {
-        if !file.starts_with(START) {
-            return Err(Error::NotKdbx);
+        if file.get(..START.len()) != Some(START) {
+            let is_cut = START.starts_with(file);
+            let problem = Damage::Header(FieldProblem::Truncated);
+            return Err(if is_cut {
+                Error::Damaged(problem)
+            } else {
+                Error::NotKdbx
+            });
         }
         let damaged = Err(Error::Damaged(Damage::Padding));
-        let Some((start, end)) = file.split_last_chunk::<8>() else {
-            return damaged;
-        };
-        if file.len() != SIZE || sum(start) != *end {
+        if file.len() != SIZE || sum(&file[..SUM_AT]) != file[SUM_AT..][..8] {
             return damaged;
         }
-        let number = start[START.len()..][..8].try_into().unwrap();
+        let number = file[START.len()..][..8].try_into().unwrap();
         let contents = self.contents.lock().unwrap();
         Ok(Arc::clone(&contents[&u64::from_le_bytes(number)]))
     }

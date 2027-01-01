@@ -149,6 +149,7 @@ fn without_a_connection_nothing_was_sent() {
             address: keemesh_sync::webdav::Address::parse(&address).unwrap(),
             trust: keemesh_sync::tls::Trust::Authorities,
             checks_versions: true,
+            writes_in_place: true,
         };
         let result = change(&mut target(vec![route], None), &User::new());
         assert_eq!(result, Err(TargetError::NotReachable), "{method}");

@@ -259,7 +259,8 @@ impl ServerSetup {
     /// what the user has to agree to before the end, if there is something.
     ///
     /// Over WebDAV two small files with names of their own are written beside the
-    /// database for that and deleted again. The database itself is not touched.
+    /// database for that and deleted again. One connection is ended on purpose while
+    /// one of them arrives. The database itself is not touched.
     ///
     /// # Errors
     ///
@@ -373,6 +374,7 @@ impl ServerSetup {
         password: &SecretText,
         control: &JobControl,
     ) -> Result<bool> {
+        let keeps_more = self.place.kind.keeps_more_than_the_file();
         let Addresses::WebDav(routes) = &mut self.place.addresses else {
             // The first sync finds out whether a share can do it.
             return Ok(false);
@@ -386,10 +388,12 @@ impl ServerSetup {
             }
             Err(error) => return Err(error.into()),
         };
+        let writes_in_place = findings.keeps_whole || keeps_more;
         if let Some(route) = routes.get_mut(number) {
             route.checks_versions = findings.checks_versions;
+            route.writes_in_place = writes_in_place;
         }
-        Ok(!findings.checks_versions && !findings.renames)
+        Ok(!findings.renames && !(findings.checks_versions && writes_in_place))
     }
 
     /// The database that was found, for a new working copy.

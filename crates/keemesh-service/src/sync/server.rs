@@ -38,6 +38,19 @@ impl ServerKind {
             Self::OwnCloud => "owncloud",
         }
     }
+
+    /// Whether the server keeps more about a file than the file itself: for whom it
+    /// is shared, and its earlier versions. All of that is lost when another file
+    /// takes its place, so the database is written in its place there, also if the
+    /// server keeps the half of a file when the connection breaks. The next sync puts
+    /// that right (SYNC-26, SYNC-29a).
+    #[must_use]
+    pub const fn keeps_more_than_the_file(self) -> bool {
+        match self {
+            Self::Nextcloud | Self::OwnCloud => true,
+            Self::WebDav | Self::Smb => false,
+        }
+    }
 }
 
 /// The addresses of a file on a server, the preferred one first (NET-03).

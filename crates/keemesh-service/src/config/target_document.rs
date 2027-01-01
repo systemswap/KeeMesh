@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use keemesh_core::model::Uuid;
 use keemesh_sync::{
-    fingerprint::{Checksum, Fingerprint, Known},
+    fingerprint::{Checksum, Fingerprint, Known, SaveMark, Sent, SentFile},
     smb,
     target::{Attributes, Look, Moment, Version},
     tls::{CertificateFingerprint, Trust},
@@ -23,6 +23,8 @@ use crate::sync::{Addresses, ServerKind, ServerPlace, TargetId, TargetPlace};
 
 const TARGETS: &str = "targets";
 const FINGERPRINT: &str = "fingerprint";
+const SENT: &str = "sent";
+const WRITES_IN_PLACE: &str = "writes_in_place";
 const ADDRESSES: &str = "addresses";
 const ADDRESS: &str = "address";
 
@@ -104,7 +106,8 @@ fn read_server(object: &Object, kind: &str) -> Option<ServerPlace> {
             Addresses::Smb(addresses.iter().map(read).collect::<Option<_>>()?)
         }
         ServerKind::WebDav | ServerKind::Nextcloud | ServerKind::OwnCloud => {
-            Addresses::WebDav(addresses.iter().map(read_route).collect::<Option<_>>()?)
+            let read = |value: &Value| read_route(value, kind);
+            Addresses::WebDav(addresses.iter().map(read).collect::<Option<_>>()?)
         }
     };
     let is_empty = match &addresses {
@@ -126,7 +129,7 @@ fn read_server(object: &Object, kind: &str) -> Option<ServerPlace> {
     })
 }
 
-fn read_route(value: &Value) -> Option<webdav::Route> {
+fn read_route(value: &Value, kind: ServerKind) -> Option<webdav::Route> {
     let object = value.as_object()?;
     // A certificate that is there and cannot be read is not the same as none.
     let trust = match object.get("certificate_sha256") {
@@ -137,6 +140,9 @@ fn read_route(value: &Value) -> Option<webdav::Route> {
         address: webdav::Address::parse(object.get(ADDRESS)?.as_str()?)?,
         trust,
         checks_versions: get(object, "checks_versions", false),
+        // Older documents lack it. Then it is right as far as the kind of the server
+        // says so, and otherwise the slower way is taken, which is always right.
+        writes_in_place: get(object, WRITES_IN_PLACE, kind.keeps_more_than_the_file()),
     })
 }
 
@@ -179,6 +185,7 @@ fn write_server(object: &mut Object, server: &ServerPlace) {
                 };
                 object.insert("certificate_sha256".to_owned(), certificate);
                 object.insert("checks_versions".to_owned(), route.checks_versions.into());
+                object.insert(WRITES_IN_PLACE.to_owned(), route.writes_in_place.into());
                 object.into()
             };
             routes.iter().map(write).collect()
@@ -222,11 +229,14 @@ fn write_target(object: &mut Object, target: &Target) {
         fingerprint,
         arrived,
         includes,
+        sent,
     } = &target.known;
     let fingerprint = fingerprint.as_ref().map_or(Value::Null, write_fingerprint);
     object.insert(FINGERPRINT.to_owned(), fingerprint);
     object.insert("arrived".to_owned(), arrived.write());
     object.insert("includes".to_owned(), includes.write());
+    let sent = sent.as_ref().map_or(Value::Null, write_sent);
+    object.insert(SENT.to_owned(), sent);
     set(object, "status", &target.status, None);
     set(object, "last", &target.last, None);
 }
@@ -248,7 +258,44 @@ fn read_known(object: &Object) -> Known {
         arrived: of_it("arrived"),
         includes: of_it("includes"),
         fingerprint,
+        // Also without a fingerprint: the first file can have arrived only in part.
+        sent: object.get(SENT).and_then(read_sent),
     }
+}
+
+/// Reads what was sent. If a part of it makes no sense, all of it is forgotten: then
+/// the user is asked before a damaged file is replaced.
+fn read_sent(value: &Value) -> Option<Sent> {
+    let object = value.as_object()?;
+    let files = object.get("files")?.as_array()?;
+    let read_file = |file: &Value| {
+        let file = file.as_object()?;
+        Some(SentFile {
+            mark: whole(file, "mark")?,
+            checksum: whole(file, "checksum")?,
+        })
+    };
+    Some(Sent {
+        files: files.iter().map(read_file).collect::<Option<_>>()?,
+        included_in: whole(object, "included_in")?,
+    })
+}
+
+fn write_sent(sent: &Sent) -> Value {
+    let Sent { files, included_in } = sent;
+    let object = |fields: [(&str, Value); 2]| {
+        let fields = fields.map(|(name, value)| (name.to_owned(), value));
+        Value::Object(Object::from_iter(fields))
+    };
+    let write_file = |file: &SentFile| {
+        let SentFile { mark, checksum } = file;
+        object([("mark", mark.write()), ("checksum", checksum.write())])
+    };
+    let files: Vec<Value> = files.iter().map(write_file).collect();
+    object([
+        ("files", files.into()),
+        ("included_in", included_in.write()),
+    ])
 }
 
 /// Reads a fingerprint. Every value has to be there and to make sense. `null`
@@ -351,6 +398,17 @@ impl Field for u128 {
 
     fn write(&self) -> Value {
         format!("{self:x}").into()
+    }
+}
+
+/// Written like a checksum. It has as many bytes.
+impl Field for SaveMark {
+    fn read(value: &Value) -> Option<Self> {
+        Checksum::read(value).map(|it| Self::from_bytes(*it.as_bytes()))
+    }
+
+    fn write(&self) -> Value {
+        Checksum::from_bytes(*self.as_bytes()).write()
     }
 }
 

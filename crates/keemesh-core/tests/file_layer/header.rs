@@ -3,7 +3,10 @@
 use keemesh_core::{
     Error,
     error::{Damage, FieldProblem},
-    kdbx::{Compression, FormatVersion, Limits, LockedFile, VariantDictionary, VariantValue},
+    kdbx::{
+        Compression, FormatVersion, Limits, LockedFile, VariantDictionary, VariantValue,
+        is_cut_off, mark_of_save,
+    },
 };
 
 use crate::{
@@ -52,6 +55,61 @@ fn the_header_is_read_without_a_key() {
     assert_eq!(header.kdf().salt(), b"fixed seed of a test database...");
     assert_eq!(header.public_custom_data(), None);
     assert!(!header.has_unknown_parts());
+}
+
+/// The mark is there as soon as the header is, whatever follows, and it is another one
+/// with every save.
+#[test]
+fn every_save_has_a_mark_of_its_own() {
+    for forge in both() {
+        let good = forge.file(CLASSIC, PASSWORD);
+        let header = forge::read_header(&good).header_len;
+        let mark = mark_of_save(&good).expect("a whole header");
+        assert!(good[..header].windows(32).any(|bytes| bytes == mark));
+        for len in 0..good.len() {
+            let expected = (len >= header).then_some(mark);
+            assert_eq!(mark_of_save(&good[..len]), expected, "{len}");
+        }
+    }
+    assert_eq!(mark_of_save(b"PK\x03\x04 and more"), None);
+
+    let data = Forge::default().file(CLASSIC, PASSWORD);
+    let (file, key) = unlock(&data, &default_key()).unwrap();
+    let (content, settings) = (plain(&file), writable(&file.settings));
+    let save = || mark_of_save(&save_plain(&content, &settings, &key).unwrap()).unwrap();
+    let (one, other) = (save(), save());
+    assert!(one != other && one != mark_of_save(&data).unwrap());
+}
+
+/// As of KDBX 4 the file itself tells whether all of it is there. In an older one
+/// nobody can tell that without the key.
+#[test]
+fn a_file_that_is_cut_off_is_told_apart() {
+    for forge in both() {
+        let good = forge.file(CLASSIC, PASSWORD);
+        let header = forge::read_header(&good);
+        let end = match header.major {
+            3 => header.header_len,
+            _ => good.len(),
+        };
+        for len in 0..=good.len() {
+            assert_eq!(is_cut_off(&good[..len]), len < end, "{len} of {end}");
+        }
+        // More than all of it, and something else.
+        assert!(!is_cut_off(&[&good[..], b"and more"].concat()));
+        let mut other = good.clone();
+        other[0] ^= 1;
+        assert!(!is_cut_off(&other) && !is_cut_off(&other[..20]));
+        // Another version, and a size that is damaged.
+        for (at, byte) in [(10, 5), (16, 0xFF)] {
+            let mut other = good.clone();
+            other[at] = byte;
+            if header.major == 4 {
+                assert!(!is_cut_off(&other), "{at}");
+            }
+        }
+    }
+    assert!(!is_cut_off(b"<html>"));
 }
 
 #[test]

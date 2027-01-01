@@ -108,6 +108,12 @@ pub struct Capabilities {
     /// Whether it carries out a write with [`Condition::IfVersion`] itself.
     /// Whether it also supplies a version is up to each [`Look`].
     pub checks_versions: bool,
+    /// Whether the database may be written in its place, with a condition. This is
+    /// right if the old file stays as it was when the connection breaks in the
+    /// middle of the new one. It is also right if the target would lose something
+    /// else with every new file that takes the place of the old one. If not, the
+    /// new file is written beside the old one first (SYNC-26).
+    pub writes_in_place: bool,
     /// Whether it can be written at all, as far as this is known beforehand.
     pub is_writable: bool,
     /// Whether every file beside the database has to have the same extension. Some

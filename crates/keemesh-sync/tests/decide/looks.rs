@@ -138,6 +138,7 @@ impl Case {
             }),
             arrived: self.has_arrived.then_some(sum(1)),
             includes: None,
+            sent: None,
         }
     }
 

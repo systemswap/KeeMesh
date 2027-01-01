@@ -17,7 +17,7 @@ use keemesh_sync::{
     target::{Capabilities, Moment},
 };
 
-use crate::{NOTHING_TOLD, NOW, all_capabilities, all_permissions, at, check, sum};
+use crate::{BOTH, NOTHING_TOLD, NOW, all_capabilities, all_permissions, at, check, sum};
 
 /// Contents are numbers. The loaded file is always number 1.
 #[derive(Debug)]
@@ -39,6 +39,7 @@ impl Loaded {
             }),
             arrived: self.arrived.map(sum),
             includes: None,
+            sent: None,
         }
     }
 
@@ -216,6 +217,7 @@ fn all_errors() -> Vec<(Error, Reason)> {
 struct Failed {
     error: Error,
     reason: Reason,
+    is_from_here: bool,
     capabilities: Capabilities,
     agreed: Agreed,
 }
@@ -226,47 +228,69 @@ impl Failed {
     }
 }
 
-/// Only a file that nobody can read is ever replaced, and only if the user has
-/// agreed. Every other error leaves the target alone.
+/// What the work does with the file at the target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Does {
+    Nothing,
+    SetAside,
+    Replace,
+}
+
+/// Only a file that nobody can read is ever replaced: at once if it is what has
+/// arrived of one from here, and otherwise only if the user has agreed. Every other
+/// error leaves the target alone.
 #[test]
 fn after_every_failure_to_open() {
     let mut cases = Vec::new();
     for (error, reason) in all_errors() {
         for capabilities in all_capabilities() {
-            cases.extend(all_permissions().into_iter().map(|agreed| Failed {
-                error: error.clone(),
-                reason,
-                capabilities,
-                agreed,
-            }));
+            for agreed in all_permissions() {
+                cases.extend(BOTH.map(|is_from_here| Failed {
+                    error: error.clone(),
+                    reason,
+                    is_from_here,
+                    capabilities,
+                    agreed,
+                }));
+            }
         }
     }
     check(
         &cases,
         &[
             (
+                "it has arrived only in part, and the whole is here",
+                |it| it.reason == Reason::Damaged && it.is_from_here,
+                Does::Replace,
+            ),
+            (
                 "it is damaged, and the user wants a new one",
-                |it| it.reason == Reason::Damaged && it.may_be_replaced(),
-                true,
+                |it| it.reason == Reason::Damaged && !it.is_from_here && it.may_be_replaced(),
+                Does::SetAside,
             ),
             (
                 "it is damaged, and the user has not agreed or nobody can write there",
-                |it| it.reason == Reason::Damaged && !it.may_be_replaced(),
-                false,
+                |it| it.reason == Reason::Damaged && !it.is_from_here && !it.may_be_replaced(),
+                Does::Nothing,
             ),
             (
                 "it is not damaged",
                 |it| it.reason != Reason::Damaged,
-                false,
+                Does::Nothing,
             ),
         ],
-        |case| match after_open(Err(&case.error), case.capabilities, case.agreed, at(NOW)) {
-            AfterOpen::SetAside => true,
-            AfterOpen::Stop(status) => {
-                assert_eq!(status, because_of(&case.error));
-                false
+        |case| {
+            let opened = Err(&case.error);
+            let (is_from_here, capabilities) = (case.is_from_here, case.capabilities);
+            match after_open(opened, is_from_here, capabilities, case.agreed, at(NOW)) {
+                AfterOpen::SetAside => Does::SetAside,
+                AfterOpen::Replace => Does::Replace,
+                AfterOpen::Stop(status) => {
+                    assert_eq!(status, because_of(&case.error));
+                    Does::Nothing
+                }
+                AfterOpen::Merge => panic!("{case:?}"),
             }
-            AfterOpen::Merge => panic!("{case:?}"),
         },
     );
 }
@@ -331,8 +355,10 @@ fn a_file_from_the_future_waits_for_the_user() {
             ),
         ],
         |case| {
-            let results = all_capabilities().into_iter().map(|capabilities| {
-                after_open(Ok(case.latest), capabilities, case.agreed, at(NOW))
+            // Where it comes from makes no difference if it can be read.
+            let results = all_capabilities().into_iter().flat_map(|capabilities| {
+                let (latest, agreed) = (Ok(case.latest), case.agreed);
+                BOTH.map(|is| after_open(latest, is, capabilities, agreed, at(NOW)))
             });
             let results: Vec<_> = results.collect();
             assert!(results.iter().all(|result| *result == results[0]));

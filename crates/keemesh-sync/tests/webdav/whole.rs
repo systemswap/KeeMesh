@@ -2,7 +2,6 @@
 //! (SYNC-26, SYNC-29b, SYNC-33).
 
 use std::{
-    io::Read as _,
     net::SocketAddr,
     sync::{
         Arc, Mutex,
@@ -26,7 +25,7 @@ use crate::{
         certificate::Version,
         control::User,
         device::{Device, empty, titles_in},
-        http::{Answer, Request, Stream, read_head},
+        http::Answer,
     },
 };
 
@@ -36,25 +35,45 @@ const BASIC: &str = "Basic c29tZWJvZHk6c2VjcmV0";
 /// A server that wants to know who is there, and whose clock goes on as it does for
 /// the user.
 ///
-/// If it checks no versions, it is a simple one in every way: it writes a file while
-/// it arrives, and keeps the half of it if the connection ends.
+/// If it keeps halves, it writes a file while it arrives, and keeps the half of it if
+/// the connection ends.
 struct Place {
     server: Server,
     disk: Arc<Mutex<Disk>>,
     trust: Trust,
-    checks_versions: bool,
+    kind: Kind,
     refuses: Arc<AtomicBool>,
     /// The ports of the clients.
     refused: Arc<Mutex<Vec<u16>>>,
 }
 
+/// What the server does, and what the devices make of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// It checks versions and keeps no halves.
+    Strict,
+    /// It checks no versions and keeps halves.
+    Simple,
+    /// It checks versions and keeps halves. The devices know it.
+    Halving,
+    /// The same, but the devices write in place all the same, because the server would
+    /// lose something else with a new file.
+    HalvingInPlace,
+}
+
+impl Kind {
+    fn keeps_halves(self) -> bool {
+        self != Self::Strict
+    }
+}
+
 impl Place {
-    fn site(user: &User, is_encrypted: bool, checks_versions: bool) -> Box<dyn Site> {
+    fn site(user: &User, is_encrypted: bool, kind: Kind) -> Box<dyn Site> {
         let disk = Disk::new(Quirks {
-            versions: if checks_versions {
-                Versions::Strong
-            } else {
+            versions: if kind == Kind::Simple {
                 Versions::None
+            } else {
+                Versions::Strong
             },
             ..Quirks::default()
         });
@@ -69,12 +88,10 @@ impl Place {
             Arc::clone(&refused),
         );
         let server = Server::new(encryption, move |visit| {
-            let Some((request, is_whole)) = arrived(&mut *visit.stream) else {
+            let arrived = visit.arrived_at(kind.keeps_halves());
+            let Some((request, _)) = arrived else {
                 return;
             };
-            if !is_whole && (checks_versions || request.method != "PUT") {
-                return;
-            }
             let (disk, refuses, refused) = &shared;
             let header = request.header("Authorization");
             assert!(header.is_none_or(|header| header == BASIC));
@@ -94,38 +111,35 @@ impl Place {
             server,
             disk,
             trust,
-            checks_versions,
+            kind,
             refuses,
             refused,
         })
     }
 
     fn with_versions(user: &User) -> Box<dyn Site> {
-        Self::site(user, false, true)
+        Self::site(user, false, Kind::Strict)
     }
 
     fn without_versions(user: &User) -> Box<dyn Site> {
-        Self::site(user, false, false)
+        Self::site(user, false, Kind::Simple)
+    }
+
+    fn with_halves(user: &User) -> Box<dyn Site> {
+        Self::site(user, false, Kind::Halving)
+    }
+
+    fn with_halves_in_place(user: &User) -> Box<dyn Site> {
+        Self::site(user, false, Kind::HalvingInPlace)
     }
 
     fn encrypted(user: &User) -> Box<dyn Site> {
-        Self::site(user, true, true)
+        Self::site(user, true, Kind::Strict)
     }
 
     fn encrypted_without_versions(user: &User) -> Box<dyn Site> {
-        Self::site(user, true, false)
+        Self::site(user, true, Kind::Simple)
     }
-}
-
-/// What has arrived of a request, and whether that is all of it.
-fn arrived(stream: &mut dyn Stream) -> Option<(Request, bool)> {
-    let mut request = read_head(stream)?;
-    let length = request.header("Content-Length");
-    let length = length.map_or(0, |length| length.parse().unwrap());
-    // After an error everything is there that came before it.
-    let _ = stream.take(length).read_to_end(&mut request.content);
-    let is_whole = u64::try_from(request.content.len()) == Ok(length);
-    Some((request, is_whole))
 }
 
 impl Site for Place {
@@ -141,7 +155,8 @@ impl Site for Place {
         let route = Route {
             address: Address::of_file(&format!("{scheme}://{through}"), PATH).unwrap(),
             trust: self.trust,
-            checks_versions: self.checks_versions,
+            checks_versions: self.kind != Kind::Simple,
+            writes_in_place: matches!(self.kind, Kind::Strict | Kind::HalvingInPlace),
         };
         let login = Login::new("somebody".to_owned(), "secret".to_owned().into());
         let target = WebDav::new(vec![route], login).unwrap();
@@ -149,7 +164,11 @@ impl Site for Place {
     }
 
     fn checks_versions(&self) -> bool {
-        self.checks_versions
+        matches!(self.kind, Kind::Strict | Kind::HalvingInPlace)
+    }
+
+    fn can_be_half(&self) -> bool {
+        self.kind == Kind::HalvingInPlace
     }
 
     fn database(&self) -> Option<Vec<u8>> {
@@ -183,6 +202,20 @@ fn a_sync_without_versions_that_breaks_at_every_place() {
     breaks::at_every_place(Place::without_versions);
 }
 
+/// A server that checks versions can still keep the half of a file. If that is known,
+/// the database never is one.
+#[test]
+fn a_sync_that_breaks_at_every_place_of_a_server_with_halves() {
+    breaks::at_every_place(Place::with_halves);
+}
+
+/// If such a server is written in place all the same, the database can be half for a
+/// while. The device that has sent it puts it right, and nobody is asked.
+#[test]
+fn a_sync_in_place_that_breaks_at_every_place_of_a_server_with_halves() {
+    breaks::at_every_place(Place::with_halves_in_place);
+}
+
 #[test]
 fn an_encrypted_sync_that_breaks_at_every_place() {
     breaks::at_every_place(Place::encrypted);
@@ -193,6 +226,8 @@ fn connections_that_break_at_random() {
     breaks::at_random(&[
         Place::with_versions,
         Place::without_versions,
+        Place::with_halves,
+        Place::with_halves_in_place,
         Place::encrypted,
         Place::encrypted_without_versions,
     ]);
@@ -270,6 +305,7 @@ fn a_name_that_nobody_knows() {
             address: Address::of_file(&format!("{scheme}://nobody.invalid"), PATH).unwrap(),
             trust: Trust::Authorities,
             checks_versions: true,
+            writes_in_place: true,
         };
         breaks::without_a_name(&mut crate::server::target(vec![route], None));
     }

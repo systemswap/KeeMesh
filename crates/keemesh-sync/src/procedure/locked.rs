@@ -6,6 +6,8 @@ use super::{
     run::{Run, Sendable},
     sending::Basis,
 };
+use keemesh_core::kdbx::is_cut_off;
+
 use crate::{
     decide::{
         AfterLook, BeforeLook, BeforeWrite, LockedLoad, after_load_while_locked,
@@ -62,11 +64,13 @@ pub fn send_while_locked<'t>(
         status,
         known: job.known,
         has_written: false,
+        was_unchecked: false,
     })
 }
 
 impl Run<'_> {
     fn try_to_send_locked(&mut self, copy: Sendable<'_>) -> Step<()> {
+        self.known.keep_sent_for(copy.checksum);
         let seen = match self.look(copy.checksum)? {
             (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(()),
@@ -74,18 +78,29 @@ impl Run<'_> {
             (AfterLook::Create | AfterLook::Load, _) => return self.send(None, copy),
         };
         let fingerprint = self.known.fingerprint.as_ref();
-        let checksum = match fingerprint {
+        let (checksum, is_rest) = match fingerprint {
             // The attributes are enough.
-            Some(known) if is_unchanged(&seen.look, &self.known, seen.at) => known.checksum,
-            _ => Checksum::of(&self.access.load()?),
+            Some(known) if is_unchanged(&seen.look, &self.known, seen.at) => {
+                (known.checksum, false)
+            }
+            _ => {
+                let file = self.access.load()?;
+                // Without the key only a cut tells that the file is not whole.
+                let is_rest = is_cut_off(&file) && self.known.has_sent_rest(&file, copy.checksum);
+                (Checksum::of(&file), is_rest)
+            }
         };
-        let is_old_format = fingerprint.is_some_and(|known| known.is_old_format);
+        let known = fingerprint.filter(|known| known.checksum == checksum);
+        let is_old_format = known.is_some_and(|known| known.is_old_format);
         let basis = Basis { seen, checksum };
-        match after_load_while_locked(checksum, &self.known, copy.checksum) {
+        match after_load_while_locked(checksum, is_rest, &self.known, copy.checksum) {
             LockedLoad::UpToDate => {
                 let copy = WorkingCopy {
                     checksum: copy.checksum,
                     is_old_format: copy.is_old_format,
+                    // Without the key nobody can tell whether the working copy
+                    // itself is as it was. What was noted has to do.
+                    mark: None,
                 };
                 self.note_up_to_date(basis, copy);
                 return Ok(());

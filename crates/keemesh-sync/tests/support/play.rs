@@ -40,7 +40,7 @@ impl Witness {
             return;
         }
         let is_whole = now.as_ref().is_some_and(|it| whole_titles_in(it).is_some());
-        if !is_whole {
+        if !is_whole && !(now.is_some() && self.site.can_be_half()) {
             let size = now.as_ref().map(Vec::len);
             let mut problem = self.problem.lock().unwrap();
             problem.get_or_insert(format!("no whole database at the server: {size:?}"));
@@ -239,16 +239,19 @@ impl Play {
             return Err(problem);
         }
         let site = &self.witness.site;
-        let now: BTreeSet<String> = match site.database() {
-            Some(file) => whole_titles_in(&file).unwrap().into_iter().collect(),
-            None => BTreeSet::new(),
+        let now = match site.database() {
+            // If it is half, it has to come back with everything that was there before.
+            Some(file) => whole_titles_in(&file).map(BTreeSet::from_iter),
+            None => Some(BTreeSet::new()),
         };
         let may_lose = (self.was_crowded || is_replaced) && !site.checks_versions();
-        if !may_lose && !self.was_there.is_subset(&now) {
-            let lost: Vec<_> = self.was_there.difference(&now).collect();
-            return Err(format!("the server has lost {lost:?}"));
+        if let Some(now) = now {
+            if !may_lose && !self.was_there.is_subset(&now) {
+                let lost: Vec<_> = self.was_there.difference(&now).collect();
+                return Err(format!("the server has lost {lost:?}"));
+            }
+            self.was_there = now;
         }
-        self.was_there = now;
         for party in &self.parties {
             let has = party.device.titles();
             if !party.entered.iter().all(|title| has.contains(title)) {
@@ -259,6 +262,14 @@ impl Play {
             }
         }
         Ok(())
+    }
+
+    /// The database is whole now, also at a server that can have half of one.
+    pub(super) fn demand_whole(&self) -> Result<()> {
+        let file = self.witness.site.database();
+        let is_whole = file.is_none_or(|file| whole_titles_in(&file).is_some());
+        let problem = || "the database is still half".to_owned();
+        is_whole.then_some(()).ok_or_else(problem)
     }
 
     /// What was still on its way arrives now.
@@ -299,6 +310,18 @@ impl Play {
         }
         // A session that has ended in the meantime is only noticed after a rest.
         self.user.wait(Duration::from_secs(10));
+        if self.demand_whole().is_err() {
+            // The others cannot do anything about it, and do not. Only who has sent it
+            // knows what it is.
+            for number in 0..self.parties.len() {
+                let status = self.sync(number, None, (number + 1) % self.parties.len())?;
+                let may_be = matches!(status, Status::Failed(Problem::Unreadable(_)));
+                if status != Status::Synced && !may_be {
+                    return Err(format!("beside half a database: {status:?}"));
+                }
+            }
+            self.demand_whole()?;
+        }
         for _ in 0..2 {
             self.sync_all()?;
         }
