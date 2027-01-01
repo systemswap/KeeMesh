@@ -278,18 +278,19 @@ fn merge_entry(
     };
     let both = match (entry.local, entry.remote) {
         (Some(local), Some(remote)) => Both { local, remote },
-        (Some(only), None) | (None, Some(only)) => {
-            let mut merged = only.object.copy_to_keep()?;
-            change_kept(&mut merged.current, kept_after);
-            return Ok(Some((merged, only.parent)));
-        }
+        (Some(only), None) | (None, Some(only)) => Both {
+            local: only,
+            remote: only,
+        },
         (None, None) => return Ok(None),
     };
     let entries = both.map(|entry| entry.object);
-    if entries.is_same() && both.map(|entry| entry.parent).is_same() {
-        let mut merged = entries.local.copy_to_keep()?;
-        change_kept(&mut merged.current, kept_after);
-        return Ok(Some((merged, both.local.parent)));
+    // An entry that gets a later time is not the same as on a side any more. So its
+    // history is put together as for other ones, and the next merge finds nothing to
+    // do there.
+    let is_same = entries.is_same() && both.map(|entry| entry.parent).is_same();
+    if is_same && kept_after.is_none() {
+        return Ok(Some((entries.local.copy_to_keep()?, both.local.parent)));
     }
     let versions = entries.map(|entry| &entry.current);
     let keys = versions.try_map(|version| key(version, rules.digester))?;

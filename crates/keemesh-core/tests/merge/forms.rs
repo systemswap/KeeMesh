@@ -2,7 +2,7 @@
 //! or with another place and other uses (SYNC-16, SYNC-23).
 
 use keemesh_core::{
-    edit::{change_entry, move_to},
+    edit::{change_entry, delete_permanently, move_to},
     kdbx::Attachment,
     model::{AttachedFile, Database, EntryVersion, Unknown},
     secret::SecretBytes,
@@ -195,5 +195,29 @@ fn a_version_that_is_there_again_and_again_stays_once() {
             assert!(merged.local.is_empty() && merged.remote.is_empty());
             assert_eq!(merged.log, Default::default());
         }
+    }
+}
+
+/// An entry that comes back after its deletion gets a later time. Its history is put
+/// together at once, or the next merge would still find something to do there.
+#[test]
+fn a_repeated_version_of_an_entry_that_comes_back() {
+    let old = with(|own| {
+        let entry = own.entry_mut(uuid(10)).unwrap();
+        let mut version = entry.current.clone();
+        version.set_field("Title", "Earlier".into(), false);
+        version.times.as_mut().unwrap().last_modified = at(-30).into();
+        entry.history.as_mut().unwrap().versions = vec![version.clone(), version];
+    });
+    let mut changed = old.clone();
+    let moved = move_to(&mut changed, uuid(10), uuid(4), None, at(20));
+    assert_eq!(moved, Ok(true));
+    let mut deleted = old;
+    delete_permanently(&mut deleted, uuid(10), at(10)).unwrap();
+    for (local, remote) in [(&changed, &deleted), (&deleted, &changed)] {
+        let result = merged(local, remote).database;
+        let versions = versions(&result, 10);
+        assert_eq!(versions.len(), 2);
+        assert_eq!(versions[0].1, Some(11));
     }
 }
