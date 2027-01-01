@@ -646,6 +646,15 @@ fn there_and_back(harness: &mut Harness, document: Vec<u8>) -> &'static str {
     }
 }
 
+/// How long this thread has computed. The time that has passed would count what
+/// other programs do as well: a computer that is busy with them can take many
+/// times as long. Where the system does not tell it, that has to do.
+fn computed(start: Instant) -> Duration {
+    let told = std::fs::read_to_string("/proc/thread-self/schedstat").ok();
+    let told = told.and_then(|text| text.split_whitespace().next()?.parse().ok());
+    told.map_or_else(|| start.elapsed(), Duration::from_nanos)
+}
+
 /// The time grows with the size and not faster. Every document is a few
 /// hundred KiB, for which something quadratic already takes minutes.
 #[test]
@@ -656,8 +665,9 @@ fn very_much_of_one_thing() {
     for kind in kinds(SIZE) {
         let document = kind.document(SIZE);
         let start = Instant::now();
+        let before = computed(start);
         codes.insert(there_and_back(&mut harness, document));
-        let elapsed = start.elapsed();
+        let elapsed = computed(start).saturating_sub(before);
         assert!(
             elapsed < Duration::from_secs(5),
             "{}: {elapsed:?}",
