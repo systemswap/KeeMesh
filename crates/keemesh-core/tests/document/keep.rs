@@ -529,7 +529,8 @@ fn repeated_elements() {
 }
 
 /// Icons, items and associations that lack a part mean nothing to anybody,
-/// but they stay.
+/// but they stay. An association gets the part that it lacks: without it the
+/// original refuses the file.
 #[test]
 fn incomplete_items() {
     let meta = format!(
@@ -543,10 +544,19 @@ fn incomplete_items() {
     assert_eq!(meta_of(&write(&database)), meta);
 
     let entry = "<AutoType><Association><Window>w</Window></Association>\
-                 <Association><KeystrokeSequence>s</KeystrokeSequence></Association></AutoType>";
+                 <Association><KeystrokeSequence>s</KeystrokeSequence></Association>\
+                 <Association/></AutoType>";
     let (database, found) = read(&with_entry(entry)).unwrap();
-    assert_eq!(found, remarks(|all| all.incomplete_items = 2));
-    assert_eq!(entry_of(&write(&database)), entry);
+    assert_eq!(found, remarks(|all| all.incomplete_items = 3));
+    let part = |window: &str, sequence: &str| {
+        format!(
+            "<Association><Window>{window}</Window>\
+             <KeystrokeSequence>{sequence}</KeystrokeSequence></Association>"
+        )
+    };
+    let parts = [part("w", ""), part("", "s"), part("", "")].concat();
+    let written = format!("<AutoType>{parts}</AutoType>");
+    assert_eq!(entry_of(&write(&database)), written);
 }
 
 /// The mark of a field stays. A standard field is also encrypted if the

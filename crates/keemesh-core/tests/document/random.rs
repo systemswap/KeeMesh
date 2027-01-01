@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// As [`as_saved`]. A value that XML cannot hold comes back as a protected
-/// one.
+/// one, and a part that an association lacks as an empty one.
 pub(crate) fn expected(database: &Database) -> Database {
     let mut database = database.clone();
     let mut groups = vec![&mut database.root];
@@ -32,6 +32,11 @@ pub(crate) fn expected(database: &Database) -> Database {
             for version in versions.chain([&mut entry.current]) {
                 for field in &mut version.fields {
                     field.protected |= !xml::can_hold(field.value.expose());
+                }
+                let auto_type = version.auto_type.iter_mut();
+                for association in auto_type.flat_map(|all| &mut all.associations) {
+                    association.window.get_or_insert_default();
+                    association.sequence.get_or_insert_default();
                 }
             }
         }

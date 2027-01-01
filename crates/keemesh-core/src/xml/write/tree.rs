@@ -8,6 +8,7 @@ use crate::{
         AttachedFile, AutoType, Colour, Database, DeletedObjects, Entry, EntryVersion, Field,
         Group, History, Meta, Times, Unknown, Uuid, Value,
     },
+    secret::SharedText,
     xml::{
         MAX_GROUP_DEPTH, is_marked_in_file,
         names::{
@@ -191,8 +192,16 @@ impl<'d> Writer<'d> {
             self.budget.charge(weight::ASSOCIATION)?;
             let unknown = &association.unknown;
             self.open("Association", unknown)?;
-            self.text("Window", association.window.as_ref(), unknown)?;
-            self.text("KeystrokeSequence", association.sequence.as_ref(), unknown)?;
+            // The format demands both. The original refuses the whole file if
+            // one of them is missing, even where it has overlooked an
+            // association without any content in the file from before.
+            for (name, text) in [
+                ("Window", &association.window),
+                ("KeystrokeSequence", &association.sequence),
+            ] {
+                let text = text.as_ref().map_or("", SharedText::expose);
+                self.leaf(name, text, unknown)?;
+            }
             self.close("Association", unknown)?;
         }
         self.close("AutoType", unknown)

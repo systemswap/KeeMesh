@@ -90,7 +90,9 @@ pub struct Remarks {
     /// to so many of them are gone.
     pub similar_names: u64,
     /// Custom icons, items of custom data and auto-type associations that
-    /// lack a mandatory part. They are kept.
+    /// lack a mandatory part. They are kept. What an association lacks is
+    /// empty after the next save, because other programs refuse a file
+    /// without it.
     pub incomplete_items: u64,
     /// Groups and entries that have no identifier in the file and got one. It
     /// follows from their content and their place, so everybody who opens this
