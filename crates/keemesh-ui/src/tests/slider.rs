@@ -20,6 +20,7 @@ fn with_settings(size: (u32, u32)) -> Bench {
     let bench = Bench::new();
     bench.resize(size);
     bench.run(Command::Preferences);
+    bench.open_section("Appearance");
     bench
 }
 
@@ -176,11 +177,12 @@ fn a_finger_that_moves_the_page_changes_nothing() {
         bench.settle();
     }
     let before = bench.slider().absolute_position().y;
-    bench.swipe_from(bench.knob_at_zero(), -80.0);
+    // The page stands at its end, so it can only move down.
+    bench.swipe_from(bench.knob_at_zero(), 80.0);
     bench.settle();
     assert_eq!(bench.text_size(), 0);
     assert!(
-        bench.slider().absolute_position().y < before,
+        bench.slider().absolute_position().y > before,
         "the page moved"
     );
 }

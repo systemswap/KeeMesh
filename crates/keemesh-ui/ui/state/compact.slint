@@ -22,6 +22,10 @@ export global Compact {
     // Whether the page has a way back that its bar has to offer.
     in property <bool> can-go-back;
 
+    // The groups from the topmost one to the one that is shown, if the list goes into the groups
+    // (UI-21). Empty at the top, and if the groups unfold in place.
+    in property <[string]> way;
+
     // The open menu. It is a layer of the window and no popup of the toolkit, so that a step
     // back can close it.
     in property <CompactMenu> menu;
@@ -45,6 +49,8 @@ export global Compact {
     callback close-menu();
     // Opens the page of an entry of the list of matches.
     callback open-match(index: int);
+    // Goes back to a group of `way`.
+    callback open-folder(index: int);
 
     public function open-row-menu(menu: CompactMenu, x: length, y: length) {
         root.menu-x = x;

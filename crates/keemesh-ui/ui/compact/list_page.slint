@@ -1,7 +1,8 @@
-// The list of the compact layout: groups and entries in one tree that opens in place (UI-20,
-// UI-21), or the matches of a search or a filter (UI-16, UI-25).
+// The list of the compact layout: groups and entries in one tree that opens in place, or the
+// content of one group (UI-20, UI-21), or the matches of a search or a filter (UI-16, UI-25).
 
 import { EntryList } from "../blocks/entry_list.slint";
+import { Label } from "../blocks/label.slint";
 import { BrowserTree } from "../main/browser_tree.slint";
 import { Browser, ListContent } from "../state/browser.slint";
 import { Compact, CompactMenu } from "../state/compact.slint";
@@ -59,5 +60,13 @@ export component ListPage inherits Rectangle {
 
     // Only one of them exists, so the other one holds nothing.
     if Browser.content == ListContent.group: Tree { }
+    if Browser.content == ListContent.group && Browser.tree.length == 0 && Compact.way.length > 0: Label {
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        text: @tr("There is nothing in this group.");
+        muted: true;
+        horizontal-alignment: center;
+    }
     if Browser.content != ListContent.group: Matches { }
 }

@@ -1,0 +1,195 @@
+// The sections of the settings and how the user gets to them: a list beside the open section in
+// the wide layout, a page of its own in the compact one. Something new belongs into the section
+// where a user would look for it, or into a new one here.
+
+import { FocusRing } from "../../blocks/focus_ring.slint";
+import { Paragraph } from "../../blocks/label.slint";
+import { TabName } from "../../blocks/tab_face.slint";
+import { Preferences, PreferencesSection } from "../../state/preferences.slint";
+import { Icon, IconName } from "../../theme/icons.slint";
+import { Metrics, Theme } from "../../theme/theme.slint";
+import { CardColumn } from "parts.slint";
+
+export struct Section {
+    section: PreferencesSection,
+    name: string,
+    // What is in it, for the list of the compact layout.
+    content: string,
+    icon: IconName,
+}
+
+export global Sections {
+    out property <[Section]> all: [
+        { section: PreferencesSection.appearance, name: @tr("Appearance"), content: @tr("Colours, language, size of the texts"), icon: IconName.sun },
+        { section: PreferencesSection.tree, name: @tr("Tree"), content: @tr("What it shows and in which order"), icon: IconName.list },
+        { section: PreferencesSection.saving, name: @tr("Saving"), content: @tr("When KeeMesh saves your changes"), icon: IconName.save },
+        { section: PreferencesSection.security, name: @tr("Security"), content: @tr("Automatic lock and clipboard"), icon: IconName.lock },
+        { section: PreferencesSection.icons, name: @tr("Icons"), content: @tr("Custom icons of a database"), icon: IconName.image },
+        { section: PreferencesSection.about, name: @tr("About KeeMesh"), content: @tr("Version and liability"), icon: IconName.info },
+    ];
+
+    public pure function name-of(section: PreferencesSection) -> string {
+        if (section == PreferencesSection.appearance) { return all[0].name; }
+        if (section == PreferencesSection.tree) { return all[1].name; }
+        if (section == PreferencesSection.saving) { return all[2].name; }
+        if (section == PreferencesSection.security) { return all[3].name; }
+        if (section == PreferencesSection.icons) { return all[4].name; }
+        return all[5].name;
+    }
+}
+
+// The names one below the other. The arrow keys go from one to the next.
+export component SectionList inherits FocusScope {
+    in property <string> name;
+
+    function step(by: int) {
+        let to = root.current + by;
+        if (to >= 0 && to < Sections.all.length) {
+            Preferences.choose-section(Sections.all[to].section);
+        }
+    }
+
+    property <int> current: Preferences.section == PreferencesSection.appearance ? 0 : Preferences.section == PreferencesSection.tree ? 1 : Preferences.section == PreferencesSection.saving ? 2 : Preferences.section == PreferencesSection.security ? 3 : Preferences.section == PreferencesSection.icons ? 4 : 5;
+
+    // So that every name can be read in full.
+    out property <length> needed-width: rows.preferred-width;
+    out property <length> needed-height: rows.preferred-height;
+
+    focus-on-click: false;
+    accessible-role: AccessibleRole.tab-list;
+    accessible-label: root.name;
+    accessible-item-count: Sections.all.length;
+    accessible-delegate-focus: root.current;
+
+    key-pressed(event) => {
+        if (event.modifiers.control || event.modifiers.alt) {
+            return reject;
+        }
+        if (event.text == Key.UpArrow) {
+            root.step(-1);
+            return accept;
+        }
+        if (event.text == Key.DownArrow) {
+            root.step(1);
+            return accept;
+        }
+        if (event.text == Key.Home) {
+            root.step(-root.current);
+            return accept;
+        }
+        if (event.text == Key.End) {
+            root.step(Sections.all.length - 1 - root.current);
+            return accept;
+        }
+        return reject;
+    }
+
+    rows := VerticalLayout {
+        alignment: start;
+        spacing: 2px;
+
+        for entry[index] in Sections.all: touch := TouchArea {
+            property <bool> selected: index == root.current;
+
+            height: Metrics.side-row;
+            accessible-role: AccessibleRole.tab;
+            accessible-label: entry.name;
+            accessible-item-index: index;
+            accessible-item-count: Sections.all.length;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.selected;
+            accessible-action-default => { Preferences.choose-section(entry.section); }
+            clicked => { Preferences.choose-section(entry.section); }
+
+            Rectangle {
+                border-radius: Metrics.control-radius;
+                border-width: touch.selected && root.has-focus ? Metrics.focus-line : 0px;
+                border-color: Theme.accent;
+                background: touch.selected ? Theme.accent-surface : touch.has-hover ? Theme.hover : Theme.none;
+            }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 10px;
+                cross-axis-alignment: center;
+
+                Icon { name: entry.icon; tint: touch.selected ? Theme.accent : Theme.text-muted; }
+                TabName {
+                    text: entry.name;
+                    selected: touch.selected;
+                    hovered: true;
+                    alignment: left;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+component SectionRow inherits FocusScope {
+    in property <Section> section;
+
+    function open() {
+        Preferences.choose-section(root.section.section);
+    }
+
+    height: max(Metrics.finger-row, texts.preferred-height);
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.section.name;
+    accessible-description: root.section.content;
+    accessible-action-default => { root.open(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.open();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: touch.pressed || touch.has-hover ? Theme.hover : Theme.none;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 14px;
+        cross-axis-alignment: center;
+
+        Icon { name: root.section.icon; tint: Theme.accent; }
+        texts := VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: 2px;
+            horizontal-stretch: 1;
+
+            Paragraph { text: root.section.name; font-weight: 500; accessible-role: AccessibleRole.none; }
+            Paragraph { text: root.section.content; muted: true; font-size: Metrics.font-small; accessible-role: AccessibleRole.none; }
+        }
+        Icon { name: IconName.chevron-right; tint: Theme.text-muted; size: Metrics.icon-small; }
+    }
+    touch := TouchArea {
+        clicked => { root.open(); }
+    }
+    // Inside, because the card cuts off what lies beyond it.
+    FocusRing { active: root.has-focus; distance: -3px; }
+}
+
+// The page of the compact layout from which the sections are opened.
+export component SectionOverview inherits CardColumn {
+    Rectangle {
+        border-radius: Metrics.card-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.line;
+        background: Theme.surface;
+        clip: true;
+
+        VerticalLayout {
+            for entry[index] in Sections.all: VerticalLayout {
+                if index > 0: Rectangle { height: Metrics.hairline; background: Theme.line; }
+                SectionRow { section: entry; }
+            }
+        }
+    }
+}

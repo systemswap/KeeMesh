@@ -13,7 +13,7 @@ use super::{
     convert::{index, int, place, tree_row},
     switching::Wish,
     tab::TabId,
-    view::{Content, View},
+    view::{Content, TreeForm, View},
 };
 use crate::{
     generated::{Browser, Command, DropMark, ListContent, MainWindow, Page, StrongLine, TreeMove},
@@ -111,6 +111,10 @@ impl Desk {
 
     fn toggle_row(&mut self, index: i32) {
         let Some(id) = self.usable_tab() else { return };
+        if self.opens_folders(id) {
+            self.enter_folder(id, index);
+            return;
+        }
         let is_browsing = self.tab(id).is_some_and(|tab| tab.page() == Page::Main);
         self.with_view_of(id, |view, database, names, now| {
             let row = place(index).and_then(|index| view.tree.get(index));
@@ -138,7 +142,17 @@ impl Desk {
     pub(super) fn show_in_tree(&mut self, id: TabId, object: Uuid) {
         let mut has_opened = false;
         self.with_view_of(id, |view, database, _, now| {
-            let around = tree::around(database, object);
+            let mut around = tree::around(database, object);
+            if view.tree_form == TreeForm::Inside {
+                // The topmost group is in no other one.
+                view.go_to_folder(around.pop().unwrap_or(object));
+                view.read_tree(database, now);
+                return;
+            }
+            if view.tree_form == TreeForm::Groups && database.entry(object).is_some() {
+                // Its group stands for it and does not have to be open.
+                around.pop();
+            }
             has_opened = !around.iter().all(|group| view.expanded.contains(group));
             if has_opened {
                 view.expanded.extend(around);
@@ -212,6 +226,7 @@ impl Desk {
             &tab.view.tree,
             database,
             tab.view.tree_order,
+            tab.view.tree_form == TreeForm::Whole,
             object,
             pointer,
         )?;
@@ -284,8 +299,10 @@ impl Desk {
             let rows = rows.map(|row| tree_row(row, &tab.pictures));
             self.lists.tree.set(rows.collect());
         }
+        browser.set_goes_in(view.tree_form == TreeForm::Inside);
         browser.set_current_row(index(marked));
         browser.set_strong_line(strong_line(tree_lines::highlight(&view.tree, marked)));
+        self.place_folder(window, id);
         if self.shown.tree == 0 {
             self.show_search_text();
         }

@@ -1,0 +1,130 @@
+// How the program looks (UI-41, UI-05a, I18N-05).
+
+import { Button } from "../../blocks/button.slint";
+import { ColourPicker } from "../../blocks/colour_picker.slint";
+import { DropDown } from "../../blocks/drop_down.slint";
+import { Label } from "../../blocks/label.slint";
+import { Slider } from "../../blocks/slider.slint";
+import { LanguageChoice, Preferences } from "../../state/preferences.slint";
+import { LayoutChoice, Metrics, ThemeChoice } from "../../theme/theme.slint";
+import { CardColumn, Setting, SettingsCard } from "parts.slint";
+
+component ShownSize inherits Label {
+    horizontal-alignment: right;
+    accessible-role: AccessibleRole.none;
+}
+
+// How much larger than usual texts and icons are (UI-05a).
+component TextSize inherits VerticalLayout {
+    property <string> shown: Preferences.text-size == 0 ? @tr("Size of the texts" => "Normal") : @tr("{} px", (Preferences.text-size > 0 ? "+" : "−") + Math.abs(Preferences.text-size));
+    out property <bool> dragged: slider.dragged;
+
+    spacing: 4px;
+
+    // On a phone there is no room for it beside the slider.
+    if Metrics.compact: ShownSize { text: root.shown; }
+    HorizontalLayout {
+        spacing: 12px;
+        cross-axis-alignment: center;
+
+        slider := Slider {
+            name: @tr("Size of text and icons");
+            description: root.shown;
+            minimum: -2;
+            maximum: 6;
+            value: Preferences.text-size;
+            changed-to(value) => { Preferences.set-text-size(value); }
+            settled => { Preferences.keep-text-size(); }
+        }
+        if !Metrics.compact: ShownSize {
+            width: Metrics.scaled(72px);
+            text: root.shown;
+        }
+    }
+    // Below the slider, which stays where it is when the button comes.
+    if Preferences.text-size != 0: HorizontalLayout {
+        alignment: end;
+
+        Button {
+            text: @tr("Reset");
+            clicked => {
+                // The button goes away with the keyboard.
+                slider.focus();
+                Preferences.set-text-size(0);
+                Preferences.keep-text-size();
+            }
+        }
+    }
+}
+
+export component AppearanceSection inherits CardColumn {
+    holds-still: text-size.dragged;
+
+    SettingsCard {
+        title: @tr("Colours");
+
+        Setting {
+            text: @tr("Light or dark");
+
+            DropDown {
+                name: @tr("Light or dark");
+                choices: [
+                    { text: @tr("Like the system") },
+                    { text: @tr("Light") },
+                    { text: @tr("Dark") },
+                ];
+                current: Preferences.theme == ThemeChoice.light ? 1 : Preferences.theme == ThemeChoice.dark ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-theme(index == 1 ? ThemeChoice.light : index == 2 ? ThemeChoice.dark : ThemeChoice.system);
+                }
+            }
+        }
+        Setting {
+            text: @tr("Colour scheme");
+
+            ColourPicker { }
+        }
+    }
+    SettingsCard {
+        title: @tr("Language and view");
+
+        Setting {
+            text: @tr("Language");
+
+            // The languages have their own names in every language (I18N-08).
+            DropDown {
+                name: @tr("Language");
+                choices: [
+                    { text: @tr("Like the system") },
+                    { text: "Deutsch", flag: "de" },
+                    { text: "English", flag: "en" },
+                ];
+                current: Preferences.language == LanguageChoice.german ? 1 : Preferences.language == LanguageChoice.english ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-language(index == 1 ? LanguageChoice.german : index == 2 ? LanguageChoice.english : LanguageChoice.automatic);
+                }
+            }
+        }
+        Setting {
+            text: @tr("Layout");
+
+            DropDown {
+                name: @tr("Layout");
+                choices: [
+                    { text: @tr("Automatic") },
+                    { text: @tr("Phone") },
+                    { text: @tr("Desktop") },
+                ];
+                current: Preferences.layout == LayoutChoice.compact ? 1 : Preferences.layout == LayoutChoice.wide ? 2 : 0;
+                chosen(index) => {
+                    Preferences.set-layout(index == 1 ? LayoutChoice.compact : index == 2 ? LayoutChoice.wide : LayoutChoice.automatic);
+                }
+            }
+        }
+        Setting {
+            text: @tr("Size of text and icons");
+
+            text-size := TextSize { }
+        }
+    }
+}

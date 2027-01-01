@@ -218,6 +218,7 @@ fn read_settings(object: &Object) -> Settings {
         save_automatically: get(object, "save_automatically", default.save_automatically),
         text_size_offset: within(text_size, Settings::TEXT_SIZE_OFFSET),
         tree_lines: get(object, "tree_lines", default.tree_lines),
+        tree_entries: get(object, "tree_entries", default.tree_entries),
         sort_tree_by_title: get(object, "sort_tree_by_title", default.sort_tree_by_title),
     }
 }
@@ -270,6 +271,8 @@ fn write_settings(object: &mut Object, settings: &Settings) {
     );
     let lines = settings.tree_lines;
     set(object, "tree_lines", &lines, default.tree_lines);
+    let entries = settings.tree_entries;
+    set(object, "tree_entries", &entries, default.tree_entries);
     let by_title = settings.sort_tree_by_title;
     set(
         object,

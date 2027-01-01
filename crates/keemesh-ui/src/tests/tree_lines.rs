@@ -257,6 +257,7 @@ fn the_lines_can_be_switched_off_for_good() {
     assert!(bench.has_a_line());
     let switch = |bench: &Bench| {
         bench.run(Command::Preferences);
+        bench.open_section("Tree");
         bench.switch("Lines in the tree");
         bench.press("Done");
     };

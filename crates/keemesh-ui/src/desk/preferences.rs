@@ -15,8 +15,8 @@ use super::{
 };
 use crate::{
     generated::{
-        self, Browser, ErrorTexts, LanguageChoice, LayoutChoice, MainWindow, Preferences, Question,
-        Schemes, ThemeChoice, Unwatched,
+        self, Browser, ErrorTexts, LanguageChoice, LayoutChoice, MainWindow, Preferences,
+        PreferencesSection, Question, Schemes, ThemeChoice, Unwatched,
     },
     presenter::date,
 };
@@ -26,7 +26,7 @@ const USUAL_MINUTES: u32 = 5;
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<Preferences>();
-        on_choose_section => |desk, section| desk.preferences_section = section;
+        on_choose_section => |desk, section| desk.preferences_section = Some(section);
         on_set_language => |desk, language| desk.change_settings(|settings| {
             settings.language = match language {
                 LanguageChoice::Automatic => Language::Automatic,
@@ -54,9 +54,13 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_set_tree_lines => |desk, is_on| desk.change_settings(|settings| {
             settings.tree_lines = is_on;
         });
+        on_set_tree_entries => |desk, is_on| {
+            desk.change_settings(|settings| settings.tree_entries = is_on);
+            desk.apply_tree_settings();
+        };
         on_set_sort_tree_by_title => |desk, is_on| {
             desk.change_settings(|settings| settings.sort_tree_by_title = is_on);
-            desk.apply_tree_order();
+            desk.apply_tree_settings();
         };
         on_set_save_automatically => |desk, is_on| desk.set_save_automatically(is_on);
         on_set_locks_automatically => |desk, is_on| desk.set_locks_automatically(is_on);
@@ -111,6 +115,10 @@ impl Desk {
         if self.place != Place::Preferences {
             self.place_before = self.place;
             self.place = Place::Preferences;
+            if self.is_compact {
+                // It begins with the list of the sections.
+                self.preferences_section = None;
+            }
             self.icon_list.start_afresh();
         }
     }
@@ -257,7 +265,9 @@ impl Desk {
     pub(super) fn show_preferences(&mut self, window: &MainWindow) {
         self.show_icon_list(window);
         let page = window.global::<Preferences>();
-        page.set_section(self.preferences_section);
+        let section = self.preferences_section;
+        page.set_section(section.unwrap_or(PreferencesSection::Appearance));
+        page.set_has_section(section.is_some());
         let settings = &self.config.settings;
         page.set_language(match settings.language {
             Language::Automatic => LanguageChoice::Automatic,
@@ -272,6 +282,7 @@ impl Desk {
         page.set_layout(layout_choice(settings.layout));
         page.set_text_size(settings.text_size_offset);
         page.set_tree_lines(settings.tree_lines);
+        page.set_tree_entries(settings.tree_entries);
         page.set_sort_tree_by_title(settings.sort_tree_by_title);
         page.set_save_automatically(settings.save_automatically);
         page.set_locks_automatically(settings.lock_after_minutes.is_some());

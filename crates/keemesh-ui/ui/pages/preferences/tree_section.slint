@@ -1,0 +1,40 @@
+// What the tree shows and in which order (UI-15).
+
+import { Switch } from "../../blocks/switch.slint";
+import { Preferences } from "../../state/preferences.slint";
+import { Metrics } from "../../theme/theme.slint";
+import { CardColumn, Note, SettingsCard } from "parts.slint";
+
+export component TreeSection inherits CardColumn {
+    SettingsCard {
+        title: @tr("What the tree shows");
+
+        // In the compact layout there is no list beside the tree. Without entries in the tree it
+        // goes into a group instead of unfolding it (UI-21).
+        Switch {
+            text: Metrics.compact ? @tr("Unfold groups in the list") : @tr("Show entries in the tree");
+            checked: Preferences.tree-entries;
+            toggled(on) => { Preferences.set-tree-entries(on); }
+        }
+        Note {
+            text: Metrics.compact ? (Preferences.tree-entries ? @tr("A tap on a group shows its content below it.") : @tr("A tap on a group opens it and shows only its content. The way to it is above the list.")) : Preferences.tree-entries ? @tr("The tree shows the groups with their entries.") : @tr("The tree shows only the groups. Their entries are in the list beside it.");
+        }
+        if !Metrics.compact || Preferences.tree-entries: Switch {
+            text: @tr("Lines in the tree");
+            checked: Preferences.tree-lines;
+            toggled(on) => { Preferences.set-tree-lines(on); }
+        }
+    }
+    SettingsCard {
+        title: @tr("Order");
+
+        Switch {
+            text: @tr("Sort the tree by title");
+            checked: Preferences.sort-tree-by-title;
+            toggled(on) => { Preferences.set-sort-tree-by-title(on); }
+        }
+        Note {
+            text: Preferences.sort-tree-by-title ? @tr("Groups and entries are in alphabetical order.") : Metrics.compact ? @tr("Groups and entries are in the order in which they are in the database.") : @tr("Groups and entries have your own order. Drag them to another place to change it.");
+        }
+    }
+}

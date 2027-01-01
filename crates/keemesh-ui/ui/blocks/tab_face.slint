@@ -36,6 +36,7 @@ export component TabName inherits Rectangle {
     in property <bool> selected;
     in property <bool> hovered;
     in property <length> font-size: Metrics.font-body;
+    in property <TextHorizontalAlignment> alignment: center;
 
     min-width: 0px;
     preferred-width: bold.preferred-width;
@@ -54,7 +55,7 @@ export component TabName inherits Rectangle {
         muted: !root.selected && !root.hovered;
         font-size: root.font-size;
         font-weight: root.selected ? 600 : 400;
-        horizontal-alignment: center;
+        horizontal-alignment: root.alignment;
         accessible-role: AccessibleRole.none;
     }
 }

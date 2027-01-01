@@ -169,8 +169,7 @@ fn the_note_before_the_first_use() {
         assert_eq!(bench.question(), Question::None);
         // It can still be read.
         bench.run(Command::Preferences);
-        bench.scroll_to("About KeeMesh");
-        bench.scroll_to("More…");
+        bench.open_section("About KeeMesh");
         bench.press("More…");
         assert!(bench.has("Close"));
     });

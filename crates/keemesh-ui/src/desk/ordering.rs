@@ -8,7 +8,7 @@ use super::{
     Desk, Handle, connect,
     convert::{index, place},
     tab::{Tab, TabId},
-    view::Content,
+    view::{Content, TreeForm},
 };
 use crate::{
     generated::{Browser, MainWindow, Page},
@@ -62,12 +62,27 @@ impl Desk {
         }
     }
 
-    pub(super) fn apply_tree_order(&mut self) {
-        let order = self.tree_order();
+    /// What the trees show. In the compact layout there is no list beside them,
+    /// so the entries are in them in any case (UI-20).
+    pub(super) fn tree_form(&self) -> TreeForm {
+        match (self.config.settings.tree_entries, self.is_compact) {
+            (true, _) => TreeForm::Whole,
+            (false, false) => TreeForm::Groups,
+            (false, true) => TreeForm::Inside,
+        }
+    }
+
+    /// Lets the trees of all databases follow the settings and the layout.
+    pub(super) fn apply_tree_settings(&mut self) {
+        let (order, form) = (self.tree_order(), self.tree_form());
         for id in self.tabs.iter().map(|tab| tab.id).collect::<Vec<_>>() {
             self.with_view_of(id, |view, database, _, now| {
-                view.tree_order = order;
-                view.read_tree(database, now);
+                if (view.tree_order, view.tree_form) != (order, form) {
+                    (view.tree_order, view.tree_form) = (order, form);
+                    // What is selected stays in view.
+                    view.go_to_folder(view.group);
+                    view.read_tree(database, now);
+                }
             });
         }
     }

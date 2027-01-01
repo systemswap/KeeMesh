@@ -78,6 +78,8 @@ impl Desk {
             expanded: self.expanded_at_first(tab.session.path(), database),
             group: database.root.uuid,
             tree_order: self.tree_order(),
+            tree_form: self.tree_form(),
+            folder: database.root.uuid,
             ..View::default()
         };
         if let Some(tab) = self.tab_mut(id) {

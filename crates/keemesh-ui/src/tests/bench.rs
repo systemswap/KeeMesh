@@ -29,7 +29,9 @@ use super::{
 };
 use crate::{
     desk::Desk,
-    generated::{Command, Commands, MainWindow, Page, Question, Questions, Shell},
+    generated::{
+        Command, Commands, MainWindow, Metrics, Page, Preferences, Question, Questions, Shell,
+    },
     presenter::date::{self, DateForm},
     system::{LocalTime, System},
 };
@@ -546,6 +548,23 @@ impl Bench {
     #[track_caller]
     pub(super) fn select_tab(&self, name: &str) {
         self.act_on(name, &[AccessibleRole::Tab]);
+    }
+
+    /// Opens a section of the settings: in the list beside them, or on the page
+    /// from which the compact layout gets there.
+    #[track_caller]
+    pub(super) fn open_section(&self, name: &str) {
+        if self.window.global::<Metrics>().get_compact() {
+            if self.window.global::<Preferences>().get_has_section() {
+                self.go_back();
+            }
+            if !self.has(name) {
+                self.scroll_to(name);
+            }
+            self.press(name);
+        } else {
+            self.select_tab(name);
+        }
     }
 
     #[track_caller]

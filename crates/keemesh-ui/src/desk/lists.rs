@@ -27,6 +27,7 @@ pub(super) struct Lists {
     pub(super) entry_menu: Rows<MenuEntry>,
     pub(super) main_menu: Rows<MenuEntry>,
     pub(super) compact_menu: Rows<MenuEntry>,
+    pub(super) way_to_folder: Rows<SharedString>,
     pub(super) icon_menu: Rows<MenuEntry>,
     pub(super) fields: Rows<DetailField>,
     pub(super) tags: Rows<SharedString>,
@@ -64,6 +65,7 @@ impl Lists {
             entry_menu: Rows::new(),
             main_menu: Rows::new(),
             compact_menu: Rows::new(),
+            way_to_folder: Rows::new(),
             icon_menu: Rows::new(),
             fields: Rows::new(),
             tags: Rows::new(),
@@ -105,6 +107,9 @@ impl Lists {
         window
             .global::<Compact>()
             .set_menu_entries(lists.compact_menu.model());
+        window
+            .global::<Compact>()
+            .set_way(lists.way_to_folder.model());
         window
             .global::<IconMenu>()
             .set_entries(lists.icon_menu.model());

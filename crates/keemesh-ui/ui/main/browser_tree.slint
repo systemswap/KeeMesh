@@ -17,6 +17,7 @@ export component BrowserTree inherits TreeList {
     rows: Browser.tree;
     current: Browser.current-row;
     lines: Browser.tree-lines;
+    goes-in: Browser.goes-in;
     strong-line: Browser.strong-line;
     activated(index) => { Browser.select-row(index); }
     opened(index) => { Browser.open-row(index); }

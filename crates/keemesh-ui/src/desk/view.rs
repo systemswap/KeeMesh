@@ -48,6 +48,20 @@ impl Content {
     }
 }
 
+/// What the tree shows (UI-15, UI-21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum TreeForm {
+    /// Groups that unfold in place, with their entries.
+    #[default]
+    Whole,
+    /// The groups alone, beside the list that has the entries. There the group
+    /// of an entry stands for it.
+    Groups,
+    /// The content of one group, and a way into the groups in it. Only in the
+    /// compact layout.
+    Inside,
+}
+
 /// The tree, the list and the details of a database.
 pub(super) struct View {
     /// Change with everything that the tree or the list shows, so that the
@@ -57,6 +71,14 @@ pub(super) struct View {
     pub(super) expanded: BTreeSet<Uuid>,
     pub(super) tree: Vec<TreeRow>,
     pub(super) tree_order: TreeOrder,
+    pub(super) tree_form: TreeForm,
+    /// The group that is shown in [`TreeForm::Inside`].
+    pub(super) folder: Uuid,
+    /// The groups through which the user has come to it, with the place where
+    /// each list stood.
+    pub(super) folders_before: Vec<(Uuid, f32)>,
+    /// The tree shows something else and has to stand at `tree_y`.
+    pub(super) has_tree_moved: bool,
     pub(super) group: Uuid,
     pub(super) content: Content,
     pub(super) entries: Vec<EntryRow>,
@@ -106,6 +128,10 @@ impl Default for View {
             expanded: BTreeSet::new(),
             tree: Vec::new(),
             tree_order: TreeOrder::default(),
+            tree_form: TreeForm::default(),
+            folder: Uuid::ZERO,
+            folders_before: Vec::new(),
+            has_tree_moved: false,
             group: Uuid::ZERO,
             content: Content::default(),
             entries: Vec::new(),
@@ -138,6 +164,9 @@ impl View {
         if database.group(self.group).is_none() {
             self.group = database.root.uuid;
         }
+        if database.group(self.folder).is_none() {
+            self.go_to_folder(database.root.uuid);
+        }
         // An error is a lack of memory. The next change tries it again.
         self.expired = entries::expired(database, now).unwrap_or_default();
         self.attached_count = entries::attached_count(database).unwrap_or_default();
@@ -152,12 +181,25 @@ impl View {
         self.list_revision += 1;
     }
 
+    /// Lets the tree show another group in [`TreeForm::Inside`], from its
+    /// beginning. Its rows are read after that.
+    pub(super) fn go_to_folder(&mut self, group: Uuid) {
+        if self.folder != group {
+            self.folder = group;
+            self.folders_before.clear();
+            self.tree_y = 0.0;
+            self.has_tree_moved = true;
+        }
+    }
+
     /// Reads the rows of the tree anew.
     pub(super) fn read_tree(&mut self, database: &Database, now: Time) {
-        let members = Members::All {
-            expired: &self.expired,
+        let (open, order, expired) = (&self.expanded, self.tree_order, &self.expired);
+        self.tree = match self.tree_form {
+            TreeForm::Whole => tree::visible(database, open, Members::All { expired }, order, now),
+            TreeForm::Groups => tree::visible(database, open, Members::Groups, order, now),
+            TreeForm::Inside => tree::inside(database, self.folder, expired, order, now),
         };
-        self.tree = tree::visible(database, &self.expanded, members, self.tree_order, now);
         self.tree_revision += 1;
     }
 

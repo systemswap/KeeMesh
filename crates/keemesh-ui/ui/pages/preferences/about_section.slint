@@ -1,0 +1,23 @@
+// Which version this is, and what everybody has to know who uses it (UI-56).
+
+import { Button } from "../../blocks/button.slint";
+import { Command, Commands } from "../../state/commands.slint";
+import { FirstNote } from "../../state/first_note.slint";
+import { Shell } from "../../state/shell.slint";
+import { CardColumn, Note, Setting, SettingsCard } from "parts.slint";
+
+export component AboutSection inherits CardColumn {
+    SettingsCard {
+        title: @tr("About KeeMesh");
+
+        Setting {
+            text: @tr("Version {}", Shell.version);
+
+            Button {
+                text: @tr("More…");
+                clicked => { Commands.run(Command.about); }
+            }
+        }
+        Note { text: FirstNote.text(); }
+    }
+}

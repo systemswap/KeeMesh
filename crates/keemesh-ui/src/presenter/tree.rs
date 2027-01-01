@@ -90,6 +90,18 @@ pub(crate) fn visible(
     order: TreeOrder,
     now: Time,
 ) -> Vec<TreeRow> {
+    visible_in(database, &database.root, expanded, members, order, now)
+}
+
+/// The same for the tree below one group.
+fn visible_in(
+    database: &Database,
+    topmost: &Group,
+    expanded: &BTreeSet<Uuid>,
+    members: Members<'_>,
+    order: TreeOrder,
+    now: Time,
+) -> Vec<TreeRow> {
     enum Next<'a> {
         Group(&'a Group),
         EntriesOf(&'a Group),
@@ -98,7 +110,7 @@ pub(crate) fn visible(
     let mut rows = Vec::new();
     // What still has to be looked at, the next one last. The depth of the tree
     // comes from the file, so nothing here is recursive.
-    let mut open = vec![(Next::Group(&database.root), 0)];
+    let mut open = vec![(Next::Group(topmost), 0)];
     while let Some((next, level)) = open.pop() {
         let group = match (next, members) {
             (Next::Group(group), _) => group,
@@ -141,6 +153,28 @@ pub(crate) fn visible(
             let groups = groups.into_iter().rev();
             open.extend(groups.map(|group| (Next::Group(group), level + 1)));
         }
+    }
+    rows
+}
+
+/// The rows of one group alone, for a list that goes into a group instead of
+/// unfolding it (UI-21).
+pub(crate) fn inside(
+    database: &Database,
+    group: Uuid,
+    expired: &BTreeSet<Uuid>,
+    order: TreeOrder,
+    now: Time,
+) -> Vec<TreeRow> {
+    let Some(topmost) = database.group(group) else {
+        return Vec::new();
+    };
+    let (open, members) = (BTreeSet::from([group]), Members::All { expired });
+    let mut rows = visible_in(database, topmost, &open, members, order, now);
+    // The group itself is the page and not a row of it.
+    rows.retain(|row| row.uuid != group);
+    for row in &mut rows {
+        row.level = 0;
     }
     rows
 }

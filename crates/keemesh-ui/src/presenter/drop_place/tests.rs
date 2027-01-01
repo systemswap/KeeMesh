@@ -1,7 +1,10 @@
 use keemesh_core::{model::Time, secret::SharedText};
 
 use super::*;
-use crate::presenter::tree::tests::{NONE_EXPIRED, database, group, id, numbers, rows_in, rows_of};
+use crate::presenter::tree::{
+    self,
+    tests::{NONE_EXPIRED, database, group, id, numbers, rows_in, rows_of},
+};
 
 /// Upper edge, middle and lower edge of a row.
 const UPPER: f32 = 0.1;
@@ -22,7 +25,7 @@ fn fall(
 ) -> Option<Place> {
     let rows = rows_of(database, open, NONE_EXPIRED);
     let pointer = Pointer { row, part, level };
-    let place = drop_place(&rows, database, TreeOrder::Own, id(object), pointer)?;
+    let place = drop_place(&rows, database, TreeOrder::Own, true, id(object), pointer)?;
     // The row that is highlighted is that of the group.
     assert_eq!(rows[place.row].uuid, place.group);
     let line = place.line.map(|line| (line.gap, line.level));
@@ -95,6 +98,31 @@ fn the_lower_edge_of_an_open_group_is_its_beginning() {
 fn nothing_goes_above_the_topmost_group() {
     assert_eq!(small(30, (0, UPPER, 0)), Some((1, None, None)));
     assert_eq!(small(3, (0, UPPER, 0)), Some((1, None, None)));
+}
+
+/// The rows are 1, 2, 3, 4, 5.
+#[test]
+fn without_entries_in_the_tree_an_entry_falls_only_into_a_group() {
+    let database = database();
+    let rows = rows_of(&database, &[1, 2], tree::Members::Groups);
+    let fall = |object, (row, part, level)| {
+        let pointer = Pointer { row, part, level };
+        let order = TreeOrder::Own;
+        let place = drop_place(&rows, &database, order, false, id(object), pointer)?;
+        let line = place.line.map(|line| (line.gap, line.level));
+        Some((place.group.as_bytes()[0], place.position, line))
+    };
+    for part in [UPPER, MIDDLE, LOWER] {
+        assert_eq!(fall(30, (4, part, RIGHT)), Some((5, None, None)));
+        assert_eq!(fall(30, (1, part, 0)), Some((2, None, None)));
+        // It is there already.
+        assert_eq!(fall(30, (2, part, 0)), None);
+    }
+    assert_eq!(fall(30, (9, UPPER, 0)), Some((1, None, None)));
+    assert_eq!(fall(10, (9, UPPER, 0)), None);
+    // A group still has a place among the others.
+    assert_eq!(fall(5, (1, UPPER, 0)), Some((1, Some(0), Some((1, 1)))));
+    assert_eq!(fall(3, (4, MIDDLE, 0)), Some((5, None, None)));
 }
 
 fn deep_database() -> Database {
@@ -270,7 +298,7 @@ fn drop_everywhere(
     let places = (0..=rows.len()).flat_map(|row| parts.map(|part| (row, part)));
     for ((row, part), level) in places.flat_map(|place| (0..5).map(move |level| (place, level))) {
         let pointer = Pointer { row, part, level };
-        let Some(place) = drop_place(rows, database, order, object.uuid, pointer) else {
+        let Some(place) = drop_place(rows, database, order, true, object.uuid, pointer) else {
             continue;
         };
         let mut changed = database.clone();
@@ -342,7 +370,14 @@ fn sorted_by_title_the_line_is_where_the_title_belongs() {
             part,
             level: 9,
         };
-        let place = drop_place(&rows, &database, TreeOrder::ByTitle, id(object), pointer)?;
+        let place = drop_place(
+            &rows,
+            &database,
+            TreeOrder::ByTitle,
+            true,
+            id(object),
+            pointer,
+        )?;
         assert_eq!(place.position, None);
         Some(place.line.unwrap().gap)
     };

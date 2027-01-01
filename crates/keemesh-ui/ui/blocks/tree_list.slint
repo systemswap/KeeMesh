@@ -42,6 +42,8 @@ export component TreeList inherits Rectangle {
     in property <[TreeRow]> rows;
     in property <int> current: -1;
     in property <bool> two-lines;
+    // The rows are the content of one group, and a tap goes into a group in it.
+    in property <bool> goes-in;
     // Lines show what belongs to a group.
     in property <bool> lines;
     in property <StrongLine> strong-line: { level: -1, first: 0, last: 0 };
@@ -220,6 +222,7 @@ export component TreeList inherits Rectangle {
                 strong-level: index >= root.strong-line.first && index <= root.strong-line.last ? root.strong-line.level : -1;
                 line-overlap: root.line-overlap;
                 two-lines: root.two-lines;
+                goes-in: root.goes-in;
                 activated => {
                     keys.focus();
                     root.activated(index);

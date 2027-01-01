@@ -153,7 +153,7 @@ fn many_icons() {
 
     bench.run(Command::Preferences);
     measure("show all icons in the settings", || {
-        bench.select_tab("Icons");
+        bench.open_section("Icons");
     });
     let icons = bench.window.global::<IconList>();
     assert!(

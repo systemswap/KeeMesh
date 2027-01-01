@@ -31,9 +31,13 @@ enum Step {
     Editor(TabId),
     History(TabId),
     Entry(TabId),
+    /// To the group around the one that is shown.
+    Folder(TabId),
     Search(TabId),
     Unlocking(TabId),
     NewDatabase,
+    /// To the list of the sections.
+    PreferencesSection,
     Preferences,
     DatabaseSettings(TabId),
     /// To the start page.
@@ -65,6 +69,7 @@ impl Desk {
             Step::Editor(id) => self.cancel_editor(id),
             Step::History(id) => self.close_history(id),
             Step::Entry(id) => self.close_entry_page(id),
+            Step::Folder(id) => self.leave_folder(id),
             Step::Search(id) => self.close_search(id),
             Step::Unlocking(id) => {
                 if let Some(tab) = self.tab_mut(id) {
@@ -72,6 +77,7 @@ impl Desk {
                 }
             }
             Step::NewDatabase => self.cancel_new_database(),
+            Step::PreferencesSection => self.preferences_section = None,
             Step::Preferences => self.close_preferences(),
             Step::DatabaseSettings(id) => self.close_database_settings(id),
             Step::Start => {
@@ -131,6 +137,9 @@ impl Desk {
         match self.page() {
             Page::EntryEditor => self.usable_tab().map(Step::Editor),
             Page::History => self.usable_tab().map(Step::History),
+            Page::Preferences if self.is_compact && self.preferences_section.is_some() => {
+                Some(Step::PreferencesSection)
+            }
             Page::Preferences => Some(Step::Preferences),
             Page::DatabaseSettings => self.usable_tab().map(Step::DatabaseSettings),
             // In the wide layout everything else is in view at the same time:
@@ -147,6 +156,7 @@ impl Desk {
         match page {
             Page::Entry => id.map(Step::Entry),
             Page::Main if tab.is_some_and(Tab::is_searching) => id.map(Step::Search),
+            Page::Main if tab.is_some_and(Tab::is_in_folder) => id.map(Step::Folder),
             Page::Unlock if tab.is_some_and(|tab| tab.unlock.is_running()) => {
                 id.map(Step::Unlocking)
             }

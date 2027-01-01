@@ -28,6 +28,15 @@ use crate::generated::{
     StartPage, ThemeChoice, Unlock,
 };
 
+/// The sections of the settings that show the same whatever is open, after the
+/// first of them.
+pub(super) const SECTIONS: [(&str, &str); 4] = [
+    ("Tree", "25a-settings-tree"),
+    ("Saving", "25b-settings-saving"),
+    ("Security", "27-settings-security"),
+    ("About KeeMesh", "27a-settings-about"),
+];
+
 /// How the program looks on a way through it.
 pub(super) struct Look<'a> {
     is_german: bool,
@@ -322,8 +331,10 @@ fn browsing(look: &Look) {
     bench.press_on_top("Close");
     bench.run(Command::Preferences);
     tour.picture("25-settings");
-    bench.select_tab("Security");
-    tour.picture("27-settings-security");
+    for (name, picture) in SECTIONS {
+        bench.open_section(name);
+        tour.picture(picture);
+    }
     bench.press("Done");
 }
 
@@ -376,7 +387,7 @@ fn icons(look: &Look) {
     let bench = &tour.bench;
     // Without a database there is only a hint.
     bench.run(Command::Preferences);
-    bench.select_tab("Icons");
+    bench.open_section("Icons");
     tour.picture("70-icons-nothing-open");
     bench.press("Done");
     tour.open_family();
@@ -436,7 +447,7 @@ fn icons(look: &Look) {
     bench.press_on_top("Discard");
 
     bench.run(Command::Preferences);
-    bench.select_tab("Icons");
+    bench.open_section("Icons");
     tour.picture("77-icons");
     bench.select(tour.name("Railway", "Eisenbahn"));
     bench.press("Rename…");
@@ -457,7 +468,7 @@ fn icons(look: &Look) {
     bench.run(Command::StartPage);
     bench.create_database(tour.name("Travel", "Reise"));
     bench.run(Command::Preferences);
-    bench.select_tab("Icons");
+    bench.open_section("Icons");
     tour.picture("83-icons-none-yet");
 }
 

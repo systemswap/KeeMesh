@@ -208,7 +208,7 @@ impl Desk {
     /// `None` if they show something else.
     pub(super) fn database_of_icons(&self) -> Option<TabId> {
         let is_shown = self.place == Place::Preferences
-            && self.preferences_section == PreferencesSection::Icons;
+            && self.preferences_section == Some(PreferencesSection::Icons);
         if !is_shown {
             return None;
         }

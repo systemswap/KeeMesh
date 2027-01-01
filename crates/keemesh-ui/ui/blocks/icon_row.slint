@@ -9,7 +9,10 @@ import { Label } from "label.slint";
 import { RowTouchArea } from "row_touch_area.slint";
 
 export global IconRowMetrics {
-    out property <length> height: Metrics.compact ? Metrics.taller(55px, 2) : Metrics.taller(43px, 1);
+    // What is known about an icon stands below its name where it has no room beside it. In the wide
+    // layout the sections of the settings are beside the list.
+    out property <bool> stacked: Metrics.compact || Metrics.window-width < Metrics.scaled(760px);
+    out property <length> height: root.stacked ? Metrics.taller(55px, 2) : Metrics.taller(43px, 1);
 }
 
 component CheckMark inherits Rectangle {
@@ -114,15 +117,15 @@ export component IconRowView inherits Rectangle {
                     horizontal-stretch: 1;
                     accessible-role: AccessibleRole.none;
                 }
-                if Metrics.compact: Detail { text: root.content.size; overflow: clip; }
+                if IconRowMetrics.stacked: Detail { text: root.content.size; overflow: clip; }
             }
-            if Metrics.compact: Detail { text: root.uses; }
+            if IconRowMetrics.stacked: Detail { text: root.uses; }
         }
-        if !Metrics.compact: Detail {
+        if !IconRowMetrics.stacked: Detail {
             width: Metrics.scaled(220px);
             text: root.uses;
         }
-        if !Metrics.compact: Detail {
+        if !IconRowMetrics.stacked: Detail {
             width: Metrics.scaled(60px);
             text: root.content.size;
             horizontal-alignment: right;

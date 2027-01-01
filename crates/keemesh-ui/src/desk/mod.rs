@@ -26,6 +26,7 @@ mod entered;
 mod events;
 mod file_names;
 mod files;
+mod folder;
 mod folder_choice;
 mod former;
 mod forms;
@@ -182,7 +183,9 @@ pub(crate) struct Desk {
     icon_removal: Option<IconRemoval>,
     /// The picture that the open question is about.
     icon_replacement: Option<IconReplacement>,
-    preferences_section: PreferencesSection,
+    /// The open section of the settings. Without one the compact layout shows
+    /// the list of them, and the wide one the first of them beside the list.
+    preferences_section: Option<PreferencesSection>,
     icon_list: IconList,
     /// Whether the program ends as soon as every database is settled.
     is_quitting: bool,
@@ -289,7 +292,7 @@ impl Desk {
             former: AboutFormer::default(),
             icon_removal: None,
             icon_replacement: None,
-            preferences_section: PreferencesSection::General,
+            preferences_section: None,
             icon_list: IconList::default(),
             is_quitting: false,
             quits_since: None,

@@ -43,7 +43,7 @@ fn with_icons() -> (Bench, PathBuf) {
 
 pub(super) fn open_list(bench: &Bench) {
     bench.run(Command::Preferences);
-    bench.select_tab("Icons");
+    bench.open_section("Icons");
     assert_eq!(bench.page(), Page::Preferences);
 }
 

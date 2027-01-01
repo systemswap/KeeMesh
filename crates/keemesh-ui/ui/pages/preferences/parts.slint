@@ -53,13 +53,14 @@ export component Note inherits Paragraph {
 
 // A section with cards one below the other.
 export component CardColumn inherits ScrollArea {
-    // The width of the cards. The area for scrolling is as wide as the page.
+    // Where the cards are. The area for scrolling reaches to the edge of the page.
+    in property <length> column-x: (root.width - root.column-width) / 2;
     in property <length> column-width;
 
     content-height: column.preferred-height + 40px;
 
     column := VerticalLayout {
-        x: (parent.width - self.width) / 2;
+        x: root.column-x;
         y: 16px;
         width: root.column-width;
         height: self.preferred-height;

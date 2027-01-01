@@ -6,7 +6,7 @@ use slint::ComponentHandle;
 use super::{
     bench::TREE,
     fingers::{PHONE, SMALLEST},
-    pictures::{Look, Tour, check, take},
+    pictures::{Look, SECTIONS, Tour, check, take},
 };
 use crate::generated::{Browser, Command};
 
@@ -105,15 +105,73 @@ fn border(look: &Look) {
     bench.press("Back");
     bench.run(Command::Preferences);
     tour.picture("k54-wide-600-settings");
+    for (name, picture) in SECTIONS {
+        bench.open_section(name);
+        tour.picture(&format!("k54-wide-600-{picture}"));
+    }
 }
+
+/// The settings: the page with all sections, and each of them.
+fn settings(look: &Look) {
+    settings_in(look, PHONE, "k60-");
+}
+
+fn settings_in_the_smallest_window(look: &Look) {
+    settings_in(look, SMALLEST, "k61-smallest-");
+}
+
+fn settings_in(look: &Look, size: (u32, u32), name: &str) {
+    let tour = Tour::new(look, &[]);
+    let bench = &tour.bench;
+    bench.resize(size);
+    bench.run(Command::Preferences);
+    tour.picture(&format!("{name}settings"));
+    bench.open_section("Appearance");
+    tour.picture(&format!("{name}settings-appearance"));
+    for (section, picture) in SECTIONS {
+        bench.open_section(section);
+        tour.picture(&format!("{name}{picture}"));
+    }
+}
+
+/// The groups one after the other instead of a tree that unfolds.
+fn folders(look: &Look) {
+    let tour = Tour::new(look, &[]);
+    let bench = &tour.bench;
+    bench.resize(PHONE);
+    tour.open_family();
+    bench.unlock();
+    bench.run(Command::Preferences);
+    bench.open_section("Tree");
+    bench.switch("Unfold groups in the list");
+    tour.picture("k70-settings-tree");
+    bench.go_back();
+    bench.go_back();
+    tour.picture("k71-folders");
+    bench.tap(&bench.row(tour.name("Money", "Geld"), TREE));
+    tour.picture("k72-folder");
+    bench.resize(SMALLEST);
+    tour.picture("k73-folder-smallest");
+    bench.go_back();
+    tour.picture("k74-folders-back");
+}
+
+const WAYS: [super::pictures::Way; 6] = [
+    browsing,
+    searching,
+    border,
+    settings,
+    settings_in_the_smallest_window,
+    folders,
+];
 
 #[test]
 #[ignore = "makes pictures for people to look at"]
 fn pictures_of_the_compact_layout() {
-    take(&[browsing, searching, border]);
+    take(&WAYS);
 }
 
 #[test]
 fn everything_fits_in_the_compact_layout() {
-    check(&[browsing, searching, border], &[0, 6]);
+    check(&WAYS, &[0, 6]);
 }

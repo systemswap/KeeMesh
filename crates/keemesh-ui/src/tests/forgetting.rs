@@ -73,7 +73,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
     properties! { window;
         Browser: get_tree get_entries get_search_text get_group_menu get_entry_menu
             get_main_menu get_dragged_name;
-        Compact: get_menu_title get_menu_entries;
+        Compact: get_way get_menu_title get_menu_entries;
         LoadCentral: get_central get_path get_path_problem get_path_problem_detail
             get_problem;
         CentralSetup: get_places get_place get_shown get_address get_other_address get_path
@@ -250,7 +250,7 @@ fn icons_are_forgotten() {
     let list = |act: fn(&Bench)| {
         move |bench: &Bench| {
             bench.run(Command::Preferences);
-            bench.select_tab("Icons");
+            bench.open_section("Icons");
             bench.select("Icon quokka");
             assert!(traces(bench).contains(&"IconList.rows".to_owned()));
             act(bench);
@@ -335,6 +335,12 @@ fn the_compact_layout_is_forgotten() {
         assert!(bench.go_back());
         bench.hold(&bench.row("Title quokka", TREE));
         assert!(traces(bench).contains(&"Compact.menu_title".to_owned()));
+    });
+    on_a_phone(|bench| {
+        assert!(bench.go_back());
+        bench.change_form();
+        let shown = traces(bench);
+        assert!(shown.contains(&"Compact.way".to_owned()), "{shown:?}");
     });
     on_a_phone(|bench| {
         bench.run(Command::Search);

@@ -241,13 +241,14 @@ msgid "Empty"
 msgstr "Leer"
 
 #: ui/dialogs/about_dialog.slint
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/about_section.slint
+#: ui/pages/preferences/sections.slint
 #: ui/state/commands.slint
 msgid "About KeeMesh"
 msgstr "Über KeeMesh"
 
 #: ui/dialogs/about_dialog.slint
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/about_section.slint
 msgid "Version {}"
 msgstr "Version {}"
 
@@ -399,6 +400,7 @@ msgstr "Notizen"
 msgid "Create"
 msgstr "Anlegen"
 
+#: ui/dialogs/central_setup/dialog.slint
 #: ui/dialogs/group_dialog.slint
 #: ui/dialogs/path_dialog.slint
 #: ui/dialogs/question_dialog.slint
@@ -642,8 +644,10 @@ msgid "There is also a copy with changes that could not be saved in the database
 msgstr "Es gibt außerdem eine Kopie mit Änderungen, die nicht in der Datenbank gespeichert werden konnten. Sie bleibt, aber KeeMesh erinnert Sie nicht mehr daran:\n{}"
 
 #: ui/compact/compact_bar.slint
+#: ui/dialogs/central_setup/dialog.slint
 #: ui/dialogs/question_dialog.slint
 #: ui/history/history_page.slint
+#: ui/pages/preferences/preferences_page.slint
 msgid "Back"
 msgstr "Zurück"
 
@@ -1176,89 +1180,90 @@ msgstr "Diese Datei öffnen"
 msgid "Close message"
 msgstr "Meldung schließen"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/sections.slint
 msgid "Appearance"
 msgstr "Darstellung"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Language"
 msgstr "Sprache"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Like the system"
 msgstr "Wie das System"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Colours"
 msgstr "Farben"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgctxt "Size of the texts"
 msgid "Normal"
 msgstr "Normal"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "{} px"
 msgstr "{} px"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Size of text and icons"
 msgstr "Größe von Schrift und Symbolen"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/tree_section.slint
 msgid "Lines in the tree"
 msgstr "Linien im Baum"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/tree_section.slint
 msgid "Sort the tree by title"
 msgstr "Baum nach Titel sortieren"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Layout"
 msgstr "Ansicht"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Phone"
 msgstr "Handy"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Desktop"
 msgstr "Desktop"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Light"
 msgstr "Hell"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Dark"
 msgstr "Dunkel"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/saving_section.slint
+#: ui/pages/preferences/sections.slint
 msgid "Saving"
 msgstr "Speichern"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/saving_section.slint
 msgid "Save automatically after every change"
 msgstr "Nach jeder Änderung automatisch speichern"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/saving_section.slint
 msgid "There is nothing else to do: what you change is in the file at once."
 msgstr "Mehr ist nicht zu tun: Was Sie ändern, steht sofort in der Datei."
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/saving_section.slint
 msgid "Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them."
 msgstr "Änderungen bleiben im Arbeitsspeicher, bis Sie „Speichern“ drücken. Bevor eine Datenbank gesperrt oder geschlossen wird, fragt KeeMesh, was damit geschehen soll."
 
 #: ui/pages/preferences/icons_section.slint
-#: ui/pages/preferences/preferences_page.slint
+#: ui/pages/preferences/sections.slint
 msgid "Icons"
 msgstr "Symbole"
 
@@ -1315,11 +1320,7 @@ msgstr "Einstellungen"
 msgid "Done"
 msgstr "Fertig"
 
-#: ui/pages/preferences/preferences_page.slint
-msgid "General"
-msgstr "Allgemein"
-
-#: ui/pages/preferences/preferences_page.slint
+#: ui/pages/preferences/sections.slint
 msgid "Security"
 msgstr "Sicherheit"
 
@@ -3477,7 +3478,7 @@ msgid "User name"
 msgstr "Benutzername"
 
 #: ui/blocks/colour_picker.slint
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/appearance_section.slint
 msgid "Colour scheme"
 msgstr "Farbthema"
 
@@ -3717,6 +3718,98 @@ msgstr "KeeMesh ist eine Beta-Version und kostenlos. Kein Programm kann ausschli
 msgid "Before you start"
 msgstr "Bevor Sie anfangen"
 
-#: ui/pages/preferences/general_section.slint
+#: ui/pages/preferences/about_section.slint
 msgid "More…"
 msgstr "Mehr…"
+
+#: ui/pages/preferences/appearance_section.slint
+msgid "Light or dark"
+msgstr "Hell oder dunkel"
+
+#: ui/pages/preferences/appearance_section.slint
+msgid "Language and view"
+msgstr "Sprache und Ansicht"
+
+#: ui/pages/preferences/sections.slint
+msgid "Tree"
+msgstr "Baum"
+
+#: ui/pages/preferences/tree_section.slint
+msgid "What the tree shows"
+msgstr "Was der Baum zeigt"
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Show entries in the tree"
+msgstr "Einträge im Baum anzeigen"
+
+#: ui/pages/preferences/tree_section.slint
+msgid "The tree shows the groups with their entries."
+msgstr "Der Baum zeigt die Gruppen mit ihren Einträgen."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "The tree shows only the groups. Their entries are in the list beside it."
+msgstr "Der Baum zeigt nur die Gruppen. Ihre Einträge stehen in der Liste daneben."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Order"
+msgstr "Reihenfolge"
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Groups and entries are in alphabetical order."
+msgstr "Gruppen und Einträge stehen in alphabetischer Reihenfolge."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Groups and entries have your own order. Drag them to another place to change it."
+msgstr "Gruppen und Einträge haben Ihre eigene Reihenfolge. Ziehen Sie sie an eine andere Stelle, um sie zu ändern."
+
+#: ui/pages/preferences/sections.slint
+msgid "Colours, language, size of the texts"
+msgstr "Farben, Sprache, Schriftgröße"
+
+#: ui/pages/preferences/sections.slint
+msgid "What it shows and in which order"
+msgstr "Was er zeigt und in welcher Reihenfolge"
+
+#: ui/pages/preferences/sections.slint
+msgid "When KeeMesh saves your changes"
+msgstr "Wann KeeMesh Ihre Änderungen speichert"
+
+#: ui/pages/preferences/sections.slint
+msgid "Automatic lock and clipboard"
+msgstr "Automatisches Sperren und Zwischenablage"
+
+#: ui/pages/preferences/sections.slint
+msgid "Custom icons of a database"
+msgstr "Eigene Symbole einer Datenbank"
+
+#: ui/pages/preferences/sections.slint
+msgid "Version and liability"
+msgstr "Version und Haftung"
+
+#: ui/compact/way_row.slint
+msgid "(no name)"
+msgstr "(ohne Namen)"
+
+#: ui/compact/way_row.slint
+msgid "Way to this group"
+msgstr "Weg zu dieser Gruppe"
+
+#: ui/compact/list_page.slint
+msgid "There is nothing in this group."
+msgstr "In dieser Gruppe ist nichts."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Unfold groups in the list"
+msgstr "Gruppen in der Liste aufklappen"
+
+#: ui/pages/preferences/tree_section.slint
+msgid "A tap on a group shows its content below it."
+msgstr "Ein Tipp auf eine Gruppe zeigt ihren Inhalt darunter."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "A tap on a group opens it and shows only its content. The way to it is above the list."
+msgstr "Ein Tipp auf eine Gruppe öffnet sie und zeigt nur ihren Inhalt. Der Weg dorthin steht über der Liste."
+
+#: ui/pages/preferences/tree_section.slint
+msgid "Groups and entries are in the order in which they are in the database."
+msgstr "Gruppen und Einträge stehen in der Reihenfolge der Datenbank."

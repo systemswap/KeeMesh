@@ -66,17 +66,30 @@ enum Spot {
 /// Where a group or an entry falls that is let go now. `None` if it cannot be
 /// moved there, or is there already.
 ///
-/// `rows` are the visible ones of `database` in this order, with the entries.
+/// `rows` are the visible ones of `database` in this order. If they are without
+/// the entries, an entry from the list can only go into a group: the tree has no
+/// place to show where it would be among the others.
 pub(crate) fn drop_place(
     rows: &[TreeRow],
     database: &Database,
     order: TreeOrder,
+    has_entries: bool,
     object: Uuid,
     pointer: Pointer,
 ) -> Option<DropPlace> {
     // The topmost group stays where it is.
     let parent = around(database, object).pop()?;
-    let (row, line) = match spot(rows, pointer)? {
+    let spot = if has_entries || database.group(object).is_some() {
+        spot(rows, pointer)?
+    } else {
+        // Below everything is the topmost group.
+        Spot::On(
+            Some(pointer.row)
+                .filter(|row| *row < rows.len())
+                .unwrap_or(0),
+        )
+    };
+    let (row, line) = match spot {
         Spot::On(row) => (row, None),
         Spot::At(line) => (row_around(rows, line)?, Some(line)),
     };

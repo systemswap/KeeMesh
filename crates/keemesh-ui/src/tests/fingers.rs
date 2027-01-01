@@ -90,15 +90,27 @@ impl Bench {
     }
 
     pub(super) fn swipe_from(&self, start: LogicalPosition, distance: f32) {
+        self.swipe_to(start, LogicalPosition::new(start.x, start.y + distance));
+    }
+
+    /// Moves something to the left or to the right.
+    pub(super) fn swipe_aside(&self, start: LogicalPosition, distance: f32) {
+        self.swipe_to(start, LogicalPosition::new(start.x + distance, start.y));
+    }
+
+    fn swipe_to(&self, start: LogicalPosition, end: LogicalPosition) {
         self.put_down(start);
         for step in 1..=10_u8 {
             self.rest(20);
-            let y = start.y + distance * f32::from(step) / 10.0;
-            let position = LogicalPosition::new(start.x, y);
+            let part = f32::from(step) / 10.0;
+            let position = LogicalPosition::new(
+                start.x + (end.x - start.x) * part,
+                start.y + (end.y - start.y) * part,
+            );
             self.send(WindowEvent::PointerMoved { position });
         }
         // A finger that comes to rest before it is lifted gives no swing.
         self.rest(200);
-        self.lift(LogicalPosition::new(start.x, start.y + distance));
+        self.lift(end);
     }
 }

@@ -38,6 +38,8 @@ export component TreeRowView inherits Rectangle {
     // The row of the compact layout, for a finger: a tap opens a group in place or the page of an
     // entry (UI-21, UI-22).
     in property <bool> two-lines;
+    // A group does not unfold: a tap goes into it, and an arrow on the right says so (UI-21).
+    in property <bool> goes-in;
     // What is dragged would fall into this group: on the row itself, or at a line in the group.
     in property <bool> target;
     in property <bool> target-around;
@@ -55,7 +57,7 @@ export component TreeRowView inherits Rectangle {
     callback dropped();
 
     property <string> title: root.item.entry && root.item.title == "" ? @tr("(no title)") : root.item.title;
-    property <length> indent: RowMetrics.indent(root.item.level);
+    property <length> indent: RowMetrics.indent(root.item.level) - (root.goes-in ? RowMetrics.without-arrow : 0px);
     property <string> state: root.item.expired ? @tr("Expired") : root.item.subtitle;
     // Groups differ from entries in colour and weight.
     property <color> title-color: root.item.expired || root.item.title == "" ? Theme.text-muted : root.item.entry ? Theme.text : Theme.group;
@@ -65,7 +67,7 @@ export component TreeRowView inherits Rectangle {
         root.activated();
         if (root.item.entry) {
             root.opened();
-        } else if (root.item.expandable) {
+        } else if (root.item.expandable || root.goes-in) {
             root.toggled();
         }
     }
@@ -80,7 +82,7 @@ export component TreeRowView inherits Rectangle {
     accessible-item-count: root.count;
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
-    accessible-expandable: root.item.expandable;
+    accessible-expandable: root.item.expandable && !root.goes-in;
     accessible-expanded: root.item.expanded;
     accessible-action-default => {
         if (root.two-lines) {
@@ -135,9 +137,9 @@ export component TreeRowView inherits Rectangle {
     }
 
     Icon {
-        x: root.indent + RowMetrics.tree-arrow;
+        x: root.goes-in ? parent.width - self.width - 14px : root.indent + RowMetrics.tree-arrow;
         y: Math.floor((parent.height - self.height) / 2 / 1px) * 1px;
-        visible: root.item.expandable;
+        visible: root.goes-in ? !root.item.entry : root.item.expandable;
         name: root.item.expanded ? IconName.chevron-down : IconName.chevron-right;
         size: Metrics.icon-small;
     }
@@ -182,6 +184,7 @@ export component TreeRowView inherits Rectangle {
         property <string> count: root.item.count > 0 ? @tr("{n} entry" | "{n} entries" % root.item.count) : root.item.expandable ? "" : @tr("Empty");
 
         padding-left: root.indent + RowMetrics.tree-text;
+        padding-right: root.goes-in && !root.item.entry ? Metrics.icon-small + 22px : 18px;
         title: root.title;
         tint: root.title-color;
         weight: root.title-weight;

@@ -91,7 +91,7 @@ impl Bench {
 
     /// Taps a button.
     #[track_caller]
-    fn tap_button(&self, name: &str) {
+    pub(super) fn tap_button(&self, name: &str) {
         let mut buttons = self.all(name);
         buttons.retain(|button| button.accessible_role() == Some(AccessibleRole::Button));
         assert_eq!(buttons.len(), 1, "buttons with the name \"{name}\"");

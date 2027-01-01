@@ -23,9 +23,15 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
         on_layout_changed => |desk, is_compact| desk.set_layout(is_compact);
     }
     connect! { handle, window.global::<Compact>();
-        on_open_menu => |desk, menu| desk.compact_menu = menu;
+        on_open_menu => |desk, menu| {
+            if menu == CompactMenu::New {
+                desk.select_folder();
+            }
+            desk.compact_menu = menu;
+        };
         on_close_menu => |desk| desk.compact_menu = CompactMenu::None;
         on_open_match => |desk, index| desk.open_match(index);
+        on_open_folder => |desk, index| desk.open_folder_of_way(index);
     }
 }
 
@@ -53,6 +59,7 @@ impl Desk {
         self.keep_place(&window);
         self.is_compact = is_compact;
         window.global::<Metrics>().set_compact(is_compact);
+        self.apply_tree_settings();
         // They belong to a field or a button that is somewhere else now.
         self.calendar = None;
         self.compact_menu = CompactMenu::None;
@@ -179,6 +186,8 @@ impl Desk {
         let tab = self.current_tab().and_then(|id| self.tab(id));
         compact.set_searching(self.is_compact && tab.is_some_and(Tab::is_searching));
         compact.set_can_go_back(self.is_compact && self.has_page_before());
+        let way = tab.map(Tab::way_to_folder).unwrap_or_default();
+        self.lists.way_to_folder.set(way);
         let (title, entries) = self.open_menu();
         compact.set_menu_title(title.into());
         self.lists.compact_menu.set(entries);

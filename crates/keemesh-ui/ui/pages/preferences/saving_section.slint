@@ -1,0 +1,20 @@
+// When the program saves (DB-08a).
+
+import { Switch } from "../../blocks/switch.slint";
+import { Preferences } from "../../state/preferences.slint";
+import { CardColumn, Note, SettingsCard } from "parts.slint";
+
+export component SavingSection inherits CardColumn {
+    SettingsCard {
+        title: @tr("Saving");
+
+        Switch {
+            text: @tr("Save automatically after every change");
+            checked: Preferences.save-automatically;
+            toggled(on) => { Preferences.set-save-automatically(on); }
+        }
+        Note {
+            text: Preferences.save-automatically ? @tr("There is nothing else to do: what you change is in the file at once.") : @tr("Changes stay in memory until you press “Save”. Before a database is locked or closed, KeeMesh asks what is to happen to them.");
+        }
+    }
+}

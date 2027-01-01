@@ -15,6 +15,7 @@ import { Page, Shell } from "../state/shell.slint";
 import { Icon, IconName } from "../theme/icons.slint";
 import { Metrics, Theme } from "../theme/theme.slint";
 import { FilterRow } from "filter_row.slint";
+import { WayRow } from "way_row.slint";
 
 component BarLayout inherits HorizontalLayout {
     height: Metrics.bar-height;
@@ -184,6 +185,7 @@ export component CompactBar inherits Rectangle {
 
     VerticalLayout {
         if Shell.page == Page.main && !Compact.searching: ListBar { }
+        if Shell.page == Page.main && !Compact.searching && Compact.way.length > 0: WayRow { }
         if Shell.page == Page.main && Compact.searching: SearchBar { }
         if Shell.page == Page.entry: EntryBar { }
         if Shell.page == Page.start || Shell.page == Page.unlock: PlainBar { }

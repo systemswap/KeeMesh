@@ -1,0 +1,99 @@
+// Where the user is in the groups of a database, from the topmost one on (UI-21). A tap on a name
+// leads back to that group. If there is no room for the whole way, its end is in view and a finger
+// moves it.
+
+import { FocusRing } from "../blocks/focus_ring.slint";
+import { Label } from "../blocks/label.slint";
+import { Compact } from "../state/compact.slint";
+import { Icon, IconName } from "../theme/icons.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+component WayStep inherits FocusScope {
+    in property <string> name;
+    callback chosen();
+
+    property <string> shown: root.name == "" ? @tr("(no name)") : root.name;
+
+    width: label.preferred-width + 16px;
+    focus-on-click: false;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.shown;
+    accessible-action-default => { root.chosen(); }
+
+    key-pressed(event) => {
+        if (event.text == Key.Space || event.text == Key.Return) {
+            root.chosen();
+            return accept;
+        }
+        return reject;
+    }
+
+    touch := TouchArea {
+        clicked => { root.chosen(); }
+    }
+    Rectangle {
+        y: 6px;
+        height: parent.height - 12px;
+        border-radius: Metrics.control-radius;
+        background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.none;
+
+        FocusRing { active: root.has-focus; distance: -2px; }
+    }
+    label := Label {
+        text: root.shown;
+        color: Theme.accent;
+        horizontal-alignment: center;
+        accessible-role: AccessibleRole.none;
+    }
+}
+
+export component WayRow inherits Rectangle {
+    height: Metrics.tap-target;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: @tr("Way to this group");
+
+    function show-end() {
+        view.content-x = min(0px, view.width - row.preferred-width);
+    }
+
+    view := Flickable {
+        content-width: max(self.width, row.preferred-width);
+        content-height: self.height;
+
+        init => { root.show-end(); }
+        changed content-width => { root.show-end(); }
+        changed width => { root.show-end(); }
+
+        row := HorizontalLayout {
+            x: 0px;
+            width: self.preferred-width;
+            height: parent.height;
+            padding-left: 8px;
+            padding-right: 16px;
+            cross-axis-alignment: center;
+
+            for name[index] in Compact.way: HorizontalLayout {
+                height: root.height;
+                cross-axis-alignment: center;
+
+                if index > 0: Icon { name: IconName.chevron-right; size: Metrics.icon-small; tint: Theme.text-muted; }
+                if index < Compact.way.length - 1: WayStep {
+                    height: root.height;
+                    name: name;
+                    chosen => { Compact.open-folder(index); }
+                }
+                // Where the user is now.
+                if index == Compact.way.length - 1: HorizontalLayout {
+                    padding-left: 8px;
+
+                    Label {
+                        text: name == "" ? @tr("(no name)") : name;
+                        font-weight: 600;
+                        overflow: clip;
+                    }
+                }
+            }
+        }
+    }
+}

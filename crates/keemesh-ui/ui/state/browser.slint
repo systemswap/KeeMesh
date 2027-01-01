@@ -15,6 +15,8 @@ export global Browser {
     in property <[TreeRow]> tree;
     // What is selected, or open in place of the list. -1: nothing is marked.
     in property <int> current-row: -1;
+    // The tree shows the content of one group, and goes into a group instead of unfolding it.
+    in property <bool> goes-in;
     // Lines show what belongs to a group, and one of them the group of what is marked.
     in property <bool> tree-lines: true;
     in property <StrongLine> strong-line: { level: -1, first: 0, last: 0 };

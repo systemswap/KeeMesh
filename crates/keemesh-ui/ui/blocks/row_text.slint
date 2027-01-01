@@ -19,6 +19,9 @@ export global RowMetrics {
     out property <length> entry-text: root.entry-icon + Metrics.icon + 14px;
     out property <length> date-width: Metrics.scaled(143px);
 
+    // What a list needs less on the left whose groups do not unfold.
+    out property <length> without-arrow: root.tree-icon - 16px;
+
     property <length> step: 16px;
 
     // UI-21: 16 dp per level, no further indentation from level 5.

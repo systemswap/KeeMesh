@@ -7,10 +7,13 @@ export enum LanguageChoice { automatic, german, english }
 // What the system does not tell.
 export enum Unwatched { screen-lock, standby, session-end, user-switch }
 
-export enum PreferencesSection { general, security, icons }
+// In the order in which they are listed. Their names are in `Sections`.
+export enum PreferencesSection { appearance, tree, saving, security, icons, about }
 
 export global Preferences {
     in property <PreferencesSection> section;
+    // Whether the user has opened one. The compact layout shows the list of them first.
+    in property <bool> has-section;
     in property <LanguageChoice> language;
     in property <ThemeChoice> theme;
     in property <LayoutChoice> layout;
@@ -18,6 +21,8 @@ export global Preferences {
     in property <int> text-size;
     // Lines in the tree (UI-15).
     in property <bool> tree-lines: true;
+    // Otherwise the list beside it is the only place where they are.
+    in property <bool> tree-entries: true;
     // Otherwise it has the order that the user can change.
     in property <bool> sort-tree-by-title;
     in property <bool> save-automatically: true;
@@ -39,6 +44,7 @@ export global Preferences {
     callback set-text-size(pixels: int);
     callback keep-text-size();
     callback set-tree-lines(on: bool);
+    callback set-tree-entries(on: bool);
     callback set-sort-tree-by-title(on: bool);
     callback set-save-automatically(on: bool);
     callback set-locks-automatically(on: bool);
