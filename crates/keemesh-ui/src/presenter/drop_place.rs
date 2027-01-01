@@ -3,8 +3,8 @@
 //! The mouse is either on a group, and what is dragged goes into it, or at a
 //! gap between two rows. A line then says how deep it falls and at which place.
 //! It is always where the row really comes: a group has first its groups and
-//! then its entries, so an entry that is held between two groups falls before
-//! the entries.
+//! then its entries, so an entry that is held between two groups falls behind
+//! the last entry, as it does in a group without a line.
 
 use keemesh_core::{
     edit,
@@ -109,7 +109,13 @@ pub(crate) fn drop_place(
     let members = Members::of(rows, row, line.level, is_group);
     let can_choose = order == TreeOrder::Own && !is_in_recycle_bin(database, group);
     let (position, number) = if can_choose {
-        let number = members.above(line.gap);
+        let is_among_groups =
+            !is_group && members.rows.first().is_some_and(|first| line.gap < *first);
+        let number = if is_among_groups {
+            members.rows.len()
+        } else {
+            members.above(line.gap)
+        };
         let own = own_place(database, parent, object).filter(|_| group == parent);
         // Without the object itself, those behind it move up.
         let new = own.map_or(number, |own| number - usize::from(own < number));

@@ -212,8 +212,8 @@ fn an_entry_falls_between_two_groups_of_the_topmost_level() {
     // Below the upper group and above the lower one is the same gap.
     for (row, part) in [("Bank", Lower), ("Club", Upper)] {
         bench.carry(&bench.row("Auction", TREE), bench.beside(row, part, 5));
-        // Entries come behind all groups.
-        assert_eq!(bench.line(), Some((8, 1)), "{row}");
+        // Entries come behind all groups, and this one behind the others.
+        assert_eq!(bench.line(), Some((10, 1)), "{row}");
         // Back again, where nothing falls.
         let back = bench.beside("Auction", Middle, 3);
         bench.send(WindowEvent::PointerMoved { position: back });
@@ -222,9 +222,9 @@ fn an_entry_falls_between_two_groups_of_the_topmost_level() {
         assert_eq!(inside(&file, "Online"), "Auction");
     }
     bench.drag_to(&bench.row("Auction", TREE), bench.beside("Bank", Lower, 5));
-    assert_eq!(inside(&file, "Example"), "Shops Bank Club Auction Zoo Mail");
+    assert_eq!(inside(&file, "Example"), "Shops Bank Club Zoo Mail Auction");
     assert_eq!(bench.marked(TREE).as_deref(), Some("Auction"));
-    assert_eq!(bench.rows(TREE)[6..], ["Club", "Auction", "Zoo", "Mail"]);
+    assert_eq!(bench.rows(TREE)[6..], ["Club", "Zoo", "Mail", "Auction"]);
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn a_closed_group_opens_below_the_mouse() {
     };
     // Beside the group is not on it.
     assert!(!rest(Lower));
-    assert_eq!(bench.line(), Some((8, 1)));
+    assert_eq!(bench.line(), Some((10, 1)));
     bench.let_go(bench.beside("Bank", Lower, 1));
     assert!(rest(Middle));
     let to = bench.beside("Cards", Middle, 1);
@@ -355,7 +355,7 @@ fn nothing_falls_where_the_line_has_not_been() {
     let (bench, file) = with_groups();
     let to = bench.beside("Club", Upper, 1);
     bench.carry(&bench.row("Auction", TREE), to);
-    assert_eq!(bench.line(), Some((10, 1)));
+    assert_eq!(bench.line(), Some((12, 1)));
     // The rows below the mouse change while it is still.
     bench.toggle("Shops");
     bench.let_go(to);

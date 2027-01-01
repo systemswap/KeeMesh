@@ -50,14 +50,18 @@ fn the_middle_of_a_group_leads_into_it() {
 #[test]
 fn between_two_groups_is_the_group_around_them() {
     // Below 4 and above 5 on the topmost level, and between 3 and 4. An entry
-    // comes behind the groups, before the other entries.
-    let first = Some(0);
-    assert_eq!(small(30, (5, UPPER, RIGHT)), Some((1, first, Some((6, 1)))));
-    assert_eq!(small(30, (4, UPPER, 0)), Some((2, first, Some((5, 2)))));
+    // comes behind the groups and the other entries.
+    let last = Some(1);
+    assert_eq!(small(30, (5, UPPER, RIGHT)), Some((1, last, Some((7, 1)))));
+    assert_eq!(small(30, (4, UPPER, 0)), Some((2, Some(0), Some((5, 2)))));
     let closed = |pointer| fall(&database(), &[1], 50, pointer);
     // The rows are 1, 2, 5, 10.
-    assert_eq!(closed((1, LOWER, RIGHT)), Some((1, first, Some((3, 1)))));
-    assert_eq!(closed((2, UPPER, RIGHT)), Some((1, first, Some((3, 1)))));
+    assert_eq!(closed((1, LOWER, RIGHT)), Some((1, last, Some((4, 1)))));
+    assert_eq!(closed((2, UPPER, RIGHT)), Some((1, last, Some((4, 1)))));
+    // Behind the last group is before the first entry.
+    assert_eq!(small(30, (5, LOWER, 0)), Some((1, Some(0), Some((6, 1)))));
+    // The only entry is the last one already.
+    assert_eq!(small(10, (5, UPPER, RIGHT)), None);
 }
 
 #[test]
