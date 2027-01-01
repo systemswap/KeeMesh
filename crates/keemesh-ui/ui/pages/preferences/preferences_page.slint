@@ -15,7 +15,6 @@ import { IconsSection } from "icons_section.slint";
 import { SavingSection } from "saving_section.slint";
 import { SectionList, SectionOverview, Sections } from "sections.slint";
 import { SecuritySection } from "security_section.slint";
-import { TreeSection } from "tree_section.slint";
 
 export component PreferencesPage inherits Rectangle {
     property <length> margin: 24px;
@@ -87,7 +86,6 @@ export component PreferencesPage inherits Rectangle {
 
             if root.shows-overview: SectionOverview { column-x: 0px; column-width: root.column; }
             if !root.shows-overview && Preferences.section == PreferencesSection.appearance: AppearanceSection { column-x: 0px; column-width: root.column; }
-            if !root.shows-overview && Preferences.section == PreferencesSection.tree: TreeSection { column-x: 0px; column-width: root.column; }
             if !root.shows-overview && Preferences.section == PreferencesSection.saving: SavingSection { column-x: 0px; column-width: root.column; }
             if !root.shows-overview && Preferences.section == PreferencesSection.security: SecuritySection { column-x: 0px; column-width: root.column; }
             if !root.shows-overview && Preferences.section == PreferencesSection.icons: IconsSection {

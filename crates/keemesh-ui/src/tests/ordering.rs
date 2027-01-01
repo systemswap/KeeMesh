@@ -386,7 +386,7 @@ fn the_tree_can_be_sorted_by_title_for_good() {
     let (bench, file) = with_entries();
     let switch = |bench: &Bench| {
         bench.run(Command::Preferences);
-        bench.open_section("Tree");
+        bench.open_section("Appearance");
         bench.switch("Sort the tree by title");
         bench.press("Done");
     };

@@ -8,7 +8,7 @@ export enum LanguageChoice { automatic, german, english }
 export enum Unwatched { screen-lock, standby, session-end, user-switch }
 
 // In the order in which they are listed. Their names are in `Sections`.
-export enum PreferencesSection { appearance, tree, saving, security, icons, about }
+export enum PreferencesSection { appearance, saving, security, icons, about }
 
 export global Preferences {
     in property <PreferencesSection> section;

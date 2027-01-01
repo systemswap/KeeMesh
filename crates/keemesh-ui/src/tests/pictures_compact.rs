@@ -128,6 +128,8 @@ fn settings_in(look: &Look, size: (u32, u32), name: &str) {
     tour.picture(&format!("{name}settings"));
     bench.open_section("Appearance");
     tour.picture(&format!("{name}settings-appearance"));
+    bench.scroll_to("Sort the tree by title");
+    tour.picture(&format!("{name}settings-tree"));
     for (section, picture) in SECTIONS {
         bench.open_section(section);
         tour.picture(&format!("{name}{picture}"));
@@ -142,8 +144,10 @@ fn folders(look: &Look) {
     tour.open_family();
     bench.unlock();
     bench.run(Command::Preferences);
-    bench.open_section("Tree");
+    bench.open_section("Appearance");
+    bench.scroll_to("Unfold groups in the list");
     bench.switch("Unfold groups in the list");
+    bench.scroll_to("Sort the tree by title");
     tour.picture("k70-settings-tree");
     bench.go_back();
     bench.go_back();

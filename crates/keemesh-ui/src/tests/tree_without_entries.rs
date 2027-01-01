@@ -34,7 +34,7 @@ fn with_groups_alone() -> (Bench, PathBuf) {
 
 fn switch(bench: &Bench) {
     bench.run(Command::Preferences);
-    bench.open_section("Tree");
+    bench.open_section("Appearance");
     bench.switch("Show entries in the tree");
     bench.press("Done");
 }

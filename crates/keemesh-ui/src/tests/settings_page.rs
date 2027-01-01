@@ -29,7 +29,6 @@ fn go_through_the_list(size: (u32, u32)) {
     bench.resize(size);
     bench.run(Command::Preferences);
     for (name, section_of_it, content) in [
-        ("Tree", PreferencesSection::Tree, "Lines in the tree"),
         (
             "Saving",
             PreferencesSection::Saving,
@@ -63,9 +62,9 @@ fn the_arrow_keys_go_through_the_list() {
     // From the button to the list.
     bench.key(Key::Tab);
     for (key, expected) in [
-        (Key::DownArrow, PreferencesSection::Tree),
         (Key::DownArrow, PreferencesSection::Saving),
-        (Key::UpArrow, PreferencesSection::Tree),
+        (Key::DownArrow, PreferencesSection::Security),
+        (Key::UpArrow, PreferencesSection::Saving),
         (Key::End, PreferencesSection::About),
         (Key::DownArrow, PreferencesSection::About),
         (Key::Home, PreferencesSection::Appearance),

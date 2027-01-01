@@ -30,8 +30,7 @@ use crate::generated::{
 
 /// The sections of the settings that show the same whatever is open, after the
 /// first of them.
-pub(super) const SECTIONS: [(&str, &str); 4] = [
-    ("Tree", "25a-settings-tree"),
+pub(super) const SECTIONS: [(&str, &str); 3] = [
     ("Saving", "25b-settings-saving"),
     ("Security", "27-settings-security"),
     ("About KeeMesh", "27a-settings-about"),
@@ -331,6 +330,8 @@ fn browsing(look: &Look) {
     bench.press_on_top("Close");
     bench.run(Command::Preferences);
     tour.picture("25-settings");
+    bench.scroll_to("Sort the tree by title");
+    tour.picture("25a-settings-tree");
     for (name, picture) in SECTIONS {
         bench.open_section(name);
         tour.picture(picture);

@@ -8,6 +8,7 @@ import { Slider } from "../../blocks/slider.slint";
 import { LanguageChoice, Preferences } from "../../state/preferences.slint";
 import { LayoutChoice, Metrics, ThemeChoice } from "../../theme/theme.slint";
 import { CardColumn, Setting, SettingsCard } from "parts.slint";
+import { TreeCard } from "tree_card.slint";
 
 component ShownSize inherits Label {
     horizontal-alignment: right;
@@ -127,4 +128,5 @@ export component AppearanceSection inherits CardColumn {
             text-size := TextSize { }
         }
     }
+    TreeCard { }
 }

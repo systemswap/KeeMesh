@@ -1213,11 +1213,11 @@ msgstr "Größe von Schrift und Symbolen"
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Lines in the tree"
 msgstr "Linien im Baum"
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Sort the tree by title"
 msgstr "Baum nach Titel sortieren"
 
@@ -3730,45 +3730,33 @@ msgstr "Hell oder dunkel"
 msgid "Language and view"
 msgstr "Sprache und Ansicht"
 
-#: ui/pages/preferences/sections.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Tree"
 msgstr "Baum"
 
-#: ui/pages/preferences/tree_section.slint
-msgid "What the tree shows"
-msgstr "Was der Baum zeigt"
-
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Show entries in the tree"
 msgstr "Einträge im Baum anzeigen"
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "The tree shows the groups with their entries."
 msgstr "Der Baum zeigt die Gruppen mit ihren Einträgen."
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "The tree shows only the groups. Their entries are in the list beside it."
 msgstr "Der Baum zeigt nur die Gruppen. Ihre Einträge stehen in der Liste daneben."
 
-#: ui/pages/preferences/tree_section.slint
-msgid "Order"
-msgstr "Reihenfolge"
-
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Groups and entries are in alphabetical order."
 msgstr "Gruppen und Einträge stehen in alphabetischer Reihenfolge."
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Groups and entries have your own order. Drag them to another place to change it."
 msgstr "Gruppen und Einträge haben Ihre eigene Reihenfolge. Ziehen Sie sie an eine andere Stelle, um sie zu ändern."
 
 #: ui/pages/preferences/sections.slint
-msgid "Colours, language, size of the texts"
-msgstr "Farben, Sprache, Schriftgröße"
-
-#: ui/pages/preferences/sections.slint
-msgid "What it shows and in which order"
-msgstr "Was er zeigt und in welcher Reihenfolge"
+msgid "Colours, language, size of the texts, tree"
+msgstr "Farben, Sprache, Schriftgröße, Baum"
 
 #: ui/pages/preferences/sections.slint
 msgid "When KeeMesh saves your changes"
@@ -3798,18 +3786,18 @@ msgstr "Weg zu dieser Gruppe"
 msgid "There is nothing in this group."
 msgstr "In dieser Gruppe ist nichts."
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Unfold groups in the list"
 msgstr "Gruppen in der Liste aufklappen"
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "A tap on a group shows its content below it."
 msgstr "Ein Tipp auf eine Gruppe zeigt ihren Inhalt darunter."
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "A tap on a group opens it and shows only its content. The way to it is above the list."
 msgstr "Ein Tipp auf eine Gruppe öffnet sie und zeigt nur ihren Inhalt. Der Weg dorthin steht über der Liste."
 
-#: ui/pages/preferences/tree_section.slint
+#: ui/pages/preferences/tree_card.slint
 msgid "Groups and entries are in the order in which they are in the database."
 msgstr "Gruppen und Einträge stehen in der Reihenfolge der Datenbank."

@@ -23,7 +23,8 @@ impl Bench {
     /// Turns the setting over in which form the groups open.
     pub(super) fn change_form(&self) {
         self.run(Command::Preferences);
-        self.open_section("Tree");
+        self.open_section("Appearance");
+        self.scroll_to("Unfold groups in the list");
         self.switch("Unfold groups in the list");
         self.go_back();
         self.go_back();
