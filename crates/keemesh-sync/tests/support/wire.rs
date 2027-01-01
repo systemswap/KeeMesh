@@ -118,6 +118,9 @@ struct Line {
     kept: Mutex<Vec<u8>>,
     /// The server says nothing more.
     has_ended: AtomicBool,
+    /// The device has sent something into the void and has not closed its end, so it
+    /// waits for an answer that does not come.
+    is_asked_in_vain: AtomicBool,
 }
 
 struct State {
@@ -296,7 +299,9 @@ impl Wire {
     }
 
     pub(crate) fn is_silent(&self) -> bool {
-        self.shared.lock().is_silent
+        let state = self.shared.lock();
+        let is_asked_in_vain = |line: &Arc<Line>| line.is_asked_in_vain.load(Ordering::SeqCst);
+        state.is_silent || state.lines.iter().any(is_asked_in_vain)
     }
 
     /// Ends all connections.
@@ -368,6 +373,7 @@ fn connect(shared: &Arc<Shared>, device: TcpStream) {
         server,
         kept: Mutex::default(),
         has_ended: AtomicBool::new(false),
+        is_asked_in_vain: AtomicBool::new(false),
     });
     let pumps = [Direction::ToServer, Direction::ToDevice].map(|direction| {
         let (shared, line) = (Arc::clone(shared), Arc::clone(&line));
@@ -394,8 +400,12 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
             if rest == Rest::IsKept && direction == Direction::ToServer {
                 line.kept.lock().unwrap().extend_from_slice(bytes);
             }
-            // Somebody may still use this connection in the next sync.
-            shared.lock().is_silent = true;
+            // Somebody may still use this connection in the next sync. But what comes late
+            // from an earlier sync does not tell that anybody waits for an answer, and the
+            // clock must not run faster for it.
+            if direction == Direction::ToServer {
+                line.is_asked_in_vain.store(true, Ordering::SeqCst);
+            }
             continue;
         }
         (shared.witness)();
@@ -441,8 +451,9 @@ fn pump(shared: &Shared, line: &Line, direction: Direction) {
             }
         });
     }
-    if direction == Direction::ToDevice {
-        line.has_ended.store(true, Ordering::SeqCst);
+    match direction {
+        Direction::ToDevice => line.has_ended.store(true, Ordering::SeqCst),
+        Direction::ToServer => line.is_asked_in_vain.store(false, Ordering::SeqCst),
     }
     // Otherwise the other side does not notice that this one is gone.
     if *line.rest.lock().unwrap() == Rest::Passes {
