@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use keemesh_sync::local::{Adopted, Revision};
 
-use super::Session;
+use super::{Session, conversion::Consent};
 use crate::{foreign::Foreign, jobs::Content, sync::MergeResult};
 
 impl Session {
@@ -38,8 +38,14 @@ impl Session {
         // was merged, and none of them may take its place.
         let is_behind = adopted.is_target_incomplete;
         let has_file = merged.saturating_sub(u64::from(is_behind));
+        let was_needed = self.needs_consent();
         if exchange.accept(&file, has_file, is_behind) && !is_behind {
             self.note_written(merged);
+        }
+        // Another program has put a file of version 3 in the place of one that could be
+        // written. The user has not been asked about that (KDBX-02).
+        if self.needs_consent() && !was_needed {
+            self.consent = Consent::Awaited;
         }
         if self.is_hidden && self.is_saved() {
             self.close();

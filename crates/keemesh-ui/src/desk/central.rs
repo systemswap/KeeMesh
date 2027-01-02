@@ -43,6 +43,7 @@ pub(super) struct Choice {
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<DatabaseSettings>();
         on_relocate => |desk| desk.choose_file(Purpose::NewPlace);
+        on_convert => |desk| desk.ask_to_convert_after_all();
         on_choose_central => |desk| desk.choose_central_place(Expected::Database);
         on_create_central => |desk| desk.choose_central_place(Expected::Nothing);
         on_change_login => |desk| desk.change_server_login();
@@ -66,7 +67,6 @@ fn question_about(code: &str) -> Option<Question> {
         "confirm-cost" => Some(Question::OpenCostlyCentral),
         "confirm-conversion" => Some(Question::ConvertCentral),
         "target-cannot-rename" => Some(Question::OverwriteCentral),
-        "old-format" => Some(Question::ConvertDatabase),
         _ => None,
     }
 }
@@ -103,10 +103,12 @@ impl Desk {
 
     /// The code of how the database stands with its central file.
     fn sync_state(&self, tab: &Tab) -> String {
-        match tab.sync.problem {
-            Some(code @ problem::JOB_LOST) => return code.to_owned(),
-            Some(code) if code == Error::OldFormat.code() => return code.to_owned(),
-            _ => {}
+        // No sync begins before the user has agreed to another format (KDBX-02).
+        if tab.session.conversion().is_some() {
+            return Error::OldFormat.code().to_owned();
+        }
+        if let Some(code @ problem::JOB_LOST) = tab.sync.problem {
+            return code.to_owned();
         }
         let status = self.central(tab).and_then(Target::status);
         match status {
@@ -167,6 +169,7 @@ impl Desk {
             page.set_problem("".into());
             page.set_place_problem("".into());
             page.set_moving(false);
+            page.set_needs_conversion(false);
             page.set_checking(false);
             page.set_uses_key_file(false);
             return;
@@ -176,6 +179,7 @@ impl Desk {
         page.set_problem(tab.sync.choice.problem.into());
         page.set_place_problem(tab.relocation.problem.as_str().into());
         page.set_moving(tab.relocation.moving.is_some());
+        page.set_needs_conversion(tab.session.conversion().is_some());
         page.set_checking(tab.sync.choice.checking.is_some());
         page.set_uses_key_file(tab.unlock.has_key_file());
     }
@@ -325,7 +329,7 @@ impl Desk {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
-        let agreed = &mut tab.sync.consent.agreed;
+        let agreed = &mut tab.sync.agreed;
         match question {
             Question::CreateCentralAgain => agreed.create_again = true,
             Question::ReplaceCentral => agreed.replace_unreadable = true,
@@ -345,7 +349,6 @@ impl Desk {
                         .change_target(&place, target, |target| target.overwrites_directly = true);
                 }
             }
-            Question::ConvertDatabase => tab.sync.consent.may_convert = true,
             _ => return,
         }
         self.save_config();
@@ -373,8 +376,9 @@ impl Desk {
         let Some(tab) = self.tab(id) else { return };
         let state = self.sync_state(tab);
         let is_asking = |state: &TargetState| state.follow_up() == FollowUp::User;
-        let is_asking = self.live_state(tab).is_some_and(is_asking)
-            || question_about(&state) == Some(Question::ConvertDatabase);
+        // About the local file, the user is asked elsewhere, see `Desk::ask_about_conversion`.
+        let is_asking =
+            self.live_state(tab).is_some_and(is_asking) && tab.session.conversion().is_none();
         let asks = if is_asking { state } else { String::new() };
         let Some(tab) = self.tab_mut(id) else { return };
         if tab.sync.told == asks {

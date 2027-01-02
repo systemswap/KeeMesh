@@ -10,7 +10,7 @@ use std::{sync::Arc, time::SystemTime};
 use keemesh_core::kdbx::{Confirmed, Cost};
 use keemesh_platform::Moment;
 use keemesh_service::{
-    Occasion,
+    Error, Occasion,
     sync::{
         Agreed, LOCK_WAITS_AT_MOST, NoRules, Schedule, Scope, SessionOwner, SyncDone, SyncRequest,
         SyncResult, TargetId, TargetState, Visit,
@@ -25,7 +25,7 @@ use crate::{generated::Topic, jobs::Mailbox, presenter::problem};
 pub(super) struct Syncing {
     pub(super) schedule: Schedule,
     /// What the user has agreed to. It holds for one sync.
-    pub(super) consent: Consent,
+    pub(super) agreed: Agreed,
     /// The costs that the user has agreed to since the database was unlocked.
     pub(super) agreed_costs: Vec<Cost>,
     /// How the targets stood after the last sync since then.
@@ -46,17 +46,9 @@ impl Syncing {
     pub(super) fn forget_states(&mut self) {
         self.states.clear();
         self.problem = None;
-        self.consent = Consent::default();
+        self.agreed = Agreed::default();
         self.agreed_costs.clear();
     }
-}
-
-/// Answers for the next sync.
-#[derive(Debug, Default, Clone, Copy)]
-pub(super) struct Consent {
-    pub(super) agreed: Agreed,
-    /// The working copy of version 3 may become one of version 4 (KDBX-02).
-    pub(super) may_convert: bool,
 }
 
 /// Brings the visits of a sync to the session in its tab.
@@ -133,6 +125,7 @@ impl Desk {
         // An earlier one that was cancelled can still be on its way out.
         let is_ready = tab.has_content()
             && !tab.session.is_read_only()
+            && tab.session.conversion().is_none()
             && !tab.session.is_syncing()
             && tab.relocation.moving.is_none()
             && tab.at_the_end.is_none();
@@ -146,13 +139,13 @@ impl Desk {
         if let Scope::Only(wanted) = &scope {
             targets.retain(|target| wanted.contains(&target.id()));
         }
-        let consent = std::mem::take(&mut tab.sync.consent);
+        let now_agreed = std::mem::take(&mut tab.sync.agreed);
         for target in &mut targets {
             let agreed = &mut target.agreed;
-            agreed.create_again |= consent.agreed.create_again;
-            agreed.replace_unreadable |= consent.agreed.replace_unreadable;
-            agreed.other_clock |= consent.agreed.other_clock;
-            agreed.conversion |= consent.agreed.conversion;
+            agreed.create_again |= now_agreed.create_again;
+            agreed.replace_unreadable |= now_agreed.replace_unreadable;
+            agreed.other_clock |= now_agreed.other_clock;
+            agreed.conversion |= now_agreed.conversion;
         }
         let request = SyncRequest {
             targets,
@@ -161,7 +154,6 @@ impl Desk {
             sign_ins: Arc::clone(&self.sign_ins),
             is_by_hand: tab.sync.schedule.is_by_hand(),
             confirmed: Confirmed::values(tab.sync.agreed_costs.clone()),
-            may_convert: consent.may_convert,
         };
         let Ok(Some(job)) = tab.session.sync_job(request) else {
             tab.sync.schedule.ended(now, None);
@@ -226,6 +218,12 @@ impl Desk {
         // If the working copy could not be written, the changes take the way of
         // every other save, with its messages.
         self.save_if_due(id, Occasion::Change);
+        if result.problem == Some(Error::OldFormat) {
+            // Another program has put a file of the old format there. A sync leaves it
+            // alone; a look takes over what is in it, and then the user is asked
+            // (KDBX-02, DB-09).
+            self.look(id);
+        }
         self.go_on_relocating(id);
         self.go_on_leaving(id);
         self.start_due_sync(id);
@@ -240,7 +238,7 @@ impl Desk {
             tab.sync.states.retain(|(known, _)| *known != target.id);
             tab.sync.states.push((target.id, target.state.clone()));
         }
-        tab.sync.problem = result.problem.as_ref().map(keemesh_service::Error::code);
+        tab.sync.problem = result.problem.as_ref().map(Error::code);
         self.config
             .note_sync(&tab.session, result, SystemTime::now());
         self.tell_what_sync_asks(id);

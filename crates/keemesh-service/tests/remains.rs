@@ -125,7 +125,6 @@ fn sync(session: &mut Session) {
         sign_ins: Arc::new(SignIns::new(Arc::new(MemorySecrets::default()))),
         is_by_hand: false,
         confirmed: Confirmed::nothing(),
-        may_convert: false,
     };
     let job = session.sync_job(request).unwrap().unwrap();
     let (sender, visits) = mpsc::channel();

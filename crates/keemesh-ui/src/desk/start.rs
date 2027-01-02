@@ -427,6 +427,9 @@ impl Desk {
                     // The file is there. If the program ended now, nobody
                     // would find it without the list.
                     desk.config.register(registered.clone());
+                    // It is one of KDBX 4. If another program makes an older one of it,
+                    // that was not what the user has decided (KDBX-02).
+                    desk.config.allow_conversion(&registered.path);
                     desk.save_config();
                     desk.new_database = NewDatabase::default();
                     desk.open_database(registered.path);
@@ -480,7 +483,7 @@ impl Desk {
                 path: shown(&listed.path).into(),
                 missing: self.missing.contains(&listed.path),
                 open: tab.is_some(),
-                unsaved: tab.is_some_and(|tab| !tab.session.is_saved()),
+                unsaved: tab.is_some_and(|tab| !tab.session.is_settled()),
             }
         });
         self.lists.databases.set(rows.collect());

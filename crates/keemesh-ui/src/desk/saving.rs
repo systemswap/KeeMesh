@@ -6,8 +6,8 @@
 use keemesh_core::model::{Database, Time};
 use keemesh_platform::Moment;
 use keemesh_service::{
-    AfterFailure, Error, NextStep, Occasion, RETRY_AFTER, SaveReport, Saved, after_failed_save,
-    config::MessageKind, next_step,
+    AfterFailure, Conversion, Error, NextStep, Occasion, RETRY_AFTER, SaveReport, Saved,
+    after_failed_save, config::MessageKind, next_step,
 };
 
 use super::{Desk, tab::TabId};
@@ -112,12 +112,18 @@ impl Desk {
 
     /// Writes the file in another thread. While a job runs, further changes
     /// wait and are saved together.
+    ///
+    /// Nothing happens as long as the file must not be written (KDBX-02). The answer of
+    /// the user says how it goes on.
     pub(super) fn save(&mut self, id: TabId) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
             return;
         };
         if tab.saving.is_running || tab.saving.is_held {
             tab.saving.again = true;
+            return;
+        }
+        if tab.session.conversion().is_some() {
             return;
         }
         if let Ok(Some(job)) = tab.session.save_job() {
@@ -171,7 +177,9 @@ impl Desk {
         // Changes that were made while the job ran, or the merged state for which the
         // file had to make room first.
         let again = std::mem::take(&mut tab.saving.again) || has_merged;
-        if again && !tab.session.is_saved() {
+        // A file that must not be written waits for an answer, and so does the way out.
+        let may_save = tab.session.conversion().is_none();
+        if again && may_save && !tab.session.is_saved() {
             self.save(id);
             return;
         }
@@ -187,10 +195,19 @@ impl Desk {
         if tab.is_locked() {
             return;
         }
-        tab.saving.note_failure(code, now);
         tab.has_finished_change = false;
+        if tab.session.conversion().is_some() {
+            // The file has become one of the old format while this save was on its way.
+            // That is a question and no failure.
+            self.go_on_leaving(id);
+            return;
+        }
+        tab.saving.note_failure(code, now);
         if let Some(occasion) = tab.leaving {
             match after_failed_save(occasion) {
+                // Trying again is of no use, and a hidden database asks nobody. The file
+                // stays as it is (KDBX-02).
+                _ if code == Error::OldFormat.code() => self.rescue(id),
                 AfterFailure::Tell => self.cannot_leave(id, occasion, code),
                 AfterFailure::Rescue => self.rescue(id),
             }
@@ -247,8 +264,11 @@ impl Desk {
         let Some(tab) = self.tab_mut(id) else { return };
         tab.saving.failed_at = None;
         // The user has decided to save already and is not asked again.
-        if tab.session.is_saved() {
+        if tab.session.is_settled() {
             self.go_on_leaving(id);
+        } else if tab.session.conversion() == Some(Conversion::Refused) {
+            // It was the copy that could not be written.
+            self.rescue(id);
         } else {
             self.save(id);
         }

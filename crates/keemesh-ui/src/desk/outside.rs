@@ -41,21 +41,27 @@ impl Desk {
     /// foreground.
     pub(super) fn look_at_file(&mut self, now: Moment) {
         let Some(id) = self.usable_tab() else { return };
+        let Some(tab) = self.tab(id) else { return };
+        let looked_at = tab.view.looked_at;
+        if looked_at.is_none_or(|at| now.since(at) >= LOOK_AGAIN_AFTER) {
+            self.look(id);
+        }
+    }
+
+    /// Looks at the file now, and takes over what another program has written.
+    pub(super) fn look(&mut self, id: TabId) {
+        let now = self.now();
         let Some(tab) = self.tab_mut(id) else { return };
-        let is_new = tab
-            .view
-            .looked_at
-            .is_none_or(|at| now.since(at) >= LOOK_AGAIN_AFTER);
         // A sync looks itself, and it writes the file. Moving it looks as well.
         let is_moving = tab.relocation.moving.is_some();
-        if !is_new || is_moving || tab.saving.is_running() || tab.session.is_syncing() {
+        if is_moving || tab.saving.is_running() || tab.session.is_syncing() {
             return;
         }
         tab.view.looked_at = Some(now);
         let Some(look) = tab.session.look_job() else {
             return;
         };
-        // `None` for a database that can only be looked at.
+        // `None` for a database whose content is perhaps wrong.
         let take_in = tab.session.take_in_job();
         self.jobs.run(
             move || match look.run() {
@@ -123,7 +129,7 @@ impl Desk {
     /// is.
     pub(super) fn merged(&mut self, id: TabId, is_changed: bool) {
         let Some(tab) = self.tab_mut(id) else { return };
-        if tab.session.is_saved() {
+        if tab.session.is_settled() {
             tab.unsaved_since = None;
         } else if tab.unsaved_since.is_none() {
             tab.unsaved_since = Some(Time::now());

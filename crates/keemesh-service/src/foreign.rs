@@ -30,7 +30,7 @@ use crate::{
     error::{Error, Result},
     jobs::Content,
     keys::KeyRing,
-    storage::{GRACE, Latest, OnMedium, Step, StoredFile, Watch},
+    storage::{Accepted, GRACE, Latest, OnMedium, Step, StoredFile, Watch},
     sync::{MergeResult, merge_contents},
 };
 
@@ -110,6 +110,8 @@ pub(crate) struct Foreign {
 pub(crate) struct Exchange {
     known: Checksum,
     found: Checksum,
+    /// Whether the one that was found is of version 3.
+    is_old_format: bool,
 }
 
 impl Exchange {
@@ -126,7 +128,12 @@ impl Exchange {
             let is_next = file.content() == self.known;
             if is_next {
                 let path = file.path().to_owned();
-                file.accept(&path, self.found, is_behind);
+                let accepted = Accepted {
+                    content: self.found,
+                    is_old_format: self.is_old_format,
+                    is_behind,
+                };
+                file.accept(&path, accepted);
                 *written = number.max(*written);
             }
             is_next
@@ -200,10 +207,15 @@ pub(crate) fn look(
         });
         match merged {
             Ok((version, merged)) => {
+                let exchange = Exchange {
+                    known,
+                    found,
+                    is_old_format: version.is_old_format,
+                };
                 return Ok(Look::Foreign(Box::new(Foreign {
                     version,
                     merged,
-                    exchange: Exchange { known, found },
+                    exchange,
                 })));
             }
             Err(CoreError::Cancelled) => return Err(Error::Discarded),

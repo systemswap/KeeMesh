@@ -282,13 +282,14 @@ fn a_working_copy_of_the_old_format_is_converted_only_with_consent() {
     let path = family.working_copy("first");
     fs::write(&path, OLD_FORMAT).unwrap();
     let mut one = family.device_with("first", OLD_FORMAT_PASSWORD, &["one"]);
-    let result = one.sync();
-    assert_eq!(result.problem, Some(Error::OldFormat));
-    assert_eq!(result.follow_up(), FollowUp::User);
+    let request = one.request();
+    let refused = one.session.sync_job(request);
+    assert_eq!(refused.unwrap_err(), Error::OldFormat);
+    assert!(!one.session.is_syncing());
     assert_eq!(fs::read(&path).unwrap(), OLD_FORMAT);
     assert!(!family.target("one").exists());
 
-    one.may_convert = true;
+    one.session.allow_conversion();
     one.sync_well();
     assert_eq!(fs::read(family.target("one")).unwrap(), OLD_FORMAT);
     one.session
@@ -306,17 +307,18 @@ fn a_foreign_working_copy_of_the_old_format_stays() {
     let family = Family::new();
     let path = family.working_copy("first");
     fs::write(&path, OLD_FORMAT).unwrap();
+    // From before the conversion, which was in another session.
+    save_with_other_program(&path, OLD_FORMAT_PASSWORD, adding("new"));
     let mut one = family.device_with("first", OLD_FORMAT_PASSWORD, &["one"]);
-    one.save();
-    one.enter("new");
     fs::write(&path, OLD_FORMAT).unwrap();
     let result = one.sync();
     assert_eq!(result.problem, Some(Error::OldFormat));
+    assert_eq!(result.follow_up(), FollowUp::User);
     assert!(result.summary.changes.is_empty());
     assert_eq!(fs::read(&path).unwrap(), OLD_FORMAT);
     let look = one.session.look_job().unwrap().run();
     assert_eq!(look, Ok(FileState::Changed));
-    one.may_convert = true;
+    one.session.allow_conversion();
     one.sync_well();
     assert!(!side::is_old_format(&fs::read(&path).unwrap()).unwrap());
 }

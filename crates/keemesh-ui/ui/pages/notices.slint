@@ -7,13 +7,14 @@ import { Button, IconButton } from "../blocks/button.slint";
 import { Command, Commands } from "../state/commands.slint";
 import { SyncTexts } from "../state/database_settings.slint";
 import { ErrorTexts } from "../state/error_texts.slint";
-import { Notice, Shell, Topic } from "../state/shell.slint";
+import { Notice, Page, Shell, Topic } from "../state/shell.slint";
 import { IconName } from "../theme/icons.slint";
 import { Metrics } from "../theme/theme.slint";
 
 global NoticeTexts {
     public pure function text(notice: Notice) -> string {
         if (notice.topic == Topic.save-failed) { return @tr("Your last changes are not saved yet. {}", ErrorTexts.text(notice.error)); }
+        if (notice.topic == Topic.read-only && notice.error == "old-format") { return @tr("This database is open for reading only, because the local file has the old format KDBX 3.1. You can convert it in the settings of the database."); }
         if (notice.topic == Topic.read-only) { return @tr("This database is open for reading only, because the start of the file is not protected against changes. Save a copy to work with it."); }
         if (notice.topic == Topic.saved-beside) { return @tr("Another program has changed “{0}” in the meantime, and KeeMesh could not merge both states. It was not overwritten: your state is in “{1}”, and KeeMesh works with that file from now on.", notice.first, notice.second); }
         if (notice.topic == Topic.merged) { return @tr("Another program has changed the local file “{}”. KeeMesh has merged both states.", notice.first); }
@@ -25,7 +26,7 @@ global NoticeTexts {
         if (notice.topic == Topic.unplaced-content) { return @tr("This file contains data that KeeMesh cannot assign to anything. It is no longer in the file after the next save. If you need it, make a copy of the file first."); }
         if (notice.topic == Topic.name-not-everywhere) { return @tr("The file name “{}” does not work on every device (Windows, Linux, Android). To change it, use “Change place…” in the settings of the database.", notice.first); }
         if (notice.topic == Topic.central-name-not-everywhere) { return @tr("The name of the central file “{}” does not work on every device (Windows, Linux, Android). KeeMesh does not rename it, because other devices use it.", notice.first); }
-        if (notice.topic == Topic.rescued) { return @tr("Your last changes could not be saved when the database was locked. They are in “{}”.", notice.first); }
+        if (notice.topic == Topic.rescued) { return @tr("Your last changes could not be saved in the database. They are in “{}”.", notice.first); }
         if (notice.topic == Topic.changed-outside) { return @tr("Another program has changed this file, and KeeMesh cannot merge both states. Lock the database and unlock it again to see the new one. If you change something before that, your state is saved in a file of its own and nothing is overwritten."); }
         if (notice.topic == Topic.copy-saved) { return @tr("The copy was saved as “{}”.", notice.first); }
         if (notice.topic == Topic.file-not-deleted) { return @tr("The file “{0}” was not deleted, and the database is still in the list. {1}", notice.first, ErrorTexts.text(notice.error)); }
@@ -78,7 +79,7 @@ export component Notices inherits VerticalLayout {
             text: @tr("Open this file");
             clicked => { Shell.open-notice-file(index); }
         }
-        if notice.topic == Topic.central-file-asks || notice.topic == Topic.name-not-everywhere: Button {
+        if notice.topic == Topic.central-file-asks || notice.topic == Topic.name-not-everywhere || (notice.topic == Topic.read-only && notice.error == "old-format" && Shell.page != Page.database-settings): Button {
             text: @tr("Show…");
             clicked => { Commands.run(Command.database-settings); }
         }

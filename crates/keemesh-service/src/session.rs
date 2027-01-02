@@ -56,6 +56,10 @@ pub struct Session {
     /// What the working copy has replaced since it was opened. It stays after
     /// locking, because the configuration is written after the file.
     journal: Option<Journal>,
+    /// What the user has said about a file of version 3.
+    consent: Consent,
+    /// The state that a rescued copy has, see [`Session::note_rescued`].
+    rescued: Option<u64>,
     /// What is being sent and not in the configuration yet.
     sending: Vec<(TargetId, Sent)>,
 }
@@ -105,6 +109,8 @@ impl Session {
             merges: 0,
             sync: None,
             journal: None,
+            consent: Consent::default(),
+            rescued: None,
             sending: Vec::new(),
         }
     }
@@ -162,17 +168,6 @@ impl Session {
         self.visible().map_or(&[], |open| &open.leftovers)
     }
 
-    /// Whether the database is open but can only be looked at.
-    ///
-    /// This is the case for a file of version 3.1 that does not prove that its
-    /// header is unchanged. If somebody has changed it, the passwords are
-    /// wrong now, and a save would make that permanent.
-    #[must_use]
-    pub fn is_read_only(&self) -> bool {
-        let open = self.visible();
-        open.is_some_and(|open| !open.content.settings.is_header_proven())
-    }
-
     /// Looks what the key derivation of the file will cost, before the user
     /// enters the master password.
     #[must_use]
@@ -193,7 +188,8 @@ impl Session {
     }
 
     /// Takes over the result of [`UnlockJob::run`] or
-    /// [`crate::CreateJob::run`].
+    /// [`crate::CreateJob::run`]. A file of version 3 can only be looked at then,
+    /// until [`Session::allow_conversion`].
     ///
     /// Returns `false` if the database is open already and has changes that
     /// are not saved. It stays as it is then, and the result is dropped. A
@@ -209,6 +205,8 @@ impl Session {
         self.revision = 0;
         self.saved = 0;
         self.merges = 0;
+        self.consent = Consent::default();
+        self.rescued = None;
         true
     }
 
@@ -259,6 +257,9 @@ impl Session {
     /// If another program has changed the file, the job only brings back what it has
     /// written (DB-09). [`Session::saved`] merges it, and there is something to save
     /// afterwards, unless the other program had it all.
+    ///
+    /// As long as the user [has to agree to a conversion](Session::conversion), the job
+    /// ends with [`Error::OldFormat`].
     ///
     /// # Errors
     ///
@@ -382,12 +383,13 @@ impl Session {
     }
 
     /// Takes what another program has written into the database (DB-09), after a
-    /// [`Session::look_job`] has found it. `None` if nothing can be merged: the
-    /// database is locked or hidden, or [it can only be looked
-    /// at](Session::is_read_only).
+    /// [`Session::look_job`] has found it. Nothing is written. `None` if nothing can be
+    /// merged: the database is locked or hidden, or its content [is perhaps
+    /// wrong](ReadOnly::UnprovenHeader).
     #[must_use]
     pub fn take_in_job(&self) -> Option<TakeInJob> {
-        let open = self.visible().filter(|_| !self.is_read_only())?;
+        let is_wrong = self.read_only() == Some(ReadOnly::UnprovenHeader);
+        let open = self.visible().filter(|_| !is_wrong)?;
         Some(TakeInJob {
             work: self.work(open),
         })
@@ -400,13 +402,19 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`Error::NotSaved`] if there are changes that the file does not have.
-    /// The database stays open or hidden then.
+    /// [`Error::NotSaved`] if there are changes that neither the file nor [a rescued
+    /// copy](Session::is_settled) has. The database stays open or hidden then.
     pub fn lock(&mut self) -> Result<()> {
-        if !self.is_saved() {
+        if !self.is_settled() {
             return Err(Error::NotSaved);
         }
-        self.close();
+        // Otherwise a save that is still running could bring the rescued changes into
+        // the file afterwards.
+        if self.is_saved() {
+            self.close();
+        } else {
+            self.discard();
+        }
         Ok(())
     }
 
@@ -460,6 +468,11 @@ impl Session {
         let is_valid = self.is_hidden && self.is_own(&pass.file) && pass.hiding == self.hidings;
         if is_valid {
             self.is_hidden = false;
+            // A refusal counts until the next unlocking, and this is one. There are
+            // changes, or it would not have been hidden.
+            if self.consent == Consent::Refused {
+                self.consent = Consent::Awaited;
+            }
         }
         is_valid
     }
@@ -469,9 +482,10 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`Error::NotSaved`] if there are changes that the file does not have.
+    /// [`Error::NotSaved`] if there are changes that would be lost, see
+    /// [`Session::is_settled`].
     pub fn removal_job(&self) -> Result<RemovalJob> {
-        if !self.is_saved() {
+        if !self.is_settled() {
             return Err(Error::NotSaved);
         }
         Ok(RemovalJob {
@@ -550,10 +564,17 @@ impl Session {
     }
 }
 
+mod conversion;
 mod relocation;
 mod sync;
 mod take_in;
 
+pub use conversion::{Conversion, ReadOnly};
+
+use conversion::Consent;
+
+#[cfg(test)]
+mod conversion_tests;
 #[cfg(test)]
 mod foreign_tests;
 #[cfg(test)]

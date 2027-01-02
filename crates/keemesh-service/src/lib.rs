@@ -49,7 +49,7 @@ pub use rescue::{ConfirmRescueJob, FindRescuedJob, FoundRescue, RescueJob, Rescu
 pub use reveal::{RevealJob, Revealed};
 pub use saving::{AfterFailure, NextStep, Occasion, RETRY_AFTER, after_failed_save, next_step};
 pub use secret_clipboard::SecretClipboard;
-pub use session::{Session, SessionState, Unlocked};
+pub use session::{Conversion, ReadOnly, Session, SessionState, Unlocked};
 pub use storage::{FileState, Leftover};
 
 /// The interfaces to the operating system that the application logic uses.

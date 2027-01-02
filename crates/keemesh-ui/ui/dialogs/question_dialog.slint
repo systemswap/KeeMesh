@@ -42,7 +42,7 @@ global QuestionTexts {
         if (question == Question.open-costly-central) { return @tr("Open the central file anyway?"); }
         if (question == Question.convert-central) { return @tr("Convert the central file to KDBX 4?"); }
         if (question == Question.overwrite-central) { return ConcernTexts.title("overwrites-directly"); }
-        if (question == Question.convert-database) { return @tr("Convert the database to KDBX 4?"); }
+        if (question == Question.convert-database) { return @tr("Convert the local file to KDBX 4?"); }
         if (question == Question.sync-with-other-clock) { return @tr("Sync although the clocks differ?"); }
         if (question == Question.forget-central) { return @tr("Stop using this central file?"); }
         if (question == Question.other-name) { return @tr("Use another name?"); }
@@ -77,7 +77,8 @@ global QuestionTexts {
         if (question == Question.open-costly-central) { return @tr("Opening it can take long and need much memory. If you do not know why the file has such settings, do not open it."); }
         if (question == Question.overwrite-central) { return ConcernTexts.detail("overwrites-directly"); }
         if (question == Question.convert-central) { return @tr("Very old programs cannot open the file then. Everything that is in it stays."); }
-        if (question == Question.convert-database) { return @tr("Very old programs cannot open the local file then. Everything that is in it stays."); }
+        if (question == Question.convert-database && Questions.time != "") { return @tr("The local KDBX file of “{0}” has the old format KDBX 3.1. To change it, KeeMesh has to convert it to KDBX 4. Very old programs cannot open it then.\nYour changes since {1} are not in it yet. With “Read only” they go into a copy.", Questions.name, Questions.time); }
+        if (question == Question.convert-database) { return @tr("The local KDBX file of “{}” has the old format KDBX 3.1. To change it, KeeMesh has to convert it to KDBX 4. Very old programs cannot open it then.", Questions.name); }
         if (question == Question.sync-with-other-clock) { return @tr("If an entry was changed on both sides, the wrong version could win. The other one is then in the history of the entry. Choose “Always for this file” only if the clock there cannot be set."); }
         if (question == Question.forget-central) { return @tr("The file stays where it is, and other devices can go on using it. Changes from this device do not get there any more:\n{}", Questions.path); }
         if (question == Question.other-name) { return @tr("There is already a file with this name, and KeeMesh does not replace it. This name is free:\n{}", Questions.path); }
@@ -114,6 +115,7 @@ global QuestionTexts {
     pure public function back(question: Question) -> string {
         if (root.is-about-a-former-file(question)) { return @tr("Keep it"); }
         if (question == Question.set-up-central) { return @tr("Later"); }
+        if (question == Question.convert-database) { return @tr("Read only"); }
         return @tr("Back");
     }
 

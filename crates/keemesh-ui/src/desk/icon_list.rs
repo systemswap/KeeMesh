@@ -339,7 +339,7 @@ impl Desk {
 
         let is_by_hand = !self.config.settings.save_automatically;
         page.set_read_only(tab.is_some_and(|tab| tab.session.is_read_only()));
-        page.set_unsaved(is_by_hand && tab.is_some_and(|tab| !tab.session.is_saved()));
+        page.set_unsaved(is_by_hand && tab.is_some_and(|tab| !tab.session.is_settled()));
         page.set_saving(tab.is_some_and(|tab| tab.saving.is_running()));
         if page.get_search() != list.search.as_str() {
             page.set_search(list.search.as_str().into());

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use keemesh_core::model::Time;
 use keemesh_platform::WebAddress;
-use keemesh_service::Occasion;
+use keemesh_service::{Error, Occasion, ReadOnly};
 use slint::ComponentHandle;
 
 use super::{
@@ -211,7 +211,7 @@ impl Desk {
                     locked: !tab.has_content(),
                     // With automatic saving the short time until the file is
                     // written is not worth a mark.
-                    unsaved: is_by_hand && !tab.session.is_saved(),
+                    unsaved: is_by_hand && !tab.session.is_settled(),
                     failed: tab.saving.failure().is_some(),
                 })
                 .collect(),
@@ -228,7 +228,7 @@ impl Desk {
             None => PROGRAM.into(),
         });
         shell.set_saves_by_hand(is_by_hand);
-        shell.set_unsaved(tab.is_some_and(|tab| !tab.session.is_saved()));
+        shell.set_unsaved(tab.is_some_and(|tab| !tab.session.is_settled()));
         shell.set_saving(tab.is_some_and(|tab| tab.saving.is_running()));
         let left = self.clipboard.remaining(now);
         // Rounded up: at "0" the clipboard is empty.
@@ -265,9 +265,14 @@ impl Desk {
                     ..Notice::default()
                 });
             }
-            if tab.session.is_read_only() {
+            if let Some(reason) = tab.session.read_only() {
+                let code = match reason {
+                    ReadOnly::UnprovenHeader => "",
+                    ReadOnly::OldFormat => Error::OldFormat.code(),
+                };
                 notices.push(Notice {
                     topic: Topic::ReadOnly,
+                    error: code.into(),
                     ..Notice::default()
                 });
             }

@@ -117,10 +117,11 @@ impl Error {
     }
 
     pub(crate) fn write(error: &io::Error) -> Self {
-        if error.get_ref().is_some_and(|inner| inner.is::<OfFile>()) {
-            return Self::WriteProtected;
+        match error.get_ref() {
+            Some(inner) if inner.is::<OfFile>() => Self::WriteProtected,
+            Some(inner) if inner.is::<NotAgreed>() => Self::OldFormat,
+            _ => Self::Write(kind_of(error)),
         }
-        Self::Write(kind_of(error))
     }
 
     pub(crate) fn delete(error: &io::Error) -> Self {
@@ -148,6 +149,24 @@ pub(crate) fn of_file(error: io::Error) -> io::Error {
         kind @ io::ErrorKind::PermissionDenied => io::Error::new(kind, OfFile),
         _ => error,
     }
+}
+
+/// Marks the one reason against a write that does not come from the system.
+#[derive(Debug)]
+struct NotAgreed;
+
+impl core::fmt::Display for NotAgreed {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("nobody has agreed to another version of the format")
+    }
+}
+
+impl std::error::Error for NotAgreed {}
+
+/// Nothing was written, because the file is of version 3 and the user has not agreed to
+/// convert it, see [`Error::OldFormat`].
+pub(crate) fn not_agreed() -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, NotAgreed)
 }
 
 /// The kind of an error of the system. The standard library knows none for a file
@@ -212,6 +231,7 @@ mod tests {
         assert_eq!(code(denied.into()), "write-not-allowed");
         assert_eq!(code(of_file(denied.into())), "write-protected");
         assert_eq!(of_file(denied.into()).kind(), denied);
+        assert_eq!(code(not_agreed()), "old-format");
         // That is a drive, whatever was asked.
         for error in [read_only.into(), of_file(read_only.into())] {
             assert_eq!(code(error), "write-read-only-drive");

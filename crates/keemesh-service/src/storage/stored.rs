@@ -19,7 +19,7 @@ use super::{
     reading::{GRACE, ROUNDS, read_settled},
     temporary::{Access, Temporary},
 };
-use crate::error::of_file;
+use crate::error::{not_agreed, of_file};
 
 /// A file with the state in which it was read or written last.
 #[derive(Debug)]
@@ -45,6 +45,18 @@ pub(crate) enum OnMedium {
     Foreign(Vec<u8>),
     /// There is no such file, but its folder is there.
     Missing,
+}
+
+/// The file of another program whose content is in memory by now, see
+/// [`StoredFile::accept`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Accepted {
+    pub(crate) content: Checksum,
+    /// Whether the file is of version 3. Then it may not be replaced without the
+    /// consent of the user (KDBX-02).
+    pub(crate) is_old_format: bool,
+    /// Whether the database has more, see [`StoredFile::is_behind`].
+    pub(crate) is_behind: bool,
 }
 
 /// What happens if another program has changed the file.
@@ -212,16 +224,15 @@ impl StoredFile {
     }
 
     /// Takes the content that another program has written for the known one, so
-    /// that the next write replaces it. The caller has everything that is in it, and
-    /// `is_behind` says whether the caller has more, see [`StoredFile::is_behind`].
+    /// that the next write replaces it. The caller has everything that is in it.
     ///
     /// Returns `false` and changes nothing if the file has got another name than
     /// `path` in the meantime.
-    pub(crate) fn accept(&mut self, path: &Path, content: Checksum, is_behind: bool) -> bool {
+    pub(crate) fn accept(&mut self, path: &Path, file: Accepted) -> bool {
         let is_it = self.path == path;
         if is_it {
-            self.journal.note_other(content);
-            self.is_behind = is_behind;
+            self.journal.note_other(file.content, file.is_old_format);
+            self.is_behind = file.is_behind;
         }
         is_it
     }
@@ -230,7 +241,9 @@ impl StoredFile {
     ///
     /// # Errors
     ///
-    /// The errors of the system, also if another program does not let go of [the
+    /// [`not_agreed`] if the file is of version 3 and may not become another one: then
+    /// nothing is written at all, not even beside it. Otherwise
+    /// the errors of the system, also if another program does not let go of [the
     /// file](is_in_use). The file on the medium is complete in every
     /// case. It is the old one, except if only the last step has failed: then
     /// it is the new one, but could be the old one again after a power
@@ -262,6 +275,9 @@ impl StoredFile {
         watch: Watch<'_>,
     ) -> io::Result<Option<Written>> {
         let target = follow_links(&self.path)?;
+        if self.journal.needs_consent() {
+            return self.refuse(&target, otherwise);
+        }
         self.prepare(&target)?;
         let access = self.rights.as_ref().map_or(Access::Private, Access::Like);
         let mut new = Temporary::write(&target, content, access, watch)?;
@@ -273,15 +289,28 @@ impl StoredFile {
         self.is_behind = false;
         match &written {
             Written::Replaced => self.journal.note_replaced(checksum),
-            Written::Recreated => self.journal.note_other(checksum),
+            Written::Recreated => self.journal.note_other(checksum, false),
             Written::Beside(path) => {
-                self.journal.note_other(checksum);
+                self.journal.note_other(checksum, false);
                 self.path.clone_from(path);
             }
         }
         watch(Step::FlushFolder)?;
         sync_folder(folder_of(&target))?;
         Ok(Some(written))
+    }
+
+    /// The end of a write that the user has not agreed to (KDBX-02). Every way to the
+    /// file leads through here, so that none of them can forget to ask.
+    ///
+    /// What another program has written is found as always: it comes into memory
+    /// before anybody is asked, and it can be of version 4 again.
+    fn refuse(&self, target: &Path, otherwise: Otherwise) -> io::Result<Option<Written>> {
+        match compare(target, self.journal.present()) {
+            Found::Changed if otherwise == Otherwise::Nothing => Ok(None),
+            Found::InUse(error) => Err(error),
+            _ => Err(not_agreed()),
+        }
     }
 
     /// Looks at the file before anything is written, so that a save that

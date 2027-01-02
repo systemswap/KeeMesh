@@ -31,13 +31,20 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`Error::Locked`], also for a hidden database, and [`Error::ReadOnly`]:
-    /// nothing may be merged into one whose content is perhaps wrong.
+    /// * [`Error::Locked`], also for a hidden database,
+    /// * [`Error::ReadOnly`]: nothing may be merged into one whose content is perhaps
+    ///   wrong,
+    /// * [`Error::OldFormat`] as long as the user [has to agree to a
+    ///   conversion](Session::conversion): what comes from the targets could not be
+    ///   saved (KDBX-02).
     pub fn sync_job(&mut self, request: SyncRequest) -> Result<Option<SyncJob>> {
         if self.is_syncing() {
             return Ok(None);
         }
         let open = self.visible().ok_or(Error::Locked)?;
+        if self.conversion().is_some() {
+            return Err(Error::OldFormat);
+        }
         if self.is_read_only() {
             return Err(Error::ReadOnly);
         }

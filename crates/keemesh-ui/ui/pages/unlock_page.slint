@@ -111,7 +111,7 @@ export component UnlockPage inherits PageFrame {
     if Unlock.rescued-path != "": Banner {
         kind: BannerKind.warning;
         radius: Metrics.control-radius;
-        text: Unlock.rescued-because == "" ? @tr("Your last changes could not be saved when the database was locked. They are safe in a copy: “{}”.", Unlock.rescued-path) : @tr("Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”.", ErrorTexts.text(Unlock.rescued-because), Unlock.rescued-path);
+        text: Unlock.rescued-because == "" ? @tr("Your last changes could not be saved in the database. They are safe in a copy: “{}”.", Unlock.rescued-path) : @tr("Your last changes could not be saved in the database. {0} They are safe in a copy: “{1}”.", ErrorTexts.text(Unlock.rescued-because), Unlock.rescued-path);
 
         Button {
             text: @tr("Understood");

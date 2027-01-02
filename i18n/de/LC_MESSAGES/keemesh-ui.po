@@ -1140,6 +1140,10 @@ msgid "Your last changes are not saved yet. {}"
 msgstr "Ihre letzten Änderungen sind noch nicht gespeichert. {}"
 
 #: ui/pages/notices.slint
+msgid "This database is open for reading only, because the local file has the old format KDBX 3.1. You can convert it in the settings of the database."
+msgstr "Diese Datenbank ist nur zum Lesen geöffnet, weil die lokale KDBX das alte Format KDBX 3.1 hat. Umwandeln können Sie sie in den Einstellungen der Datenbank."
+
+#: ui/pages/notices.slint
 msgid "This database is open for reading only, because the start of the file is not protected against changes. Save a copy to work with it."
 msgstr "Diese Datenbank ist nur zum Lesen geöffnet, weil der Anfang der Datei nicht gegen Veränderung geschützt ist. Speichern Sie eine Kopie, um damit zu arbeiten."
 
@@ -1164,8 +1168,8 @@ msgid "Some fields or attachments in this database have names that other KeePass
 msgstr "Einige Felder oder Anhänge in dieser Datenbank haben Namen, die andere KeePass-Programme für gleich halten können, zum Beispiel „Straße“ und „Strasse“. KeeMesh behält alle, aber ein anderes Programm könnte beim Speichern einen davon verlieren. Geben Sie ihnen deutlich verschiedene Namen. Einträge: {}"
 
 #: ui/pages/notices.slint
-msgid "Your last changes could not be saved when the database was locked. They are in “{}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Die Änderungen liegen in „{}“."
+msgid "Your last changes could not be saved in the database. They are in “{}”."
+msgstr "Ihre letzten Änderungen konnten nicht in der Datenbank gespeichert werden. Die Änderungen liegen in „{}“."
 
 #: ui/pages/notices.slint
 msgid "Another program has changed this file, and KeeMesh cannot merge both states. Lock the database and unlock it again to see the new one. If you change something before that, your state is saved in a file of its own and nothing is overwritten."
@@ -1493,12 +1497,12 @@ msgid "Discard changes…"
 msgstr "Änderungen verwerfen…"
 
 #: ui/pages/unlock_page.slint
-msgid "Your last changes could not be saved when the database was locked. They are safe in a copy: “{}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Die Änderungen sind sicher in einer Kopie: „{}“."
+msgid "Your last changes could not be saved in the database. They are safe in a copy: “{}”."
+msgstr "Ihre letzten Änderungen konnten nicht in der Datenbank gespeichert werden. Die Änderungen sind sicher in einer Kopie: „{}“."
 
 #: ui/pages/unlock_page.slint
-msgid "Your last changes could not be saved when the database was locked. {0} They are safe in a copy: “{1}”."
-msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. {0} Die Änderungen sind sicher in einer Kopie: „{1}“."
+msgid "Your last changes could not be saved in the database. {0} They are safe in a copy: “{1}”."
+msgstr "Ihre letzten Änderungen konnten nicht in der Datenbank gespeichert werden. {0} Die Änderungen sind sicher in einer Kopie: „{1}“."
 
 #: ui/dialogs/question_dialog.slint
 #: ui/pages/unlock_page.slint
@@ -2476,8 +2480,8 @@ msgid "Convert the central file to KDBX 4?"
 msgstr "Zentrale KDBX in KDBX 4 umwandeln?"
 
 #: ui/dialogs/question_dialog.slint
-msgid "Convert the database to KDBX 4?"
-msgstr "Datenbank in KDBX 4 umwandeln?"
+msgid "Convert the local file to KDBX 4?"
+msgstr "Lokale KDBX in KDBX 4 umwandeln?"
 
 #: ui/dialogs/question_dialog.slint
 msgid "Sync although the clocks differ?"
@@ -2504,8 +2508,16 @@ msgid "Very old programs cannot open the file then. Everything that is in it sta
 msgstr "Sehr alte Programme können die Datei dann nicht mehr öffnen. Alles, was in ihr steht, bleibt erhalten."
 
 #: ui/dialogs/question_dialog.slint
-msgid "Very old programs cannot open the local file then. Everything that is in it stays."
-msgstr "Sehr alte Programme können die lokale Datei dann nicht mehr öffnen. Alles, was in ihr steht, bleibt erhalten."
+msgid "The local KDBX file of “{}” has the old format KDBX 3.1. To change it, KeeMesh has to convert it to KDBX 4. Very old programs cannot open it then."
+msgstr "Die lokale KDBX von „{}“ hat das alte Format KDBX 3.1. Um sie zu ändern, muss KeeMesh sie in KDBX 4 umwandeln. Sehr alte Programme können sie dann nicht mehr öffnen."
+
+#: ui/dialogs/question_dialog.slint
+msgid "The local KDBX file of “{0}” has the old format KDBX 3.1. To change it, KeeMesh has to convert it to KDBX 4. Very old programs cannot open it then.\nYour changes since {1} are not in it yet. With “Read only” they go into a copy."
+msgstr "Die lokale KDBX von „{0}“ hat das alte Format KDBX 3.1. Um sie zu ändern, muss KeeMesh sie in KDBX 4 umwandeln. Sehr alte Programme können sie dann nicht mehr öffnen.\nIhre Änderungen seit {1} stehen noch nicht darin. Mit „Nur lesen“ kommen sie in eine Kopie."
+
+#: ui/dialogs/question_dialog.slint
+msgid "Read only"
+msgstr "Nur lesen"
 
 #: ui/dialogs/question_dialog.slint
 msgid "If an entry was changed on both sides, the wrong version could win. The other one is then in the history of the entry. Choose “Always for this file” only if the clock there cannot be set."
@@ -2559,6 +2571,10 @@ msgstr "Lokale KDBX"
 #: ui/pages/database_page.slint
 msgid "KeeMesh works with this file, also when nothing else can be reached."
 msgstr "Mit dieser Datei arbeitet KeeMesh, auch wenn sonst nichts erreichbar ist."
+
+#: ui/pages/database_page.slint
+msgid "The file has the old format KDBX 3.1 and can only be read. To change it, KeeMesh has to convert it to KDBX 4."
+msgstr "Die Datei hat das alte Format KDBX 3.1 und kann nur gelesen werden. Um sie zu ändern, muss KeeMesh sie in KDBX 4 umwandeln."
 
 #: ui/dialogs/load_central_dialog.slint
 #: ui/pages/database_page.slint
@@ -2642,8 +2658,8 @@ msgid "The sync has broken off"
 msgstr "Der Abgleich ist abgebrochen"
 
 #: ui/state/database_settings.slint
-msgid "The database has the old format KDBX 3.1"
-msgstr "Die Datenbank hat das alte Format KDBX 3.1"
+msgid "The local file has the old format KDBX 3.1"
+msgstr "Die lokale KDBX hat das alte Format KDBX 3.1"
 
 #: ui/state/database_settings.slint
 msgid "The local file cannot be read or saved"
@@ -2845,6 +2861,7 @@ msgstr "Trotzdem abgleichen…"
 msgid "Open it anyway…"
 msgstr "Trotzdem öffnen…"
 
+#: ui/pages/database_page.slint
 #: ui/state/database_settings.slint
 msgid "Convert…"
 msgstr "Umwandeln…"

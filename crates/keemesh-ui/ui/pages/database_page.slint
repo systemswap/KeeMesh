@@ -164,6 +164,11 @@ export component DatabasePage inherits Rectangle {
 
                     PathText { text: DatabaseSettings.path; }
                     Note { text: @tr("KeeMesh works with this file, also when nothing else can be reached."); }
+                    if DatabaseSettings.needs-conversion: Choice {
+                        text: @tr("The file has the old format KDBX 3.1 and can only be read. To change it, KeeMesh has to convert it to KDBX 4.");
+                        action: @tr("Convert…");
+                        clicked => { DatabaseSettings.convert(); }
+                    }
                     if DatabaseSettings.place-problem != "": Problem {
                         text: ErrorTexts.text(DatabaseSettings.place-problem);
                         font-size: Metrics.font-body;

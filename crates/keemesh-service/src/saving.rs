@@ -80,10 +80,11 @@ pub enum NextStep {
     Ask,
 }
 
-/// What to do about the changes of a session.
+/// What to do about the changes of a session. Those that are in a rescued copy, because
+/// the file must not be written, count as saved, see [`Session::is_settled`].
 #[must_use]
 pub fn next_step(occasion: Occasion, settings: &Settings, session: &Session) -> NextStep {
-    decide(occasion, settings.save_automatically, session.is_saved())
+    decide(occasion, settings.save_automatically, session.is_settled())
 }
 
 fn decide(occasion: Occasion, save_automatically: bool, is_saved: bool) -> NextStep {

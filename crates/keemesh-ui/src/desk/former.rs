@@ -50,7 +50,7 @@ impl Desk {
     }
 
     /// Whether the user is at this database and has nothing else open.
-    fn is_free_for_former(&self, id: TabId) -> bool {
+    pub(super) fn has_nothing_else_open(&self, id: TabId) -> bool {
         let is_tab_free = self.tab(id).is_some_and(|tab| {
             tab.editor.is_none()
                 && tab.leaving.is_none()
@@ -70,7 +70,7 @@ impl Desk {
     pub(super) fn go_on_with_formers(&mut self) {
         let is_working = !matches!(self.former, AboutFormer::Nothing);
         let id = self.usable_tab().filter(|_| !is_working);
-        let Some(id) = id.filter(|id| self.is_free_for_former(*id)) else {
+        let Some(id) = id.filter(|id| self.has_nothing_else_open(*id)) else {
             return;
         };
         let tab = self.tab_mut(id);
@@ -93,7 +93,7 @@ impl Desk {
             Some(FormerState::Settled) => self.forget_former(&former),
             Some(FormerState::Changed) => self.former_was_changed(&former),
             Some(FormerState::Undecided { file, is_shared }) => {
-                if self.is_free_for_former(id) {
+                if self.has_nothing_else_open(id) {
                     self.ask_about_former(id, former, file, is_shared);
                 } else if let Some(tab) = self.tab_mut(id)
                     && tab.has_content()

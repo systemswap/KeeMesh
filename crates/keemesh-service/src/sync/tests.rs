@@ -68,7 +68,6 @@ struct Device {
     clock: Option<breaks::Skipped>,
     /// The answers of the user for the next syncs.
     agreed: Agreed,
-    may_convert: bool,
     watch: Option<Arc<StepWatch>>,
     /// The user locks the database just before a sync says that it has ended.
     is_locked_at_the_end: bool,
@@ -140,7 +139,6 @@ impl Device {
             config,
             clock,
             agreed: Agreed::default(),
-            may_convert: false,
             watch: None,
             is_locked_at_the_end: false,
             sign_ins: testing::no_sign_ins(),
@@ -181,7 +179,6 @@ impl Device {
             sign_ins: Arc::clone(&self.sign_ins),
             is_by_hand: self.is_by_hand,
             confirmed: Confirmed::nothing(),
-            may_convert: self.may_convert,
         }
     }
 

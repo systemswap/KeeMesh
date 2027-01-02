@@ -19,7 +19,7 @@ use crate::{
     error::{Error, Result},
     foreign::Version,
     keys::KeyRing,
-    storage::{Latest, OnMedium, Step, StepWatch, StoredFile, Written},
+    storage::{Accepted, Latest, OnMedium, Step, StepWatch, StoredFile, Written},
 };
 
 /// How often the working copy is looked at again if another program changes it
@@ -38,7 +38,6 @@ pub(super) struct Side<'o> {
     pub(super) path: PathBuf,
     pub(super) keys: Arc<KeyRing>,
     pub(super) confirmed: Confirmed,
-    pub(super) may_convert: bool,
     pub(super) watch: Arc<StepWatch>,
     pub(super) notes: Notes,
     /// The targets that are asked, in their order.
@@ -155,7 +154,7 @@ impl Side<'_> {
             match read(file)? {
                 OnMedium::Foreign(content) => return Ok((Found::Foreign(content), None)),
                 OnMedium::Known(content) => {
-                    if is_old_format(&content)? && !self.may_convert {
+                    if is_old_format(&content)? && !file.journal().may_convert() {
                         return Err(Error::OldFormat);
                     }
                     if *written >= revision {
@@ -208,7 +207,8 @@ impl Side<'_> {
         let checksum = Checksum::of(&file);
         let version = self.read_version(&file, self.control())?;
         drop(file);
-        if version.is_old_format && !self.may_convert {
+        let is_old_format = version.is_old_format;
+        if is_old_format && !self.file.look(|file| file.journal().may_convert()) {
             return Err(Error::OldFormat);
         }
         let adopted = self.merge(version, true)?;
@@ -219,7 +219,12 @@ impl Side<'_> {
         self.file.settle(|file, written| {
             // Otherwise a save has put the changes of the user beside it, and the
             // next look finds out.
-            if file.accept(&self.path, checksum, is_behind) {
+            let accepted = Accepted {
+                content: checksum,
+                is_old_format,
+                is_behind,
+            };
+            if file.accept(&self.path, accepted) {
                 *written = has_file.max(*written);
             }
         });

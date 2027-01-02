@@ -13,7 +13,7 @@ use super::{
 use crate::generated::{Command, Page, Question, Shell, StartPage, Topic};
 
 /// What the message says that is not on the page of the locked database.
-const ON_START: &str = "could not be saved when the database was locked";
+const ON_START: &str = "could not be saved in the database";
 
 /// An automatic lock while neither the database nor the configuration can be written.
 /// Both can be written again afterwards. Returns the copy.

@@ -259,6 +259,9 @@ impl Desk {
         if !tab.session.unlocked(unlocked) {
             return;
         }
+        if self.config.allows_conversion(tab.session.path()) {
+            tab.session.allow_conversion();
+        }
         tab.unlock.start_afresh();
         tab.unlock.costs.clear();
         tab.unlock.rescued = None;

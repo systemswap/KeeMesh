@@ -67,7 +67,7 @@ pub(crate) use reading::{GRACE, read_settled};
 pub(crate) use single::{
     check_folder_of, create_beside, create_new, make_permanent, move_aside, replace_any,
 };
-pub(crate) use stored::{OnMedium, StoredFile, Written};
+pub(crate) use stored::{Accepted, OnMedium, StoredFile, Written};
 
 /// The steps of a save, in their order, and those of a sync target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -75,6 +75,10 @@ impl Session {
     /// place already. The former file is an older state then.
     pub fn back_to(&mut self, former: &Former) -> bool {
         let content = self.journal.as_ref().map(super::Journal::present);
+        let may_convert = self
+            .journal
+            .as_ref()
+            .is_some_and(super::Journal::may_convert);
         let is_working = self.open.is_some() && self.is_syncing();
         if self.path != former.new_path || content != Some(former.content) || is_working {
             return false;
@@ -86,7 +90,12 @@ impl Session {
             open.file = Arc::clone(&former.file);
             open.path.clone_from(&former.path);
         }
-        self.journal = Some(former.file.look(|file| file.journal().clone()));
+        let journal = former.file.look(|file| file.journal().clone());
+        // The user may have agreed since the copy was made.
+        if may_convert {
+            journal.allow_conversion();
+        }
+        self.journal = Some(journal);
         self.path.clone_from(&former.path);
         true
     }

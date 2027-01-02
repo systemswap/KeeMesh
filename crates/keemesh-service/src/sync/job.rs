@@ -40,10 +40,6 @@ pub struct SyncRequest {
     pub is_by_hand: bool,
     /// The costs of key derivations to which the user has agreed (KDBX-07).
     pub confirmed: Confirmed,
-    /// Whether the user has agreed that a working copy of version 3 becomes one
-    /// of version 4 with the next save (KDBX-02). Without that, such a database
-    /// is not synced: what comes from the targets could not be saved.
-    pub may_convert: bool,
 }
 
 /// Brings a database and its targets together. From
@@ -81,7 +77,6 @@ impl SyncJob {
             path: self.path.clone(),
             keys: self.keys,
             confirmed: self.request.confirmed,
-            may_convert: self.request.may_convert,
             watch: Arc::clone(&self.watch),
             notes: Notes::default(),
             targets: Vec::new(),

@@ -17,6 +17,7 @@ mod central_setup;
 mod central_setup_view;
 mod commands;
 mod compact;
+mod conversion;
 mod convert;
 mod details;
 mod dialogs;
@@ -233,6 +234,7 @@ impl Handle {
         let result = act(&mut desk);
         desk.take_held_results();
         desk.give_up_former();
+        desk.ask_about_conversion();
         desk.go_on_with_formers();
         desk.show_awaited();
         desk.show();

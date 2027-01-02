@@ -114,6 +114,9 @@ impl UnlockJob {
         let opened = file.content;
         // The user may have cancelled at the very end.
         check(control)?;
+        if file.version.major < 4 {
+            stored.journal().note_old_format();
+        }
         Ok(Unlocked {
             content: Content {
                 database: Arc::new(opened.database),

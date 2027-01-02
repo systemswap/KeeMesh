@@ -341,7 +341,6 @@ fn nothing_is_copied_or_used_while_a_sync_works_with_the_file() {
         sign_ins: crate::testing::no_sign_ins(),
         is_by_hand: false,
         confirmed: Confirmed::nothing(),
-        may_convert: false,
     };
     let sync = place.session.sync_job(request).unwrap();
     assert!(sync.is_some());

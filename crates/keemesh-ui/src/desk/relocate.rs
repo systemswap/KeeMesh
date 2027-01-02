@@ -98,6 +98,14 @@ impl Desk {
             tab.relocation.moving = None;
             return;
         }
+        if tab.session.conversion().is_some() && !tab.session.is_saved() {
+            // The file has to get the changes first, and it must not be written (KDBX-02).
+            Error::OldFormat
+                .code()
+                .clone_into(&mut tab.relocation.problem);
+            tab.relocation.moving = None;
+            return;
+        }
         let to = to.clone();
         match tab.session.relocate_job(to.clone(), &self.config) {
             Ok(Some(job)) => {

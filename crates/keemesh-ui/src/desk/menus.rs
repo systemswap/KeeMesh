@@ -130,7 +130,7 @@ impl Desk {
                 let can_change = !tab.session.is_read_only();
                 menu.push(row(Command::NewGroup).enabled_if(can_change));
             } else if !self.config.settings.save_automatically {
-                let can_save = !tab.session.is_saved() && !tab.saving.is_running();
+                let can_save = !tab.session.is_settled() && !tab.saving.is_running();
                 menu.push(row(Command::Save).enabled_if(can_save));
             }
         }

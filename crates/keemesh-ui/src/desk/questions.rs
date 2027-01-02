@@ -176,7 +176,6 @@ impl Desk {
                 | Question::OpenCostlyCentral
                 | Question::ConvertCentral
                 | Question::OverwriteCentral
-                | Question::ConvertDatabase
                 | Question::SyncWithOtherClock
                 | Question::ForgetCentral),
                 Subject::Tab(id),
@@ -190,6 +189,9 @@ impl Desk {
                 Subject::Tab(id),
             ) => self.answered_about_former(id, question, answer),
             (Question::OtherName, Subject::Tab(id)) => self.answered_about_name(id, answer),
+            (Question::ConvertDatabase, Subject::Tab(id)) => {
+                self.answered_about_conversion(id, answer);
+            }
             (_, _) if answer != Answer::Yes => {}
             (Question::RemoveIcons, _) => self.remove_icons(),
             (Question::ReplaceIcon, _) => self.replace_icon(),

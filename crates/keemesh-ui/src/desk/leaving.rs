@@ -5,7 +5,7 @@
 //! a job in another thread; after it, [`Desk::go_on_leaving`] looks what is
 //! still to be done.
 
-use keemesh_service::{NextStep, Occasion, Rescued, next_step};
+use keemesh_service::{Error, NextStep, Occasion, Rescued, next_step};
 
 use super::{
     Desk, Place,
@@ -96,6 +96,9 @@ impl Desk {
                 tab.editor = None;
             }
         }
+        if self.waits_for_conversion(id, occasion) {
+            return;
+        }
         let Some(tab) = self.tab(id) else { return };
         let is_waiting = tab.is_waiting();
         match next_step(occasion, &self.config.settings, &tab.session) {
@@ -126,10 +129,17 @@ impl Desk {
             self.go_on_leaving(id);
             return;
         }
-        if let Some(occasion) = tab.leaving.filter(|occasion| is_lock(*occasion)) {
-            self.hide(id, occasion);
+        if let Some(occasion) = tab.leaving {
+            self.hide_before_lock(id, occasion);
         }
         self.save(id);
+    }
+
+    /// Hides the content if its tab stays. There is still work to do before the lock.
+    pub(super) fn hide_before_lock(&mut self, id: TabId, occasion: Occasion) {
+        if is_lock(occasion) {
+            self.hide(id, occasion);
+        }
     }
 
     /// Takes the content away from the screen and out of reach while it is
@@ -203,7 +213,8 @@ impl Desk {
         self.end_if_ready();
     }
 
-    /// Everything is in the file: the database can be locked.
+    /// Everything is in the file, or in a copy if the file must not be written: the
+    /// database can be locked.
     fn left(&mut self, id: TabId, occasion: Occasion) {
         let Some(tab) = self.tab_mut(id) else { return };
         if occasion == Occasion::Quit {
@@ -211,8 +222,14 @@ impl Desk {
             self.end_if_ready();
             return;
         }
+        let is_in_copy = !tab.session.is_saved();
         match tab.session.lock() {
-            Ok(()) => self.locked(id, occasion),
+            Ok(()) => {
+                self.locked(id, occasion);
+                if is_in_copy {
+                    self.show_copy_after_lock(id);
+                }
+            }
             // The service has the last word about what is saved.
             Err(error) => self.cannot_leave(id, occasion, error.code()),
         }
@@ -308,9 +325,14 @@ impl Desk {
 
     fn rescue_failed(&mut self, id: TabId, code: &'static str) {
         let now = self.now();
-        if let Some(tab) = self.tab_mut(id) {
-            tab.saving.is_rescuing = false;
-            tab.saving.note_failure(code, now);
+        let Some(tab) = self.tab_mut(id) else { return };
+        tab.saving.is_rescuing = false;
+        tab.saving.note_failure(code, now);
+        // The copy is the only place for these changes (KDBX-02), and somebody is there
+        // who wants to close the database.
+        let occasion = tab.leaving.filter(|occasion| !is_lock(*occasion));
+        if let Some(occasion) = occasion.filter(|_| tab.session.conversion().is_some()) {
+            self.cannot_leave(id, occasion, code);
         }
     }
 
@@ -340,11 +362,27 @@ impl Desk {
             return;
         }
         tab.saving.is_rescuing = false;
-        if tab.leaving.is_none_or(Occasion::is_attended) {
-            // Somebody has come back and can decide about the changes.
-            return;
+        // The file must not be written (KDBX-02), so the changes have found their place.
+        let is_kept = tab.session.note_rescued(&rescued)
+            && tab.session.is_settled()
+            && !tab.session.is_saved();
+        if is_kept {
+            tab.unsaved_since = None;
+            tab.saving.succeeded();
         }
-        let because = tab.saving.failure().unwrap_or_default().to_owned();
+        match tab.leaving {
+            Some(occasion) if is_kept && !is_lock(occasion) => return self.go_on_leaving(id),
+            Some(_) if is_kept => {}
+            Some(occasion) if !occasion.is_attended() => {}
+            // Somebody has come back and can decide about the changes, or the database
+            // stays open.
+            _ => return,
+        }
+        let because = match tab.saving.failure() {
+            _ if is_kept => Error::OldFormat.code(),
+            failure => failure.unwrap_or_default(),
+        };
+        let because = because.to_owned();
         match tab.session.lock_rescued(&rescued) {
             Ok(()) => {
                 self.locked(id, Occasion::AutoLock);
@@ -424,7 +462,7 @@ impl Desk {
             // Nothing can be changed while the program ends. Should it happen
             // all the same, the database is settled once more.
             let has_changed = |tab: &super::Tab| {
-                tab.at_the_end == Some(AtTheEnd::Lock) && !tab.session.is_saved()
+                tab.at_the_end == Some(AtTheEnd::Lock) && !tab.session.is_settled()
             };
             if let Some(id) = self
                 .tabs

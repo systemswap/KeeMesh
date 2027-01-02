@@ -3,7 +3,10 @@
 use keemesh_sync::fingerprint::Checksum;
 
 use super::*;
-use crate::storage::OnMedium;
+use crate::{
+    Error,
+    storage::{Accepted, OnMedium},
+};
 
 fn known(stored: &StoredFile) -> Option<Vec<u8>> {
     match stored.on_medium(LIMIT).unwrap() {
@@ -32,14 +35,52 @@ fn a_foreign_file_is_replaced_only_after_it_was_accepted() {
     assert_eq!(replacements(&stored), []);
 
     let foreign = Checksum::of(FOREIGN);
-    assert!(!stored.accept(&folder.path().join("other"), foreign, false));
+    let accepted = Accepted {
+        content: foreign,
+        is_old_format: false,
+        is_behind: false,
+    };
+    assert!(!stored.accept(&folder.path().join("other"), accepted));
     assert_eq!(known(&stored), None);
-    assert!(stored.accept(&path, foreign, false));
+    assert!(stored.accept(&path, accepted));
     let written = stored.write_if_known(b"new", &no_watch).unwrap();
     assert_eq!(written, Some(Written::Replaced));
     assert_eq!(known(&stored).unwrap(), b"new");
     // The old content is not in this chain.
     assert_eq!(replacements(&stored), [(foreign, Checksum::of(b"new"))]);
+}
+
+/// The user has not agreed to another format (KDBX-02). Neither way to write does
+/// anything, in the place of the file or beside it, whatever has become of the file.
+#[test]
+fn a_file_of_the_old_format_is_not_written_without_consent() {
+    let (folder, path, mut stored) = example();
+    stored.journal().note_old_format();
+    let refused = |written: io::Result<Option<Written>>| {
+        assert_eq!(Error::write(&written.unwrap_err()), Error::OldFormat);
+    };
+    refused(stored.write(b"new", &no_watch).map(Some));
+    refused(stored.write_if_known(b"new", &no_watch));
+    assert_eq!(fs::read(&path).unwrap(), OLD);
+    assert_eq!(folder.names(), [NAME]);
+
+    // What another program has written has to be looked at first, as always.
+    fs::write(&path, FOREIGN).unwrap();
+    assert_eq!(stored.write_if_known(b"new", &no_watch).unwrap(), None);
+    refused(stored.write(b"new", &no_watch).map(Some));
+    assert_eq!(fs::read(&path).unwrap(), FOREIGN);
+    assert_eq!(folder.names(), [NAME]);
+
+    fs::remove_file(&path).unwrap();
+    refused(stored.write(b"new", &no_watch).map(Some));
+    refused(stored.write_if_known(b"new", &no_watch));
+    assert!(folder.names().is_empty());
+
+    fs::write(&path, OLD).unwrap();
+    stored.journal().allow_conversion();
+    let written = stored.write_if_known(b"new", &no_watch).unwrap();
+    assert_eq!(written, Some(Written::Replaced));
+    assert_eq!(fs::read(&path).unwrap(), b"new");
 }
 
 #[test]
