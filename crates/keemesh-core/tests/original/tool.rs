@@ -170,6 +170,20 @@ impl Original {
         Ok(Made { data, span })
     }
 
+    /// Merges the source into the target. Returns what both files have then:
+    /// the target first.
+    pub(crate) fn merge(
+        &self,
+        target: &[u8],
+        source: &[u8],
+        key: &TestKey,
+    ) -> Result<(Made, Vec<u8>), String> {
+        let source = new_file(source);
+        let argument = format!("-File:{}", source.to_str().expect("UTF-8"));
+        let made = self.change(target, key, "Sync", &[&argument])?;
+        Ok((made, std::fs::read(&source).expect("the other file")))
+    }
+
     /// The whole content in another form.
     pub(crate) fn export_as(
         &self,

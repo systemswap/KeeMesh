@@ -348,7 +348,12 @@ impl Judge {
 
     /// The first difference between what is expected and what the original
     /// has written in this time.
-    fn difference(&mut self, ours: &Node, found: (As, &Node), span: Span) -> Option<String> {
+    pub(crate) fn difference(
+        &mut self,
+        ours: &Node,
+        found: (As, &Node),
+        span: Span,
+    ) -> Option<String> {
         let (form, found) = found;
         let mut expected = self.expect(ours);
         if form == As::Export {
