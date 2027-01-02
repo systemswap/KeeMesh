@@ -38,11 +38,18 @@ struct Block {
     elements: &'static [&'static str],
     changed: fn(&Meta) -> &Value<Time>,
     /// The group that is chosen, if this is about a group.
-    group: fn(&Meta) -> Option<Uuid>,
+    group: Option<ChosenGroup>,
     /// Puts the values into a checksum.
     write: fn(&Meta, &mut Digester) -> Result<()>,
     /// Copies the values and the time.
     copy: fn(&Meta, &mut Meta) -> Result<()>,
+}
+
+/// A group that the settings name.
+struct ChosenGroup {
+    element: &'static str,
+    of: fn(&Meta) -> Option<Uuid>,
+    copy: fn(&Meta, &mut Meta),
 }
 
 const BLOCKS: [Block; 6] = [
@@ -50,7 +57,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::Name,
         elements: &["DatabaseName", "DatabaseNameChanged"],
         changed: |meta| &meta.name_changed,
-        group: |_| None,
+        group: None,
         write: |meta, out| out.text(meta.name.as_ref()),
         copy: |from, to| {
             to.name.clone_from(&from.name);
@@ -62,7 +69,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::Description,
         elements: &["DatabaseDescription", "DatabaseDescriptionChanged"],
         changed: |meta| &meta.description_changed,
-        group: |_| None,
+        group: None,
         write: |meta, out| out.text(meta.description.as_ref()),
         copy: |from, to| {
             to.description.clone_from(&from.description);
@@ -74,7 +81,7 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::DefaultUserName,
         elements: &["DefaultUserName", "DefaultUserNameChanged"],
         changed: |meta| &meta.default_user_name_changed,
-        group: |_| None,
+        group: None,
         write: |meta, out| out.text(meta.default_user_name.as_ref()),
         copy: |from, to| {
             to.default_user_name.clone_from(&from.default_user_name);
@@ -87,7 +94,11 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::RecycleBin,
         elements: &["RecycleBinEnabled", "RecycleBinUUID", "RecycleBinChanged"],
         changed: |meta| &meta.recycle_bin_changed,
-        group: Meta::recycle_bin,
+        group: Some(ChosenGroup {
+            element: "RecycleBinUUID",
+            of: Meta::recycle_bin,
+            copy: |from, to| to.recycle_bin.clone_from(&from.recycle_bin),
+        }),
         write: |meta, out| {
             out.flag(meta.is_recycle_bin_enabled())?;
             out.uuid(meta.recycle_bin())
@@ -103,7 +114,14 @@ const BLOCKS: [Block; 6] = [
         setting: Setting::EntryTemplates,
         elements: &["EntryTemplatesGroup", "EntryTemplatesGroupChanged"],
         changed: |meta| &meta.entry_templates_group_changed,
-        group: Meta::entry_templates_group,
+        group: Some(ChosenGroup {
+            element: "EntryTemplatesGroup",
+            of: Meta::entry_templates_group,
+            copy: |from, to| {
+                let group = &from.entry_templates_group;
+                to.entry_templates_group.clone_from(group);
+            },
+        }),
         write: |meta, out| out.uuid(meta.entry_templates_group()),
         copy: |from, to| {
             let group = &from.entry_templates_group;
@@ -128,7 +146,7 @@ const GENERAL: Block = Block {
         "MasterKeyChangeForce",
     ],
     changed: |meta| &meta.settings_changed,
-    group: |_| None,
+    group: None,
     write: write_general,
     copy: |from, to| {
         to.settings_changed.clone_from(&from.settings_changed);
@@ -169,21 +187,24 @@ impl Block {
         })
     }
 
-    /// Whose values count. A group that is not in the merged database gives way to
-    /// one that is: without a valid recycle bin, the old one would turn into a
-    /// normal group.
-    fn side(
+    /// The chosen group, if the one of the newer side is not in the merged database and
+    /// the other side names one that is. Without a valid recycle bin, the old one would
+    /// turn into a normal group.
+    ///
+    /// Only the group comes from the other side then. If its time came along, three
+    /// devices could go round in a circle: the newest settings name a group that is gone
+    /// and give way to the oldest ones, which are older than those of the third device,
+    /// which are older than the newest ones. Each device would write its own for ever.
+    fn group_of_other_side(
         &self,
         meta: &Both<&Meta>,
-        keys: &Both<Key>,
+        newer: Side,
         has_group: impl Fn(&Uuid) -> bool,
-    ) -> Side {
-        let newer = times(keys).later();
-        let is_there = meta.map(|meta| (self.group)(meta).map(|group| has_group(&group)));
-        match (is_there.get(newer), is_there.get(newer.other())) {
-            (Some(false), Some(true)) => newer.other(),
-            _ => newer,
-        }
+    ) -> Option<&ChosenGroup> {
+        let group = self.group.as_ref()?;
+        let is_there = meta.map(|meta| (group.of)(meta).map(|group| has_group(&group)));
+        let is_gone = *is_there.get(newer) == Some(false);
+        (is_gone && *is_there.get(newer.other()) == Some(true)).then_some(group)
     }
 
     /// Settings with nothing but this block and the attributes of its values.
@@ -256,7 +277,7 @@ impl Settings {
         };
         for block in &BLOCKS {
             let keys = meta.try_map(|meta| block.key(meta, digester))?;
-            let side = block.side(meta, &keys, &has_group);
+            let newer = times(&keys).later();
             if keys.is_same() {
                 // The attributes stay those of both sides together: one of them
                 // can lack some.
@@ -264,11 +285,18 @@ impl Settings {
                 (block.copy)(alone.get(alone.greater()), &mut united)?;
                 continue;
             }
-            block.give(meta.get(side), &mut united)?;
+            block.give(meta.get(newer), &mut united)?;
+            let mut discarded = newer.other();
+            if let Some(group) = block.group_of_other_side(meta, newer, &has_group) {
+                let from = meta.get(newer.other());
+                (group.copy)(from, &mut united);
+                give_attributes(&[group.element], &from.unknown, &mut united.unknown)?;
+                discarded = newer;
+            }
             if keys.local.time == keys.remote.time {
                 let conflict = Conflict {
                     subject: Subject::Setting(block.setting),
-                    discarded: side.other(),
+                    discarded,
                 };
                 push(conflicts, conflict)?;
             }

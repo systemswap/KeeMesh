@@ -9,6 +9,7 @@ use keemesh_core::{
 use crate::{
     checks::{merged, seconds, with},
     example::{at, database, uuid},
+    properties::{come_to_rest, normal},
 };
 
 fn meta(change: impl FnOnce(&mut Meta)) -> Database {
@@ -354,5 +355,58 @@ fn a_chosen_group_that_is_gone_gives_way_to_the_other_one() {
         // The device that has not heard of it yet does not bring it back.
         let again = merged(&local, &both).database;
         assert_eq!(chosen(&again.meta), Some(uuid(4)));
+    }
+}
+
+/// Only the group comes from the other side: when the recycle bin was set up the last
+/// time and whether it is used is newer on this one. So does the original.
+#[test]
+fn a_recycle_bin_that_is_gone_keeps_its_time() {
+    let mut old = database();
+    set_recycle_bin(&mut old, Some(uuid(4)), at(1)).unwrap();
+    let (mut local, mut remote) = (old.clone(), old);
+    set_recycle_bin(&mut local, Some(uuid(5)), at(20)).unwrap();
+    local.meta.recycle_bin_enabled = true.into();
+    remote.meta.recycle_bin_enabled = false.into();
+    delete_permanently(&mut remote, uuid(5), at(30)).unwrap();
+    for (local, remote) in [(&local, &remote), (&remote, &local)] {
+        let meta = merged(local, remote).database.meta;
+        assert_eq!(meta.recycle_bin(), Some(uuid(4)));
+        assert_eq!(meta.recycle_bin_changed.get(), Some(at(20)));
+        assert!(meta.is_recycle_bin_enabled());
+    }
+}
+
+/// The newest settings name a group that is gone, those in the middle name none, and
+/// only the oldest ones name a group that is there. If the time came along with the group,
+/// each of them would win against the next one, and all devices would write for ever.
+#[test]
+fn three_devices_with_other_recycle_bins_come_to_rest() {
+    type Choose = fn(&mut Meta, Uuid, i64);
+    let settings: [Choose; 2] = [
+        |meta, group, changed| {
+            meta.recycle_bin = group.into();
+            meta.recycle_bin_changed = at(changed).into();
+        },
+        |meta, group, changed| {
+            meta.entry_templates_group = group.into();
+            meta.entry_templates_group_changed = at(changed).into();
+        },
+    ];
+    for choose in settings {
+        let chosen = [(uuid(4), 10), (Uuid::ZERO, 20), (uuid(77), 30)];
+        let devices = chosen.map(|(group, changed)| {
+            let mut device = database();
+            choose(&mut device.meta, group, changed);
+            device
+        });
+        for first in 0..3 {
+            let mut target = devices[first].clone();
+            let mut devices = devices.clone();
+            come_to_rest(&mut devices, &mut target, 2);
+            for device in &devices {
+                assert_eq!(normal(device), normal(&target));
+            }
+        }
     }
 }

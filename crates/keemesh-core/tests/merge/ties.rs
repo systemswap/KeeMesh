@@ -315,11 +315,16 @@ fn settings(own: &mut Meta, other: &Meta, result: &Database) {
     block!(name_changed: name);
     block!(description_changed: description);
     block!(default_user_name_changed: default_user_name);
-    if !is_a_group_missing([own as &Meta, other].map(Meta::recycle_bin), result) {
+    // Without a time the local side gets the values of the remote one, but not a group
+    // that is gone.
+    let bins = [own as &Meta, other].map(Meta::recycle_bin);
+    if own.recycle_bin_changed.get().is_none() && is_a_group_missing(bins, result) {
+        block!(recycle_bin_changed: recycle_bin_enabled);
+    } else {
         block!(recycle_bin_changed: recycle_bin_enabled, recycle_bin);
     }
     let groups = [own as &Meta, other].map(Meta::entry_templates_group);
-    if !is_a_group_missing(groups, result) {
+    if own.entry_templates_group_changed.get().is_some() || !is_a_group_missing(groups, result) {
         block!(entry_templates_group_changed: entry_templates_group);
     }
     // The demand to change the master key once ends when that happens. If only one

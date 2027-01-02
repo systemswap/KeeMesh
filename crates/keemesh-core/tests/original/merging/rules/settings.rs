@@ -91,27 +91,7 @@ impl Rules {
         let meta = &self.expected.rest.meta;
         let bin = [&target.recycle_bin, &source.recycle_bin];
         let bin = bin.into_iter().find(|own| is_there(own)).cloned();
-        let is_gone = !is_there(&meta.recycle_bin);
-        let is_source_newer = source.recycle_bin_changed.get() > target.recycle_bin_changed.get();
-        let newer = if is_source_newer { &source } else { &target };
-        if !is_there(&newer.recycle_bin) {
-            let own = &mut self.expected.rest.meta;
-            let (changed, is_enabled) = (&newer.recycle_bin_changed, &newer.recycle_bin_enabled);
-            let rule = Rule::ChosenGroupMissing;
-            set(
-                &mut self.used,
-                &mut own.recycle_bin_changed,
-                changed.clone(),
-                rule,
-            );
-            set(
-                &mut self.used,
-                &mut own.recycle_bin_enabled,
-                is_enabled.clone(),
-                rule,
-            );
-        }
-        if is_gone {
+        if !is_there(&meta.recycle_bin) {
             let own = &mut self.expected.rest.meta.recycle_bin;
             let bin = bin.unwrap_or_default();
             set(&mut self.used, own, bin, Rule::ChosenGroupMissing);
