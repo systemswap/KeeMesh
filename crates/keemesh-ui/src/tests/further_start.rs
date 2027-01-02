@@ -16,7 +16,8 @@ use super::{
     sample,
 };
 use crate::generated::{
-    Answer, Command, Dialog, NewDatabase, Page, PathDialog, Preferences, Question, Questions, Shell,
+    Answer, Command, Dialog, NewDatabase, Page, PathDialog, Preferences, Question, Questions,
+    Shell, Support,
 };
 
 fn tabs(bench: &Bench) -> Vec<String> {
@@ -205,6 +206,19 @@ fn a_dialog_that_only_tells_something_gives_way() {
     bench.run(Command::About);
     let dialog = || bench.window.global::<Shell>().get_dialog();
     assert_eq!(dialog(), Dialog::About);
+    assert!(bench.start_beside(&[&other]));
+    assert_eq!(dialog(), Dialog::None);
+    assert!(shows(&bench, Page::Unlock, "Other"));
+}
+
+/// The dialog about supporting the program asks for nothing that would get lost.
+#[test]
+fn the_dialog_about_support_gives_way() {
+    let (bench, _, other) = open_beside_other();
+    bench.window.global::<Support>().invoke_open();
+    bench.settle();
+    let dialog = || bench.window.global::<Shell>().get_dialog();
+    assert_eq!(dialog(), Dialog::Support);
     assert!(bench.start_beside(&[&other]));
     assert_eq!(dialog(), Dialog::None);
     assert!(shows(&bench, Page::Unlock, "Other"));

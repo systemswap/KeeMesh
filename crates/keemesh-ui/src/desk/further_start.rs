@@ -47,7 +47,8 @@ impl Desk {
     /// Opens a file as at the start. If the user is in the middle of something
     /// that another page would cover, only its tab appears for now.
     fn open_when_free(&mut self, path: PathBuf) {
-        if matches!(self.open_dialog, OpenDialog::About) {
+        // A dialog that only tells something gives way.
+        if matches!(self.open_dialog, OpenDialog::About | OpenDialog::Support) {
             self.open_dialog = OpenDialog::None;
         }
         if self.is_engaged() {
