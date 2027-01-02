@@ -1,0 +1,26 @@
+# Looks once a month whether there is something new about the file format: another schema
+# or another text of its specification (KDBX-19, TEST-04). The run fails if there is, and
+# that is the message. The program itself never asks.
+#
+# GitHub stops a schedule after 60 days in which nothing has happened in a public
+# repository, and says so by mail.
+name: Format
+
+on:
+  schedule:
+    - cron: "17 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: Schema and specification
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare with what the tests are written for
+        run: tools/format-watch.sh
