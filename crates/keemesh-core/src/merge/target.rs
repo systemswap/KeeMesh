@@ -1,15 +1,22 @@
 //! Which earlier versions of an entry the target needs (SYNC-22).
 //!
 //! The file there can be one that another program writes. The original unites two
-//! histories in its own way: it keeps one version for each second, and it removes
-//! the oldest ones until the rest is within the limits of its own file, also the
-//! last one if that is too large. Whatever it has left out is missing there again
-//! after the next time. If that were a reason to write the file, both would write
-//! it in turn for ever.
+//! histories in its own way: it removes the oldest versions until the rest is within
+//! the limits, also the last one if that is too large, and it keeps one version for
+//! each second. Whatever it has left out is
+//! missing there again after the next time. If that were a reason to write the
+//! file, both would write it in turn for ever.
 //!
-//! So the target needs a version only if it has none of the same second and room
-//! for it. All others are on the local side, and they go to the target with the
-//! next file that is written for another reason.
+//! So the target needs a version only if it has none of the same second, and only if
+//! the version would stay there. All others are on the local side, and they go to
+//! the target with the next file that is written for another reason.
+//!
+//! Whether it would stay is found out in the way of the original. First it opens the
+//! merged file and shortens the histories by the limits of that file. Two versions of
+//! one second take the room of two then, and the one that comes first in the file goes
+//! first. After that it adds what is left to its own history, which is the one that the
+//! target has now, and shortens that by its own limits. Its own versions can be ones
+//! that this program has given up because their times are later than the last change.
 //!
 //! A version that has lost in this very merge is always needed. Nobody at the target
 //! has seen it yet, and it may hold a new password.
@@ -20,8 +27,8 @@ use super::{Log, versions::Key};
 use crate::{
     edit::{HistoryLimits, size_with_standard_fields},
     error::Result,
-    memory::{add, push},
-    model::{EntryVersion, Time, Uuid},
+    memory::{add, collect, push},
+    model::{EntryVersion, Uuid},
 };
 
 /// The versions that have lost in a merge and are in the history now, with
@@ -53,14 +60,8 @@ pub(super) struct Target<'t> {
     /// The versions in the order of the file, with their keys.
     pub(super) versions: &'t [(Key, &'t EntryVersion)],
     pub(super) limits: HistoryLimits,
-}
-
-/// A version that could be at the target.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Candidate {
-    time: Option<Time>,
-    is_missing: bool,
-    size: u64,
+    /// The limits of the merged database.
+    pub(super) limits_of_merged: HistoryLimits,
 }
 
 impl Target<'_> {
@@ -76,34 +77,46 @@ impl Target<'_> {
     ) -> Result<bool> {
         let mut keys = HashSet::new();
         let mut seconds = HashSet::new();
-        let mut candidates = Vec::new();
-        for (key, version) in self.versions {
-            add(&mut keys, *key)?;
-            add(&mut seconds, key.time)?;
-            push(&mut candidates, Candidate::new(key, version, false))?;
-        }
-        for (key, version) in merged {
-            if losers.0.contains(&(self.entry, *key)) && !keys.contains(key) {
-                return Ok(false);
-            }
-            if add(&mut seconds, key.time)? {
-                push(&mut candidates, Candidate::new(key, version, true))?;
+        // Of several from one second the original keeps its last one.
+        let mut united = Vec::new();
+        for own in self.versions.iter().rev() {
+            add(&mut keys, own.0)?;
+            if add(&mut seconds, own.0.time)? {
+                push(&mut united, *own)?;
             }
         }
-        candidates.sort_unstable();
-        let newest_first = candidates.iter().rev();
-        let number = self.limits.newest(newest_first.clone().map(|own| own.size));
-        let has_all = !{ newest_first }.take(number).any(|own| own.is_missing);
-        Ok(has_all)
+        let has_lost = |key: &Key| losers.0.contains(&(self.entry, *key));
+        let is_new = |(key, _): &(Key, _)| has_lost(key) && !keys.contains(key);
+        if merged.iter().any(is_new) {
+            return Ok(false);
+        }
+        // Mostly there is one of each second, and no size has to be computed.
+        if merged.iter().all(|(key, _)| seconds.contains(&key.time)) {
+            return Ok(true);
+        }
+        // Of several from a second that is new to it, it takes the first one.
+        let mut added = HashSet::new();
+        for own in newest(merged, self.limits_of_merged)? {
+            if !seconds.contains(&own.0.time) && add(&mut added, own.0.time)? {
+                push(&mut united, own)?;
+            }
+        }
+        let staying = newest(&united, self.limits)?;
+        Ok(!staying.iter().any(|(key, _)| added.contains(&key.time)))
     }
 }
 
-impl Candidate {
-    fn new(key: &Key, version: &EntryVersion, is_missing: bool) -> Self {
-        Self {
-            time: key.time,
-            is_missing,
-            size: size_with_standard_fields(version),
-        }
-    }
+/// What is left of a history if the oldest versions go until the rest is within the
+/// limits, from the oldest one to the newest one. Of two from the same second the one
+/// that comes first goes first.
+fn newest<'v>(
+    versions: &[(Key, &'v EntryVersion)],
+    limits: HistoryLimits,
+) -> Result<Vec<(Key, &'v EntryVersion)>> {
+    let mut by_age = collect(versions.iter().zip(0usize..))?;
+    by_age.sort_unstable_by_key(|((key, _), place)| (key.time, *place));
+    let newest_first = by_age.iter().rev();
+    let sizes = newest_first.map(|((_, version), _)| size_with_standard_fields(version));
+    let left_out = by_age.len().saturating_sub(limits.newest(sizes));
+    collect(by_age.iter().skip(left_out).map(|(own, _)| **own))
 }

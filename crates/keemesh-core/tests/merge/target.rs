@@ -86,3 +86,42 @@ fn a_version_that_has_just_lost_goes_to_the_target() {
     assert!(second.database == first.database);
     assert!(second.remote.is_empty());
 }
+
+/// As [`with_earlier`], with this limit for the number of earlier versions.
+fn limited(earlier: &[(&str, i64)], limit: i32) -> Database {
+    let mut database = with_earlier(earlier);
+    database.meta.history_max_items = limit.into();
+    database
+}
+
+/// The original removes the oldest versions of a file when it opens it, and only
+/// then one of two that have the same second. So both of them take room.
+#[test]
+fn two_versions_of_one_second_take_the_room_of_two() {
+    let all = [("oldest", 5), ("left", 10), ("right", 10), ("later", 20)];
+    let theirs = [("left", 10), ("later", 20)];
+    for (own, limit, needs_it) in [(3, 3, false), (4, 4, true), (-1, 3, true)] {
+        // It has more versions than the limit from another time.
+        let mut database = merge(&limited(&all, -1), &limited(&[], -1))
+            .unwrap()
+            .database;
+        database.meta.history_max_items = own.into();
+        let after = after_merge(&database, &limited(&theirs, limit));
+        assert_eq!((after.0.len(), after.1), (4, needs_it), "{own} and {limit}");
+    }
+}
+
+/// The target has a version with a time behind the last change. In a full history, this
+/// program gives up such a version first, because a clock that is ahead is no reason to
+/// keep it. The original goes by the times alone, so the version stays there and takes
+/// the room of another one.
+#[test]
+fn a_version_that_only_the_target_keeps_takes_room_there() {
+    let own = [("first", 10), ("second", 20), ("third", 30), ("ahead", 70)];
+    let theirs = [("third", 30), ("only there", 60), ("ahead", 70)];
+    let titles = own.map(|(title, _)| title.to_owned()).to_vec();
+    for (limit, needs_it) in [(3, false), (4, true)] {
+        let after = after_merge(&limited(&own, 3), &limited(&theirs, limit));
+        assert_eq!(after, (titles.clone(), needs_it), "limit {limit}");
+    }
+}

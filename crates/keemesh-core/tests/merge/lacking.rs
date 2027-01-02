@@ -1,7 +1,7 @@
 //! What a file can lack although nobody has taken it away, as a list that knows
 //! nothing of the merge.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use keemesh_core::{
     edit::estimated_size,
@@ -206,7 +206,10 @@ pub(crate) fn filled(target: &Database, full: &Database) -> Database {
             };
             fill_version(&mut entry.current, &other.current);
             let others = other.earlier_versions();
-            if !has_room_for(entry.earlier_versions(), others, target) {
+            if !has_room_for(
+                (entry.earlier_versions(), &target.meta),
+                (others, &full.meta),
+            ) {
                 entry.history.clone_from(&other.history);
             }
         }
@@ -232,32 +235,38 @@ fn fill_own_values(own: &mut Meta, other: &Meta) {
     }
 }
 
-/// Whether one of the other versions would stay at the target, which keeps one of
-/// each second and, of those, the newest ones within its limits.
-fn has_room_for(own: &[EntryVersion], others: &[EntryVersion], target: &Database) -> bool {
-    let known: BTreeSet<_> = own.iter().map(changed).collect();
-    let mut all: Vec<_> = own.iter().map(|own| (changed(own), false, own)).collect();
-    for other in others {
-        let time = changed(other);
-        if !known.contains(&time) && all.iter().all(|(known, ..)| *known != time) {
-            all.push((time, true, other));
+/// Whether the target would keep a version of a second of which it has none, if it got
+/// the other history. The program there removes the oldest ones until the rest is within
+/// its limits: when it opens the file and when it has added them to its own ones.
+fn has_room_for(
+    (own, own_limits): (&[EntryVersion], &Meta),
+    (others, limits): (&[EntryVersion], &Meta),
+) -> bool {
+    let shorten = |all: &mut Vec<&EntryVersion>, limits: &Meta| {
+        let limits = [limits.history_max_items(), limits.history_max_size()];
+        all.sort_by_key(|own| changed(own));
+        let is_too_much = |all: &[&EntryVersion]| {
+            let sizes = all.iter().map(|version| size_when_saved(version));
+            let taken = [u64::try_from(all.len()).unwrap(), sizes.sum()];
+            let mut both = taken.into_iter().zip(limits);
+            both.any(|(taken, limit)| limit.is_some_and(|limit| taken > limit))
+        };
+        while is_too_much(all) {
+            all.remove(0);
+        }
+    };
+    let has = |all: &[&EntryVersion], time| all.iter().any(|own| changed(own) == time);
+    let mut opened: Vec<_> = others.iter().collect();
+    shorten(&mut opened, limits);
+    let mut united: Vec<&EntryVersion> = Vec::new();
+    for version in own.iter().rev().chain(opened) {
+        if !has(&united, changed(version)) {
+            united.push(version);
         }
     }
-    all.sort_by_key(|(time, ..)| *time);
-    let limits = [
-        target.meta.history_max_items(),
-        target.meta.history_max_size(),
-    ];
-    let is_too_much = |all: &[(_, _, &EntryVersion)]| {
-        let sizes = all.iter().map(|(.., version)| size_when_saved(version));
-        let taken = [u64::try_from(all.len()).unwrap(), sizes.sum()];
-        let mut both = taken.into_iter().zip(limits);
-        both.any(|(taken, limit)| limit.is_some_and(|limit| taken > limit))
-    };
-    while is_too_much(&all) {
-        all.remove(0);
-    }
-    all.iter().any(|(_, is_missing, _)| *is_missing)
+    shorten(&mut united, own_limits);
+    let own: Vec<_> = own.iter().collect();
+    !united.iter().all(|version| has(&own, changed(version)))
 }
 
 /// The size with the standard fields, which every program writes.

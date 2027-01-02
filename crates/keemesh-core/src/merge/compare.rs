@@ -221,6 +221,7 @@ impl Comparison<'_, '_> {
                 entry: merged.uuid(),
                 versions: &versions.remote,
                 limits: HistoryLimits::of(&self.known.database.meta),
+                limits_of_merged: HistoryLimits::of(&self.merged.database.meta),
             };
             return target.has_enough(&versions.local, losers);
         }
