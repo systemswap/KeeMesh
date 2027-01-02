@@ -20,17 +20,20 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Proof, content_of};
+use super::{
+    Proof, content_of,
+    unknown::{has_attributes, has_unknown_of},
+};
 use crate::{
     edit::is_same_content,
     error::Result,
-    memory::{add, collect, out_of_memory, push},
+    memory::{add, out_of_memory, push},
     merge::{
         Checksum,
         side::{Both, Side},
         versions::{Versioned, changed},
     },
-    model::{Attribute, Entry, EntryVersion, Part, Time, Unknown, Uuid, Value},
+    model::{Entry, EntryVersion, Time, Unknown, Uuid, Value},
     secret::SharedText,
     xml::CUSTOM_ICON,
 };
@@ -405,49 +408,4 @@ fn places(version: &EntryVersion) -> Result<Places<'_>> {
         }
     }
     Ok(places)
-}
-
-fn has_unknown_of(merged: &Unknown, own: &Unknown) -> Result<bool> {
-    if !has_attributes(merged.attributes(), own.attributes()) {
-        return Ok(false);
-    }
-    for (value, attributes) in own.all_value_attributes() {
-        if !has_attributes(merged.value_attributes(value.expose()), attributes) {
-            return Ok(false);
-        }
-    }
-    // Both sorted, so one walk along them finds every element.
-    let mut others = elements(merged.content())?.into_iter().peekable();
-    for element in elements(own.content())? {
-        while others.next_if(|other| *other < element).is_some() {}
-        if others.next_if_eq(&element).is_none() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-/// Attributes are in the order of their names.
-fn has_attributes(merged: &[Attribute], own: &[Attribute]) -> bool {
-    let mut others = merged.iter().peekable();
-    own.iter().all(|own| {
-        while others.next_if(|other| *other < own).is_some() {}
-        others.next_if_eq(&own).is_some()
-    })
-}
-
-/// The elements and texts that are not inside another element, sorted.
-fn elements(content: &[Part]) -> Result<Vec<&[Part]>> {
-    let mut depth = 0u64;
-    let elements = content.split_inclusive(|part| {
-        match part {
-            Part::Open { .. } | Part::Reference { .. } => depth = depth.saturating_add(1),
-            Part::Close => depth = depth.saturating_sub(1),
-            Part::Text(_) | Part::Protected { .. } => {}
-        }
-        depth == 0
-    });
-    let mut elements = collect(elements)?;
-    elements.sort_unstable();
-    Ok(elements)
 }

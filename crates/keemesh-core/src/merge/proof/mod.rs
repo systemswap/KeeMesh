@@ -7,6 +7,9 @@
 //! a lost password is gone.
 
 mod forms;
+mod objects;
+mod settings;
+mod unknown;
 
 use std::collections::HashSet;
 
@@ -81,8 +84,20 @@ pub(super) fn proven(
 ///   a file can lack although nobody has taken it away, see `forms`.
 /// * Every icon that something in the result refers to is there, if one of the
 ///   sides had it.
+/// * Every group has the properties of a side, and every icon the image and the name
+///   of one. It is not the side that has certainly changed it earlier.
+/// * Every group and entry is where the side with the newer move has it, or the log says
+///   that this move was discarded.
+/// * Every item of the custom data of the database is there, with a value under the same
+///   condition.
+/// * Everything is there that this program does not know, wherever both sides can have
+///   it.
+/// * The last change of the master key is not older than on any side.
 /// * No limit for the histories leaves less room than on the local side. The next
 ///   change of an entry would remove versions otherwise.
+///
+/// Not checked are the settings of the database that have values which every program
+/// knows, and the attributes of known values outside of the entries.
 ///
 /// # Errors
 ///
@@ -103,6 +118,10 @@ fn prove(
     for lost in named_in_log.filter(|lost| !lost.is_kept) {
         add(&mut named, (lost.entry, lost.modified))?;
     }
+    let mut discarded = HashSet::new();
+    for discarded_move in &log.discarded_moves {
+        add(&mut discarded, discarded_move.group)?;
+    }
     let mut proof = Proof {
         sides,
         merged,
@@ -115,6 +134,12 @@ fn prove(
         && proof.has_all_versions(Side::Local)?
         && proof.has_all_versions(Side::Remote)?
         && proof.has_all_used_icons()
+        && proof.has_groups_of_a_side()?
+        && proof.has_icons_of_a_side()?
+        && proof.is_everything_in_place(&discarded)
+        && proof.has_custom_data()?
+        && proof.has_unknown_of_both()?
+        && proof.knows_change_of_master_key()
         && proof.keeps_limits();
     if is_proven {
         Ok(())

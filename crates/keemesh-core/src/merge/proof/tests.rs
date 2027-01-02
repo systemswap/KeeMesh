@@ -2,6 +2,8 @@
 
 mod forms;
 mod fuller;
+mod icons;
+mod objects;
 mod references;
 
 use super::*;
