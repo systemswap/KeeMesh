@@ -3,7 +3,10 @@
 use keemesh_core::names;
 
 use super::{Desk, tab::TabId};
-use crate::generated::{Notice, Topic};
+use crate::{
+    generated::{Notice, Topic},
+    presenter::shortened::{LINE, beginning},
+};
 
 /// More titles than that make the message longer but not clearer.
 const NAMED: usize = 3;
@@ -31,6 +34,7 @@ impl Desk {
         }
         let titles = entries.iter().take(NAMED);
         let titles = titles.filter_map(|entry| Some(database.entry(*entry)?.current.title()));
+        let titles = titles.map(|title| beginning(title, LINE));
         let mut shown = titles.collect::<Vec<_>>().join(", ");
         if entries.len() > NAMED {
             shown.push_str(", …");

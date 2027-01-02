@@ -1,7 +1,7 @@
 //! Names of fields that the original takes for the same (KDBX-05).
 
 use keemesh_core::{
-    model::{Database, Field, Time, Unknown},
+    model::{Database, Field, Time, Unknown, field_name},
     secret::SharedText,
 };
 
@@ -9,7 +9,10 @@ use super::{
     bench::{Bench, open_filled_on_shelf},
     sample,
 };
-use crate::generated::{Command, EntryEditor, Page};
+use crate::{
+    generated::{Command, EntryEditor, Page},
+    presenter::shortened::{LINE, REST},
+};
 use slint::ComponentHandle;
 
 const WARNING: &str = "too similar to one that is there already";
@@ -60,6 +63,26 @@ fn a_file_with_similar_names_is_pointed_out_once() {
         assert_eq!(version.title(), "Post");
         assert!(version.field("Straße").is_some() && version.field("Strasse").is_some());
     });
+}
+
+/// A title can be as long as a file allows. The message has its beginning (KDBX-07).
+#[test]
+fn the_message_has_only_the_beginning_of_a_long_title() {
+    fn fill_long(database: &mut Database, now: Time) -> keemesh_core::Result<()> {
+        fill(database, now)?;
+        let title = SharedText::copy_of(&"m".repeat(3 * LINE))?;
+        let version = &mut database.root.entries[0].current;
+        version.set_field(field_name::TITLE, title, false);
+        Ok(())
+    }
+    let (bench, _) = open_filled_on_shelf(Vec::new(), fill_long);
+    assert!(says(&bench, NOTICE));
+    let shown = format!("Entries: {}{REST}", "m".repeat(LINE));
+    let names = bench.names();
+    let mut entries = names.iter().filter(|name| name.contains("Entries: "));
+    assert!(entries.clone().count() > 0);
+    let too_much = "m".repeat(LINE + 1);
+    assert!(entries.all(|name| name.contains(&shown) && !name.contains(&too_much)));
 }
 
 #[test]
