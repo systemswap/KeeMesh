@@ -1,7 +1,7 @@
 //! Another program changes the entry that is open in the editor (DB-09, SYNC-25). What the
 //! user has entered is on top, and what the other program has written is in the history.
 
-use std::{collections::BTreeSet, path::Path};
+use std::{collections::BTreeSet, path::Path, time::Duration};
 
 use keemesh_core::{
     edit,
@@ -57,6 +57,16 @@ fn set_password_outside(path: &Path) {
     });
 }
 
+/// Lets the clock of the computer go on to another second.
+///
+/// A version never has the time of the one before it: a change in the same second gets the
+/// next one. Two changes right after the entry was made would so both have that next
+/// second, and of two versions of one second both are kept, but their content decides which
+/// one is on top and not who was later (SYNC-16a).
+fn let_a_second_pass() {
+    std::thread::sleep(Duration::from_millis(1_100));
+}
+
 /// The user comes back to the window.
 fn come_back(bench: &Bench) {
     bench.pass(10);
@@ -85,7 +95,9 @@ fn in_both_orders(run: fn(bool)) {
 fn the_version_of_another_program_goes_into_the_history() {
     in_both_orders(|is_merged_before| {
         let (bench, path) = begin_to_edit();
+        let_a_second_pass();
         set_password_outside(&path);
+        let_a_second_pass();
         if is_merged_before {
             come_back(&bench);
             assert_eq!(bench.page(), Page::EntryEditor);
@@ -100,7 +112,9 @@ fn the_version_of_another_program_goes_into_the_history() {
 fn a_lock_keeps_both_versions_as_well() {
     in_both_orders(|is_merged_before| {
         let (bench, path) = begin_to_edit();
+        let_a_second_pass();
         set_password_outside(&path);
+        let_a_second_pass();
         if is_merged_before {
             come_back(&bench);
         }
