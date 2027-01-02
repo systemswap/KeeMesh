@@ -68,16 +68,20 @@ def really_shipped():
     """The packages of the program as pairs of name and version.
 
     The dependency graph of `cargo metadata` also contains what is only there because the tests
-    switch on further features of a package. `cargo tree` leaves that out.
+    switch on further features of a package. `cargo tree` leaves that out. It is asked once for
+    each platform: asked for all of them together, it would combine the features that one
+    platform switches on with the dependencies that only another one has, which no build does.
     """
-    platforms = [argument for target in TARGETS for argument in ("--target", target)]
-    out = subprocess.run(
-        ["cargo", "tree", "--workspace", "--locked", "--offline", "--edges", "normal,build",
-         "--prefix", "none", "--no-dedupe", "--format", "{p}", *platforms],
-        cwd=ROOT, check=True, capture_output=True, text=True,
-    ).stdout
-    lines = (line.split() for line in out.splitlines() if line.strip())
-    return {(words[0], words[1].removeprefix("v")) for words in lines}
+    shipped = set()
+    for target in TARGETS:
+        out = subprocess.run(
+            ["cargo", "tree", "--workspace", "--locked", "--offline", "--edges", "normal,build",
+             "--prefix", "none", "--no-dedupe", "--format", "{p}", "--target", target],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        ).stdout
+        lines = (line.split() for line in out.splitlines() if line.strip())
+        shipped |= {(words[0], words[1].removeprefix("v")) for words in lines}
+    return shipped
 
 
 def reachable(start, edges):
