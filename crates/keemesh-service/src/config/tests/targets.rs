@@ -16,7 +16,7 @@ fn sum(number: u8) -> Checksum {
 }
 
 /// Everything that can be known, with numbers that need every digit.
-fn known() -> Known {
+pub(super) fn known() -> Known {
     let moment = |seconds, nanoseconds| Moment::new(seconds, nanoseconds);
     Known {
         fingerprint: Some(Fingerprint {

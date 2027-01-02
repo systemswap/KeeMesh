@@ -1,7 +1,10 @@
 //! The setup of the user survives (CFG-01 to CFG-07).
 
+mod each_field;
 mod messages;
 mod moved;
+#[cfg(unix)]
+mod odd_files;
 #[cfg(unix)]
 mod power;
 mod targets;
