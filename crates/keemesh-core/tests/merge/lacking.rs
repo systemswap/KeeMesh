@@ -11,7 +11,10 @@ use keemesh_core::{
     },
 };
 
-use crate::contents::numbers_of_unknown;
+use crate::{
+    contents::numbers_of_unknown,
+    ties::{is_other_unknown, united},
+};
 
 /// Which of these parts a program leaves out when it saves a file.
 #[derive(Debug, Clone, Copy)]
@@ -219,13 +222,13 @@ pub(crate) fn filled(target: &Database, full: &Database) -> Database {
 }
 
 /// The values that a program keeps although all other settings are new to it: smaller
-/// limits, and that the master key was not changed.
+/// limits, another way to write the same limit, and that the master key was not changed.
 fn fill_own_values(own: &mut Meta, other: &Meta) {
     let no_limit = |limit: Option<u64>| limit.unwrap_or(u64::MAX);
-    if no_limit(own.history_max_items()) < no_limit(other.history_max_items()) {
+    if no_limit(own.history_max_items()) <= no_limit(other.history_max_items()) {
         own.history_max_items.clone_from(&other.history_max_items);
     }
-    if no_limit(own.history_max_size()) < no_limit(other.history_max_size()) {
+    if no_limit(own.history_max_size()) <= no_limit(other.history_max_size()) {
         own.history_max_size.clone_from(&other.history_max_size);
     }
     if own.master_key_changed.get() < other.master_key_changed.get() {
@@ -290,12 +293,13 @@ fn fill<T: Clone>(own: &mut Value<T>, other: &Value<T>) {
     }
 }
 
-/// The model does not show more of what is unknown than how much it is. The
-/// tests with single parts say what happens if only the values differ.
+/// Takes the unknown content of the other one if that has everything that this one has.
+/// What both have must be the same.
 fn fill_unknown(own: &mut Unknown, other: &Unknown) {
-    let (own_numbers, numbers) = (numbers_of_unknown(own), numbers_of_unknown(other));
-    let is_poorer = own_numbers.0 <= numbers.0 && own_numbers.1 <= numbers.1;
-    if is_poorer && own_numbers != numbers {
+    if own == other || is_other_unknown(own, other) {
+        return;
+    }
+    if numbers_of_unknown(&united(own, other, 1)) == numbers_of_unknown(other) {
         own.clone_from(other);
     }
 }

@@ -431,14 +431,15 @@ pub(crate) fn is_other_unknown(own: &Unknown, other: &Unknown) -> bool {
 
 /// The unknown content of both sides, as the merge unites it if the settings of this
 /// side are newer by this many seconds. The model does not show more of unknown
-/// content than how much it is.
-fn united(own: &Unknown, other: &Unknown, newer: i64) -> Unknown {
+/// content than how much it is. It lies beside everything that has known values: their
+/// attributes go where the value goes.
+pub(crate) fn united(own: &Unknown, other: &Unknown, newer: i64) -> Unknown {
     let with = |unknown: &Unknown, changed: i64| {
         let mut database = Database::new(Group::with_uuid(uuid(1)));
-        database.meta.unknown.clone_from(unknown);
+        database.unknown.clone_from(unknown);
         database.meta.settings_changed = at(changed).into();
         database
     };
     let merged = merge(&with(own, newer), &with(other, 0)).unwrap();
-    merged.database.meta.unknown
+    merged.database.unknown
 }
