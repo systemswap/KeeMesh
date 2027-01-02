@@ -11,6 +11,12 @@ use crate::{
     support::{TestKey, scratch_file},
 };
 
+/// What the tool says when the last block of a stream cipher is empty.
+const EMPTY_LAST_BLOCK: &str = "Cannot process 0 length data";
+
+/// How often a call is repeated after [`EMPTY_LAST_BLOCK`].
+const FURTHER_ATTEMPTS: usize = 3;
+
 pub(crate) struct Cli {
     /// Home folder for the tool, so that it never touches the settings of
     /// the user.
@@ -74,7 +80,37 @@ impl Cli {
 
     /// Calls the tool: a command with its options, the file, and what follows
     /// it. Returns what it writes to the standard output, or its messages.
+    ///
+    /// The tool adds a filler of a random length to every file it writes. With
+    /// a stream cipher it cannot write content that comes to a multiple of
+    /// 1024 bytes: it says so and leaves the file as it was. That is about one
+    /// attempt in a thousand and says nothing about the file it was given, so
+    /// the call is repeated then, which draws another filler.
     pub(crate) fn call(
+        &self,
+        before: &[&str],
+        file: &Path,
+        after: &[&str],
+        key: &TestKey,
+    ) -> Result<Vec<u8>, String> {
+        let content = std::fs::read(file).ok();
+        let mut result = self.once(before, file, after, key);
+        for _ in 0..FURTHER_ATTEMPTS {
+            if !matches!(&result, Err(message) if message.contains(EMPTY_LAST_BLOCK)) {
+                break;
+            }
+            let left = std::fs::read(file).ok();
+            assert!(
+                left == content,
+                "the tool changed a file it could not write"
+            );
+            eprintln!("keepassxc-cli drew a length it cannot write, once more: {before:?}");
+            result = self.once(before, file, after, key);
+        }
+        result
+    }
+
+    fn once(
         &self,
         before: &[&str],
         file: &Path,
