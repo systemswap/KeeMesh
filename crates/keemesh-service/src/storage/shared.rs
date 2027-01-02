@@ -123,12 +123,12 @@ pub(crate) fn write_new(
 /// it.
 pub(crate) fn overwrite(path: &Path, content: &[u8], watch: Watch<'_>) -> Result<(), NotDone> {
     drop(open_only_file(path)?);
-    let mut file = when_free(|| open_to_overwrite(path))?;
+    let file = when_free(|| open_to_overwrite(path))?;
     let size = u64::try_from(content.len());
     let size = size.map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     watch(Step::Write)?;
-    let mut write = || {
-        write_pieces(&mut file, content, &mut || {
+    let write = || {
+        write_pieces(&file, content, &mut || {
             let _ = watch(Step::Write);
             Ok(())
         })?;

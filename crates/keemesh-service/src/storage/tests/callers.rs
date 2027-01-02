@@ -45,7 +45,7 @@ const CALLS: [&str; 31] = [
 ];
 
 /// Every file with such calls, and how many there are.
-const KNOWN: [(&str, &[(&str, usize)]); 15] = [
+const KNOWN: [(&str, &[(&str, usize)]); 16] = [
     // The configuration, its backup, and a damaged one.
     (
         "config/store",
@@ -91,6 +91,11 @@ const KNOWN: [(&str, &[(&str, usize)]); 15] = [
         "storage/deletion",
         &[("File::options(", 1), ("fs::remove_file(", 1)],
     ),
+    // Attachments. What it removes are parts of them that were never complete.
+    (
+        "storage/export",
+        &[("fs::remove_file(", 1), ("place_new(", 2)],
+    ),
     // Files that a save has left behind.
     ("storage/names", &[("fs::remove_file(", 1)]),
     (
@@ -107,7 +112,6 @@ const KNOWN: [(&str, &[(&str, usize)]); 15] = [
     (
         "storage/single",
         &[
-            ("create_new(", 1),
             ("fs::remove_file(", 1),
             ("new.replace(", 1),
             ("place_new(", 2),

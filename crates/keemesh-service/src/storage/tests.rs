@@ -6,6 +6,7 @@ pub(crate) mod disks;
 mod foreign;
 #[cfg(windows)]
 mod in_use;
+mod plain;
 #[cfg(unix)]
 pub(crate) mod power;
 #[cfg(target_os = "linux")]
@@ -149,12 +150,26 @@ fn an_error_at_any_step_leaves_the_old_file() {
     }
 }
 
+/// How many steps it takes to write a new file like this.
+fn count_steps(write: Writing) -> usize {
+    let folder = TestFolder::new();
+    let count = Cell::new(0);
+    let watch = |_| {
+        count.set(count.get() + 1);
+        Ok(())
+    };
+    write(&folder.path().join(NAME), &new_content(), &watch).unwrap();
+    count.get()
+}
+
 #[test]
 fn an_error_at_any_step_leaves_no_new_file() {
     let new = new_content();
     for write in [create_new as Writing, write_beside, export] {
+        let steps = count_steps(write);
         // Without the comparison.
-        for number in 0..STEPS.len() - 1 {
+        assert!(steps >= STEPS.len() - 1);
+        for number in 0..steps {
             let folder = TestFolder::new();
             let path = folder.path().join(NAME);
             let fail = || Err(io::ErrorKind::StorageFull.into());
@@ -244,6 +259,7 @@ fn crash() {
         "create" => create_new,
         "beside" => write_beside,
         "any" => replace_any,
+        "export" => export,
         other => panic!("{other}"),
     };
     let number = part().parse().unwrap();

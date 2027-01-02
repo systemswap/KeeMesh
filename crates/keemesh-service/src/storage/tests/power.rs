@@ -13,6 +13,7 @@ use std::{
 };
 
 use super::*;
+use crate::storage::export::create_plain;
 
 /// The number that a file keeps when it is renamed.
 type Number = u64;
@@ -267,7 +268,7 @@ fn a_loss_of_power_leaves_a_complete_file() {
         (replace_any, Some(OLD)),
         (replace_any, None),
         (create_new, None),
-        (export, None),
+        (export_with_a_name, None),
     ] {
         let states = states_of(write, old, None);
         assert!(states.len() > 10, "{}", states.len());
@@ -281,6 +282,38 @@ fn a_loss_of_power_leaves_a_complete_file() {
             assert!(allowed.contains(&found), "{remains:?}");
         }
     }
+}
+
+fn export_with_a_name(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Result<()> {
+    create_plain(None, path, content, watch)
+}
+
+/// A file without a name is not on the [`Medium`] before it has one, and perhaps not in
+/// its file system either. It is safe when the user hears of it, and there is no other
+/// file with its content at any time.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_loss_of_power_leaves_an_attachment_in_no_other_file() {
+    let folder = TestFolder::new();
+    if keemesh_platform::files::NamelessFile::create(folder.path()).is_none() {
+        keemesh_platform::testing::skip("a file without a name", "not in this file system");
+        return;
+    }
+    let states = states_of(export, None, None);
+    assert!(states.len() > 10, "{}", states.len());
+    for remains in &states {
+        let found = content(remains, NAME);
+        match remains.done {
+            0 => assert!(remains.files.len() <= usize::from(found.is_some())),
+            1 => assert!([Some(NEW), Some(NEXT)].contains(&found), "{remains:?}"),
+            _ => assert_eq!(found, Some(NEXT)),
+        }
+    }
+    // It is forced to the medium once more, because it has its name only now.
+    let is_damaged = |remains: &Remains| remains.done == 1 && content(remains, NAME) == Some(b"");
+    assert!(!states.iter().any(is_damaged));
+    let states = states_of(export, None, Some(Step::Flush));
+    assert!(states.iter().any(is_damaged));
 }
 
 #[test]
@@ -338,6 +371,6 @@ fn the_steps_that_make_it_safe_do_so() {
     }
     assert_eq!(
         found,
-        BTreeMap::from([("file.sync_all()", 1), ("sync_folder(", 5)])
+        BTreeMap::from([("file.sync_all()", 2), ("sync_folder(", 4)])
     );
 }

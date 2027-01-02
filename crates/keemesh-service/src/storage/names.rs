@@ -19,6 +19,10 @@ pub(crate) const MAX_NAME: usize = 255;
 /// clients leave files with this extension alone.
 const TEMPORARY: &str = ".keemesh.tmp";
 
+/// The same for a file that is not encrypted. It is another one, because what is left of
+/// a database is kept for the user, and what is left of an attachment is removed.
+const PART: &str = ".keemesh-part.tmp";
+
 /// Number of characters that make a temporary name unique.
 const RANDOM: usize = 16;
 
@@ -100,20 +104,29 @@ pub(crate) fn folder_of(file: &Path) -> &Path {
 /// A name for the new file that will take the place of `file`. It is hidden
 /// and shows to which file it belongs.
 pub(super) fn temporary_name(file: &Path) -> io::Result<OsString> {
+    hidden_name(file, TEMPORARY)
+}
+
+/// Like [`temporary_name`], for a file that is not encrypted.
+pub(super) fn part_name(file: &Path) -> io::Result<OsString> {
+    hidden_name(file, PART)
+}
+
+fn hidden_name(file: &Path, end: &str) -> io::Result<OsString> {
     let random = Uuid::new_random().map_err(|_| io::ErrorKind::Other)?;
-    let mut name = temporary_start(file);
+    let mut name = hidden_start(file, end);
     let random = format!("{random:?}");
     name.push(random.get(..RANDOM).unwrap_or(&random));
-    name.push(TEMPORARY);
+    name.push(end);
     Ok(name)
 }
 
-/// What the names of all temporary files for one file have in common.
-fn temporary_start(file: &Path) -> OsString {
+/// What the hidden names for one file have in common.
+fn hidden_start(file: &Path, end: &str) -> OsString {
     let mut start = OsString::from(".");
     let name = file.file_name().unwrap_or_default();
     // Two points and what follows.
-    let room = MAX_NAME - 2 - RANDOM - TEMPORARY.len();
+    let room = MAX_NAME - 2 - RANDOM - end.len();
     start.push(shortened(name, room));
     start.push(".");
     start
@@ -239,7 +252,7 @@ pub(crate) fn leftovers(file: &Path) -> Vec<Leftover> {
     let Ok(file) = follow_links(file) else {
         return Vec::new();
     };
-    let start = temporary_start(&file);
+    let start = hidden_start(&file, TEMPORARY);
     let Ok(entries) = fs::read_dir(folder_of(&file)) else {
         return Vec::new();
     };
@@ -271,7 +284,19 @@ fn is_temporary(name: &OsStr, start: &OsStr) -> bool {
     let random = name
         .strip_prefix(start)
         .and_then(|rest| rest.strip_suffix(TEMPORARY.as_bytes()));
-    random.is_some_and(|random| random.len() == RANDOM && random.iter().all(u8::is_ascii_hexdigit))
+    random.is_some_and(is_random)
+}
+
+fn is_random(part: &[u8]) -> bool {
+    part.len() == RANDOM && part.iter().all(u8::is_ascii_hexdigit)
+}
+
+/// Whether a name comes from [`part_name`], for whatever file.
+pub(super) fn is_part(name: &OsStr) -> bool {
+    let name = name.as_encoded_bytes().strip_prefix(b".");
+    let name = name.and_then(|name| name.strip_suffix(PART.as_bytes()));
+    let parts = name.and_then(|name| name.split_last_chunk::<RANDOM>());
+    parts.is_some_and(|(file, random)| is_random(random) && file.len() > 1 && file.ends_with(b"."))
 }
 
 #[cfg(test)]
@@ -322,7 +347,10 @@ mod tests {
             assert!(name.ends_with(" (KeeMesh 1234).kdbx"));
             let name = temporary_name(Path::new(&long)).unwrap();
             assert!(name.len() <= MAX_NAME);
-            assert!(is_temporary(&name, &temporary_start(Path::new(&long))));
+            assert!(is_temporary(
+                &name,
+                &hidden_start(Path::new(&long), TEMPORARY)
+            ));
             // The file system accepts them.
             let folder = TestFolder::new();
             fs::write(folder.path().join(name), "").unwrap();

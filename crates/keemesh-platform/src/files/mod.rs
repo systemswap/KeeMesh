@@ -8,6 +8,7 @@ mod folder;
 mod in_use;
 mod kept_in_sync;
 mod medium;
+mod nameless;
 mod rename;
 mod rights;
 mod stamp;
@@ -22,8 +23,9 @@ pub use folder::create_private_folder;
 pub use in_use::{claim, is_in_use, open_to_overwrite, open_unwritten, when_free};
 pub use kept_in_sync::is_kept_in_sync;
 pub use medium::{Medium, is_same_file, medium_of, mount_point_of};
+pub use nameless::NamelessFile;
 pub use rename::{rename_new, replace_file};
-pub use rights::{FileRights, check_writable};
+pub use rights::{FileRights, check_writable, is_of_user};
 pub use stamp::{FileStamp, device_of};
 
 /// Makes the names in a folder permanent. Without it, a file that was just

@@ -115,6 +115,19 @@ pub fn check_writable(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Whether a file belongs to the user who runs the program. Only Linux is asked. On the
+/// other systems, whoever may delete a file is the one who decides about it.
+#[must_use]
+pub fn is_of_user(metadata: &Metadata) -> bool {
+    #[cfg(target_os = "linux")]
+    return std::os::unix::fs::MetadataExt::uid(metadata) == rustix::process::geteuid().as_raw();
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = metadata;
+        true
+    }
+}
+
 /// The attributes that belong to the rights or were set by programs of the
 /// user. All others belong to the system.
 #[cfg(target_os = "linux")]

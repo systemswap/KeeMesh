@@ -73,14 +73,14 @@ impl Temporary {
         watch: Watch<'_>,
     ) -> io::Result<Self> {
         watch(Step::Create)?;
-        let mut file = create(&path, matches!(access, Access::Usual))?;
+        let file = create(&path, matches!(access, Access::Usual))?;
         let mut new = Self {
             path,
             stamp: None,
             is_placed: false,
         };
         new.stamp = Some(FileStamp::of(&file)?);
-        write_pieces(&mut file, content, &mut || watch(Step::Write))?;
+        write_pieces(&file, content, &mut || watch(Step::Write))?;
         watch(Step::Rights)?;
         if let Access::Like(rights) = access {
             rights.apply(&file);
@@ -150,7 +150,7 @@ fn create(path: &Path, usual: bool) -> io::Result<File> {
 /// Writes a content from the current position on. `next` is asked before every
 /// piece.
 pub(super) fn write_pieces(
-    file: &mut File,
+    mut file: &File,
     content: &[u8],
     next: &mut dyn FnMut() -> io::Result<()>,
 ) -> io::Result<()> {

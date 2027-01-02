@@ -41,6 +41,7 @@
 
 mod compare;
 mod deletion;
+mod export;
 mod journal;
 mod latest;
 mod names;
@@ -57,13 +58,14 @@ use std::io;
 pub use compare::FileState;
 pub(crate) use compare::open_only_file;
 pub(crate) use deletion::{Candidate, NotDeleted, delete_for_ever};
+pub(crate) use export::export;
 pub(crate) use journal::{Journal, Replacement};
 pub(crate) use latest::Latest;
 pub use names::Leftover;
 pub(crate) use names::{MAX_NAME, folder_of, follow_links, leftovers, suggest_free};
 pub(crate) use reading::{GRACE, read_settled};
 pub(crate) use single::{
-    check_folder_of, create_beside, create_new, export, make_permanent, move_aside, replace_any,
+    check_folder_of, create_beside, create_new, make_permanent, move_aside, replace_any,
 };
 pub(crate) use stored::{OnMedium, StoredFile, Written};
 
