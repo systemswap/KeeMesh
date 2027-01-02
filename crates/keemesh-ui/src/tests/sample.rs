@@ -74,7 +74,12 @@ pub(super) fn change_outside<T>(
 ) {
     let mut session = open(path);
     session.change(change).unwrap();
-    session.save_job().unwrap().unwrap().run().unwrap();
+    // KeeMesh can have saved in between. Then this one merges first, and nothing of it is in
+    // the file before the next attempt.
+    while !session.is_saved() {
+        let saved = session.save_job().unwrap().unwrap().run().unwrap();
+        session.saved(saved);
+    }
 }
 
 /// Reads a file from the disk, as another program would.
