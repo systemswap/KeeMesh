@@ -413,3 +413,15 @@ fn the_former_group_belongs_to_the_move() {
     assert!(entry.current.previous_parent.is_absent());
     assert!(!entry.current.is_quality_checked());
 }
+
+/// Both sides have the same versions, and only the list of the earlier ones has another
+/// unknown element on each side. It has no time.
+#[test]
+fn unknown_content_of_a_history_comes_from_the_target() {
+    let [one, other] = UNKNOWN.map(|unknown| document(&[("history", unknown)]));
+    for (own, target) in [(&one, &other), (&other, &one)] {
+        let result = merged(own, target);
+        assert_same(&result.database, target, "history");
+        assert!(result.remote.is_empty() && !result.local.is_empty());
+    }
+}

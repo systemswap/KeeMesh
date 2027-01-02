@@ -9,6 +9,7 @@ use keemesh_core::{
 use crate::{
     checks::with,
     example::{at, current, uuid},
+    lacking::size_when_saved,
 };
 
 /// A version of the entry 10 with this title, changed at this time.
@@ -123,5 +124,39 @@ fn a_version_that_only_the_target_keeps_takes_room_there() {
     for (limit, needs_it) in [(3, false), (4, true)] {
         let after = after_merge(&limited(&own, 3), &limited(&theirs, limit));
         assert_eq!(after, (titles.clone(), needs_it), "limit {limit}");
+    }
+}
+
+/// Of two versions of one second the original removes the first one in the file first,
+/// takes the first one of another file, and keeps the last one of its own file. That
+/// makes a difference if only one of them is small enough.
+#[test]
+fn of_two_versions_of_one_second_the_place_in_the_file_decides() {
+    let large = "large".repeat(100);
+    let of = |earlier: &[(&str, i64)]| {
+        let mut database = limited(earlier, -1);
+        database.meta.history_max_size = (-1).into();
+        database
+    };
+    let size = size_when_saved(current(&of(&[]), 10));
+    // Room for two small ones.
+    let limit = i64::try_from(2 * size + 100).unwrap();
+    for is_small_first in [false, true] {
+        let mut both = [(&*large, 10), ("small", 10)];
+        if is_small_first {
+            both.reverse();
+        }
+        let later = ("later", 20);
+        let (own, mut target) = (of(&[both[0], both[1], later]), of(&[later]));
+        target.meta.history_max_size = limit.into();
+        assert_eq!(after_merge(&own, &target).1, is_small_first);
+        let mut own_limited = own.clone();
+        own_limited.meta.history_max_size = limit.into();
+        assert_eq!(after_merge(&own_limited, &target).1, !is_small_first);
+
+        let mut target = of(&both);
+        target.meta.history_max_size = limit.into();
+        let own = of(&[("older", 5), both[0], both[1]]);
+        assert_eq!(after_merge(&own, &target).1, !is_small_first);
     }
 }
