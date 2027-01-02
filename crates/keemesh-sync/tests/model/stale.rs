@@ -10,7 +10,7 @@ use crate::{
     book::facts_in,
     device::{Device, EVERYTHING, NOTHING},
     faults::{Fault, Part, Then, Wrong},
-    findings::{empty_file, pass, unseen},
+    findings::{empty_file, pass, put, unseen},
     place::{KINDS, Kind, Place, World},
 };
 
@@ -44,6 +44,28 @@ pub(crate) fn there(world: &Mutex<World>, text: &str) -> bool {
 /// The number of the call in which a device loads the file the first time.
 const LOAD: usize = 1;
 
+/// Two devices with a change each, which makes both files equally long. The one of the
+/// first device is at the place. With `has_ended` its program has ended in that moment.
+fn family_with_changes(kind: Kind, has_ended: bool) -> (Arc<Mutex<World>>, Device, Device) {
+    // Which call brings the file there differs from kind to kind.
+    for at in 0..10 {
+        let (world, mut one, mut two) = family(kind);
+        one.enter(OWN, "changed here");
+        two.enter(OWN, "changed thar");
+        assert_eq!(one.disk.len(), two.disk.len());
+        let fault = Fault {
+            at,
+            wrong: Wrong::NoAnswer,
+            then: Then::Crash,
+        };
+        one.sync_with(NOTHING, has_ended.then_some(fault));
+        if there(&world, "changed here") {
+            return (world, one, two);
+        }
+    }
+    panic!("the file of the first device never gets to {kind:?}");
+}
+
 /// A cache has given the content from before the last change, but the right size and
 /// time. What is remembered of the file must not belong to these two: the change of the
 /// other device would never come here, and the next change from here would replace it
@@ -76,6 +98,39 @@ fn an_old_content_with_new_attributes_is_not_taken_for_the_file() {
             pass(&world, 60_000);
             one.sync();
             assert_eq!(unseen(&world), Vec::<String>::new(), "{what}");
+        }
+    }
+}
+
+/// The same, and both files have the same size, so only the content tells them apart. The
+/// old one is from here. The other device had looked at the place before it got there. If
+/// the program has ended while it sent the file, it does not even know that it did.
+#[test]
+fn an_old_content_of_the_same_size_is_not_taken_for_the_file() {
+    for kind in KINDS {
+        for next in ["nothing", "changed", "changed and locked", "ended"] {
+            let (world, mut one, two) = family_with_changes(kind, next == "ended");
+            pass(&world, 5_000);
+            put(&world, 0, two.disk.clone());
+            pass(&world, 60_000);
+            if next.starts_with("changed") {
+                one.enter(OWN, "changed later");
+            }
+            let fault = Fault {
+                at: LOAD,
+                wrong: Wrong::Old,
+                then: Then::Good,
+            };
+            if next == "changed and locked" {
+                one.sync_locked_with(Some(fault));
+            } else {
+                one.sync_with(NOTHING, Some(fault));
+            }
+            pass(&world, 60_000);
+            let what = format!("{kind:?}, {next}");
+            assert_eq!(one.sync().status.unwrap(), [Status::Synced], "{what}");
+            assert!(there(&world, "changed thar"), "{what}");
+            assert!(has(&one, "changed thar"), "{what}");
         }
     }
 }

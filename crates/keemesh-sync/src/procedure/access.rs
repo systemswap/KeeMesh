@@ -34,8 +34,9 @@ pub(super) struct Seen {
     /// The time by the clock of this device, immediately after the answer: the
     /// target may have been silent for long before it.
     pub(super) at: Moment,
-    /// Whether what was loaded afterwards can be this file. If it has another size, one
-    /// of both comes from a cache, or only a part has arrived.
+    /// Whether what was loaded afterwards is certainly this file. If it has another size,
+    /// one of both comes from a cache, or only a part has arrived. If it is a content that
+    /// was known before with other attributes, it has to come a second time.
     ///
     /// This look proves nothing about that content then. Otherwise an old content would
     /// be remembered with the new attributes: what another device has written would

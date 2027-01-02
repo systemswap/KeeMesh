@@ -147,6 +147,9 @@ impl<'t> Run<'t> {
 
         let file = self.access.load(&mut seen)?;
         let checksum = Checksum::of(&file);
+        seen.fits &= !self
+            .known
+            .is_in_doubt(checksum, &seen.look, working_copy.checksum);
         let merged = self.merged.as_ref().map(|merged| merged.checksum);
         let after = after_load(checksum, &self.known, working_copy.checksum, merged);
         // The look has asked this already, unless the file seemed to be the known

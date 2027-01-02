@@ -87,7 +87,9 @@ impl Run<'_> {
                 let file = self.access.load(&mut seen)?;
                 // Without the key only a cut tells that the file is not whole.
                 let is_rest = is_cut_off(&file) && self.known.has_sent_rest(&file, copy.checksum);
-                (Checksum::of(&file), is_rest)
+                let checksum = Checksum::of(&file);
+                seen.fits &= !self.known.is_in_doubt(checksum, &seen.look, copy.checksum);
+                (checksum, is_rest)
             }
         };
         let basis = Basis { seen, checksum };

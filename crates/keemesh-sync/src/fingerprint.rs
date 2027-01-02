@@ -244,6 +244,27 @@ impl Known {
         self.sent.take_if(|sent| sent.included_in != working_copy);
     }
 
+    /// Whether this content is an old acquaintance in a file that says something else
+    /// about itself: it was known there with other attributes, was sent from here and
+    /// never seen there, or is the working copy, of which nobody noted that it was sent.
+    ///
+    /// Mostly somebody has only given the file another time, or an answer was lost. But
+    /// it can also be a later file whose content comes from a cache that is behind.
+    #[must_use]
+    pub(crate) fn is_in_doubt(
+        &self,
+        content: Checksum,
+        look: &Look,
+        working_copy: Checksum,
+    ) -> bool {
+        let known = self.fingerprint.as_ref();
+        if let Some(known) = known.filter(|known| known.checksum == content) {
+            return !known.look.attributes.is_same(&look.attributes);
+        }
+        let mut sent = self.sent.iter().flat_map(|sent| &sent.files);
+        content == working_copy || sent.any(|sent| sent.checksum == content)
+    }
+
     /// Whether the file at the target is one that was sent from here and has arrived as
     /// a whole, without anybody having told so. Everything in it is in this working
     /// copy.
