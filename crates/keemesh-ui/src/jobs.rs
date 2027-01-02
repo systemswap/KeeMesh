@@ -184,7 +184,8 @@ mod tests {
             |results: &mut Vec<String>, sum| results.push(format!("{sum:?}")),
         );
         assert_eq!(all(&mut jobs), ["Some(5)"]);
-        assert!(wakes.try_recv().is_ok());
+        // The result is there before the window is woken for it.
+        wakes.recv_timeout(Duration::from_secs(60)).unwrap();
     }
 
     #[test]
