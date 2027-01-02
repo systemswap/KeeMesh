@@ -388,6 +388,8 @@ impl Notes {
             finding: self.finding,
             targets,
             pending_since: self.pending_since,
+            // It is the same database, and the user goes on with it.
+            may_convert: self.may_convert,
             ..Self::default()
         }
     }

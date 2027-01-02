@@ -7,17 +7,17 @@ use keemesh_platform::files::LockFile;
 use super::*;
 use crate::{config::document::as_written_here, sync::TargetPlace};
 
-const FIRST: &str = "/home/user/First.kdbx";
-const SECOND: &str = "/home/user/Second.kdbx";
+pub(super) const FIRST: &str = "/home/user/First.kdbx";
+pub(super) const SECOND: &str = "/home/user/Second.kdbx";
 
 /// Two programs that have started with the same configuration.
-struct Two {
-    place: Place,
+pub(super) struct Two {
+    pub(super) place: Place,
     one: Program,
-    other: Program,
+    pub(super) other: Program,
 }
 
-struct Program {
+pub(super) struct Program {
     store: ConfigStore,
     config: Config,
 }
@@ -29,14 +29,14 @@ impl Program {
         Self { store, config }
     }
 
-    fn change(&mut self, change: impl FnOnce(&mut Config)) {
+    pub(super) fn change(&mut self, change: impl FnOnce(&mut Config)) {
         change(&mut self.config);
         self.store.save_job(&self.config).run().unwrap();
     }
 }
 
 impl Two {
-    fn with(before: impl FnOnce(&mut Config)) -> Self {
+    pub(super) fn with(before: impl FnOnce(&mut Config)) -> Self {
         let place = Place::new();
         Program::start(&place).change(before);
         Self {
@@ -47,7 +47,7 @@ impl Two {
     }
 
     /// Each of the two changes something, one after the other.
-    fn change(
+    pub(super) fn change(
         mut self,
         one: impl FnOnce(&mut Config),
         other: impl FnOnce(&mut Config),
@@ -63,7 +63,7 @@ fn names(config: &Config) -> Vec<&str> {
     names.collect()
 }
 
-fn both(config: &mut Config) {
+pub(super) fn both(config: &mut Config) {
     config.register(registered(FIRST, "First"));
     config.register(registered(SECOND, "Second"));
 }

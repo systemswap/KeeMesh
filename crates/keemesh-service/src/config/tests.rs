@@ -1,5 +1,6 @@
 //! The setup of the user survives (CFG-01 to CFG-07).
 
+mod conversion;
 mod each_field;
 mod messages;
 mod moved;
@@ -152,6 +153,7 @@ fn full() -> Config {
     let mut remarks = keemesh_core::file::Remarks::default();
     remarks.document.unreadable_values = 3;
     config.note_finding(one, crate::Finding::of(&remarks));
+    config.allow_conversion(Path::new("/example/two.kdbx"));
     config
 }
 
@@ -195,6 +197,7 @@ fn everything_comes_back() {
     let two = &content["databases"][1];
     assert_eq!(two["working_copy"], "/example/two.kdbx");
     assert_eq!(two["key_file"], "/example/two.key");
+    assert_eq!(two["allow_conversion"], true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

@@ -107,6 +107,7 @@ const CHANGES: &[Change] = &[
             content: Checksum::of(b"former"),
         });
     }),
+    ("conversion", |it| it.allow_conversion(Path::new(ONE))),
     ("pending", |it| {
         it.notes_of(Path::new(ONE)).pending_since = Some(UNIX_EPOCH)
     }),

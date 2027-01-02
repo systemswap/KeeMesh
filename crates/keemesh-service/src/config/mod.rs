@@ -209,6 +209,8 @@ pub(crate) struct Notes {
     pending_since: Option<SystemTime>,
     /// See [`Config::formers`].
     former: Vec<FormerFile>,
+    /// See [`Config::allows_conversion`].
+    may_convert: bool,
 }
 
 impl Config {
@@ -267,6 +269,25 @@ impl Config {
     /// database.
     pub fn set_expanded_groups(&mut self, path: &Path, groups: BTreeSet<Uuid>) {
         self.notes_of(path).expanded = Some(groups);
+    }
+
+    /// Whether the file of a database may be written as version 4 although it is one of
+    /// version 3 (KDBX-02). Nothing is known of a database that an earlier version of the
+    /// program has registered, so the user is asked.
+    ///
+    /// This is about the file on this device. What may be done with a file at a
+    /// target is known of [each target](Target::allows_conversion).
+    #[must_use]
+    pub fn allows_conversion(&self, path: &Path) -> bool {
+        self.notes.get(path).is_some_and(|notes| notes.may_convert)
+    }
+
+    /// Remembers that the user has agreed to version 4, or that the database was
+    /// created in it by this program. This stays although the file is of version 4 by
+    /// then: an older file can come back to its place, from a backup or from another
+    /// device, and the user has answered already.
+    pub fn allow_conversion(&mut self, path: &Path) {
+        self.notes_of(path).may_convert = true;
     }
 
     /// The states of a database that were rescued and not looked after yet.

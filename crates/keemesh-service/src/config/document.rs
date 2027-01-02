@@ -212,6 +212,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     target_document::write(database, &notes.targets);
     set(database, "pending_since", &notes.pending_since, None);
     set(database, FORMER_FILES, &notes.former, Vec::new());
+    set(database, "allow_conversion", &notes.may_convert, false);
 }
 
 fn read_notes(database: &Object) -> Notes {
@@ -223,6 +224,7 @@ fn read_notes(database: &Object) -> Notes {
         targets: target_document::read(database),
         pending_since: get(database, "pending_since", None),
         former: get(database, FORMER_FILES, Vec::new()),
+        may_convert: get(database, "allow_conversion", false),
     }
 }
 
