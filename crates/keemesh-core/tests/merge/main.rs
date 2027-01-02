@@ -52,6 +52,7 @@ mod performance;
 mod places;
 mod properties;
 mod repairs;
+mod same_names;
 mod settings;
 mod small;
 mod target;

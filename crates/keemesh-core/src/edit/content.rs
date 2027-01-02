@@ -335,22 +335,23 @@ fn differing_attachments<'f>(
     differing(left, right, |file| file.name.expose(), PartialEq::eq)
 }
 
-/// The fields that differ, one for each name. An empty standard field that is
-/// only on one side does not.
+/// The fields that differ, one for each name. A standard field does not if both sides
+/// have only empty ones or none of it, however many: the checksum of a version leaves
+/// them out in the same way. Otherwise a merge would take two versions for the same one
+/// and then find that they are not (SYNC-25a).
 fn differing_fields<'f>(left: &'f [Field], right: &'f [Field]) -> Result<Vec<&'f Field>> {
-    fn counting<'f>(own: &'f [Field], other: &[Field]) -> impl Iterator<Item = &'f Field> {
-        let missing = field_name::STANDARD.map(|name| {
-            let mut other = other.iter();
-            (name, !other.any(|field| field.name.expose() == name))
-        });
-        own.iter().filter(move |field| {
-            let says_nothing = field.value.is_empty() && field.unknown.is_empty();
-            !says_nothing || !missing.contains(&(field.name.expose(), true))
-        })
-    }
+    let empty = field_name::STANDARD.map(|name| {
+        let mut all = left.iter().chain(right);
+        let says_nothing = |field: &Field| field.value.is_empty() && field.unknown.is_empty();
+        (
+            name,
+            all.all(|field| field.name.expose() != name || says_nothing(field)),
+        )
+    });
+    let counts = |field: &&Field| !empty.contains(&(field.name.expose(), true));
     differing(
-        counting(left, right),
-        counting(right, left),
+        left.iter().filter(counts),
+        right.iter().filter(counts),
         |field| field.name.expose(),
         is_same_field,
     )
@@ -410,7 +411,7 @@ mod tests {
     use super::*;
     use crate::{
         kdbx::Attachment,
-        model::{Time, Uuid, Value},
+        model::{Time, Unknown, Uuid, Value},
         secret::SecretBytes,
     };
 
@@ -579,6 +580,30 @@ mod tests {
         });
         assert!(is_same_content(&plain, &filled_in).unwrap());
         assert!(is_same_content(&filled_in, &plain).unwrap());
+
+        // A file can have a field several times. What a program shows is the last one.
+        let titles = |values: &[&str]| {
+            with(|v| {
+                v.fields.extend(values.iter().map(|value| Field {
+                    name: field_name::TITLE.into(),
+                    value: (*value).into(),
+                    protected: false,
+                    unknown: Unknown::default(),
+                }));
+            })
+        };
+        for (left, right, is_same) in [
+            (&["", ""][..], &[""][..], true),
+            (&["", "", ""], &["", ""], true),
+            (&["", ""], &[], true),
+            (&["", "a"], &["a"], false),
+            (&["a", ""], &["a"], false),
+            (&["a", ""], &[""], false),
+        ] {
+            let (left, right) = (titles(left), titles(right));
+            assert_eq!(is_same_content(&left, &right).unwrap(), is_same);
+            assert_eq!(is_same_content(&right, &left).unwrap(), is_same);
+        }
 
         let unreadable = with(|v| {
             v.icon = Value::Unreadable("x".into());
