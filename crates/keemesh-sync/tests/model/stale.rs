@@ -30,11 +30,11 @@ fn family(kind: Kind) -> (Arc<Mutex<World>>, Device, Device) {
     (world, one, two)
 }
 
-fn has(device: &Device, text: &str) -> bool {
+pub(crate) fn has(device: &Device, text: &str) -> bool {
     device.facts().iter().any(|fact| fact.text.ends_with(text))
 }
 
-fn there(world: &Mutex<World>, text: &str) -> bool {
+pub(crate) fn there(world: &Mutex<World>, text: &str) -> bool {
     let world = world.lock().unwrap();
     let file = world.places[0].database().unwrap();
     let facts = facts_in(&file.content).unwrap();
