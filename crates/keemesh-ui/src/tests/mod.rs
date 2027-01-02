@@ -43,6 +43,7 @@ mod pictures_central;
 mod pictures_compact;
 mod reading;
 mod removal;
+mod rescued;
 mod sample;
 mod server_folders;
 mod server_layouts;

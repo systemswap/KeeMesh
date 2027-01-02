@@ -20,6 +20,7 @@ mod load;
 mod local_path;
 mod relocation;
 mod removal;
+mod rescue;
 mod reveal;
 mod saving;
 mod secret_clipboard;
@@ -34,14 +35,15 @@ pub use credentials::{Credentials, KeyFileContent, read_key_file};
 pub use derivation::JobControl;
 pub use error::{Error, Result};
 pub use jobs::{
-    CopyJob, CostJob, CreateJob, ExportJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport,
-    Saved, TakeInJob, UnlockJob,
+    CopyJob, CostJob, CreateJob, ExportJob, LookJob, SaveJob, SaveReport, Saved, TakeInJob,
+    UnlockJob,
 };
 pub use load::{Central, LoadJob, LookAtCentralJob, suggested_copy};
 pub use relocation::{Former, FormerJob, FormerState, RelocateJob, Relocated, free_name};
 pub use removal::{
     DeleteJob, LinkedFile, RemovableFile, Removal, RemovalJob, Removed, TrashJob, WithoutTrash,
 };
+pub use rescue::{ConfirmRescueJob, FindRescuedJob, FoundRescue, RescueJob, Rescued};
 pub use reveal::{RevealJob, Revealed};
 pub use saving::{AfterFailure, NextStep, Occasion, RETRY_AFTER, after_failed_save, next_step};
 pub use secret_clipboard::SecretClipboard;

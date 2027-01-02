@@ -45,18 +45,15 @@ const CALLS: [&str; 31] = [
 ];
 
 /// Every file with such calls, and how many there are.
-const KNOWN: [(&str, &[(&str, usize)]); 14] = [
+const KNOWN: [(&str, &[(&str, usize)]); 15] = [
     // The configuration, its backup, and a damaged one.
     (
         "config/store",
         &[("file.write(", 2), ("move_aside(", 2), ("replace_any(", 2)],
     ),
-    // They write a new database, a copy, an attachment and a rescued state, and none
-    // of them replaces a database.
-    (
-        "jobs",
-        &[("create_beside(", 1), ("create_new(", 2), ("export(", 1)],
-    ),
+    // They write a new database, a copy and an attachment, and none of them replaces a
+    // database.
+    ("jobs", &[("create_new(", 2), ("export(", 1)]),
     // The save of the user, which keeps the journal. Two of the calls are those of
     // `Latest` around it.
     ("jobs/save", &[("file.write(", 3), ("write_if_known(", 1)]),
@@ -77,6 +74,17 @@ const KNOWN: [(&str, &[(&str, usize)]); 14] = [
     // with the notes of the file that was copied.
     // What it deletes is a copy of its own that is of no use.
     ("relocation", &[("create_new(", 1), ("file.delete(", 1)]),
+    // A rescued state never replaces a file. What is replaced or deleted is the note
+    // beside it.
+    (
+        "rescue",
+        &[
+            ("create_beside(", 1),
+            ("create_new(", 1),
+            ("fs::remove_file(", 1),
+            ("replace_any(", 1),
+        ],
+    ),
     // The user deletes the database.
     ("removal", &[("file.delete(", 1)]),
     (

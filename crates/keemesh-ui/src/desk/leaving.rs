@@ -314,8 +314,9 @@ impl Desk {
         }
     }
 
-    /// Remembers the rescued file before the database is locked. If the
-    /// program ended in between, nobody would know of it.
+    /// Remembers the rescued file before the database is locked. If that fails, it is
+    /// locked all the same: the next start finds the file, see
+    /// [`Desk::look_for_rescued`].
     fn note_rescue(&mut self, id: TabId, rescued: Rescued) {
         let Some(tab) = self.tab(id) else { return };
         let path = tab.session.path().to_owned();

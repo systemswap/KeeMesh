@@ -307,6 +307,7 @@ impl Desk {
         desk.apply_preferences();
         desk.restore_window();
         desk.look_for_files();
+        desk.look_for_rescued();
         if !desk.config.knows_first_note {
             desk.ask(Pending::about(Question::FirstNote, Subject::Program));
         }

@@ -84,9 +84,10 @@ fn an_automatic_lock_that_cannot_save_puts_the_changes_into_a_copy() {
     assert!(says_rescued(&bench));
     drop(blocked);
     let data = bench.folder.path().join("data");
-    let copies: Vec<_> = std::fs::read_dir(data)
-        .unwrap()
+    let files = std::fs::read_dir(data).unwrap();
+    let copies: Vec<_> = files
         .map(|file| file.unwrap().path())
+        .filter(|file| file.extension().is_some_and(|end| end == "kdbx"))
         .collect();
     assert_eq!(copies.len(), 1);
     assert_eq!(sample::titles_in(&copies[0]), ["One"]);

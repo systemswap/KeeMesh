@@ -9,7 +9,6 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::Arc,
-    time::SystemTime,
 };
 
 use keemesh_core::{
@@ -20,7 +19,6 @@ use keemesh_core::{
     key::CompositeKey,
     model::{Database, Time},
 };
-
 use keemesh_platform::{AppPaths, files::create_private_folder};
 
 use crate::{
@@ -30,8 +28,8 @@ use crate::{
     keys::KeyRing,
     session::Unlocked,
     storage::{
-        FileState, Latest, StoredFile, Watch, check_folder_of, create_beside, create_new, export,
-        leftovers, no_watch,
+        FileState, Latest, StoredFile, Watch, check_folder_of, create_new, export, leftovers,
+        no_watch,
     },
 };
 
@@ -246,65 +244,6 @@ impl ExportJob {
     pub fn run(self) -> Result<()> {
         let data = self.content.data().expose();
         export(&self.path, data, &no_watch).map_err(|error| Error::write(&error))
-    }
-}
-
-/// Writes the state of a database into the data folder of the program.
-#[derive(Debug)]
-pub struct RescueJob {
-    pub(crate) content: Content,
-    pub(crate) revision: u64,
-    pub(crate) file: Arc<Latest<StoredFile>>,
-    pub(crate) original: PathBuf,
-    pub(crate) folder: PathBuf,
-}
-
-/// A state of a database that was rescued.
-#[derive(Debug)]
-pub struct Rescued {
-    pub(crate) revision: u64,
-    pub(crate) file: Arc<Latest<StoredFile>>,
-    path: PathBuf,
-    time: SystemTime,
-}
-
-impl Rescued {
-    /// The file. It is a database like every other one, with the master key of
-    /// the original.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// When it was written.
-    #[must_use]
-    pub fn time(&self) -> SystemTime {
-        self.time
-    }
-}
-
-impl RescueJob {
-    /// Runs the job. The new file is written like every other one, forced to
-    /// the medium and read back. Only the user can read it, and it never
-    /// replaces an earlier one.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Write`] and the errors of the core. The session still has the
-    /// changes and must not be locked.
-    pub fn run(self) -> Result<Rescued> {
-        let data = self.content.to_file()?;
-        let write = || {
-            create_private_folder(&self.folder)?;
-            let name = self.original.file_name().unwrap_or_default();
-            create_beside(&self.folder.join(name), &data, &no_watch)
-        };
-        Ok(Rescued {
-            path: write().map_err(|error| Error::write(&error))?,
-            revision: self.revision,
-            file: self.file,
-            time: SystemTime::now(),
-        })
     }
 }
 

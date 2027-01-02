@@ -304,15 +304,6 @@ impl Desk {
         if let Some((notices, place)) = self.place_of(&notice) {
             notices.remove(place);
         }
-        if notice.topic == Topic::Rescued
-            && let Some(tab) = self.noticed_tab().and_then(|id| self.tab(id))
-        {
-            // The user knows of the file now. It stays where it is.
-            let path = tab.session.path().to_owned();
-            self.config
-                .forget_rescue(&path, &PathBuf::from(notice.second.as_str()));
-            self.save_config();
-        }
     }
 
     fn open_notice_file(&mut self, index: i32) {

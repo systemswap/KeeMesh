@@ -22,6 +22,9 @@ use std::{
 
 use keemesh_core::{generator, model::Uuid};
 
+use crate::rescue::FoundRescue;
+
+pub(crate) use document::{Field, Object};
 pub use messages::{Message, MessageKind};
 pub(crate) use moved::FormerFile;
 pub use store::{ConfigJob, ConfigNotice, ConfigStore, databases_in_data_folder};
@@ -256,9 +259,9 @@ impl Config {
         self.notes.get(path).map_or(&[], |notes| &notes.rescued)
     }
 
-    /// Remembers a rescued state, see [`crate::Session::rescue_job`]. This has
-    /// to be written before the database is locked: otherwise nobody knows of
-    /// the file after an end of the program.
+    /// Remembers a rescued state, see [`crate::Session::rescue_job`]. This is
+    /// written before the database is locked. Where that fails, the next start finds
+    /// the file by the note beside it, see [`crate::FindRescuedJob`].
     ///
     /// Only what belongs to a database on the start page is written, so this
     /// one is put there if it is missing.
@@ -270,8 +273,21 @@ impl Config {
         });
     }
 
-    /// Forgets a rescued state when the user has looked after it. The file
-    /// stays.
+    /// Remembers a rescued state that was found at the start. Returns whether it was
+    /// not known yet.
+    pub fn note_found_rescue(&mut self, found: FoundRescue) -> bool {
+        // The database can have moved since, and so can what is known of it.
+        let mut known = self.notes.values().flat_map(|notes| &notes.rescued);
+        if known.any(|copy| copy.path == found.copy.path) {
+            return false;
+        }
+        self.register_if_missing(&found.database);
+        self.notes_of(&found.database).rescued.push(found.copy);
+        true
+    }
+
+    /// Forgets a rescued state when the user has looked after it, see
+    /// [`crate::ConfirmRescueJob`] for the note beside it. The file stays.
     pub fn forget_rescue(&mut self, path: &Path, copy: &Path) {
         if let Some(notes) = self.notes.get_mut(path) {
             notes.rescued.retain(|rescued| rescued.path != copy);

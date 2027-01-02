@@ -245,30 +245,9 @@ impl Desk {
         tab.hidden_for = None;
         tab.leaving = None;
         self.auto_lock.restart(now);
-        self.tell_of_rescued_copies(id);
         self.remember_formers(id);
         self.start_browsing(id);
         self.sync_after_opening(id);
-    }
-
-    /// Copies with changes that could not be saved, until the user has dealt
-    /// with them.
-    fn tell_of_rescued_copies(&mut self, id: TabId) {
-        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
-            return;
-        };
-        for copy in self.config.rescued(tab.session.path()) {
-            let shown = copy.path.to_string_lossy();
-            let notice = Notice {
-                topic: Topic::Rescued,
-                first: shown.as_ref().into(),
-                second: shown.as_ref().into(),
-                ..Notice::default()
-            };
-            if !tab.notices.contains(&notice) {
-                tab.notices.push(notice);
-            }
-        }
     }
 
     /// Shows a database that has just been unlocked or created.
@@ -326,7 +305,6 @@ impl Desk {
             self.config.register(registered);
             self.save_config();
         }
-        self.tell_of_rescued_copies(id);
         self.point_out_file_name(id);
         self.remember_formers(id);
         self.start_browsing(id);

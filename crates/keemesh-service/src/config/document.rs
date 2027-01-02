@@ -31,7 +31,7 @@ pub(super) const SCHEMA: u64 = 1;
 const SCHEMA_FIELD: &str = "schema";
 
 /// A JSON object.
-pub(super) type Object = Map<String, Value>;
+pub(crate) type Object = Map<String, Value>;
 
 /// The version of a document, or `None` if it is not a configuration.
 pub(super) fn schema(document: &Object) -> Option<u64> {
@@ -42,7 +42,7 @@ pub(super) fn schema(document: &Object) -> Option<u64> {
 }
 
 /// How a value of the configuration looks in the document.
-pub(super) trait Field: PartialEq + Sized {
+pub(crate) trait Field: PartialEq + Sized {
     /// `None` if the value makes no sense.
     fn read(value: &Value) -> Option<Self>;
     fn write(&self) -> Value;

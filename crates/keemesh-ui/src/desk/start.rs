@@ -235,6 +235,10 @@ impl Desk {
     /// Takes a database out of the list. The file stays (DB-10).
     pub(super) fn remove_from_list(&mut self, path: &Path) {
         self.drop_targets(path, None);
+        // The question was about them as well. They would bring it back to the list.
+        for copy in self.config.rescued(path).to_vec() {
+            self.confirm_rescued(copy.path);
+        }
         self.config.remove(path);
         self.save_config();
     }

@@ -17,11 +17,11 @@ use crate::{
     credentials::Credentials,
     error::{Error, Result},
     jobs::{
-        Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
-        TakeInJob, UnlockJob, Work,
+        Content, CopyJob, CostJob, LookJob, SaveJob, SaveReport, Saved, TakeInJob, UnlockJob, Work,
     },
     keys::KeyRing,
     removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
+    rescue::{RescueJob, Rescued},
     reveal::{Pass, RevealJob, Revealed},
     storage::{Journal, Latest, Leftover, StoredFile},
 };
@@ -347,7 +347,8 @@ impl Session {
 
     /// Locks after the changes were rescued. The user finds them in the file
     /// that [`Rescued::path`] names; [`crate::config::Config::note_rescue`]
-    /// remembers it for the next unlocking.
+    /// remembers it for the next unlocking. If the configuration cannot be written,
+    /// [`crate::FindRescuedJob`] finds the file at the next start.
     ///
     /// # Errors
     ///
