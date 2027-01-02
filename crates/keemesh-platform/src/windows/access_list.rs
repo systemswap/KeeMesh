@@ -10,8 +10,8 @@ use windows::Win32::{
     Foundation::HANDLE,
     Security::{
         DACL_SECURITY_INFORMATION, GetKernelObjectSecurity, INHERITED_ACE,
-        PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SE_DACL_PROTECTED,
-        SetKernelObjectSecurity, UNPROTECTED_DACL_SECURITY_INFORMATION,
+        OBJECT_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
+        SE_DACL_PROTECTED, SetKernelObjectSecurity, UNPROTECTED_DACL_SECURITY_INFORMATION,
     },
     Storage::FileSystem::{
         FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
@@ -39,17 +39,7 @@ impl AccessList {
     /// knows none.
     pub(crate) fn of(file: &File) -> Option<Self> {
         let handle = HANDLE(file.as_raw_handle());
-        let what = DACL_SECURITY_INFORMATION.0;
-        let mut size = 0;
-        // SAFETY: The handle belongs to `file` and is open. Without a place, the system
-        // only tells the size.
-        #[allow(unsafe_code)]
-        let _ = unsafe { GetKernelObjectSecurity(handle, what, None, 0, &raw mut size) };
-        let mut descriptor = vec![0_u32; usize::try_from(size).ok()?.div_ceil(4)];
-        let place = PSECURITY_DESCRIPTOR(descriptor.as_mut_ptr().cast());
-        // SAFETY: As above, and the place has room for `size` bytes.
-        #[allow(unsafe_code)]
-        unsafe { GetKernelObjectSecurity(handle, what, Some(place), size, &raw mut size) }.ok()?;
+        let descriptor = security_of(handle, DACL_SECURITY_INFORMATION).ok()?;
         let bytes: Vec<u8> = descriptor
             .iter()
             .flat_map(|part| part.to_le_bytes())
@@ -91,6 +81,31 @@ impl AccessList {
             .map_err(system_error)
         }
     }
+}
+
+/// A part of what the system knows of the rights to something, as a security descriptor. Nobody
+/// else may close the handle meanwhile.
+///
+/// # Errors
+///
+/// The errors of the system.
+pub(super) fn security_of(
+    handle: HANDLE,
+    what: OBJECT_SECURITY_INFORMATION,
+) -> io::Result<Vec<u32>> {
+    let mut size = 0;
+    // SAFETY: Without a place, the system only tells the size. For a handle that is not open it
+    // returns an error.
+    #[allow(unsafe_code)]
+    let _ = unsafe { GetKernelObjectSecurity(handle, what.0, None, 0, &raw mut size) };
+    let room = usize::try_from(size).map_err(|_| io::ErrorKind::OutOfMemory)?;
+    let mut descriptor = vec![0_u32; room.div_ceil(4)];
+    let place = PSECURITY_DESCRIPTOR(descriptor.as_mut_ptr().cast());
+    // SAFETY: As above, and the place has room for `size` bytes.
+    #[allow(unsafe_code)]
+    unsafe { GetKernelObjectSecurity(handle, what.0, Some(place), size, &raw mut size) }
+        .map_err(system_error)?;
+    Ok(descriptor)
 }
 
 /// What is in a security descriptor (MS-DTYP, sections 2.4.4.1, 2.4.5 and 2.4.6).

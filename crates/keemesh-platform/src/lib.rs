@@ -15,6 +15,7 @@ mod clipboard;
 mod dialog;
 mod events;
 pub mod files;
+mod instance;
 mod language;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -34,6 +35,7 @@ mod windows;
 pub use clipboard::{Clipboard, system_clipboard};
 pub use dialog::{DialogRequest, FileDialog, FileFilter, system_file_dialog};
 pub use events::{Delay, SystemEvent, SystemEvents, SystemNews, system_events};
+pub use instance::{Handover, Handovers, Instance, Request, Start, StartError, StartMark, claim};
 pub use language::system_language;
 pub use memory::{WipingAllocator, forbid_memory_dumps};
 pub use moment::Moment;

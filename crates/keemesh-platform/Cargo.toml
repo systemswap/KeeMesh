@@ -17,8 +17,9 @@ keemesh-core = { path = "../keemesh-core" }
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 # Calls of the system that the standard library does not have, without unsafe
 # code of our own: renaming without replacing, rights of a file, the clock
-# that goes on in standby, the limit for memory dumps.
-rustix = { version = "1.1.7", features = ["fs", "process", "time"] }
+# that goes on in standby, the limit for memory dumps, and whose program is at
+# the other end of a socket.
+rustix = { version = "1.1.7", features = ["fs", "net", "process", "time"] }
 # The desktop answers over D-Bus: file dialog and opening of addresses.
 zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 
@@ -32,8 +33,9 @@ windows = { version = "0.62.2", features = [
     "Win32_Globalization",
     # Only because the description of a window can name a brush of it.
     "Win32_Graphics_Gdi",
-    # The rights of a file.
+    # The rights of a file, and who may talk to the running program.
     "Win32_Security",
+    "Win32_Security_Authorization",
     # The place for secrets.
     "Win32_Security_Credentials",
     "Win32_Storage_FileSystem",
@@ -46,6 +48,9 @@ windows = { version = "0.62.2", features = [
     # No memory dumps and no reports to the vendor.
     "Win32_System_Diagnostics_Debug",
     "Win32_System_ErrorReporting",
+    # What further starts of the program tell the running one.
+    "Win32_System_IO",
+    "Win32_System_Pipes",
     # Standby, and what happens to the session.
     "Win32_System_LibraryLoader",
     "Win32_System_Power",
@@ -54,7 +59,7 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Registry",
     # The clock.
     "Win32_System_SystemInformation",
-    # Only the test asks for the flags of its own process.
+    # Waiting for a further start, and who the user is.
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",

@@ -1,6 +1,7 @@
 //! The implementations for Linux.
 
 mod bus;
+pub(crate) mod endpoint;
 mod events;
 mod keyring;
 mod portal;
