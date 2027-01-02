@@ -32,9 +32,9 @@ fn a_foreign_file_is_replaced_only_after_it_was_accepted() {
     assert_eq!(replacements(&stored), []);
 
     let foreign = Checksum::of(FOREIGN);
-    assert!(!stored.accept(&folder.path().join("other"), foreign));
+    assert!(!stored.accept(&folder.path().join("other"), foreign, false));
     assert_eq!(known(&stored), None);
-    assert!(stored.accept(&path, foreign));
+    assert!(stored.accept(&path, foreign, false));
     let written = stored.write_if_known(b"new", &no_watch).unwrap();
     assert_eq!(written, Some(Written::Replaced));
     assert_eq!(known(&stored).unwrap(), b"new");

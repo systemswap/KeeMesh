@@ -115,17 +115,18 @@ pub(crate) struct Exchange {
 impl Exchange {
     /// Takes the file of the other program for the known one, so that the next save
     /// replaces it. Everything that is in it has to be in memory already. `number`
-    /// is that of the newest state that the file does not need any more.
+    /// is that of the newest state that the file does not need any more, and `is_behind`
+    /// says whether the file lacks something of it or of the state that follows.
     ///
     /// Returns `false` and changes nothing if it is not known whether that is still
     /// the file: a save is going on, or there was one since. The next save finds
     /// out. This never waits.
-    pub(crate) fn accept(self, file: &Latest<StoredFile>, number: u64) -> bool {
+    pub(crate) fn accept(self, file: &Latest<StoredFile>, number: u64, is_behind: bool) -> bool {
         let accepted = file.settle_now(|file, written| {
             let is_next = file.content() == self.known;
             if is_next {
                 let path = file.path().to_owned();
-                file.accept(&path, self.found);
+                file.accept(&path, self.found, is_behind);
                 *written = number.max(*written);
             }
             is_next

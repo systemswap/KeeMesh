@@ -36,8 +36,9 @@ impl Session {
         let Revision(merged) = adopted.revision;
         // The file lacks something of the newest state. All earlier saves lack what
         // was merged, and none of them may take its place.
-        let has_file = merged.saturating_sub(u64::from(adopted.is_target_incomplete));
-        if exchange.accept(&file, has_file) && !adopted.is_target_incomplete {
+        let is_behind = adopted.is_target_incomplete;
+        let has_file = merged.saturating_sub(u64::from(is_behind));
+        if exchange.accept(&file, has_file, is_behind) && !is_behind {
             self.note_written(merged);
         }
         if self.is_hidden && self.is_saved() {

@@ -159,6 +159,12 @@ impl Side<'_> {
                         return Err(Error::OldFormat);
                     }
                     if *written >= revision {
+                        // The session has just merged it, and only a newer state than
+                        // this one has all of it. Sent to a target, the file would take
+                        // from there what was merged in this sync.
+                        if file.is_behind() {
+                            return Ok((Found::Again, None));
+                        }
                         let revision = *written;
                         let file = content;
                         return Ok((Found::Complete { file, revision }, None));
@@ -207,16 +213,13 @@ impl Side<'_> {
         }
         let adopted = self.merge(version, true)?;
         let Revision(merged) = adopted.revision;
-        let has_file = if adopted.is_target_incomplete {
-            merged.saturating_sub(1)
-        } else {
-            merged
-        };
+        let is_behind = adopted.is_target_incomplete;
+        let has_file = merged.saturating_sub(u64::from(is_behind));
         self.notes.summary.add(&adopted);
         self.file.settle(|file, written| {
             // Otherwise a save has put the changes of the user beside it, and the
             // next look finds out.
-            if file.accept(&self.path, checksum) {
+            if file.accept(&self.path, checksum, is_behind) {
                 *written = has_file.max(*written);
             }
         });

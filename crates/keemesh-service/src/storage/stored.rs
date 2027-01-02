@@ -32,6 +32,8 @@ pub(crate) struct StoredFile {
     rights: Option<FileRights>,
     /// The device of its folder.
     device: Option<u64>,
+    /// See [`StoredFile::is_behind`].
+    is_behind: bool,
 }
 
 /// What is on the medium.
@@ -92,6 +94,7 @@ impl StoredFile {
             journal: Journal::new(Checksum::of(&read.content)),
             rights: Some(FileRights::of(&read.file, &read.metadata)),
             device: device_of(folder_of(&target))?,
+            is_behind: false,
         };
         Ok((read.content, stored))
     }
@@ -108,6 +111,7 @@ impl StoredFile {
             journal: Journal::new(content),
             rights: None,
             device: device_of(folder_of(path)).ok().flatten(),
+            is_behind: false,
         }
     }
 
@@ -200,15 +204,24 @@ impl StoredFile {
         })
     }
 
+    /// Whether the file comes from another program and lacks something that the
+    /// database had when it was merged. Until the next write it has no state of the
+    /// database at all, whatever number says that older ones are not needed any more.
+    pub(crate) fn is_behind(&self) -> bool {
+        self.is_behind
+    }
+
     /// Takes the content that another program has written for the known one, so
-    /// that the next write replaces it. The caller has everything that is in it.
+    /// that the next write replaces it. The caller has everything that is in it, and
+    /// `is_behind` says whether the caller has more, see [`StoredFile::is_behind`].
     ///
     /// Returns `false` and changes nothing if the file has got another name than
     /// `path` in the meantime.
-    pub(crate) fn accept(&mut self, path: &Path, content: Checksum) -> bool {
+    pub(crate) fn accept(&mut self, path: &Path, content: Checksum, is_behind: bool) -> bool {
         let is_it = self.path == path;
         if is_it {
             self.journal.note_other(content);
+            self.is_behind = is_behind;
         }
         is_it
     }
@@ -257,6 +270,7 @@ impl StoredFile {
         };
         // From here on the new file has its name, whatever happens next.
         let checksum = Checksum::of(content);
+        self.is_behind = false;
         match &written {
             Written::Replaced => self.journal.note_replaced(checksum),
             Written::Recreated => self.journal.note_other(checksum),
