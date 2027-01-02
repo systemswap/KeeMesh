@@ -28,6 +28,7 @@ use super::{
     FileState, Step, StoredFile, Watch, Written, create_beside, create_new, export, leftovers,
     no_watch, replace_any,
 };
+use crate::Error;
 
 const LIMIT: u64 = 1 << 30;
 const NAME: &str = "example.kdbx";
@@ -604,13 +605,15 @@ mod unix {
             // The administrator may do everything.
             return set_mode(folder.path(), 0o755);
         }
-        let denied = io::ErrorKind::PermissionDenied;
-        assert_eq!(stored.write(b"new", &no_watch).unwrap_err().kind(), denied);
         let new = folder.path().join("new.kdbx");
-        assert_eq!(
-            create_new(&new, b"new", &no_watch).unwrap_err().kind(),
-            denied
-        );
+        for error in [
+            stored.write(b"new", &no_watch).unwrap_err(),
+            create_new(&new, b"new", &no_watch).unwrap_err(),
+            export(&new, b"new", &no_watch).unwrap_err(),
+        ] {
+            assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+            assert_eq!(Error::write(&error).code(), "write-not-allowed");
+        }
         assert_eq!(folder.names(), [NAME]);
         assert_eq!(fs::read(&path).unwrap(), OLD);
         set_mode(folder.path(), 0o755);
@@ -627,6 +630,12 @@ mod unix {
         }
         let error = stored.write(b"new", &no_watch).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(Error::write(&error), Error::WriteProtected);
+        // One that cannot even be read is no folder either.
+        set_mode(&path, 0o000);
+        let error = export(&path, b"new", &no_watch).unwrap_err();
+        assert_eq!(Error::write(&error), Error::WriteProtected);
+        set_mode(&path, 0o444);
         assert_eq!(fs::read(&path).unwrap(), OLD);
         assert_eq!(folder.names(), [NAME]);
     }

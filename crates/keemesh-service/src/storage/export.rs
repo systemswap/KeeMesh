@@ -22,6 +22,7 @@ use super::{
     single::{create, finish, make_permanent, replace},
     temporary::{Temporary, holds, write_pieces},
 };
+use crate::error::of_file;
 
 /// After this time nobody writes a part any more.
 const DONE: Duration = Duration::from_secs(3600);
@@ -52,6 +53,8 @@ pub(crate) fn export(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Resul
             let nameless = NamelessFile::create(folder_of(&target));
             create_plain(nameless, &target, content, watch)
         }
+        // If even its name cannot be looked up, it is the folder.
+        Err(error) if target.symlink_metadata().is_ok() => Err(of_file(error)),
         Err(error) => Err(error),
     }
 }

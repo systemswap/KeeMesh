@@ -46,6 +46,24 @@ fn a_save_that_fails_is_said_until_one_succeeds() {
     assert_eq!(sample::titles_in(&path), ["One", "Two"]);
 }
 
+/// The user looks for the reason where the message sends them.
+#[cfg(unix)]
+#[test]
+fn a_protected_file_is_not_blamed_on_its_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let (bench, path) = open_on_shelf(Vec::new());
+    let set_mode = |mode| std::fs::set_permissions(&path, PermissionsExt::from_mode(mode));
+    set_mode(0o400).unwrap();
+    bench.add_entry("One");
+    assert!(says_not_saved(&bench) && bench.has_text("The file is write-protected."));
+    set_mode(0o600).unwrap();
+    bench.press("Try again");
+    assert!(!says_not_saved(&bench));
+    let _blocked = bench.block_folder("shelf");
+    bench.add_entry("Two");
+    assert!(bench.has_text("You have no permission to write to this folder."));
+}
+
 #[test]
 fn the_user_can_try_again_at_once() {
     let (bench, path) = open_on_shelf(Vec::new());

@@ -29,7 +29,12 @@ pub enum Error {
     ///   folder.
     /// * [`io::ErrorKind::InvalidData`]: the medium did not give back what
     ///   was written.
+    /// * [`io::ErrorKind::PermissionDenied`]: nothing can be written in this folder.
+    /// * [`io::ErrorKind::ReadOnlyFilesystem`]: nothing can be written on the whole
+    ///   drive.
     Write(io::ErrorKind),
+    /// The file itself is protected, and its folder is not the reason. It is untouched.
+    WriteProtected,
     /// A file cannot be deleted. It is where it was.
     Delete(io::ErrorKind),
     /// Another program has changed the file in the meantime, so nothing was
@@ -76,15 +81,15 @@ impl Error {
             },
             Self::Write(kind) => match kind {
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => "write-not-found",
-                io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
-                    "write-not-allowed"
-                }
+                io::ErrorKind::PermissionDenied => "write-not-allowed",
+                io::ErrorKind::ReadOnlyFilesystem => "write-read-only-drive",
                 io::ErrorKind::AlreadyExists => "write-exists",
                 io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => "write-full",
                 io::ErrorKind::InvalidData => "write-not-proven",
                 io::ErrorKind::ResourceBusy => "write-in-use",
                 _ => "write-failed",
             },
+            Self::WriteProtected => "write-protected",
             Self::Delete(kind) => match kind {
                 io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
                     "delete-not-allowed"
@@ -112,11 +117,36 @@ impl Error {
     }
 
     pub(crate) fn write(error: &io::Error) -> Self {
+        if error.get_ref().is_some_and(|inner| inner.is::<OfFile>()) {
+            return Self::WriteProtected;
+        }
         Self::Write(kind_of(error))
     }
 
     pub(crate) fn delete(error: &io::Error) -> Self {
         Self::Delete(kind_of(error))
+    }
+}
+
+/// Marks an error of the system as one about the file itself. The system says the same
+/// of a file and of its folder, and only who has asked knows which of them it was.
+#[derive(Debug)]
+struct OfFile;
+
+impl core::fmt::Display for OfFile {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("the file is protected")
+    }
+}
+
+impl std::error::Error for OfFile {}
+
+/// Says of a missing permission that it is the one for the file and not the one for its
+/// folder, see [`Error::WriteProtected`]. The kind of the error stays.
+pub(crate) fn of_file(error: io::Error) -> io::Error {
+    match error.kind() {
+        kind @ io::ErrorKind::PermissionDenied => io::Error::new(kind, OfFile),
+        _ => error,
     }
 }
 
@@ -170,5 +200,25 @@ mod tests {
             }
             assert_eq!(error(&io::ErrorKind::Other.into()).code(), failed);
         }
+    }
+
+    #[test]
+    fn the_reason_against_a_write_has_a_name_of_its_own() {
+        let (denied, read_only) = (
+            io::ErrorKind::PermissionDenied,
+            io::ErrorKind::ReadOnlyFilesystem,
+        );
+        let code = |error: io::Error| Error::write(&error).code();
+        assert_eq!(code(denied.into()), "write-not-allowed");
+        assert_eq!(code(of_file(denied.into())), "write-protected");
+        assert_eq!(of_file(denied.into()).kind(), denied);
+        // That is a drive, whatever was asked.
+        for error in [read_only.into(), of_file(read_only.into())] {
+            assert_eq!(code(error), "write-read-only-drive");
+        }
+        assert_eq!(
+            code(of_file(io::ErrorKind::StorageFull.into())),
+            "write-full"
+        );
     }
 }

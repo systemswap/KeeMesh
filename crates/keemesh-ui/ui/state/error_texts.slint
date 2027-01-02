@@ -30,6 +30,8 @@ export global ErrorTexts {
         if (code == "read-in-use" || code == "write-in-use" || code == "delete-in-use") { return @tr("Another program has the file open at the moment. Try again in a moment."); }
         if (code == "write-not-found") { return @tr("The folder is not there. Is the drive connected?"); }
         if (code == "write-not-allowed") { return @tr("You have no permission to write to this folder."); }
+        if (code == "write-protected") { return @tr("The file is write-protected."); }
+        if (code == "write-read-only-drive") { return @tr("The drive is write-protected."); }
         if (code == "write-full") { return @tr("The drive is full."); }
         if (code == "write-failed") { return @tr("The file cannot be written."); }
         if (code == "write-exists") { return @tr("There is already a file with this name. Choose another name."); }

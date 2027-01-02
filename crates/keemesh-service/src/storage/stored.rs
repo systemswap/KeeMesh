@@ -19,6 +19,7 @@ use super::{
     reading::{GRACE, ROUNDS, read_settled},
     temporary::{Access, Temporary},
 };
+use crate::error::of_file;
 
 /// A file with the state in which it was read or written last.
 #[derive(Debug)]
@@ -274,7 +275,7 @@ impl StoredFile {
     fn prepare(&mut self, target: &Path) -> io::Result<()> {
         match open_file(target) {
             Ok(Some(file)) => {
-                check_writable(target)?;
+                check_writable(target).map_err(of_file)?;
                 self.rights = Some(FileRights::of(&file, &file.metadata()?));
                 Ok(())
             }

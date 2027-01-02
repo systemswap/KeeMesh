@@ -1802,6 +1802,14 @@ msgid "You have no permission to write to this folder."
 msgstr "Sie dürfen in diesen Ordner nicht schreiben."
 
 #: ui/state/error_texts.slint
+msgid "The file is write-protected."
+msgstr "Die Datei ist schreibgeschützt."
+
+#: ui/state/error_texts.slint
+msgid "The drive is write-protected."
+msgstr "Das Laufwerk ist schreibgeschützt."
+
+#: ui/state/error_texts.slint
 msgid "The drive is full."
 msgstr "Das Laufwerk ist voll."
 
