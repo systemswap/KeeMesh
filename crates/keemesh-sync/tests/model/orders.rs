@@ -96,13 +96,13 @@ fn play(
             device.before_call = Some(before);
             let (conductor, failures) = (&conductor, &failures);
             scope.spawn(move || {
+                let _part = conductor.until_dropped(number);
                 let end = match scene.modes[number] {
                     Mode::Open => device.sync_with(NOTHING, faults[number]),
                     Mode::Locked => device.sync_locked(),
                 };
                 failures.fetch_add(end.has_failed.into(), Ordering::Relaxed);
                 device.before_call = None;
-                conductor.end(number);
             });
         }
         let mut last: Option<(usize, String)> = None;

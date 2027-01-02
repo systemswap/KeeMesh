@@ -1,6 +1,6 @@
 //! Lets devices that sync at the same time make their calls in a certain order.
 
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 /// Where a device is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,10 +45,14 @@ impl Conductor {
         turns.at[device] = At::Works;
     }
 
-    /// The device makes no call any more.
-    pub(crate) fn end(&self, device: usize) {
-        self.turns.lock().unwrap().at[device] = At::Done;
-        self.changed.notify_all();
+    /// Makes the conductor know that the device makes no call any more, as soon as the
+    /// result is dropped. That happens also if its thread panics. The others would wait
+    /// for it for ever otherwise.
+    pub(crate) fn until_dropped(&self, device: usize) -> impl Drop {
+        Part {
+            conductor: self,
+            device,
+        }
     }
 
     /// Gives the turns until all are done. `choose` gets who can be next, and what.
@@ -71,6 +75,21 @@ impl Conductor {
             turns.next = Some(choose(&waiting));
             self.changed.notify_all();
         }
+    }
+}
+
+/// The part of one device in an order.
+struct Part<'c> {
+    conductor: &'c Conductor,
+    device: usize,
+}
+
+impl Drop for Part<'_> {
+    fn drop(&mut self) {
+        let turns = self.conductor.turns.lock();
+        let mut turns = turns.unwrap_or_else(PoisonError::into_inner);
+        turns.at[self.device] = At::Done;
+        self.conductor.changed.notify_all();
     }
 }
 
