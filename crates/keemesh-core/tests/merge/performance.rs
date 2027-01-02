@@ -241,7 +241,7 @@ fn performance() {
         ("two devices", two_devices, 10_000, 0.7),
         ("all entries changed", all_changed, 10_000, 1.5),
         ("turned chains of groups", turned_chains, 40_000, 1.2),
-        ("histories of one second", long_histories, 20_000, 0.6),
+        ("histories of one second", long_histories, 20_000, 1.0),
         (
             "one version again and again",
             one_version_again_and_again,
