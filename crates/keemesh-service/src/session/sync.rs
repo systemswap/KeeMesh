@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use keemesh_core::crypto::Control;
-use keemesh_sync::local::{Adopted, Revision};
+use keemesh_sync::local::Adopted;
 
 use super::Session;
 use crate::{
@@ -153,39 +153,17 @@ impl Session {
         })
     }
 
-    /// Puts the result of a merge in the place of the content, if this is still
-    /// the state with the number `basis`. Otherwise the result comes back.
-    ///
-    /// For a merge with the own file, a state of which this file lacks anything gets
-    /// a new number even if the content is the old one: it has to be written again,
-    /// and a save that began earlier must not do it.
-    ///
-    /// Also returns the old content, so that it goes away in another thread.
+    /// Like [`Session::take_over`], for a sync. It never touches a hidden database.
     pub(crate) fn take_over_merged(
         &mut self,
         basis: u64,
         merged: MergeResult,
         is_own_file: bool,
     ) -> Result<(Adopted, Option<Content>), Box<MergeResult>> {
-        let is_visible = self.visible().is_some();
-        let open = self.open.as_mut().filter(|_| is_visible);
-        let Some(open) = open.filter(|_| self.revision == basis) else {
+        if self.visible().is_none() {
             return Err(Box::new(merged));
-        };
-        let needs_file = is_own_file && merged.is_other_incomplete;
-        let has_new_number = merged.content.is_some() || needs_file;
-        let old = merged
-            .content
-            .map(|content| std::mem::replace(&mut open.content, content));
-        self.revision += u64::from(has_new_number);
-        let adopted = Adopted {
-            changes: merged.changes,
-            log: merged.log,
-            is_target_behind: merged.is_other_behind,
-            is_target_incomplete: merged.is_other_incomplete,
-            revision: Revision(self.revision),
-        };
-        Ok((adopted, old))
+        }
+        self.take_over(basis, merged, is_own_file)
     }
 
     /// The working copy has the state with this number.

@@ -107,16 +107,19 @@ fn everything_works_with_the_longest_names() {
         store.save_job(&device.config).run().unwrap();
         assert_eq!(names_in(&new), [&*name]);
 
-        // Another program changes the file, and the changes go beside it.
+        // Another program locks the file with another key, and the changes go beside it.
         device.path.clone_from(&to);
-        save_with_other_program(&to, PASSWORD, adding("other"));
+        let other = "another one";
+        save_with_other_settings(&to, PASSWORD, other, |_| {}, adding("other"));
         add(&mut device.session, "three");
         let saved = device.session.save_job().unwrap().unwrap().run().unwrap();
         let SaveReport::SavedBeside(beside) = device.session.saved(saved) else {
             panic!("the other state is not overwritten");
         };
         assert_eq!(sorted_titles_in(&beside), ["one", "three", "two"]);
-        assert_eq!(sorted_titles_in(&to), ["one", "other", "two"]);
+        let mut foreign = Session::new(to.clone());
+        assert!(foreign.unlocked(unlock_with(&foreign, other)));
+        assert_eq!(titles(foreign.database().unwrap()).len(), 3);
     }
 }
 

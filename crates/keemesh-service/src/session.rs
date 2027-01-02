@@ -18,13 +18,17 @@ use crate::{
     error::{Error, Result},
     jobs::{
         Content, CopyJob, CostJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport, Saved,
-        UnlockJob,
+        TakeInJob, UnlockJob, Work,
     },
     keys::KeyRing,
     removal::{DeleteJob, RemovableFile, RemovalJob, TrashJob, WithoutTrash},
     reveal::{Pass, RevealJob, Revealed},
     storage::{Journal, Latest, Leftover, StoredFile},
 };
+
+/// How often in a row a save may find another new file of another program. The next
+/// one writes its own file beside it, so that locking and closing come to an end.
+const MERGES: u32 = 5;
 
 /// A database that is on the start page or in a tab.
 #[derive(Debug)]
@@ -42,6 +46,8 @@ pub struct Session {
     /// state with the number `saved`.
     revision: u64,
     saved: u64,
+    /// How often in a row a save has only found what another program has written.
+    merges: u32,
     /// The sync that is running. Every visit and every result of another one is
     /// dropped.
     sync: Option<Arc<JobControl>>,
@@ -69,6 +75,8 @@ pub struct Unlocked {
     /// Open the files from sync targets, and the own one after another program
     /// has saved it.
     pub(crate) keys: Arc<KeyRing>,
+    /// The costs of the key derivation to which the user has agreed.
+    pub(crate) confirmed: Confirmed,
     pub(crate) remarks: Remarks,
     /// The file. Every job for it holds the same one, so that no two of them
     /// write at the same time.
@@ -90,6 +98,7 @@ impl Session {
             hidings: 0,
             revision: 0,
             saved: 0,
+            merges: 0,
             sync: None,
             journal: None,
         }
@@ -194,6 +203,7 @@ impl Session {
         self.open = Some(content);
         self.revision = 0;
         self.saved = 0;
+        self.merges = 0;
         true
     }
 
@@ -241,6 +251,10 @@ impl Session {
     /// Several jobs may run at the same time and end in any order: an older
     /// state never replaces a newer one.
     ///
+    /// If another program has changed the file, the job only brings back what it has
+    /// written (DB-09). [`Session::saved`] merges it, and there is something to save
+    /// afterwards, unless the other program had it all.
+    ///
     /// # Errors
     ///
     /// [`Error::Locked`].
@@ -250,20 +264,37 @@ impl Session {
             return Ok(None);
         }
         Ok(Some(SaveJob {
+            work: self.work(open),
+            may_merge: self.merges < MERGES,
+        }))
+    }
+
+    fn work(&self, open: &Unlocked) -> Work {
+        Work {
             content: open.content.clone(),
             revision: self.revision,
             file: Arc::clone(&open.file),
             path: self.path.clone(),
-        }))
+            keys: Arc::clone(&open.keys),
+            confirmed: open.confirmed.clone(),
+        }
     }
 
-    /// Takes over the result of [`SaveJob::run`]. Changes that were made in
-    /// the meantime still have to be saved, see [`Session::is_saved`]. A hidden
-    /// database is locked now: nothing keeps it in memory any longer.
+    /// Takes over the result of [`SaveJob::run`] or [`TakeInJob::run`]. Changes that
+    /// were made in the meantime still have to be saved, see [`Session::is_saved`],
+    /// and so has what was merged. If the file has everything, a hidden database is
+    /// locked now: nothing keeps it in memory any longer.
     pub fn saved(&mut self, result: Saved) -> SaveReport {
+        let is_own = self.is_own(&result.file);
+        if let Some(foreign) = result.foreign {
+            self.merges += u32::from(is_own && result.is_save);
+            let has_news = is_own && self.take_in(*foreign, result.revision);
+            return SaveReport::Merged { has_news };
+        }
         // The result of another session or of an earlier opening says nothing
         // about these changes.
-        if self.is_own(&result.file) {
+        if is_own {
+            self.merges = 0;
             // An older job that ends later may not know the present name.
             let is_newest = result.revision >= self.saved;
             self.saved = self.saved.max(result.revision);
@@ -341,6 +372,18 @@ impl Session {
         let open = self.visible()?;
         Some(LookJob {
             file: Arc::clone(&open.file),
+        })
+    }
+
+    /// Takes what another program has written into the database (DB-09), after a
+    /// [`Session::look_job`] has found it. `None` if nothing can be merged: the
+    /// database is locked or hidden, or [it can only be looked
+    /// at](Session::is_read_only).
+    #[must_use]
+    pub fn take_in_job(&self) -> Option<TakeInJob> {
+        let open = self.visible().filter(|_| !self.is_read_only())?;
+        Some(TakeInJob {
+            work: self.work(open),
         })
     }
 
@@ -503,7 +546,10 @@ impl Session {
 
 mod relocation;
 mod sync;
+mod take_in;
 
+#[cfg(test)]
+mod foreign_tests;
 #[cfg(test)]
 mod hidden_tests;
 #[cfg(all(test, target_os = "linux"))]

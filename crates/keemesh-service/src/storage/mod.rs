@@ -15,7 +15,8 @@
 //!    medium that loses data is noticed while the old file still exists.
 //! 4. Look whether the file on the medium still has the content that was read
 //!    or written last. If another program has changed it, the new file does
-//!    not replace it but gets a free name beside it.
+//!    not replace it. The caller merges both, see [`crate::foreign`]; if that is
+//!    not possible, the new file gets a free name beside it.
 //! 5. Rename the new file, which happens at once or not at all.
 //! 6. Force the names in the folder to the medium.
 //!
@@ -85,7 +86,8 @@ pub(crate) enum Step {
     Rename,
     /// The names in the folder are forced to the medium.
     FlushFolder,
-    /// A file at a sync target is looked at.
+    /// A file at a sync target is looked at, or one that another program has
+    /// written.
     Look,
     /// A file at a sync target was read to its end.
     Loaded,

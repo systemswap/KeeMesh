@@ -1,7 +1,7 @@
 //! The order of saves that run at the same time.
 
 use std::sync::{
-    Mutex, MutexGuard, PoisonError,
+    Mutex, MutexGuard, PoisonError, TryLockError,
     atomic::{AtomicBool, Ordering},
 };
 
@@ -81,6 +81,18 @@ impl<T> Latest<T> {
         act(&mut state.target, &mut state.written)
     }
 
+    /// Like [`Latest::settle`] for somebody who must not wait: `None`, and nothing
+    /// has happened, if a write is going on.
+    pub(crate) fn settle_now<R>(&self, act: impl FnOnce(&mut T, &mut u64) -> R) -> Option<R> {
+        let mut state = match self.state.try_lock() {
+            Ok(state) => state,
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        let state = &mut *state;
+        Some(act(&mut state.target, &mut state.written))
+    }
+
     /// Looks at the target. Waits for a write that is going on.
     pub(crate) fn look<R>(&self, look: impl FnOnce(&T) -> R) -> R {
         look(&self.lock().target)
@@ -135,6 +147,16 @@ mod tests {
         assert_eq!(write(&latest, 5), None);
         assert_eq!(write(&latest, 6), Some(()));
         assert_eq!(latest.look(Clone::clone), [100, 6]);
+    }
+
+    #[test]
+    fn who_must_not_wait_is_told_of_a_write() {
+        let latest = Latest::new(Vec::new());
+        let raise = |latest: &Latest<Vec<u64>>| latest.settle_now(|_, written| *written = 5);
+        latest.settle(|_, _| assert_eq!(raise(&latest), None));
+        assert!(!latest.has(1));
+        assert_eq!(raise(&latest), Some(()));
+        assert!(latest.has(5));
     }
 
     #[test]

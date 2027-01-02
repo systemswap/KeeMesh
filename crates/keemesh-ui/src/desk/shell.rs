@@ -1,10 +1,10 @@
 //! The frame around the pages: tabs, messages, the clock.
 
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 use keemesh_core::model::Time;
-use keemesh_platform::{Moment, WebAddress};
-use keemesh_service::{FileState, Occasion};
+use keemesh_platform::WebAddress;
+use keemesh_service::Occasion;
 use slint::ComponentHandle;
 
 use super::{
@@ -16,9 +16,6 @@ use super::{
 use crate::generated::{
     Compact, CompactMenu, MainWindow, Notice, Page, Question, Shell, TabInfo, Topic,
 };
-
-/// How long a look at the file on the disk counts (DB-09).
-const LOOK_AGAIN_AFTER: Duration = Duration::from_secs(10);
 
 /// What the window shows now, to know what has to be cleared when it shows
 /// something else.
@@ -88,7 +85,11 @@ fn is_inside(page: Page) -> bool {
 pub(super) fn outlives_lock(topic: Topic) -> bool {
     matches!(
         topic,
-        Topic::SavedBeside | Topic::Recreated | Topic::CopySaved | Topic::CopyFailed
+        Topic::SavedBeside
+            | Topic::Merged
+            | Topic::Recreated
+            | Topic::CopySaved
+            | Topic::CopyFailed
     )
 }
 
@@ -409,45 +410,6 @@ impl Desk {
         let now = self.now();
         self.auto_lock.activity(now);
         self.look_at_file(now);
-    }
-
-    /// Looks whether another program has changed the file (DB-09). Whoever
-    /// comes back to the window moves the mouse first, so this is the moment
-    /// in which it comes to the foreground.
-    fn look_at_file(&mut self, now: Moment) {
-        let Some(id) = self.usable_tab() else { return };
-        let Some(tab) = self.tab_mut(id) else { return };
-        let is_new = tab
-            .view
-            .looked_at
-            .is_none_or(|at| now.since(at) >= LOOK_AGAIN_AFTER);
-        // A sync looks itself, and it writes the file. Moving it looks as well.
-        let is_moving = tab.relocation.moving.is_some();
-        if !is_new || is_moving || tab.saving.is_running() || tab.session.is_syncing() {
-            return;
-        }
-        tab.view.looked_at = Some(now);
-        let Some(job) = tab.session.look_job() else {
-            return;
-        };
-        self.jobs.run(
-            move || job.run(),
-            move |desk, result| {
-                let is_changed = matches!(result, Some(Ok(FileState::Changed)));
-                // A save that has ended in the meantime has looked itself.
-                let is_open = desk.tab(id).is_some_and(|tab| {
-                    let is_writing = tab.saving.is_running() || tab.session.is_syncing();
-                    tab.has_content() && !is_writing
-                });
-                if is_changed && is_open {
-                    let notice = Notice {
-                        topic: Topic::ChangedOutside,
-                        ..Notice::default()
-                    };
-                    desk.notify(Some(id), notice);
-                }
-            },
-        );
     }
 
     /// Once a second, as long as something depends on the time.

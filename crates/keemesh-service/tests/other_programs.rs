@@ -10,7 +10,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use keemesh_core::{crypto::NoControl, edit, kdbx::Confirmed, secret::SecretText};
+use keemesh_core::{crypto::NoControl, edit, secret::SecretText};
 use keemesh_platform::testing::{TestFolder, skip};
 use keemesh_service::{
     AppPaths, CreateJob, Credentials, FileState, SaveReport, Session, read_key_file,
@@ -172,16 +172,13 @@ fn a_change_by_another_program_survives() {
     let state = session.look_job().unwrap().run().unwrap();
     assert_eq!(state, FileState::Changed);
     add(&mut session, "Own");
-    let beside = folder.path().join("example (KeeMesh 1).kdbx");
-    assert_eq!(save(&mut session), SaveReport::SavedBeside(beside.clone()));
+    assert_eq!(save(&mut session), SaveReport::Merged { has_news: true });
+    assert_eq!(titles(&session), ["First", "Foreign", "Own"]);
+    // Until the next save, the file is that of the other program.
     assert_eq!(cli.titles(&path), ["First", "Foreign"]);
-    assert_eq!(cli.titles(&beside), ["First", "Own"]);
-
-    // Both files open here as well.
-    let mut other = Session::new(path);
-    let job = other.unlock_job(credentials(), Confirmed::nothing());
-    assert!(other.unlocked(job.run(&NoControl).unwrap()));
-    assert_eq!(titles(&other), ["First", "Foreign"]);
+    assert_eq!(save(&mut session), SaveReport::Done);
+    assert_eq!(cli.titles(&path), ["First", "Foreign", "Own"]);
+    assert_eq!(folder.names(), ["example.kdbx"]);
 }
 
 #[test]

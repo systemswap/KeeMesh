@@ -1112,8 +1112,12 @@ msgid "This database is open for reading only, because the start of the file is 
 msgstr "Diese Datenbank ist nur zum Lesen geöffnet, weil der Anfang der Datei nicht gegen Veränderung geschützt ist. Speichern Sie eine Kopie, um damit zu arbeiten."
 
 #: ui/pages/notices.slint
-msgid "Another program has changed “{0}” in the meantime. It was not overwritten: your state is in “{1}”, and KeeMesh works with that file from now on."
-msgstr "Ein anderes Programm hat „{0}“ inzwischen geändert. Die Datei wurde nicht überschrieben: Ihr Stand liegt in „{1}“, und KeeMesh arbeitet ab jetzt mit dieser Datei."
+msgid "Another program has changed “{0}” in the meantime, and KeeMesh could not merge both states. It was not overwritten: your state is in “{1}”, and KeeMesh works with that file from now on."
+msgstr "Ein anderes Programm hat „{0}“ inzwischen geändert, und KeeMesh konnte beide Stände nicht zusammenführen. Die Datei wurde nicht überschrieben: Ihr Stand liegt in „{1}“, und KeeMesh arbeitet ab jetzt mit dieser Datei."
+
+#: ui/pages/notices.slint
+msgid "Another program has changed the local file “{}”. KeeMesh has merged both states."
+msgstr "Ein anderes Programm hat die lokale KDBX „{}“ geändert. KeeMesh hat beide Stände zusammengeführt."
 
 #: ui/pages/notices.slint
 msgid "The file “{}” was gone and has been written again."
@@ -1132,8 +1136,8 @@ msgid "Your last changes could not be saved when the database was locked. They a
 msgstr "Ihre letzten Änderungen konnten beim Sperren nicht gespeichert werden. Die Änderungen liegen in „{}“."
 
 #: ui/pages/notices.slint
-msgid "Another program has changed this file. Lock the database and unlock it again to see the new state. If you change something before that, your state is saved in a file of its own and nothing is overwritten."
-msgstr "Ein anderes Programm hat diese Datei geändert. Sperren Sie die Datenbank und entsperren Sie sie wieder, um den neuen Stand zu sehen. Wenn Sie vorher etwas ändern, wird Ihr Stand in einer eigenen Datei gespeichert und nichts überschrieben."
+msgid "Another program has changed this file, and KeeMesh cannot merge both states. Lock the database and unlock it again to see the new one. If you change something before that, your state is saved in a file of its own and nothing is overwritten."
+msgstr "Ein anderes Programm hat diese Datei geändert, und KeeMesh kann beide Stände nicht zusammenführen. Sperren Sie die Datenbank und entsperren Sie sie wieder, um den neuen zu sehen. Wenn Sie vorher etwas ändern, wird Ihr Stand in einer eigenen Datei gespeichert und nichts überschrieben."
 
 #: ui/pages/notices.slint
 msgid "The copy was saved as “{}”."

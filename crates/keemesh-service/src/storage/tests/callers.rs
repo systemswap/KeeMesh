@@ -45,24 +45,21 @@ const CALLS: [&str; 31] = [
 ];
 
 /// Every file with such calls, and how many there are.
-const KNOWN: [(&str, &[(&str, usize)]); 13] = [
+const KNOWN: [(&str, &[(&str, usize)]); 14] = [
     // The configuration, its backup, and a damaged one.
     (
         "config/store",
         &[("file.write(", 2), ("move_aside(", 2), ("replace_any(", 2)],
     ),
-    // `file.write` is the save of the user, which keeps the journal. The others
-    // write a new database, a copy, an attachment and a rescued state, and none
+    // They write a new database, a copy, an attachment and a rescued state, and none
     // of them replaces a database.
     (
         "jobs",
-        &[
-            ("create_beside(", 1),
-            ("create_new(", 2),
-            ("export(", 1),
-            ("file.write(", 2),
-        ],
+        &[("create_beside(", 1), ("create_new(", 2), ("export(", 1)],
     ),
+    // The save of the user, which keeps the journal. Two of the calls are those of
+    // `Latest` around it.
+    ("jobs/save", &[("file.write(", 3), ("write_if_known(", 1)]),
     // The new working copy of a central file. No session has it yet, and an
     // existing file is not replaced.
     ("load", &[("create_new(", 1)]),

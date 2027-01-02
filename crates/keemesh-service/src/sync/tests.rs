@@ -28,7 +28,7 @@ use std::{
 use keemesh_core::{
     crypto::NoControl,
     file,
-    kdbx::{Confirmed, Limits, LockedFile, Settings},
+    kdbx::{Confirmed, Limits, LockedFile},
     model::{Database, Time},
 };
 use keemesh_platform::testing::TestFolder;
@@ -39,7 +39,10 @@ use crate::{
     config::Config,
     control::breaks,
     storage::StepWatch,
-    testing::{self, PASSWORD, add, add_to, create, credentials, titles, titles_in, unlock_with},
+    testing::{
+        self, PASSWORD, add, add_to, adding, create, credentials, save_with_other_program,
+        save_with_other_settings, sorted_titles_in, titles, titles_in, unlock_with,
+    },
 };
 
 /// Passes the visits to the thread of the test.
@@ -267,47 +270,7 @@ impl Device {
     }
 }
 
-/// Another program opens a file, changes it and saves it. Every program but this
-/// one takes a new salt for that (KDBX-13a).
-fn save_with_other_program(path: &Path, password: &str, change: impl FnOnce(&mut Database, Time)) {
-    save_with_other_settings(path, password, password, |_| {}, change);
-}
-
-fn save_with_other_settings(
-    path: &Path,
-    password: &str,
-    new_password: &str,
-    set: impl FnOnce(&mut Settings),
-    change: impl FnOnce(&mut Database, Time),
-) {
-    let data = fs::read(path).unwrap();
-    let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
-    let key = credentials(password).into_key(false).unwrap();
-    let key = locked
-        .derive_key(&key, &Confirmed::nothing(), &NoControl)
-        .unwrap();
-    let mut opened = file::open(&locked, &key, &Limits::DESKTOP).unwrap();
-    change(&mut opened.database, Time::now());
-    set(&mut opened.settings);
-    let key = credentials(new_password).into_key(true).unwrap();
-    let key = opened.settings.renew_key(&key, &NoControl).unwrap();
-    let file = file::save(&opened.database, &opened.settings, &key, &Limits::DESKTOP);
-    fs::write(path, file.unwrap()).unwrap();
-}
-
-/// A change for [`save_with_other_program`].
-fn adding(title: &str) -> impl FnOnce(&mut Database, Time) {
-    move |database, now| add_to(database, title, now).unwrap()
-}
-
 fn codes(result: &SyncResult) -> Vec<&'static str> {
     let states = result.targets.iter().map(|target| target.state.code());
     states.collect()
-}
-
-/// The titles in a file, sorted.
-fn sorted_titles_in(path: &Path) -> Vec<String> {
-    let mut titles = titles_in(path);
-    titles.sort();
-    titles
 }

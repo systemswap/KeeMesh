@@ -5,7 +5,6 @@ use std::{cell::Cell, io, path::PathBuf, sync::Arc};
 use keemesh_core::{
     crypto::{self, Control as _},
     kdbx::{Confirmed, Limits, LockedFile},
-    merge,
 };
 use keemesh_sync::{
     fingerprint::{Checksum, SaveMark},
@@ -14,11 +13,11 @@ use keemesh_sync::{
     target::Control,
 };
 
-use super::{changes::latest_change, merge::merge, visit::Visitor};
+use super::{changes::latest_change, visit::Visitor};
 use crate::{
     JobControl, SaveReport, Session,
     error::{Error, Result},
-    jobs::Content,
+    foreign::Version,
     keys::KeyRing,
     storage::{Latest, OnMedium, Step, StepWatch, StoredFile, Written},
 };
@@ -54,14 +53,6 @@ pub(super) struct Notes {
     pub(super) problem: Option<Error>,
     /// The working copy as it was seen last.
     pub(super) working_copy: Option<Checksum>,
-}
-
-/// Another version of the database.
-pub(super) struct Version {
-    content: Content,
-    /// Whether its file has two objects with the same identifier.
-    is_repaired: bool,
-    is_old_format: bool,
 }
 
 /// What was found when the working copy was brought up to date.
@@ -235,19 +226,7 @@ impl Side<'_> {
         file: &[u8],
         control: &dyn crypto::Control,
     ) -> keemesh_core::Result<Version> {
-        let opened = self.keys.open(file, &self.confirmed, control)?;
-        let mut database = opened.content.database;
-        let is_repaired = !merge::repair(&mut database)?.is_empty();
-        Ok(Version {
-            content: Content {
-                database: Arc::new(database),
-                settings: Arc::new(opened.content.settings),
-                key: opened.key,
-                master_key: opened.master_key,
-            },
-            is_repaired,
-            is_old_format: opened.version.major < 4,
-        })
+        Version::open(file, &self.keys, &self.confirmed, control)
     }
 
     /// Merges a version into the database. The state counts that the database has
@@ -256,21 +235,9 @@ impl Side<'_> {
     /// With `is_own_file`, the state gets a new number if the version lacks
     /// something, also if the database stays as it is.
     fn merge(&self, version: Version, is_own_file: bool) -> Result<Adopted> {
-        let Version {
-            content: other,
-            is_repaired,
-            ..
-        } = version;
-        let finish = move |mut merged: super::MergeResult| {
-            if is_repaired {
-                // The file still has two objects with one identifier.
-                merged.needs_file();
-            }
-            merged
-        };
         for _ in 0..MERGES {
             let state = self.visitor.visit(Session::snapshot)??;
-            let merged = finish(merge(&state.content, &other)?);
+            let merged = version.merge_into(&state.content)?;
             let exchange = move |session: &mut Session| {
                 session.take_over_merged(state.revision, merged, is_own_file)
             };
@@ -282,7 +249,7 @@ impl Side<'_> {
         }
         let merge_there = move |session: &mut Session| {
             let state = session.snapshot()?;
-            let merged = finish(merge(&state.content, &other)?);
+            let merged = version.merge_into(&state.content)?;
             let result = session.take_over_merged(state.revision, merged, is_own_file);
             result.map_err(|_| Error::Changed)
         };
@@ -313,7 +280,7 @@ impl Local for Side<'_> {
         let version = self.read_version(&file, control)?;
         Ok(Opened {
             is_old_format: version.is_old_format,
-            latest_change: latest_change(&version.content.database),
+            latest_change: latest_change(&version.content().database),
             version,
         })
     }

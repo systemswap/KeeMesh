@@ -142,9 +142,11 @@ impl Desk {
             return;
         }
         tab.saving.is_running = false;
+        let mut has_merged = false;
         let failure = match result {
             Some(Ok(saved)) => {
                 let report = tab.session.saved(saved);
+                has_merged = matches!(report, SaveReport::Merged { .. });
                 tab.saving.succeeded();
                 self.report_save(id, report);
                 self.note_save(id);
@@ -169,8 +171,10 @@ impl Desk {
             self.locked(id, occasion);
             return;
         }
-        // Changes that were made while the job ran.
-        if std::mem::take(&mut tab.saving.again) && !tab.session.is_saved() {
+        // Changes that were made while the job ran, or the merged state for which the
+        // file had to make room first.
+        let again = std::mem::take(&mut tab.saving.again) || has_merged;
+        if again && !tab.session.is_saved() {
             self.save(id);
             return;
         }
@@ -203,6 +207,7 @@ impl Desk {
                 .retain(|notice| notice.topic != Topic::ChangedOutside);
         }
         match report {
+            SaveReport::Merged { has_news } => self.report_merge(id, has_news),
             SaveReport::SavedBeside(beside) => {
                 let original = tab.session.original_path().unwrap_or(&beside).to_owned();
                 tab.name = beside

@@ -35,6 +35,7 @@ mod menu_keys;
 mod moving;
 mod names;
 mod ordering;
+mod outside;
 mod pictograms;
 mod pictures;
 mod pictures_central;

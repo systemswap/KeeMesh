@@ -7,10 +7,7 @@
 
 use std::{sync::Arc, time::SystemTime};
 
-use keemesh_core::{
-    kdbx::{Confirmed, Cost},
-    model::Time,
-};
+use keemesh_core::kdbx::{Confirmed, Cost};
 use keemesh_platform::Moment;
 use keemesh_service::{
     Occasion,
@@ -186,15 +183,7 @@ impl Desk {
         // Without the database the visit is dropped, which ends the sync.
         let Some(tab) = self.tab_mut(id) else { return };
         let is_changed = tab.session.receive(visit);
-        if tab.session.is_saved() {
-            tab.unsaved_since = None;
-        } else if tab.unsaved_since.is_none() {
-            tab.unsaved_since = Some(Time::now());
-        }
-        if is_changed {
-            self.check_similar_names(id);
-            self.refresh(id);
-        }
+        self.merged(id, is_changed);
     }
 
     fn sync_ended(&mut self, id: TabId, done: Option<SyncDone>) {

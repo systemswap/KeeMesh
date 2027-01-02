@@ -14,8 +14,8 @@ use std::{fs, path::Path, sync::Arc};
 
 use keemesh_core::{
     crypto::{AesKdf, KdfParams, NoControl},
-    edit,
-    kdbx::{Confirmed, Settings},
+    edit, file,
+    kdbx::{Confirmed, Limits, LockedFile, Settings},
     model::{Database, Time},
     secret::SecretText,
 };
@@ -126,4 +126,48 @@ pub(crate) fn titles_in(path: &Path) -> Vec<String> {
     assert!(fs::metadata(path).unwrap().is_file());
     let session = open(path);
     titles(session.database().unwrap())
+}
+
+/// The same in an order that does not depend on who has written what.
+pub(crate) fn sorted_titles_in(path: &Path) -> Vec<String> {
+    let mut titles = titles_in(path);
+    titles.sort();
+    titles
+}
+
+/// Another program opens a file, changes it and saves it. Every program but this
+/// one takes a new salt for that (KDBX-13a).
+pub(crate) fn save_with_other_program(
+    path: &Path,
+    password: &str,
+    change: impl FnOnce(&mut Database, Time),
+) {
+    save_with_other_settings(path, password, password, |_| {}, change);
+}
+
+pub(crate) fn save_with_other_settings(
+    path: &Path,
+    password: &str,
+    new_password: &str,
+    set: impl FnOnce(&mut Settings),
+    change: impl FnOnce(&mut Database, Time),
+) {
+    let data = fs::read(path).unwrap();
+    let locked = LockedFile::read(&data, &Limits::DESKTOP).unwrap();
+    let key = credentials(password).into_key(false).unwrap();
+    let key = locked
+        .derive_key(&key, &Confirmed::nothing(), &NoControl)
+        .unwrap();
+    let mut opened = file::open(&locked, &key, &Limits::DESKTOP).unwrap();
+    change(&mut opened.database, Time::now());
+    set(&mut opened.settings);
+    let key = credentials(new_password).into_key(true).unwrap();
+    let key = opened.settings.renew_key(&key, &NoControl).unwrap();
+    let file = file::save(&opened.database, &opened.settings, &key, &Limits::DESKTOP);
+    fs::write(path, file.unwrap()).unwrap();
+}
+
+/// A change for [`save_with_other_program`].
+pub(crate) fn adding(title: &str) -> impl FnOnce(&mut Database, Time) {
+    move |database, now| add_to(database, title, now).unwrap()
 }

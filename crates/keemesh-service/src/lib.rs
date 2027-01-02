@@ -13,6 +13,7 @@ mod credentials;
 mod derivation;
 mod error;
 pub mod file_name;
+mod foreign;
 mod jobs;
 mod keys;
 mod load;
@@ -34,7 +35,7 @@ pub use derivation::JobControl;
 pub use error::{Error, Result};
 pub use jobs::{
     CopyJob, CostJob, CreateJob, ExportJob, LookJob, RescueJob, Rescued, SaveJob, SaveReport,
-    Saved, UnlockJob,
+    Saved, TakeInJob, UnlockJob,
 };
 pub use load::{Central, LoadJob, LookAtCentralJob, suggested_copy};
 pub use relocation::{Former, FormerJob, FormerState, RelocateJob, Relocated, free_name};

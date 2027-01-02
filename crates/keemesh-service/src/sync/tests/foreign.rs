@@ -222,7 +222,7 @@ fn a_file_with_another_name_is_for_the_next_sync() {
     let result = one.sync_while(|session, _| {
         if !is_done {
             is_done = true;
-            save_with_other_program(session.path(), PASSWORD, adding("elsewhere"));
+            fs::write(session.path(), "no database").unwrap();
             add(session, "here");
             let job = session.save_job().unwrap().unwrap();
             let report = session.saved(job.run().unwrap());
@@ -237,8 +237,42 @@ fn a_file_with_another_name_is_for_the_next_sync() {
     // Both files are still there, and the targets go on with the new one.
     one.sync_well();
     assert_eq!(titles_in(&beside), ["here"]);
-    assert_eq!(titles_in(&original), ["elsewhere"]);
+    assert_eq!(fs::read(&original).unwrap(), b"no database");
     assert_eq!(titles_in(&family.target("one")), ["here"]);
+}
+
+/// The user saves while a sync is running, and another program has changed the file.
+/// The save and the sync find it both.
+#[test]
+fn a_save_during_a_sync_merges_as_well() {
+    let family = Family::new();
+    for has_saved_again in [false, true] {
+        let mut one = family.device(&format!("first{has_saved_again}"), &["one"]);
+        let mut is_done = false;
+        let result = one.sync_while(|session, _| {
+            if is_done {
+                return;
+            }
+            is_done = true;
+            save_with_other_program(session.path(), PASSWORD, adding("elsewhere"));
+            add(session, "here");
+            let job = session.save_job().unwrap().unwrap();
+            let report = session.saved(job.run().unwrap());
+            assert_eq!(report, SaveReport::Merged { has_news: true });
+            if has_saved_again {
+                let job = session.save_job().unwrap().unwrap();
+                assert_eq!(session.saved(job.run().unwrap()), SaveReport::Done);
+            }
+        });
+        assert_eq!(result.unwrap().problem, None);
+        for path in [&one.path, &family.target("one")] {
+            let titles = sorted_titles_in(path);
+            assert!(titles.contains(&"here".to_owned()), "{titles:?}");
+            assert!(titles.contains(&"elsewhere".to_owned()), "{titles:?}");
+        }
+        assert!(one.session.is_saved());
+        assert_eq!(one.session.original_path(), None);
+    }
 }
 
 /// What was merged could not be saved, so nothing is merged (KDBX-02).

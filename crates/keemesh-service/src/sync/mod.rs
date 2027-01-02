@@ -57,7 +57,7 @@ mod visit;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use self::merge::MergeResult;
+pub(crate) use self::merge::{MergeResult, merge as merge_contents};
 pub use self::{
     catch_up::CatchUpJob,
     job::{SyncJob, SyncRequest},

@@ -3,8 +3,9 @@
 //! A job holds everything it needs. It runs in any thread and touches no
 //! session; its result is handed back to the one from which it came.
 
+mod save;
+
 use std::{
-    cell::Cell,
     fs, io,
     path::{Path, PathBuf},
     sync::Arc,
@@ -29,10 +30,13 @@ use crate::{
     keys::KeyRing,
     session::Unlocked,
     storage::{
-        FileState, Latest, Step, StoredFile, Watch, Written, check_folder_of, create_beside,
-        create_new, export, leftovers, no_watch,
+        FileState, Latest, StoredFile, Watch, check_folder_of, create_beside, create_new, export,
+        leftovers, no_watch,
     },
 };
+
+pub(crate) use save::Work;
+pub use save::{SaveJob, SaveReport, Saved, TakeInJob};
 
 /// Everything that makes a file. A copy shares the memory with the original.
 #[derive(Debug, Clone)]
@@ -120,6 +124,7 @@ impl UnlockJob {
                 master_key: file.master_key,
             },
             keys: Arc::new(keys),
+            confirmed: self.confirmed,
             remarks: opened.remarks,
             file: Arc::new(Latest::new(stored)),
             leftovers: leftovers(&self.path),
@@ -191,112 +196,11 @@ impl CreateJob {
         Ok(Unlocked {
             content,
             keys: Arc::new(keys),
+            confirmed: Confirmed::nothing(),
             remarks: Remarks::default(),
             file: Arc::new(Latest::new(StoredFile::created(&self.path, &data))),
             path: self.path,
             leftovers: Vec::new(),
-        })
-    }
-}
-
-/// Writes the state of a database into its file.
-#[derive(Debug)]
-pub struct SaveJob {
-    pub(crate) content: Content,
-    pub(crate) revision: u64,
-    pub(crate) file: Arc<Latest<StoredFile>>,
-    /// The name of the file as the session knows it.
-    pub(crate) path: PathBuf,
-}
-
-/// What a [`SaveJob`] has done.
-#[derive(Debug)]
-pub struct Saved {
-    pub(crate) revision: u64,
-    pub(crate) report: SaveReport,
-    pub(crate) file: Arc<Latest<StoredFile>>,
-    /// The name of the file from now on.
-    pub(crate) path: PathBuf,
-}
-
-/// What the user should know about a save.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum SaveReport {
-    /// The file has the changes.
-    Done,
-    /// Another program has changed the file in the meantime (DB-09). The
-    /// changes were saved next to it, under this name.
-    ///
-    /// From now on this is the file of the session, so that the next change
-    /// does not create a third one. [`crate::Session::original_path`] names
-    /// the other one. The user has to be told both names, and
-    /// [`crate::config::Config::register_beside`] puts the new one on the
-    /// start page.
-    SavedBeside(PathBuf),
-    /// The file was gone and was written anew under its name. The user may
-    /// have moved or deleted it on purpose.
-    Recreated,
-}
-
-impl SaveJob {
-    /// Runs the job. If it returns, the medium has the changes.
-    ///
-    /// # Errors
-    ///
-    /// * [`Error::Write`] and the errors of the core. The file is complete in
-    ///   this case, and the session still has the changes. A new job can try
-    ///   again.
-    /// * [`Error::Discarded`] if the user has discarded the changes before the
-    ///   file had them. The file is as before.
-    pub fn run(self) -> Result<Saved> {
-        self.run_with(&no_watch)
-    }
-
-    pub(crate) fn run_with(self, watch: Watch<'_>) -> Result<Saved> {
-        let stopped = Cell::new(false);
-        // The renaming is the last step before which nothing has happened to
-        // the file. After it the changes are there, and the job ends as usual.
-        let watch = |step| {
-            if step != Step::FlushFolder && self.file.is_given_up() {
-                stopped.set(true);
-                return Err(io::ErrorKind::Interrupted.into());
-            }
-            watch(step)
-        };
-        let written = if self.file.has(self.revision) {
-            None
-        } else {
-            if self.file.is_given_up() {
-                return Err(Error::Discarded);
-            }
-            let data = self.content.to_file()?;
-            let write = |file: &mut StoredFile| file.write(&data, &watch);
-            let result = self.file.write(self.revision, write);
-            result.map_err(|error| {
-                if stopped.get() {
-                    Error::Discarded
-                } else {
-                    Error::write(&error)
-                }
-            })?
-        };
-        // Compared with what the session knows and not taken from this write:
-        // the file may have got its new name in an earlier job whose result
-        // was lost with an error at the last step.
-        let path = self.file.look(|file| file.path().to_owned());
-        let report = if path != self.path {
-            SaveReport::SavedBeside(path.clone())
-        } else if written == Some(Written::Recreated) {
-            SaveReport::Recreated
-        } else {
-            SaveReport::Done
-        };
-        Ok(Saved {
-            revision: self.revision,
-            report,
-            file: self.file,
-            path,
         })
     }
 }

@@ -25,6 +25,8 @@ export enum Topic {
     read-only,
     // Stay until the user closes them.
     saved-beside,
+    // Another program has changed the file, and the database has that now as well.
+    merged,
     recreated,
     leftover,
     // Other programs may lose a field or an attachment.
@@ -33,7 +35,7 @@ export enum Topic {
     name-not-everywhere,
     central-name-not-everywhere,
     rescued,
-    // Another program has changed the file while it is open.
+    // Another program has changed the file while it is open, and it cannot be merged.
     changed-outside,
     copy-saved,
     copy-failed,
