@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use keemesh_core::{
     kdbx::Attachment,
     merge::{Change, Log, Merged, ObjectKind, checksum, merge},
-    model::{Database, DeletedObjects, EntryVersion, History, Times, Uuid, Value, field_name},
+    model::{
+        CustomData, CustomIcons, Database, DeletedObjects, EntryVersion, History, Times, Uuid,
+        Value, field_name,
+    },
     secret::SecretBytes,
 };
 
@@ -209,7 +212,8 @@ fn a_device_that_is_only_late_changes_nothing() {
 /// and custom data, a second copy of the same earlier version, lists and times without
 /// anything in them, the place that an earlier version had, and the marks of the
 /// standard fields. No program shows that place, and the settings of the database
-/// say which standard fields are protected.
+/// say which standard fields are protected. A standard field without a text is the same
+/// as none.
 pub(crate) fn normal(database: &Database) -> Database {
     let mut database = without_view(database);
     let mut open = vec![&mut database.root];
@@ -220,6 +224,7 @@ pub(crate) fn normal(database: &Database) -> Database {
         for entry in &mut group.entries {
             forget_uses(entry.current.times.as_mut());
             forget_marks(&mut entry.current);
+            forget_empty_fields(&mut entry.current);
             if entry.history == Some(History::default()) {
                 entry.history = None;
             }
@@ -234,6 +239,7 @@ pub(crate) fn normal(database: &Database) -> Database {
             }) {
                 forget_uses(version.times.as_mut());
                 forget_marks(version);
+                forget_empty_fields(version);
                 version.previous_parent = Value::Absent;
                 if let Some(times) = &mut version.times {
                     times.location_changed = Value::Absent;
@@ -245,8 +251,14 @@ pub(crate) fn normal(database: &Database) -> Database {
         }
         open.extend(&mut group.groups);
     }
+    if database.meta.custom_icons == Some(CustomIcons::default()) {
+        database.meta.custom_icons = None;
+    }
     if let Some(icons) = &mut database.meta.custom_icons {
         icons.icons.sort_by_key(|icon| icon.uuid);
+    }
+    if database.meta.custom_data == Some(CustomData::default()) {
+        database.meta.custom_data = None;
     }
     if let Some(data) = &mut database.meta.custom_data {
         data.items.sort();
@@ -265,6 +277,13 @@ fn forget_marks(version: &mut EntryVersion) {
         let is_standard = field_name::STANDARD.contains(&field.name.expose());
         field.protected &= !is_standard;
     }
+}
+
+fn forget_empty_fields(version: &mut EntryVersion) {
+    version.fields.retain(|field| {
+        let is_standard = field_name::STANDARD.contains(&field.name.expose());
+        !is_standard || !field.value.is_empty() || !field.unknown.is_empty()
+    });
 }
 
 fn forget_uses(times: Option<&mut Times>) {

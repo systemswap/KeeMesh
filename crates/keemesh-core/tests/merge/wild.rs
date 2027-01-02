@@ -14,6 +14,7 @@ use crate::{
     lacking::{bare, filled},
     properties::{Seed, come_to_rest, normal, seeds, sync},
     small::{Kind, Small},
+    ties::is_other_unknown,
 };
 
 /// Two versions with the same few objects.
@@ -81,10 +82,11 @@ fn has_two_forms(database: &Database) -> bool {
 }
 
 /// Unknown elements of the lists and the settings can be in another order at the target,
-/// which is no reason to write it. The model only shows how many there are.
+/// which is no reason to write it.
 fn take_order(target: &mut Database, device: &Database) {
     let take = |own: &mut Unknown, other: &Unknown| {
-        if numbers_of_unknown(own) == numbers_of_unknown(other) {
+        let has_same_size = numbers_of_unknown(own) == numbers_of_unknown(other);
+        if has_same_size && !is_other_unknown(own, other) {
             own.clone_from(other);
         }
     };

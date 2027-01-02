@@ -14,16 +14,17 @@ use std::collections::BTreeMap;
 
 use keemesh_core::{
     kdbx::Attachment,
-    merge::checksum,
+    merge::{checksum, merge},
     model::{
-        CustomDataItem, CustomIcon, Database, EntryVersion, Meta, Time, Times, Unknown, Uuid, Value,
+        CustomDataItem, CustomIcon, Database, EntryVersion, Group, Meta, Time, Times, Unknown,
+        Uuid, Value,
     },
     secret::{SecretBytes, SharedText},
 };
 
 use self::objects::{changed, fill_properties, icon_references, properties};
 use crate::{
-    contents::numbers_of_unknown,
+    example::{at, uuid},
     lacking::{Lacks, drop_parts},
 };
 
@@ -259,7 +260,7 @@ fn has_other_unknown(own: &Database, other: &Database) -> bool {
 fn copy_undated(own: &mut Database, other: &Database) {
     let copy = |own: &mut Unknown, other: &Unknown| {
         if is_other_unknown(own, other) {
-            own.clone_from(other);
+            *own = united(own, other, -1);
         }
     };
     copy(&mut own.unknown, &other.unknown);
@@ -421,8 +422,23 @@ fn is_other_text(own: Option<&SharedText>, other: Option<&SharedText>) -> bool {
     is_there(own) && is_there(other) && own != other
 }
 
-/// The same for unknown content. The model does not show more of it than how much
-/// it is.
-fn is_other_unknown(own: &Unknown, other: &Unknown) -> bool {
-    own != other && numbers_of_unknown(own) == numbers_of_unknown(other)
+/// The same for unknown content: whether both have something with the same name and
+/// another content, so that it makes a difference which side counts.
+pub(crate) fn is_other_unknown(own: &Unknown, other: &Unknown) -> bool {
+    let is_there = own != other && !own.is_empty() && !other.is_empty();
+    is_there && united(own, other, 1) != united(own, other, -1)
+}
+
+/// The unknown content of both sides, as the merge unites it if the settings of this
+/// side are newer by this many seconds. The model does not show more of unknown
+/// content than how much it is.
+fn united(own: &Unknown, other: &Unknown, newer: i64) -> Unknown {
+    let with = |unknown: &Unknown, changed: i64| {
+        let mut database = Database::new(Group::with_uuid(uuid(1)));
+        database.meta.unknown.clone_from(unknown);
+        database.meta.settings_changed = at(changed).into();
+        database
+    };
+    let merged = merge(&with(own, newer), &with(other, 0)).unwrap();
+    merged.database.meta.unknown
 }
