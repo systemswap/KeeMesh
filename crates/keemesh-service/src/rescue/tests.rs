@@ -265,3 +265,18 @@ fn the_configuration_takes_over_what_was_found() {
     let found = found.into_iter().find(of_this).unwrap();
     assert!(!config.note_found_rescue(found));
 }
+
+/// The copy is encrypted, but its note names the database.
+#[cfg(unix)]
+#[test]
+fn only_the_user_can_read_what_was_rescued() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let example = Example::new();
+    let copy = example.rescue();
+    let others = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o077;
+    let all = [&example.paths.data, &copy, &example.note()];
+    assert_eq!(all.map(|path| others(path)), [0; 3]);
+    example.confirm(&copy);
+    assert_eq!(all.map(|path| others(path)), [0; 3]);
+}
