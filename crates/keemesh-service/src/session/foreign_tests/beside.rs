@@ -114,3 +114,21 @@ fn a_program_that_never_stops_gets_a_file_beside_it() {
     add_outside(&beside, "Last");
     assert_eq!(save_all(&mut session), [NEWS, SaveReport::Done]);
 }
+
+/// Only saves that come to nothing one after the other count. Here the other program has
+/// the changes of the user each time, so that nothing is left to save.
+#[test]
+fn a_file_that_has_everything_ends_the_row() {
+    let (folder, path, mut session) = example();
+    let other = TestFolder::new();
+    for number in 0..MERGES + 3 {
+        add(&mut session, &format!("Own {number}"));
+        let copy = other.path().join(number.to_string());
+        session.copy_job(copy.clone()).unwrap().run().unwrap();
+        fs::copy(&copy, &path).unwrap();
+        add_outside(&path, &format!("Foreign {number}"));
+        assert_eq!(save_all(&mut session), [NEWS], "{number}");
+    }
+    assert_eq!(folder.names(), ["example.kdbx"]);
+    assert_eq!(sorted_titles_in(&path), own_titles(&session));
+}

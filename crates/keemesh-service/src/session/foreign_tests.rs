@@ -3,6 +3,7 @@
 
 mod beside;
 mod keys;
+mod rest;
 
 use std::{
     cell::{Cell, RefCell},

@@ -178,6 +178,10 @@ impl Session {
     /// The working copy has the state with this number.
     pub(crate) fn note_written(&mut self, revision: u64) {
         self.saved = self.saved.max(revision);
+        if self.is_saved() {
+            // Whatever a save has found before: nobody is waiting for another one.
+            self.merges = 0;
+        }
     }
 }
 

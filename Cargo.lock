@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-app"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "keemesh-platform",
  "keemesh-ui",
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-core"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "aes",
  "argon2",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-platform"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "arboard",
  "keemesh-core",
@@ -2734,7 +2734,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-service"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-sync"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-ui"
-version = "1.0.47-beta"
+version = "1.0.48-beta"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
