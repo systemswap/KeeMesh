@@ -154,6 +154,10 @@ impl Iterator for Visitors {
 /// Where the program that has the lock can be reached, unless it has just started or is
 /// about to end.
 fn address_in(lock: &Path) -> io::Result<Option<PathBuf>> {
+    // Nothing else is read: a pipe would have no end, and nobody would ever be told.
+    if !fs::metadata(lock)?.is_file() {
+        return Ok(None);
+    }
     let mut content = Vec::new();
     File::open(lock)?
         .take(LONGEST_ADDRESS)

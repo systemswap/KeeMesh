@@ -1,4 +1,4 @@
-use std::{ffi::OsStr, os::unix::fs::symlink};
+use std::{ffi::OsStr, os::unix::fs::symlink, process::Command, sync::mpsc::channel, thread};
 
 use super::*;
 use crate::{files::LockFile, testing::TestFolder};
@@ -176,6 +176,22 @@ fn half_an_address_is_none() {
         assert_eq!(written(wrong), None, "{wrong:?}");
     }
     assert_eq!(written(&[b'/'; 5000]), None);
+}
+
+/// A pipe has no end as long as somebody has it open, and a start of the program would wait
+/// for it for ever.
+#[test]
+fn a_pipe_in_the_place_of_the_lock_is_not_read() {
+    let folder = TestFolder::new();
+    let lock = folder.path().join("lock");
+    let made = Command::new("mkfifo").arg(&lock).status().unwrap();
+    assert!(made.success());
+    let mut options = File::options();
+    let mut pipe = options.read(true).write(true).open(&lock).unwrap();
+    pipe.write_all(b"/run/socket\0").unwrap();
+    let (sender, receiver) = channel();
+    thread::spawn(move || sender.send(address_in(&lock).unwrap()));
+    assert_eq!(receiver.recv_timeout(LONG), Ok(None));
 }
 
 /// Everything together has to happen up to the moment that was given.
