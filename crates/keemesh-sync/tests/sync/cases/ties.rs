@@ -19,16 +19,19 @@ fn second(link: Link) -> Link {
 }
 
 impl Scene {
-    /// The user gives the database this name, always in the same second. A program
-    /// that adds no second to the time of the last change leaves it like this.
+    /// The user gives the database and its topmost group this name, always in the
+    /// same second. A program that adds no second to the time of the last change
+    /// leaves it like this.
     fn name(&self, device: usize, name: &str) {
         let now = Time::from_unix(START / 1000).unwrap();
         let device = &self.devices[device];
         {
             let mut state = device.state.borrow_mut();
-            let meta = &mut state.memory.database.meta;
-            meta.name = Some(name.into());
-            meta.name_changed = now.into();
+            let database = &mut state.memory.database;
+            database.meta.name = Some(name.into());
+            database.meta.name_changed = now.into();
+            database.root.name = Some(name.into());
+            database.root.times.as_mut().unwrap().last_modified = now.into();
             state.revision += 1;
         }
         device.publish();
@@ -38,8 +41,9 @@ impl Scene {
     fn name_at_device(&self, device: usize) -> String {
         let state = self.devices[device].state.borrow();
         let disk = self.stage.world().format.read(&state.disk).unwrap();
-        assert_eq!(disk.database.meta.name, state.memory.database.meta.name);
-        text(&state.memory.database)
+        let name = text(&state.memory.database);
+        assert_eq!(text(&disk.database), name);
+        name
     }
 
     fn name_at_target(&self, server: usize) -> String {
@@ -49,7 +53,9 @@ impl Scene {
     }
 }
 
-fn text(database: &keemesh_core::model::Database) -> String {
+/// The name of the database, which is also the one of its topmost group.
+fn text(database: &Database) -> String {
+    assert_eq!(database.meta.name, database.root.name);
     database.meta.name.as_ref().unwrap().expose().to_owned()
 }
 
@@ -129,6 +135,47 @@ fn a_target_without_news_does_not_undo_those_of_another_one() {
             assert_eq!(scene.disk(0), disk);
             let writes = [Call::WriteDatabase, Call::WriteBeside];
             assert!(!scene.calls().iter().any(|call| writes.contains(call)));
+        }
+    }
+}
+
+/// Two targets have other values of the same second. The device that knows both
+/// decides once, and everybody has the same after that.
+#[test]
+fn two_targets_with_other_values_become_the_same() {
+    for link in [WEBDAV, PLAIN, SHARE] {
+        let scene = Scene::new(&[&[link, second(link)], &[link], &[second(link)]]);
+        scene.name(0, "at first");
+        for device in [0, 1, 2] {
+            assert!(scene.sync(device).iter().all(|status| *status == SYNCED));
+        }
+        scene.wait(3600);
+        scene.sync(0);
+        scene.name(1, "one");
+        scene.name(2, "two");
+        for device in [1, 2] {
+            assert_eq!(scene.sync(device), [SYNCED]);
+        }
+        assert_eq!(
+            [0, 1].map(|server| scene.name_at_target(server)),
+            ["one", "two"]
+        );
+
+        assert_eq!(scene.sync(0), [SYNCED, SYNCED]);
+        let name = scene.name_at_device(0);
+        assert!(["one", "two"].contains(&name.as_str()));
+        for device in [1, 2] {
+            assert_eq!(scene.sync(device), [SYNCED]);
+            assert_eq!(scene.name_at_device(device), name);
+        }
+        scene.calls();
+        for device in [0, 1, 2] {
+            assert!(scene.sync(device).iter().all(|status| *status == SYNCED));
+        }
+        let writes = [Call::WriteDatabase, Call::WriteBeside];
+        assert!(!scene.calls().iter().any(|call| writes.contains(call)));
+        for server in [0, 1] {
+            assert_eq!(scene.name_at_target(server), name);
         }
     }
 }

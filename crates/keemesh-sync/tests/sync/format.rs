@@ -12,8 +12,11 @@ use keemesh_core::{
     file,
     kdbx::{Limits, LockedFile, Settings, TransformedKey},
     key::{CompositeKey, KeyComponent, PasswordKey},
-    merge::{FileSettings, Merged, MergedSettings, merge, merge_settings},
-    model::Database,
+    merge::{
+        Change, FileSettings, Merged, MergedSettings, ObjectChange, ObjectKind, merge,
+        merge_settings,
+    },
+    model::{Database, Group},
     secret::SecretText,
 };
 use keemesh_sync::fingerprint::Checksum;
@@ -62,11 +65,29 @@ pub(crate) trait Format: Send + Sync {
 ///
 /// A merge can take a version back that a full history has dropped (KDBX-11): it
 /// always keeps the one that was the current one in the other file.
+///
+/// A group has no history. Of two states from the same second the one counts that
+/// is at the target (SYNC-17), so either one can be left after several targets.
 pub(crate) fn has_all_of(content: &Content, other: &Content) -> bool {
     let (merged, settings) = content.merge(other).unwrap();
-    let is_same = merged.local.objects.is_empty() && !settings.is_local_changed;
     let (own, other) = (&content.database, &other.database);
+    let mut changes = merged.local.objects.iter();
+    let is_same = changes.all(|change| is_tie(own, other, change)) && !settings.is_local_changed;
     is_same && (!merged.local.others || has_only_dropped(own, other))
+}
+
+/// Whether both sides have this group as new as each other at the same place, and
+/// the own one has tags if the other one has some.
+fn is_tie(own: &Database, other: &Database, change: &ObjectChange) -> bool {
+    if (change.kind, change.change) != (ObjectKind::Group, Change::Changed) {
+        return false;
+    }
+    let [own, other] = [own, other].map(|all| all.group(change.uuid).unwrap());
+    let times = |group: &Group| {
+        let times = group.times.as_ref().unwrap();
+        [&times.last_modified, &times.location_changed].map(|time| time.get().unwrap())
+    };
+    times(own) == times(other) && (own.tags.is_some() || other.tags.is_none())
 }
 
 /// Whether a target with this content does not have to be written for the other
