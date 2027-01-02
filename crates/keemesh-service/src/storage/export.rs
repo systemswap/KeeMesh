@@ -45,7 +45,16 @@ pub(crate) fn export(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Resul
     remove_old_parts(folder_of(&target));
     match open_file(&target) {
         Ok(Some(old)) if !begins_like_a_database(&old)? => {
-            replace(&target, part_name, Some(old), content, watch)
+            let watch = |step| {
+                watch(step)?;
+                // A large attachment takes a while. The user has agreed to what was there
+                // before.
+                if step == Step::Rename && is_a_database(&target)? {
+                    return Err(io::ErrorKind::AlreadyExists.into());
+                }
+                Ok(())
+            };
+            replace(&target, part_name, Some(old), content, &watch)
         }
         Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
         // Nobody has agreed to replace a file that appears now.
@@ -55,6 +64,16 @@ pub(crate) fn export(path: &Path, content: &[u8], watch: Watch<'_>) -> io::Resul
         }
         // If even its name cannot be looked up, it is the folder.
         Err(error) if target.symlink_metadata().is_ok() => Err(of_file(error)),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether there is a database with this name. A file that is gone is none.
+fn is_a_database(path: &Path) -> io::Result<bool> {
+    match open_file(path) {
+        Ok(Some(file)) => begins_like_a_database(&file),
+        Ok(None) => Ok(false),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),
     }
 }

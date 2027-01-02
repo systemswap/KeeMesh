@@ -8,6 +8,8 @@ mod foreign;
 mod in_use;
 mod plain;
 #[cfg(unix)]
+mod plain_races;
+#[cfg(unix)]
 pub(crate) mod power;
 #[cfg(target_os = "linux")]
 mod twice;
