@@ -141,6 +141,9 @@ fn full() -> Config {
         let file = "/example/one.kdbx".into();
         config.note_message(one, Message { kind, file });
     }
+    let mut remarks = keemesh_core::file::Remarks::default();
+    remarks.document.unreadable_values = 3;
+    config.note_finding(one, crate::Finding::of(&remarks));
     config
 }
 

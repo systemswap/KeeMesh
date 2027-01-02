@@ -2990,6 +2990,18 @@ msgid "The file name is too long. It can have 255 characters at most, and letter
 msgstr "Der Dateiname ist zu lang. Er darf höchstens 255 Zeichen haben, und Buchstaben wie „ä“ zählen doppelt oder mehr."
 
 #: ui/pages/notices.slint
+msgid "This file contains details that this version of KeeMesh does not know. They are kept when it is saved."
+msgstr "Diese Datei enthält Angaben, die diese Version von KeeMesh nicht kennt. Sie bleiben beim Speichern erhalten."
+
+#: ui/pages/notices.slint
+msgid "Some details in this file are damaged or incomplete. KeeMesh shows what it can read."
+msgstr "Einige Angaben in dieser Datei sind beschädigt oder unvollständig. KeeMesh zeigt, was es lesen kann."
+
+#: ui/pages/notices.slint
+msgid "This file contains data that KeeMesh cannot assign to anything. It is no longer in the file after the next save. If you need it, make a copy of the file first."
+msgstr "Diese Datei enthält Daten, die KeeMesh nicht zuordnen kann. Nach dem nächsten Speichern sind sie nicht mehr in der Datei. Wenn Sie sie brauchen, kopieren Sie vorher die Datei."
+
+#: ui/pages/notices.slint
 msgid "The file name “{}” does not work on every device (Windows, Linux, Android). To change it, use “Change place…” in the settings of the database."
 msgstr "Der Dateiname „{}“ geht nicht auf jedem Gerät (Windows, Linux, Android). Ändern können Sie ihn mit „Speicherort ändern…“ in den Einstellungen der Datenbank."
 

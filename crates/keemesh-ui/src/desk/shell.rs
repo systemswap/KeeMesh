@@ -83,7 +83,15 @@ fn is_inside(page: Page) -> bool {
 /// Whether a message is still of use when the database is locked. It must not
 /// contain anything from the content.
 pub(super) fn outlives_lock(topic: Topic) -> bool {
-    matches!(topic, Topic::Merged | Topic::CopySaved | Topic::CopyFailed)
+    matches!(
+        topic,
+        Topic::Merged
+            | Topic::CopySaved
+            | Topic::CopyFailed
+            | Topic::UnknownContent
+            | Topic::DamagedContent
+            | Topic::UnplacedContent
+    )
 }
 
 impl Desk {

@@ -225,7 +225,7 @@ fn replace_paths(window: &MainWindow, places: &[(String, String)]) {
     settings.set_sync(sync);
     let databases = window.global::<StartPage>().get_databases();
     for (index, mut row) in databases.iter().enumerate() {
-        row.folder = replaced(row.folder);
+        (row.folder, row.path) = (replaced(row.folder), replaced(row.path));
         databases.set_row_data(index, row);
     }
     let notices = window.global::<Shell>().get_notices();

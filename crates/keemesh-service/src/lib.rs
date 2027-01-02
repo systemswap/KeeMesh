@@ -13,6 +13,7 @@ mod credentials;
 mod derivation;
 mod error;
 pub mod file_name;
+mod finding;
 mod foreign;
 mod jobs;
 mod keys;
@@ -34,6 +35,7 @@ pub use auto_lock::AutoLock;
 pub use credentials::{Credentials, KeyFileContent, read_key_file};
 pub use derivation::JobControl;
 pub use error::{Error, Result};
+pub use finding::{Finding, FindingKind};
 pub use jobs::{
     CopyJob, CostJob, CreateJob, ExportJob, LookJob, SaveJob, SaveReport, Saved, TakeInJob,
     UnlockJob,

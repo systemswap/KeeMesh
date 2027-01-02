@@ -364,6 +364,8 @@ impl Notes {
         Self {
             // The tree looks as before.
             expanded: self.expanded.clone(),
+            // It has the same content, of which the user has heard.
+            finding: self.finding,
             targets,
             pending_since: self.pending_since,
             ..Self::default()

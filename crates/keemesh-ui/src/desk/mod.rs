@@ -26,6 +26,7 @@ mod entered;
 mod events;
 mod file_names;
 mod files;
+mod findings;
 mod folder;
 mod folder_choice;
 mod former;

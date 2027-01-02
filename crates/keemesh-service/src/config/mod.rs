@@ -22,7 +22,7 @@ use std::{
 
 use keemesh_core::{generator, model::Uuid};
 
-use crate::rescue::FoundRescue;
+use crate::{finding::Finding, rescue::FoundRescue};
 
 pub(crate) use document::{Field, Object};
 pub use messages::{Message, MessageKind};
@@ -187,6 +187,8 @@ pub(crate) struct Notes {
     pub(crate) rescued: Vec<RescueCopy>,
     /// See [`Config::messages`].
     messages: Vec<Message>,
+    /// See [`Config::note_finding`].
+    finding: Option<Finding>,
     targets: Vec<Target>,
     /// See [`Config::pending_since`].
     pending_since: Option<SystemTime>,
@@ -292,6 +294,17 @@ impl Config {
         if let Some(notes) = self.notes.get_mut(path) {
             notes.rescued.retain(|rescued| rescued.path != copy);
         }
+    }
+
+    /// What was found in the file of a database when it was opened. Returns whether the
+    /// user has to be told: that is once, and once more only when there is something
+    /// else or more of it.
+    pub fn note_finding(&mut self, path: &Path, finding: Option<Finding>) -> bool {
+        if finding.is_none() && !self.notes.contains_key(path) {
+            return false;
+        }
+        let told = std::mem::replace(&mut self.notes_of(path).finding, finding);
+        finding.is_some_and(|finding| finding.is_news_after(told))
     }
 
     /// Puts a database on the start page that is not there, with the name of its file.

@@ -184,6 +184,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     set(database, "expanded_groups", &notes.expanded, None);
     set(database, "rescued", &notes.rescued, Vec::new());
     set(database, "messages", &notes.messages, Vec::new());
+    set(database, "finding", &notes.finding, None);
     target_document::write(database, &notes.targets);
     set(database, "pending_since", &notes.pending_since, None);
     set(database, FORMER_FILES, &notes.former, Vec::new());
@@ -194,6 +195,7 @@ fn read_notes(database: &Object) -> Notes {
         expanded: get(database, "expanded_groups", None),
         rescued: get(database, "rescued", Vec::new()),
         messages: get(database, "messages", Vec::new()),
+        finding: get(database, "finding", None),
         targets: target_document::read(database),
         pending_since: get(database, "pending_since", None),
         former: get(database, FORMER_FILES, Vec::new()),

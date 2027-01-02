@@ -306,6 +306,7 @@ impl Desk {
             self.save_config();
         }
         self.point_out_file_name(id);
+        self.point_out_finding(id);
         self.remember_formers(id);
         self.start_browsing(id);
         self.sync_after_opening(id);
