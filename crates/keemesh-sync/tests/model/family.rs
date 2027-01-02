@@ -219,7 +219,7 @@ fn check(seed: u64, rules: Rules, findings: &mut Findings) {
     let first = State::of(&Content::from_file(&play.devices[0].disk).unwrap().database);
     for device in &play.devices[1..] {
         let own = State::of(&Content::from_file(&device.disk).unwrap().database);
-        for what in first.differences(&own) {
+        for what in first.disagreements(&own) {
             found.push(format!("LOST: devices are not the same: {what}"));
         }
     }
@@ -229,7 +229,7 @@ fn check(seed: u64, rules: Rules, findings: &mut Findings) {
             .map(|file| Content::from_file(&file.content))
         {
             Some(Ok(content)) => {
-                for what in State::of(&content.database).differences(&first) {
+                for what in State::of(&content.database).disagreements(&first) {
                     found.push(format!("LOST: the place is not the same: {what}"));
                 }
             }

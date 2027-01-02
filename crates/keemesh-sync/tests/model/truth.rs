@@ -193,6 +193,18 @@ impl State {
         }
         found
     }
+
+    /// The same for two copies that nobody writes any more. Their limits for the
+    /// histories can differ: a merge never lowers the own one (SYNC-20, KDBX-11), and that
+    /// alone is no reason to write the target (SYNC-22).
+    pub(crate) fn disagreements(&self, other: &Self) -> Vec<String> {
+        let [own, other] = [self, other].map(|state| {
+            let mut state = state.clone();
+            state.settings.remove("limits");
+            state
+        });
+        own.differences(&other)
+    }
 }
 
 impl Truth {
