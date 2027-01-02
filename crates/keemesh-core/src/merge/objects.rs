@@ -6,6 +6,7 @@ use super::{
     ChangedOnBothSides, Conflict, DiscardedMove, Log, Subject,
     deletions::{Rescues, Verdict, change_after, judge},
     encoding::Digester,
+    fuller::fill_group,
     histories::{join_marks_of_loser, unite_histories},
     icon_references::Disputed,
     limits::Limits,
@@ -344,8 +345,8 @@ fn merge_group(
             let top = view.last_top_visible_entry.clone();
             groups.remote.expanded = expanded;
             groups.remote.last_top_visible_entry = top;
-            let groups = groups.as_ref();
-            let keys = groups.try_map(|group| key(group, rules.digester))?;
+            let keys = groups.as_ref();
+            let keys = keys.try_map(|group| key(group, rules.digester))?;
             let winner = keys.as_ref().map(|key| key.time).later();
             if keys.local.time == keys.remote.time && !keys.is_same() {
                 let conflict = Conflict {
@@ -353,7 +354,11 @@ fn merge_group(
                     discarded: winner.other(),
                 };
                 push(&mut rules.log.conflicts, conflict)?;
+                // The program that has written the target may not know the tags. That
+                // its group counts for the rest does not say that it has none.
+                fill_group(&mut groups.remote, &groups.local, rules.digester)?;
             }
+            let groups = groups.as_ref();
             current(&groups, &keys, winner, location, rules.digester)?
         }
         (Some(only), None) | (None, Some(only)) => only.object.copy_alone()?,

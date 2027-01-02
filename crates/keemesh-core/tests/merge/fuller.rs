@@ -1,11 +1,14 @@
 //! The same version in two forms, one of which lacks what an older version of
 //! the format cannot hold or what a program does not know (SYNC-16, KDBX-05).
 
+use std::sync::Arc;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use keemesh_core::{
     edit::delete_icons,
     merge::{Log, merge},
     model::{Database, Value},
+    secret::SecretBytes,
 };
 
 use crate::{
@@ -327,6 +330,38 @@ fn the_fuller_form_with_the_icon_of_the_target() {
         assert!(merged.remote.is_empty());
         let is_group = place == "group";
         assert_eq!(merged.log.conflicts.len(), usize::from(is_group));
+    }
+}
+
+/// Both sides have changed a group or an icon in the same second, and the target
+/// lacks something as well, because an older program has written it. Its values
+/// count, but that is no reason to give up the tags of a group or the name of an
+/// icon.
+#[test]
+fn what_the_target_lacks_stays_after_a_tie() {
+    let with = |place: &str, part: &str, value: u8| {
+        let mut database = document(&[(place, part)]);
+        if place == "group" {
+            database.root.groups[0].name = Some(format!("Group {value}").into());
+        } else {
+            let icons = database.meta.custom_icons.as_mut().unwrap();
+            icons.icons[0].data = Arc::new(SecretBytes::from(vec![value; 3])).into();
+        }
+        database
+    };
+    let parts = [
+        ("group", "<Tags>one</Tags>", "<Tags>two</Tags>"),
+        ("group", UNKNOWN[0], UNKNOWN[1]),
+        ("icon", "<Name>one</Name>", "<Name>two</Name>"),
+        ("icon", UNKNOWN[0], UNKNOWN[1]),
+    ];
+    for (place, part, other) in parts {
+        for (target, expected) in [("", part), (other, other), (part, part)] {
+            let result = merged(&with(place, part, 1), &with(place, target, 2));
+            assert_same(&result.database, &with(place, expected, 2), part);
+            assert_eq!(result.log.conflicts.len(), 1);
+            assert!(result.remote.is_empty(), "{part}");
+        }
     }
 }
 

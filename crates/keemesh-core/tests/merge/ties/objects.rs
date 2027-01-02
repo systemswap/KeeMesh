@@ -78,11 +78,13 @@ pub(super) fn properties(own: &mut Group, others: [Option<&Group>; 2], disputed:
         return true;
     }
     let mut times = other.times.clone();
-    if let Some(own) = &own.times {
+    // Also if it has none: the place and the uses are no properties.
+    if times.is_some() || own.times.is_some() {
+        let own = own.times.clone().unwrap_or_default();
         let times = times.get_or_insert_default();
-        times.location_changed.clone_from(&own.location_changed);
-        times.last_accessed.clone_from(&own.last_accessed);
-        times.usage_count.clone_from(&own.usage_count);
+        times.location_changed = own.location_changed;
+        times.last_accessed = own.last_accessed;
+        times.usage_count = own.usage_count;
     }
     *own = Group {
         entries: std::mem::take(&mut own.entries),
@@ -94,6 +96,21 @@ pub(super) fn properties(own: &mut Group, others: [Option<&Group>; 2], disputed:
         ..other.clone()
     };
     true
+}
+
+/// Gives the group of the other side what its file lacks, as the merge does in a tie:
+/// what the local one has and it has not is no older value. Nothing else may be new.
+pub(super) fn fill_properties(other: &mut Group, own: &Group, merged: &Group) {
+    // A text that consists of separators names no tag.
+    let [known, others, taken] = [own, &*other, merged].map(|group| group.tags().unwrap());
+    assert_eq!(taken, if others.is_empty() { known } else { others });
+    other.tags.clone_from(&merged.tags);
+    other.unknown.clone_from(&merged.unknown);
+    other.custom_data.clone_from(&merged.custom_data);
+    if let Some(times) = &merged.times {
+        let unknown = &mut other.times.get_or_insert_default().unknown;
+        unknown.clone_from(&times.unknown);
+    }
 }
 
 pub(super) fn changed(version: &EntryVersion) -> Option<Time> {

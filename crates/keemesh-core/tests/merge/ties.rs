@@ -15,11 +15,13 @@ use std::collections::BTreeMap;
 use keemesh_core::{
     kdbx::Attachment,
     merge::checksum,
-    model::{CustomDataItem, Database, EntryVersion, Meta, Time, Times, Unknown, Uuid, Value},
+    model::{
+        CustomDataItem, CustomIcon, Database, EntryVersion, Meta, Time, Times, Unknown, Uuid, Value,
+    },
     secret::{SecretBytes, SharedText},
 };
 
-use self::objects::{changed, icon_references, properties};
+use self::objects::{changed, fill_properties, icon_references, properties};
 use crate::{
     contents::numbers_of_unknown,
     lacking::{Lacks, drop_parts},
@@ -28,7 +30,8 @@ use crate::{
 /// Both sides without ties.
 pub(crate) struct Settled {
     pub(crate) local: Database,
-    /// This one only gets the merged limits for the histories.
+    /// This one only gets the merged limits for the histories and, if there is a tie,
+    /// what its file lacks.
     pub(crate) remote: Database,
     /// The other limits, and what they mean for the comparison.
     pub(crate) limits: Limits,
@@ -152,7 +155,7 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
         }
     }
     settings(&mut own.meta, &remote.meta, result);
-    icons(own, remote, result);
+    icons(own, &mut settled.remote, result);
     let disputed = disputed(local, remote);
     let parents = [local, remote].map(parents);
     let mut moved = |uuid: Uuid, own: &mut Option<Times>, previous: &Value<Uuid>, other| {
@@ -168,6 +171,7 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
             }
         }
     };
+    let mut ties = Vec::new();
     let mut open = vec![&mut own.root];
     while let Some(group) = open.pop() {
         if let Some(other) = remote.group(group.uuid) {
@@ -180,6 +184,9 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
             let icons = [group.custom_icon(), other.custom_icon()];
             let is_disputed = icons.iter().flatten().any(|icon| disputed.contains(icon));
             settled.has_disputed_group |= is_tie && has_other_icon && is_disputed;
+            if let Some(merged) = merged.filter(|_| is_tie) {
+                ties.push(merged);
+            }
         }
         for entry in &mut group.entries {
             let Some(other) = remote.entry(entry.uuid()) else {
@@ -200,6 +207,11 @@ pub(crate) fn settle(local: &Database, remote: &Database, result: &Database) -> 
             }
         }
         open.extend(&mut group.groups);
+    }
+    for merged in ties {
+        let own = local.group(merged.uuid).unwrap();
+        let other = settled.remote.group_mut(merged.uuid).unwrap();
+        fill_properties(other, own, merged);
     }
     settled
 }
@@ -340,18 +352,34 @@ fn settings(own: &mut Meta, other: &Meta, result: &Database) {
     }
 }
 
-fn icons(own: &mut Database, other: &Database, result: &Database) {
+fn icons(own: &mut Database, other: &mut Database, result: &Database) {
     let icons = own.meta.custom_icons.iter_mut();
+    let others = other.meta.custom_icons.iter_mut();
+    let mut others: Vec<_> = others.flat_map(|all| &mut all.icons).collect();
     for icon in icons.flat_map(|all| &mut all.icons) {
-        let other = icon.uuid.and_then(|uuid| other.meta.custom_icon(uuid));
+        let Some(uuid) = icon.uuid else { continue };
+        let other = others.iter_mut().find(|other| other.uuid == Some(uuid));
         let Some(other) = other else { continue };
+        let merged = result.meta.custom_icon(uuid);
         let is_other = icon.data != other.data
             || is_other_text(icon.name.as_ref(), other.name.as_ref())
             || is_other_unknown(&icon.unknown, &other.unknown)
             // If one only has more unknown content than the other one, the result has
             // all of it, and there is no tie.
-            || icon.uuid.and_then(|uuid| result.meta.custom_icon(uuid)) == Some(other);
+            || merged == Some(&**other);
         if is_tie(&icon.last_modified, &other.last_modified) && is_other {
+            if let Some(merged) = merged {
+                let name = |icon: &CustomIcon| {
+                    let name = icon.name.as_ref().map(|name| name.expose().to_owned());
+                    name.unwrap_or_default()
+                };
+                let [known, others] = [&*icon, &**other].map(name);
+                assert_eq!(name(merged), if others.is_empty() { known } else { others });
+                other.name.clone_from(&merged.name);
+                // It is the same, but one file can have a text there that is no time.
+                other.last_modified.clone_from(&merged.last_modified);
+                other.unknown.clone_from(&merged.unknown);
+            }
             if icon.last_modified.get().is_none() {
                 *icon = other.clone();
             }

@@ -17,9 +17,11 @@
 //! for it, nothing says which one is newer. Then the remote side counts, which is
 //! the file at the target. It is the same one for all devices, so they come together
 //! there, and nobody has to write it for that. A device with another program that
-//! always keeps its own state in this case comes to rest as well. [`Log`] names the
-//! value of the local side that is gone. Only of an entry both versions are kept, and
-//! which one is the current one is decided by the contents.
+//! always keeps its own state in this case comes to rest as well. What a file can lack
+//! although nobody has taken it away, as the tags of a group or the name of an icon,
+//! still comes from the local side if the target has none, see `fuller`. [`Log`] names
+//! the value of the local side that is gone. Only of an entry both versions are kept,
+//! and which one is the current one is decided by the contents.
 //!
 //! # The rules
 //!

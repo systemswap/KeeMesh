@@ -97,16 +97,21 @@ impl Icons {
                 return Ok(both.local.max(both.remote));
             }
             let side = keys.as_ref().map(|key| key.time).later();
-            if keys.local.time == keys.remote.time
-                && let Some(uuid) = both.local.uuid
-            {
+            if keys.local.time != keys.remote.time {
+                return Ok(both.into_side(side));
+            }
+            if let Some(uuid) = both.local.uuid {
                 let conflict = Conflict {
                     subject: Subject::Icon(uuid),
                     discarded: side.other(),
                 };
                 push(conflicts, conflict)?;
             }
-            Ok(both.into_side(side))
+            // The program that has written the target may not know the names.
+            let other = both.get(side.other()).copy()?;
+            let mut icon = both.into_side(side);
+            fill_icon(&mut icon, &other, digester)?;
+            Ok(icon)
         })?;
         for icon in &mut icons {
             let verdict = icon.uuid.and_then(|uuid| self.verdicts.get(&uuid));
