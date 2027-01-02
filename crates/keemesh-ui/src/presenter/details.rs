@@ -10,7 +10,14 @@ use keemesh_core::{
     totp::{self, Setup},
 };
 
-use super::{STANDARD_ORDER, icon::IconRef, path_text, shown_text, tree::path_to};
+use super::{
+    STANDARD_ORDER,
+    icon::IconRef,
+    path_text,
+    shortened::{LINE, TEXT},
+    shown_text,
+    tree::path_to,
+};
 
 /// The details of an entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,12 +106,12 @@ impl Details {
             .and_then(|times| times.expiry.get());
         Ok(Self {
             entry: entry.uuid(),
-            title: shown_text(&mut references, entry, field_name::TITLE)?,
+            title: shown_text(&mut references, entry, field_name::TITLE, LINE)?,
             path: path_text(&path_to(database, entry.uuid())),
             icon: IconRef::of_version(version),
             fields,
             notes: match notes {
-                Some(_) => shown_text(&mut references, entry, field_name::NOTES)?,
+                Some(_) => shown_text(&mut references, entry, field_name::NOTES, TEXT)?,
                 None => String::new(),
             },
             tags: version.tags()?.into_iter().map(str::to_owned).collect(),

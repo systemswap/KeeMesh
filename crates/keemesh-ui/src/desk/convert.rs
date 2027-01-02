@@ -3,11 +3,13 @@
 use std::path::Path;
 
 use keemesh_core::{edit::EntryPart, model::field_name};
+use slint::SharedString;
 
 use super::pictures::Pictures;
 use crate::{
     generated::{self, PartKind, Strength, StrengthLevel},
     presenter::{
+        shortened::{LINE, ROWS, beginning},
         strength::{self, Level},
         tree::{Kind, TreeRow},
         tree_lines,
@@ -60,6 +62,20 @@ pub(super) fn field_kind(name: &str) -> PartKind {
         field_name::NOTES => PartKind::Notes,
         _ => PartKind::Field,
     }
+}
+
+/// A text that stands in one line, as the window gets it.
+pub(super) fn line(text: &str) -> SharedString {
+    beginning(text, LINE).as_ref().into()
+}
+
+/// The first rows of a list of which the window draws all, with one more at the end if
+/// there are more than [`ROWS`] in the database.
+pub(super) fn with_rest<T>(mut rows: Vec<T>, count: usize, rest: impl FnOnce() -> T) -> Vec<T> {
+    if count > ROWS {
+        rows.push(rest());
+    }
+    rows
 }
 
 /// The kind of a part and its own name, if it has one.

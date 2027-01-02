@@ -304,7 +304,7 @@ impl Desk {
         let large = draft
             .attachments()
             .find(|(_, size)| *size >= LARGE_ATTACHMENT);
-        page.set_large_attachment(large.map_or("", |(name, _)| name).into());
+        page.set_large_attachment(convert::line(large.map_or("", |(name, _)| name)));
     }
 
     /// Removes everything that was entered from the window.
@@ -368,7 +368,7 @@ fn show_place(page: &EntryEditor<'_>, draft: &Draft, database: &Database) {
     };
     page.set_is_new(matches!(draft.target, Target::New { .. }));
     page.set_group(group.into());
-    page.set_name(name.into());
+    page.set_name(convert::line(name));
 }
 
 /// Fills the fields when an editor is opened. After that they belong to the

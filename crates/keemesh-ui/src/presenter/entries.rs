@@ -9,7 +9,7 @@ use keemesh_core::{
     search::{self, Found, Object, Query},
 };
 
-use super::{icon::IconRef, path_text, shown_text, sort_key};
+use super::{icon::IconRef, path_text, shortened::LINE, shown_text, sort_key};
 
 /// An entry in the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,9 +174,9 @@ fn row<'a>(
     let version = &entry.current;
     Ok(EntryRow {
         uuid: entry.uuid(),
-        title: shown_text(references, entry, field_name::TITLE)?,
-        user_name: shown_text(references, entry, field_name::USER_NAME)?,
-        address: shown_text(references, entry, field_name::URL)?,
+        title: shown_text(references, entry, field_name::TITLE, LINE)?,
+        user_name: shown_text(references, entry, field_name::USER_NAME, LINE)?,
+        address: shown_text(references, entry, field_name::URL, LINE)?,
         path,
         modified: version
             .times

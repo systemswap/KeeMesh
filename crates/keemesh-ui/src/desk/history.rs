@@ -9,12 +9,18 @@ use keemesh_core::{
 };
 use slint::{ComponentHandle, Model, SharedString};
 
-use super::{Desk, Handle, connect, convert, editor::Editor, tab::TabId};
+use super::{
+    Desk, Handle, connect,
+    convert::{self, line, with_rest},
+    editor::Editor,
+    tab::TabId,
+};
 use crate::{
     generated::{self, History, MainWindow, PartNames, PartValue, PartValues, StandardIcons},
     presenter::{
         date,
         history::{self, ComparedPart, Content, Revealed, VersionRow},
+        shortened::{LINE, REST, ROWS, Room, beginning},
         size,
     },
 };
@@ -58,7 +64,7 @@ impl HistoryView {
         let Some(entry) = database.entry(self.entry) else {
             return false;
         };
-        entry.current.title().clone_into(&mut self.title);
+        self.title = beginning(entry.current.title(), LINE).into_owned();
         match history::versions(entry) {
             Ok(versions) => self.versions = versions,
             Err(error) => {
@@ -253,17 +259,23 @@ impl Desk {
             return;
         };
         let page = window.global::<History>();
-        let versions = view
-            .versions
-            .iter()
-            .map(|row| self.version_row(window, row));
+        let mut room = Room::new();
+        let versions = view.versions.iter();
+        let versions = versions.map(|row| self.version_row(window, row, &mut room));
         self.lists.versions.set(versions.collect());
-        let parts = view
-            .parts
-            .iter()
-            .enumerate()
-            .map(|(index, part)| self.part_row(window, part, view.revealed.contains(&index)));
-        self.lists.compared.set(parts.collect());
+        let mut room = Room::new();
+        let parts = view.parts.iter().enumerate().take(ROWS);
+        let parts = parts.map(|(index, part)| {
+            let is_revealed = view.revealed.contains(&index);
+            self.part_row(window, part, is_revealed, &mut room)
+        });
+        let parts = with_rest(parts.collect(), view.parts.len(), || {
+            generated::ComparedPart {
+                name: REST.into(),
+                ..generated::ComparedPart::default()
+            }
+        });
+        self.lists.compared.set(parts);
         page.set_title(view.title.as_str().into());
         page.set_selected(convert::index(view.selected));
         page.set_shortened(view.is_shortened);
@@ -272,17 +284,23 @@ impl Desk {
         page.set_problem(view.problem.into());
     }
 
-    fn version_row(&self, window: &MainWindow, row: &VersionRow) -> generated::VersionRow {
+    fn version_row(
+        &self,
+        window: &MainWindow,
+        row: &VersionRow,
+        room: &mut Room,
+    ) -> generated::VersionRow {
         let names = window.global::<PartNames>();
         let (form, local) = (self.date_form(), self.local_time.as_ref());
-        let changes = row.changes.iter().map(|part| {
+        let changes = row.changes.iter().take(ROWS).map(|part| {
             let (kind, name) = convert::part_kind(part);
-            names.invoke_text(kind, name.into()).to_string()
+            names.invoke_text(kind, line(name)).to_string()
         });
+        let changes = changes.collect::<Vec<_>>().join(", ");
         let time = row.time.map(|time| date::moment_text(time, form, local));
         generated::VersionRow {
             time: time.unwrap_or_default().into(),
-            changes: changes.collect::<Vec<_>>().join(", ").into(),
+            changes: room.take(&changes).as_ref().into(),
             current: row.index.is_none(),
             oldest: row.is_oldest,
             merged: row.is_merged,
@@ -294,15 +312,16 @@ impl Desk {
         window: &MainWindow,
         part: &ComparedPart,
         is_revealed: bool,
+        room: &mut Room,
     ) -> generated::ComparedPart {
         let (kind, name) = convert::part_kind(&part.part);
         let is_hidden = part.is_protected && !is_revealed;
-        let value = |content: &Content| {
+        let mut value = |content: &Content| {
             // A hidden value does not leave the program.
             if is_hidden {
                 SharedString::default()
             } else {
-                self.value_text(window, content)
+                self.value_text(window, content, room)
             }
         };
         let length = |content: &Content| match content {
@@ -311,7 +330,7 @@ impl Desk {
         };
         generated::ComparedPart {
             kind,
-            name: name.into(),
+            name: line(name),
             earlier: value(&part.earlier),
             current: value(&part.current),
             protected: part.is_protected,
@@ -324,16 +343,16 @@ impl Desk {
     }
 
     /// What a version has in one of its parts, as text.
-    fn value_text(&self, window: &MainWindow, content: &Content) -> SharedString {
+    fn value_text(&self, window: &MainWindow, content: &Content, room: &mut Room) -> SharedString {
         let texts = window.global::<PartValues>();
         let (form, local) = (self.date_form(), self.local_time.as_ref());
         match content {
             Content::Missing => SharedString::default(),
-            Content::Text(text) => text.expose().into(),
+            Content::Text(text) => room.take(text.expose()).as_ref().into(),
             Content::File(bytes) => {
                 size::text(*bytes, if self.is_german() { ',' } else { '.' }).into()
             }
-            Content::Tags(tags) => tags.join(", ").into(),
+            Content::Tags(tags) => room.take(&tags.join(", ")).as_ref().into(),
             Content::Icon(number) => {
                 let names = window.global::<StandardIcons>().get_names();
                 let place = usize::try_from(*number).ok();

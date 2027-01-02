@@ -8,12 +8,13 @@
 
 use keemesh_core::{
     edit,
-    model::{Database, Entry, Group, Uuid, field_name},
+    model::{Database, Entry, Uuid, field_name},
     refs::References,
 };
 
 use super::{
     entries::EntryRow,
+    shortened::{LINE, beginning},
     shown_text, sort_key,
     tree::{TreeOrder, TreeRow, around, is_inside},
 };
@@ -164,10 +165,16 @@ pub(crate) fn own_place(database: &Database, parent: Uuid, object: Uuid) -> Opti
 /// What the tree shows of a group or an entry, and what it is sorted by.
 fn title(database: &Database, object: Uuid) -> Option<String> {
     if let Some(group) = database.group(object) {
-        return Some(Group::name(group).to_owned());
+        return Some(beginning(group.name(), LINE).into_owned());
     }
     let entry = database.entry(object)?;
-    shown_text(&mut References::new(database), entry, field_name::TITLE).ok()
+    shown_text(
+        &mut References::new(database),
+        entry,
+        field_name::TITLE,
+        LINE,
+    )
+    .ok()
 }
 
 /// The groups or the entries of an open group.

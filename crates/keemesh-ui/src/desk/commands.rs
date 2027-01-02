@@ -14,7 +14,10 @@ use super::{
     switching::Wish,
     tab::TabId,
 };
-use crate::generated::{Command, Commands, FileDialogTexts, IconList, MainWindow, Page, Question};
+use crate::{
+    generated::{Command, Commands, FileDialogTexts, IconList, MainWindow, Page, Question},
+    presenter::shortened::{LINE, beginning},
+};
 
 pub(super) fn connect(window: &MainWindow, handle: &Handle) {
     connect! { handle, window.global::<Commands>();
@@ -171,7 +174,7 @@ impl Desk {
             let entry = database.entry(object).map(|entry| entry.current.title());
             entry.or_else(|| Some(database.group(object)?.name()))
         });
-        name.unwrap_or_default().to_owned()
+        beginning(name.unwrap_or_default(), LINE).into_owned()
     }
 
     fn ask_to_empty_recycle_bin(&mut self, id: TabId) {

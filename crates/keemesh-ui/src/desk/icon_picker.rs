@@ -14,7 +14,7 @@ use slint::{ComponentHandle, Image, Model};
 
 use super::{
     Desk, Handle, connect,
-    convert::{index, place},
+    convert::{index, line, place},
     dialogs::OpenDialog,
     forms::FormId,
     icon_files::Goal,
@@ -234,7 +234,7 @@ impl Desk {
             };
             NamedIcon {
                 icon: picker.icon(icon, &tab.pictures),
-                name: name.expose().into(),
+                name: line(name.expose()),
             }
         });
         self.lists.picked_icons.set(rows.collect());

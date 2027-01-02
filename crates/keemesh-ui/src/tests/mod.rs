@@ -32,6 +32,7 @@ mod kept_messages;
 mod layouts;
 mod leaving;
 mod loading;
+mod long_texts;
 mod low_window;
 mod meanwhile;
 mod menu_keys;

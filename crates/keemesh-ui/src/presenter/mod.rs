@@ -17,11 +17,13 @@ pub(crate) mod icon;
 pub(crate) mod icon_choice;
 pub(crate) mod import;
 pub(crate) mod problem;
+pub(crate) mod shortened;
 pub(crate) mod size;
 pub(crate) mod strength;
 pub(crate) mod tree;
 pub(crate) mod tree_lines;
 
+use self::shortened::{LINE, beginning};
 use keemesh_core::{
     Result,
     model::{Entry, Group, field_name},
@@ -37,26 +39,38 @@ use keemesh_core::{
 /// is: these texts are always visible (SEC-30).
 ///
 /// A list uses the same `references` for all its rows. They remember what was
-/// found.
+/// found. Of a long text there are only the first `most` characters: thousands
+/// of entries can refer to the same one.
 pub(crate) fn shown_text<'a>(
     references: &mut References<'a>,
     entry: &'a Entry,
     field: &str,
+    most: usize,
 ) -> Result<String> {
     let text = entry.current.text(field);
     if refs::has_references(text) {
         let resolved = references.resolve_field(entry, field)?;
         if !resolved.is_protected {
-            return Ok(resolved.text.expose().to_owned());
+            return Ok(beginning(resolved.text.expose(), most).into_owned());
         }
     }
-    Ok(text.to_owned())
+    Ok(beginning(text, most).into_owned())
 }
 
-/// The names of the groups from the topmost one, as one text.
+/// The names of the groups from the topmost one, as one text in one line.
 pub(crate) fn path_text(groups: &[&Group]) -> String {
-    let names: Vec<&str> = groups.iter().map(|group| group.name()).collect();
-    names.join(" / ")
+    let mut path = String::new();
+    for (number, group) in groups.iter().enumerate() {
+        if number > 0 {
+            path.push_str(" / ");
+        }
+        path.push_str(&beginning(group.name(), LINE));
+        // Every entry in a list of matches has its own copy.
+        if path.chars().count() > LINE {
+            break;
+        }
+    }
+    beginning(&path, LINE).into_owned()
 }
 
 /// The order in which texts are listed: upper case, lower case and accents are
@@ -73,3 +87,30 @@ pub(crate) const STANDARD_ORDER: [&str; 5] = [
     field_name::URL,
     field_name::NOTES,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_one_line_long_at_most() {
+        let groups = |names: &[&str]| -> Vec<Group> {
+            let groups = names.iter().map(|name| Group::new(name));
+            groups.collect::<Result<_>>().unwrap()
+        };
+        let path = |names: &[&str]| {
+            let groups = groups(names);
+            path_text(&groups.iter().collect::<Vec<_>>())
+        };
+        assert_eq!(path(&[]), "");
+        assert_eq!(path(&["Root", "", "Mail"]), "Root /  / Mail");
+        // Characters count and not bytes.
+        let half = "ä".repeat(LINE / 2);
+        assert_eq!(path(&[&half, "b"]), format!("{half} / b"));
+        for names in [&[&*half, &half, "b"][..], &[&"ä".repeat(LINE + 1)]] {
+            let path = path(names);
+            assert_eq!(path.chars().count(), LINE + 1);
+            assert!(path.ends_with(shortened::REST));
+        }
+    }
+}

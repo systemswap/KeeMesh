@@ -9,7 +9,10 @@ use slint::ComponentHandle;
 use super::{Desk, Handle, connect, tab::TabId};
 use crate::{
     generated::{Answer, MainWindow, Question, Questions},
-    presenter::date,
+    presenter::{
+        date,
+        shortened::{LINE, beginning},
+    },
 };
 
 /// What a question is about.
@@ -73,7 +76,8 @@ impl Pending {
 
     pub(super) fn named(self, name: impl Into<String>) -> Self {
         Self {
-            name: name.into(),
+            // It can come from the database.
+            name: beginning(&name.into(), LINE).into_owned(),
             ..self
         }
     }

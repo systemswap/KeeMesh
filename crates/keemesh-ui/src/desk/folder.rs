@@ -6,7 +6,7 @@ use slint::{ComponentHandle, SharedString};
 
 use super::{
     Desk,
-    convert::place,
+    convert::{line, place},
     tab::{Tab, TabId},
     view::TreeForm,
 };
@@ -29,7 +29,7 @@ impl Tab {
         let database = self.session.database().filter(|_| self.is_in_folder());
         let way = database.map(|database| tree::path_to(database, self.view.folder));
         let way = way.into_iter().flatten();
-        way.map(|group| group.name().into()).collect()
+        way.map(|group| line(group.name())).collect()
     }
 }
 

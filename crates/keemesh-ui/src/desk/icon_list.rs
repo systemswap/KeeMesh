@@ -10,7 +10,7 @@ use slint::ComponentHandle;
 
 use super::{
     Desk, Handle, Place, connect,
-    convert::{index, int, place},
+    convert::{index, int, line, place},
     icon_files::Goal,
     icon_picker::import_notes,
     tab::{Tab, TabId},
@@ -316,7 +316,7 @@ impl Desk {
                 number: 0,
                 custom: Some(row.icon.uuid),
             }),
-            name: row.icon.name.expose().into(),
+            name: line(row.icon.name.expose()),
             size: size::text(row.icon.size, if is_german { ',' } else { '.' }).into(),
             entries: int(row.uses.entries),
             groups: int(row.uses.groups),

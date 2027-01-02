@@ -8,7 +8,11 @@ use keemesh_core::{
     refs::References,
 };
 
-use super::{icon::IconRef, shown_text, sort_key};
+use super::{
+    icon::IconRef,
+    shortened::{LINE, beginning},
+    shown_text, sort_key,
+};
 
 /// A visible group or entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,7 +136,7 @@ fn visible_in(
         rows.push(TreeRow {
             uuid: group.uuid,
             level,
-            title: group.name().to_owned(),
+            title: beginning(group.name(), LINE).into_owned(),
             icon: IconRef::of_group(group),
             is_expired: group
                 .times
@@ -148,7 +152,7 @@ fn visible_in(
             open.push((Next::EntriesOf(group), level + 1));
             let mut groups: Vec<&Group> = group.groups.iter().collect();
             if order == TreeOrder::ByTitle {
-                groups.sort_by_cached_key(|group| sort_key(group.name()));
+                groups.sort_by_cached_key(|group| sort_key(&beginning(group.name(), LINE)));
             }
             let groups = groups.into_iter().rev();
             open.extend(groups.map(|group| (Next::Group(group), level + 1)));
@@ -188,8 +192,8 @@ fn entry_row<'a>(
     let mut text = |field| {
         // Without enough memory to follow a reference, the row shows it as it
         // is. A row that is missing would look like a lost entry.
-        shown_text(references, entry, field)
-            .unwrap_or_else(|_| entry.current.text(field).to_owned())
+        shown_text(references, entry, field, LINE)
+            .unwrap_or_else(|_| beginning(entry.current.text(field), LINE).into_owned())
     };
     TreeRow {
         uuid: entry.uuid(),

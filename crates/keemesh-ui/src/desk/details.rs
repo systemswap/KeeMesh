@@ -6,15 +6,21 @@ use keemesh_core::{
     totp::Setup,
 };
 use keemesh_platform::WebAddress;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, SharedString};
 
-use super::{Desk, Handle, connect, convert, tab::TabId};
+use super::{
+    Desk, Handle, connect,
+    convert::{self, line, with_rest},
+    tab::TabId,
+};
 use crate::{
     generated::{self, AttachmentRow, CodeRow, DetailField, MainWindow},
     presenter::{
         date,
         details::{OneTimeCode, ShownField},
-        problem, size,
+        problem,
+        shortened::{REST, ROWS, Room},
+        size,
     },
 };
 
@@ -47,7 +53,7 @@ pub(super) fn setup_row(setup: &Setup, now: Time) -> CodeRow {
     match setup.codes(now) {
         Ok(codes) => CodeRow {
             code: grouped(codes.current.expose()).into(),
-            issuer: setup.issuer().expose().into(),
+            issuer: line(setup.issuer().expose()),
             seconds_left: i32::try_from(codes.seconds_left).unwrap_or(0),
             period: i32::try_from(setup.period()).unwrap_or(1),
             problem: "".into(),
@@ -192,7 +198,7 @@ impl Desk {
     pub(super) fn attachment_row(&self, name: &str, bytes: usize) -> AttachmentRow {
         let point = if self.is_german() { ',' } else { '.' };
         AttachmentRow {
-            name: name.into(),
+            name: line(name),
             size: size::text(bytes, point).into(),
         }
     }
@@ -213,19 +219,20 @@ impl Desk {
             self.clear_details(window);
             return;
         };
-        let fields = details.fields.iter().enumerate().map(|(index, field)| {
+        let mut room = Room::new();
+        let fields = details.fields.iter().enumerate().take(ROWS);
+        let fields = fields.map(|(index, field)| {
             let is_revealed = view.revealed.contains(&index);
             let value = field.value.expose();
             DetailField {
                 kind: convert::field_kind(field.name.expose()),
-                name: field.name.expose().into(),
+                name: line(field.name.expose()),
                 // A hidden value does not leave the program.
                 value: if field.is_protected && !is_revealed {
-                    ""
+                    SharedString::default()
                 } else {
-                    value
-                }
-                .into(),
+                    room.take(value).as_ref().into()
+                },
                 protected: field.is_protected,
                 revealed: is_revealed,
                 length: convert::int(value.chars().count()),
@@ -233,24 +240,28 @@ impl Desk {
                 unresolved: field.is_unresolved,
             }
         });
-        self.lists.fields.set(fields.collect());
-        self.lists
-            .tags
-            .set(details.tags.iter().map(|tag| tag.as_str().into()).collect());
-        let files = details.attachments.iter();
-        self.lists.attachments.set(
-            files
-                .map(|(name, size)| self.attachment_row(name, *size))
-                .collect(),
-        );
+        let fields = with_rest(fields.collect(), details.fields.len(), || DetailField {
+            name: REST.into(),
+            ..DetailField::default()
+        });
+        self.lists.fields.set(fields);
+        let tags = details.tags.iter().take(ROWS).map(|tag| line(tag));
+        let tags = with_rest(tags.collect(), details.tags.len(), || REST.into());
+        self.lists.tags.set(tags);
+        let files = details.attachments.iter().take(ROWS);
+        let files = files.map(|(name, size)| self.attachment_row(name, *size));
+        let files = with_rest(files.collect(), details.attachments.len(), || {
+            AttachmentRow {
+                name: REST.into(),
+                ..AttachmentRow::default()
+            }
+        });
+        self.lists.attachments.set(files);
         let now = Time::now();
-        self.lists.codes.set(
-            details
-                .codes
-                .iter()
-                .map(|code| code_row(code, now))
-                .collect(),
-        );
+        let codes = details.codes.iter().take(ROWS);
+        self.lists
+            .codes
+            .set(codes.map(|code| code_row(code, now)).collect());
 
         let (form, local) = (self.date_form(), self.local_time.as_ref());
         let moment = |time: Option<Time>| {
@@ -260,7 +271,7 @@ impl Desk {
         page.set_title(details.title.as_str().into());
         page.set_path(details.path.as_str().into());
         page.set_icon(tab.pictures.icon(details.icon));
-        page.set_notes(details.notes.as_str().into());
+        page.set_notes(room.take(&details.notes).as_ref().into());
         page.set_created(moment(details.created).into());
         page.set_modified(moment(details.modified).into());
         let expiry = details

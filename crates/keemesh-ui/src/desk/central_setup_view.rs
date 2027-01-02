@@ -9,7 +9,7 @@ use slint::{ComponentHandle, Model};
 use super::{
     Desk,
     central_setup::places,
-    convert::index,
+    convert::{index, line},
     dialogs::OpenDialog,
     setup_dialog::{Goal, SetupDialog},
 };
@@ -143,10 +143,10 @@ impl Desk {
         let Some(folders) = folders else {
             return self.clear_server_folder(page);
         };
-        let way = folders.path.iter().map(|name| name.as_str().into());
+        let way = folders.path.iter().map(|name| line(name.as_str()));
         self.lists.server_way.set(way.collect());
         let items = folders.shown.items.iter().map(|item| ServerItem {
-            name: item.name.as_str().into(),
+            name: line(&item.name),
             is_folder: item.is_folder,
         });
         self.lists.server_items.set(items.collect());

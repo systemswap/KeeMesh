@@ -9,7 +9,7 @@ use slint::ComponentHandle;
 
 use super::{
     Desk, Handle, connect,
-    convert::{index, int, place},
+    convert::{index, int, line, place},
     dialogs::OpenDialog,
     questions::{Pending, Subject},
     tab::TabId,
@@ -201,7 +201,7 @@ impl Desk {
                 number: 0,
                 custom: Some(icon.uuid),
             }),
-            name: icon.name.expose().into(),
+            name: line(icon.name.expose()),
         });
         let rows = std::iter::once(built_in).chain(own).collect();
         self.lists.replacements.set(rows);
