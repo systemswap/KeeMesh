@@ -29,6 +29,10 @@ use super::{
 pub(super) const SCHEMA: u64 = 1;
 
 const SCHEMA_FIELD: &str = "schema";
+/// The field with the list of the databases.
+pub(super) const DATABASES: &str = "databases";
+/// The field of a database with the states that were rescued.
+pub(super) const RESCUED: &str = "rescued";
 
 /// A JSON object.
 pub(crate) type Object = Map<String, Value>;
@@ -162,11 +166,24 @@ pub(super) fn write(document: &mut Object, config: &Config) {
     // nobody has removed it.
     let is_unknown = |value: &Value| value.as_object().and_then(path_of).is_none();
     new.extend(old.into_iter().filter(is_unknown));
-    document.insert("databases".to_owned(), Value::Array(new));
+    document.insert(DATABASES.to_owned(), Value::Array(new));
+}
+
+/// The document as this program writes it, however it was written before. Nothing that it
+/// means to this program changes.
+pub(super) fn as_written_here(mut document: Object) -> Object {
+    let config = read(&document);
+    write(&mut document, &config);
+    document
+}
+
+/// What tells a database in the document from the others.
+pub(super) fn key_of_database(database: &Value) -> Option<Value> {
+    path_of(database.as_object()?).map(|path| path.write())
 }
 
 fn databases(document: &Object) -> impl Iterator<Item = &Value> {
-    let list = document.get("databases").and_then(Value::as_array);
+    let list = document.get(DATABASES).and_then(Value::as_array);
     list.into_iter().flatten()
 }
 
@@ -182,7 +199,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     let notes = config.notes.get(&registered.path);
     let notes = notes.cloned().unwrap_or_default();
     set(database, "expanded_groups", &notes.expanded, None);
-    set(database, "rescued", &notes.rescued, Vec::new());
+    set(database, RESCUED, &notes.rescued, Vec::new());
     set(database, "messages", &notes.messages, Vec::new());
     set(database, "finding", &notes.finding, None);
     target_document::write(database, &notes.targets);
@@ -193,7 +210,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
 fn read_notes(database: &Object) -> Notes {
     Notes {
         expanded: get(database, "expanded_groups", None),
-        rescued: get(database, "rescued", Vec::new()),
+        rescued: get(database, RESCUED, Vec::new()),
         messages: get(database, "messages", Vec::new()),
         finding: get(database, "finding", None),
         targets: target_document::read(database),

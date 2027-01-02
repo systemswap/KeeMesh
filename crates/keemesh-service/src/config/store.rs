@@ -4,13 +4,18 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
-use keemesh_platform::{AppPaths, files::create_private_folder};
+use keemesh_platform::{
+    AppPaths,
+    files::{LockFile, create_private_folder, is_in_use},
+};
 
 use super::{
     Config,
-    document::{self, Object, SCHEMA},
+    document::{self, Object, SCHEMA, as_written_here},
+    merge::merge,
 };
 use crate::{
     error::{Error, Result},
@@ -23,6 +28,12 @@ const FILE: &str = "config.json";
 /// The name of the last valid version before the present one.
 const BACKUP: &str = "config.json.bak";
 
+/// The file whose lock belongs to the program that is just writing.
+const LOCK: &str = "config.lock";
+
+/// Much longer than a program needs to write two small files.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 /// A file above this size is not a configuration of this program.
 const MAX_SIZE: u64 = 16 << 20;
 
@@ -30,6 +41,9 @@ const MAX_SIZE: u64 = 16 << 20;
 const DATABASE: &str = "kdbx";
 
 /// Reads the configuration once and writes it whenever it has changed.
+///
+/// What another program has written meanwhile stays in the file, as far as this one has not
+/// changed the same. It is in use here from the next start on.
 #[derive(Debug)]
 pub struct ConfigStore {
     file: Arc<Latest<ConfigFile>>,
@@ -71,8 +85,13 @@ pub enum ConfigNotice {
 #[derive(Debug)]
 struct ConfigFile {
     folder: PathBuf,
+    /// The document as this program has read or written it last. In the file there can be
+    /// more.
+    known: Object,
     /// Why nothing must be written.
     refusal: Option<Error>,
+    /// How long another program is waited for that is just writing.
+    patience: Duration,
 }
 
 /// What a file contains.
@@ -93,6 +112,7 @@ impl ConfigStore {
     pub fn open(paths: &AppPaths) -> (Self, Config, ConfigNotice) {
         let folder = paths.config.clone();
         let (document, notice) = load(&folder);
+        let document = as_written_here(document);
         let refusal = match notice {
             ConfigNotice::Newer => Some(Error::NewerConfig),
             ConfigNotice::Unreadable(kind) => Some(Error::Write(kind)),
@@ -100,11 +120,23 @@ impl ConfigStore {
         };
         let config = document::read(&document);
         let store = Self {
-            file: Arc::new(Latest::new(ConfigFile { folder, refusal })),
+            file: Arc::new(Latest::new(ConfigFile {
+                folder,
+                known: document.clone(),
+                refusal,
+                patience: PATIENCE,
+            })),
             document,
             number: 0,
         };
         (store, config, notice)
+    }
+
+    /// A store that gives up at once when another program is just writing.
+    #[cfg(test)]
+    pub(super) fn without_patience(self) -> Self {
+        self.file.settle(|file, _| file.patience = Duration::ZERO);
+        self
     }
 
     /// Writes the configuration. The jobs may run at the same time and end in
@@ -112,12 +144,10 @@ impl ConfigStore {
     pub fn save_job(&mut self, config: &Config) -> ConfigJob {
         document::write(&mut self.document, config);
         self.number += 1;
-        let mut data = format!("{:#}", serde_json::Value::Object(self.document.clone()));
-        data.push('\n');
         ConfigJob {
             file: Arc::clone(&self.file),
             number: self.number,
-            data: data.into_bytes(),
+            document: self.document.clone(),
         }
     }
 }
@@ -127,7 +157,7 @@ impl ConfigStore {
 pub struct ConfigJob {
     file: Arc<Latest<ConfigFile>>,
     number: u64,
-    data: Vec<u8>,
+    document: Object,
 }
 
 impl ConfigJob {
@@ -137,43 +167,81 @@ impl ConfigJob {
     ///
     /// * [`Error::NewerConfig`] if the file comes from a newer version of the
     ///   program,
-    /// * [`Error::Write`] with the reason why it cannot be written. The old
-    ///   configuration is still there in both cases.
+    /// * [`Error::Write`] with the reason why it cannot be written, also that another
+    ///   program does not stop writing. The old configuration is still there in both
+    ///   cases.
     pub fn run(self) -> Result<()> {
         self.run_with(&no_watch)
     }
 
     pub(crate) fn run_with(self, watch: Watch<'_>) -> Result<()> {
-        let write = |file: &mut ConfigFile| file.write(&self.data, watch);
+        let write = |file: &mut ConfigFile| file.write(self.document, watch);
         self.file.write(self.number, write).map(|_| ())
     }
 }
 
 impl ConfigFile {
     /// Writes the backup and then the file. One of them is valid at any time.
-    fn write(&self, data: &[u8], watch: Watch<'_>) -> Result<()> {
+    fn write(&mut self, document: Object, watch: Watch<'_>) -> Result<()> {
         if let Some(refusal) = &self.refusal {
             return Err(refusal.clone());
         }
         let error = |error: io::Error| Error::write(&error);
         create_private_folder(&self.folder).map_err(error)?;
+        // Without it, a change that another program makes in this moment would be lost. Where
+        // there can be no lock, this is no reason to lose the own one.
+        let lock = match LockFile::wait_for(&self.folder.join(LOCK), self.patience) {
+            Err(cause) if is_in_use(&cause) => return Err(error(cause)),
+            lock => lock.ok(),
+        };
         let path = self.folder.join(FILE);
         // Looked at again: another program or the user may have been there.
-        match read(&path) {
-            Ok(present) if present == data => return make_permanent(&path, watch).map_err(error),
+        let data = match read(&path) {
             Ok(present) => match judge(&present) {
-                Found::Valid(_) => {
+                Found::Valid(found) => {
+                    let data = self.with_other_changes(&document, found);
+                    if present == data {
+                        make_permanent(&path, watch).map_err(error)?;
+                        self.known = document;
+                        return Ok(());
+                    }
                     let backup = self.folder.join(BACKUP);
                     replace_any(&backup, &present, watch).map_err(error)?;
+                    data
                 }
                 Found::Newer(_) => return Err(Error::NewerConfig),
-                _ => drop(move_aside(&path).map_err(error)?),
+                _ => {
+                    move_aside(&path).map_err(error)?;
+                    text_of(&document)
+                }
             },
-            Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
+            Err(cause) if cause.kind() == io::ErrorKind::NotFound => text_of(&document),
             Err(cause) => return Err(error(cause)),
+        };
+        let result = replace_any(&path, &data, watch);
+        // The last step can fail when the file is there already.
+        if result.is_ok() || read(&path).is_ok_and(|present| present == data) {
+            self.known = document;
         }
-        replace_any(&path, data, watch).map_err(error)
+        drop(lock);
+        result.map_err(error)
     }
+
+    /// What has to be in the file, in which `found` is now.
+    fn with_other_changes(&self, document: &Object, found: Object) -> Vec<u8> {
+        let found = as_written_here(found);
+        if found == self.known {
+            return text_of(document);
+        }
+        text_of(&merge(&self.known, document, &found))
+    }
+}
+
+/// The document as it is in the file.
+fn text_of(document: &Object) -> Vec<u8> {
+    let mut text = format!("{:#}", serde_json::Value::Object(document.clone()));
+    text.push('\n');
+    text.into_bytes()
 }
 
 /// Finds the document to start with.

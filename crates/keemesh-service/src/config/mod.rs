@@ -5,6 +5,7 @@
 //! stands in it.
 
 mod document;
+mod merge;
 mod messages;
 mod moved;
 mod store;

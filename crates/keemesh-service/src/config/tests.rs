@@ -5,6 +5,7 @@ mod moved;
 #[cfg(unix)]
 mod power;
 mod targets;
+mod two_programs;
 
 use std::{
     cell::Cell,
@@ -60,11 +61,13 @@ impl Place {
         serde_json::from_str(&self.text("config.json")).unwrap()
     }
 
+    /// Without the file that is there only for its lock.
     fn names(&self) -> Vec<String> {
         let entries = fs::read_dir(&self.paths.config).unwrap();
         let name =
             |entry: io::Result<fs::DirEntry>| entry.unwrap().file_name().into_string().unwrap();
         let mut names: Vec<String> = entries.map(name).collect();
+        names.retain(|name| name != "config.lock");
         names.sort();
         names
     }

@@ -21,12 +21,21 @@ use super::{
 };
 use crate::sync::{Addresses, ServerKind, ServerPlace, TargetId, TargetPlace};
 
-const TARGETS: &str = "targets";
+/// The field of a database with its targets.
+pub(super) const TARGETS: &str = "targets";
 const FINGERPRINT: &str = "fingerprint";
+const ARRIVED: &str = "arrived";
+const INCLUDES: &str = "includes";
 const SENT: &str = "sent";
+const STATUS: &str = "status";
+const LAST: &str = "last";
 const WRITES_IN_PLACE: &str = "writes_in_place";
 const ADDRESSES: &str = "addresses";
 const ADDRESS: &str = "address";
+
+/// The fields of a target that say how the last sync has ended, and not what the user has
+/// set up.
+pub(super) const OF_LAST_SYNC: [&str; 6] = [FINGERPRINT, ARRIVED, INCLUDES, SENT, STATUS, LAST];
 
 /// The kind of a target for a file in the file system.
 const LOCAL: &str = "local";
@@ -69,6 +78,11 @@ pub(super) fn write(database: &mut Object, present: &[Target]) {
     database.insert(TARGETS.to_owned(), Value::Array(new));
 }
 
+/// What tells a target of a database from the others.
+pub(super) fn key_of_target(target: &Value) -> Option<Value> {
+    read_target(target).map(|target| target.id.0.write())
+}
+
 fn targets(database: &Object) -> impl Iterator<Item = &Value> {
     let list = database.get(TARGETS).and_then(Value::as_array);
     list.into_iter().flatten()
@@ -80,7 +94,7 @@ fn read_target(value: &Value) -> Option<Target> {
         LOCAL => TargetPlace::LocalPath(PathBuf::read(object.get("path")?)?),
         kind => TargetPlace::Server(read_server(object, kind)?),
     };
-    let status: Option<String> = get(object, "status", None);
+    let status: Option<String> = get(object, STATUS, None);
     Some(Target {
         id: TargetId(Uuid::read(object.get("id")?)?),
         place,
@@ -90,7 +104,7 @@ fn read_target(value: &Value) -> Option<Target> {
         mount_point: get(object, "mounted_on", None),
         known: read_known(object),
         status: status.filter(|status| is_status(status)),
-        last: get(object, "last", None),
+        last: get(object, LAST, None),
     })
 }
 
@@ -233,12 +247,12 @@ fn write_target(object: &mut Object, target: &Target) {
     } = &target.known;
     let fingerprint = fingerprint.as_ref().map_or(Value::Null, write_fingerprint);
     object.insert(FINGERPRINT.to_owned(), fingerprint);
-    object.insert("arrived".to_owned(), arrived.write());
-    object.insert("includes".to_owned(), includes.write());
+    object.insert(ARRIVED.to_owned(), arrived.write());
+    object.insert(INCLUDES.to_owned(), includes.write());
     let sent = sent.as_ref().map_or(Value::Null, write_sent);
     object.insert(SENT.to_owned(), sent);
-    set(object, "status", &target.status, None);
-    set(object, "last", &target.last, None);
+    set(object, STATUS, &target.status, None);
+    set(object, LAST, &target.last, None);
 }
 
 /// The names of the states are not translated here, but nothing else must reach
@@ -255,8 +269,8 @@ fn read_known(object: &Object) -> Known {
     let is_there = fingerprint.is_some();
     let of_it = |name| get(object, name, None).filter(|_: &Checksum| is_there);
     Known {
-        arrived: of_it("arrived"),
-        includes: of_it("includes"),
+        arrived: of_it(ARRIVED),
+        includes: of_it(INCLUDES),
         fingerprint,
         // Also without a fingerprint: the first file can have arrived only in part.
         sent: object.get(SENT).and_then(read_sent),
