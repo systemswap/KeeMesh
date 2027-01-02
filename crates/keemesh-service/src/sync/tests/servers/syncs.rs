@@ -104,6 +104,53 @@ fn a_half_file_from_here_is_replaced() {
     }
 }
 
+/// The same, and the user has locked the database while the file was on its way, or the
+/// program has ended. Nobody hears how the sync has ended then, but what it has sent is
+/// still at the server.
+#[test]
+fn a_half_file_from_before_a_lock_is_replaced() {
+    for next in ["locked", "changed", "started again and changed"] {
+        let home = Home::new();
+        let quirks = Quirks {
+            keeps_halves: true,
+            ..Quirks::default()
+        };
+        let dav = serve_with(&home.family, None, quirks);
+        let root = "/remote.php/dav/files/maria/";
+        dav.door().root = root;
+        let mut one = home.device("first");
+        let address = format!("{}{root}", dav.typed("http://"));
+        let entry = entry(&address, "Shared.kdbx");
+        let mut setup = entry
+            .read(ServerKind::Nextcloud, Expected::Nothing)
+            .unwrap();
+        use_place(&mut one, set_up(&mut setup, LOGIN), LOGIN);
+        one.enter("first");
+        one.sync_well();
+
+        one.enter("second");
+        dav.door().line = Line::FailsInAFile;
+        one.is_locked_at_the_end = true;
+        assert!(one.sync_while(|_, _| {}).is_none(), "{next}");
+        one.is_locked_at_the_end = false;
+        let mut titles = vec!["first", "second"];
+        if next == "locked" {
+            dav.door().line = Line::Good;
+            assert_eq!(codes(&one.catch_up()), ["synced"], "{next}");
+        } else {
+            if next.starts_with("started") {
+                one.session = Session::new(one.path.clone());
+            }
+            one.unlock();
+            one.enter("third");
+            titles.push("third");
+            dav.door().line = Line::Good;
+            one.sync_well();
+        }
+        assert_eq!(titles_at(&dav, "Shared.kdbx"), titles, "{next}");
+    }
+}
+
 #[test]
 fn the_password_comes_from_the_store_of_the_system() {
     let home = Home::new();

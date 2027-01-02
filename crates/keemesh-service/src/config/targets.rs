@@ -297,6 +297,26 @@ impl Config {
         self.note_working_copy(session, present, now);
     }
 
+    /// Remembers what a sync is about to send (SYNC-26). After every
+    /// [`Session::receive`]; if this returns `true`, the configuration has to be
+    /// written at once.
+    ///
+    /// The end of the sync would be too late: nobody waits for it if the user locks the
+    /// database meanwhile or if the program ends.
+    pub fn note_sending(&mut self, session: &mut Session) -> bool {
+        let sending = session.take_sending();
+        if sending.is_empty() {
+            return false;
+        }
+        let notes = self.notes_of(session.path());
+        for (id, sent) in sending {
+            if let Some(target) = notes.targets.iter_mut().find(|it| it.id == id) {
+                target.known.sent = Some(sent);
+            }
+        }
+        true
+    }
+
     /// Remembers what was saved, for every target (SYNC-11). After every end of a
     /// [`crate::SaveJob`]; the configuration has to be written then.
     ///

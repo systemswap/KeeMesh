@@ -7,13 +7,13 @@ use keemesh_core::{
     kdbx::{Confirmed, Limits, LockedFile},
 };
 use keemesh_sync::{
-    fingerprint::{Checksum, SaveMark},
+    fingerprint::{Checksum, SaveMark, Sent},
     local::{Adopted, Local, Opened, Revision, Saved, WorkingCopy, WorkingCopyFailed},
     summary::Summary,
     target::Control,
 };
 
-use super::{changes::latest_change, visit::Visitor};
+use super::{TargetId, changes::latest_change, visit::Visitor};
 use crate::{
     JobControl, SaveReport, Session,
     error::{Error, Result},
@@ -41,6 +41,8 @@ pub(super) struct Side<'o> {
     pub(super) may_convert: bool,
     pub(super) watch: Arc<StepWatch>,
     pub(super) notes: Notes,
+    /// The targets that are asked, in their order.
+    pub(super) targets: Vec<TargetId>,
 }
 
 /// What the procedure does not hear of.
@@ -295,6 +297,16 @@ impl Local for Side<'_> {
 
     fn save(&mut self) -> std::result::Result<Saved, WorkingCopyFailed> {
         self.settle().map_err(|_| WorkingCopyFailed)
+    }
+
+    fn about_to_send(&mut self, target: usize, sent: &Sent) -> keemesh_core::Result<()> {
+        let Some(&target) = self.targets.get(target) else {
+            return Ok(());
+        };
+        let sent = sent.clone();
+        let note = move |session: &mut Session| session.note_sending(target, sent);
+        let noted = self.visitor.visit(note);
+        noted.map_err(|_| keemesh_core::Error::Cancelled)
     }
 }
 

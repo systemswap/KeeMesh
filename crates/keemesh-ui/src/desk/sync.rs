@@ -181,9 +181,15 @@ impl Desk {
     /// editor stays as it is.
     fn visited(&mut self, id: TabId, visit: Visit) {
         // Without the database the visit is dropped, which ends the sync.
-        let Some(tab) = self.tab_mut(id) else { return };
+        let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) else {
+            return;
+        };
         let is_changed = tab.session.receive(visit);
+        let is_sending = self.config.note_sending(&mut tab.session);
         self.merged(id, is_changed);
+        if is_sending {
+            self.save_config();
+        }
     }
 
     fn sync_ended(&mut self, id: TabId, done: Option<SyncDone>) {

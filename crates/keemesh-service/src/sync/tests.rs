@@ -69,6 +69,8 @@ struct Device {
     agreed: Agreed,
     may_convert: bool,
     watch: Option<Arc<StepWatch>>,
+    /// The user locks the database just before a sync says that it has ended.
+    is_locked_at_the_end: bool,
 }
 
 /// Several computers that can reach the same folders.
@@ -139,6 +141,7 @@ impl Device {
             agreed: Agreed::default(),
             may_convert: false,
             watch: None,
+            is_locked_at_the_end: false,
             sign_ins: testing::no_sign_ins(),
             is_by_hand: false,
         }
@@ -211,9 +214,13 @@ impl Device {
             for (number, visit) in visits.into_iter().enumerate() {
                 act(&mut self.session, number);
                 self.session.receive(visit);
+                self.config.note_sending(&mut self.session);
             }
             sync.join().unwrap()
         });
+        if self.is_locked_at_the_end {
+            self.session.lock().unwrap();
+        }
         let result = self.session.synced(done)?;
         self.config
             .note_sync(&self.session, &result, SystemTime::now());

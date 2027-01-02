@@ -11,6 +11,7 @@ use keemesh_core::{
     model::{Database, Time},
 };
 use keemesh_platform::AppPaths;
+use keemesh_sync::fingerprint::Sent;
 
 use crate::{
     JobControl,
@@ -24,6 +25,7 @@ use crate::{
     rescue::{RescueJob, Rescued},
     reveal::{Pass, RevealJob, Revealed},
     storage::{Journal, Latest, Leftover, StoredFile},
+    sync::TargetId,
 };
 
 /// How often in a row a save may find another new file of another program. The next
@@ -54,6 +56,8 @@ pub struct Session {
     /// What the working copy has replaced since it was opened. It stays after
     /// locking, because the configuration is written after the file.
     journal: Option<Journal>,
+    /// What is being sent and not in the configuration yet.
+    sending: Vec<(TargetId, Sent)>,
 }
 
 /// Who can see a database.
@@ -101,6 +105,7 @@ impl Session {
             merges: 0,
             sync: None,
             journal: None,
+            sending: Vec::new(),
         }
     }
 

@@ -31,7 +31,7 @@ pub use names::{looks_temporary, temporary as temporary_name};
 use self::run::{Run, Sendable};
 use crate::{
     decide::Agreed,
-    fingerprint::{Checksum, Known, SaveMark},
+    fingerprint::{Checksum, Known, SaveMark, Sent},
     local::{Local, WorkingCopy, WorkingCopyFailed},
     status::Status,
     summary::Summary,
@@ -142,8 +142,9 @@ fn distribute<L: Local>(
     for run in &mut *runs {
         run.note_save(before.checksum, copy.checksum);
     }
-    for run in &mut *runs {
-        run.distribute(copy, saved.revision);
+    for (number, run) in runs.iter_mut().enumerate() {
+        let note = &mut |sent: &Sent| local.about_to_send(number, sent);
+        run.distribute(copy, saved.revision, note);
     }
     // Those that had everything before lack what is new now.
     for run in runs {

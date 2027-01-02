@@ -2,7 +2,11 @@
 //! and a server that is not there (NET-11, NET-13, NET-24).
 
 use std::{
-    sync::{Arc, Mutex, PoisonError},
+    fs,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -12,14 +16,15 @@ use slint::ComponentHandle;
 use super::{
     bench::{Bench, Setup},
     central::state,
+    sample,
     server_setup::{Home, choose_file, info, open_fields, page, problem, step},
     webdav::{
         disk::Quirks,
-        door::{LOGIN, USER},
+        door::{LOGIN, Line, USER},
     },
 };
 use crate::generated::{
-    Command, DatabaseSettings, Page, Question, SecretFields, SecretInput, SetupStep,
+    Command, Commands, DatabaseSettings, Page, Question, SecretFields, SecretInput, SetupStep,
 };
 
 #[test]
@@ -215,4 +220,91 @@ fn a_server_that_cannot_replace_is_asked_about_once() {
         (bench.question(), &*state(&bench)),
         (Question::None, "synced")
     );
+}
+
+/// What a sync is about to send is written down before the first byte (SYNC-26). The
+/// user locks the database while the file is on its way, and the connection breaks:
+/// nobody hears how that sync has ended, but the half file that the server has kept is
+/// known as the own one afterwards and is replaced without a question.
+#[test]
+fn a_half_file_from_before_a_lock_is_replaced() {
+    let home = Home::new();
+    home.dav.disk.lock().unwrap().quirks.keeps_halves = true;
+    home.dav.door().root = "/remote.php/dav/files/maria/";
+    let bench = home.start();
+    let local = bench.create_database("Example");
+    bench.add_entry("Mail");
+    bench.run(Command::DatabaseSettings);
+    bench.press("Choose place…");
+    bench.press("Nextcloud");
+    bench.enter("Address of the server", &home.dav.typed(""));
+    bench.enter("User name", USER);
+    bench.type_password("App password", LOGIN);
+    bench.press("Connect");
+    assert_eq!(step(&bench), Some(SetupStep::Concern));
+    bench.press("Use this certificate");
+    choose_file(&bench);
+    assert_eq!((step(&bench), &*state(&bench)), (None, "synced"));
+    bench.press("Done");
+    bench.add_entry("Bank");
+
+    // The server waits in the middle of the file until the database is locked.
+    let gate = Arc::new(Mutex::new(()));
+    let closed = gate.lock().unwrap();
+    let (of_server, arrived) = (Arc::clone(&gate), Arc::new(AtomicBool::new(false)));
+    {
+        let arrived = Arc::clone(&arrived);
+        let mut door = home.dav.door();
+        door.line = Line::FailsInAFile;
+        door.watch = Box::new(move |request| {
+            if request.method == "PUT" {
+                arrived.store(true, Ordering::SeqCst);
+                drop(of_server.lock().unwrap_or_else(PoisonError::into_inner));
+            }
+        });
+    }
+    bench.window.global::<DatabaseSettings>().invoke_sync_now();
+    let start = Instant::now();
+    while !arrived.load(Ordering::SeqCst) {
+        assert!(start.elapsed() < Duration::from_secs(60), "nothing is sent");
+        bench.window.invoke_job_ended();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    bench.window.global::<Commands>().invoke_run(Command::Lock);
+    assert_eq!(bench.page(), Page::Unlock);
+    drop(closed);
+    bench.settle();
+    let whole = fs::read(&local).unwrap();
+    let half = home
+        .dav
+        .disk
+        .lock()
+        .unwrap()
+        .get("Shared.kdbx")
+        .unwrap()
+        .to_vec();
+    assert!(half.len() < whole.len() && whole.starts_with(&half));
+
+    // The server stays away until the user has changed something else. Only what
+    // was written down tells then that the half file is from here.
+    bench.unlock();
+    bench.add_entry("Shop");
+    home.dav.door().line = Line::Good;
+    bench.run(Command::DatabaseSettings);
+    bench.press("Sync now");
+    assert_eq!(
+        (bench.question(), &*state(&bench)),
+        (Question::None, "synced")
+    );
+    let copy = home.folder.path().join("from-the-server.kdbx");
+    let there = home
+        .dav
+        .disk
+        .lock()
+        .unwrap()
+        .get("Shared.kdbx")
+        .unwrap()
+        .to_vec();
+    fs::write(&copy, there).unwrap();
+    assert_eq!(sample::titles_in(&copy), ["Mail", "Bank", "Shop"]);
 }

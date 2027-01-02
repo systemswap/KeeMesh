@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use keemesh_core::crypto::Control;
-use keemesh_sync::local::Adopted;
+use keemesh_sync::{fingerprint::Sent, local::Adopted};
 
 use super::Session;
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
     storage::no_watch,
     sync::{
         CatchUpJob, MergeResult, NetworkRules, SignIns, SyncDone, SyncJob, SyncRequest, SyncResult,
-        SyncTarget, Visit,
+        SyncTarget, TargetId, Visit,
     },
 };
 
@@ -110,6 +110,15 @@ impl Session {
         }
         (visit.act)(self);
         self.visible().map(address) != Some(before)
+    }
+
+    /// A sync is about to send this to a target.
+    pub(crate) fn note_sending(&mut self, target: TargetId, sent: Sent) {
+        self.sending.push((target, sent));
+    }
+
+    pub(crate) fn take_sending(&mut self) -> Vec<(TargetId, Sent)> {
+        std::mem::take(&mut self.sending)
     }
 
     /// Takes over the end of a sync. [`crate::config::Config::note_sync`]

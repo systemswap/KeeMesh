@@ -13,7 +13,7 @@ use crate::{
         AfterLook, BeforeLook, LockedLoad, after_load_while_locked, before_look_while_locked,
         is_unchanged,
     },
-    fingerprint::Checksum,
+    fingerprint::{Checksum, Sent},
     local::WorkingCopy,
     target::Control,
 };
@@ -68,6 +68,11 @@ pub fn send_while_locked<'t>(
     })
 }
 
+/// Nobody works with a locked database, so the report at the end is not too late.
+fn is_remembered(_: &Sent) -> keemesh_core::Result<()> {
+    Ok(())
+}
+
 impl Run<'_> {
     fn try_to_send_locked(&mut self, copy: Sendable<'_>) -> Step<()> {
         self.known.keep_sent_for(copy.checksum);
@@ -75,7 +80,9 @@ impl Run<'_> {
             (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(()),
             (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
-            (AfterLook::Create | AfterLook::Load, _) => return self.send(None, copy),
+            (AfterLook::Create | AfterLook::Load, _) => {
+                return self.send(None, copy, &mut is_remembered);
+            }
         };
         let fingerprint = self.known.fingerprint.as_ref();
         let (checksum, is_rest) = match fingerprint {
@@ -105,7 +112,7 @@ impl Run<'_> {
                 self.note_up_to_date(basis, copy);
                 Ok(())
             }
-            LockedLoad::Write => self.replace_included(&basis, copy, is_rest),
+            LockedLoad::Write => self.replace_included(&basis, copy, is_rest, &mut is_remembered),
             LockedLoad::Stop(status) => Err(Halt::Stop(status)),
         }
     }

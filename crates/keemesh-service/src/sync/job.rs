@@ -84,6 +84,7 @@ impl SyncJob {
             may_convert: self.request.may_convert,
             watch: Arc::clone(&self.watch),
             notes: Notes::default(),
+            targets: Vec::new(),
         };
         // Before the first target is asked: that can take long, and the changes
         // of the user do not wait for it.
@@ -112,6 +113,8 @@ impl SyncJob {
         let mut reports = Vec::new();
         let mut news = Summary::default();
         if is_saved {
+            let asked = stops.iter().filter(|stop| stop.is_asked());
+            side.targets = asked.map(Stop::id).collect();
             let jobs = stops.iter_mut().filter_map(Stop::job).collect();
             let limit = Limits::DESKTOP.file_size;
             let outcome = procedure::sync(&mut side, jobs, limit, &*self.control);

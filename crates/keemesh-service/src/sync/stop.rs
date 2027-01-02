@@ -10,7 +10,7 @@ use keemesh_sync::{
 };
 
 use super::{
-    NetworkRules, SignIns, SyncTarget, TargetPlace, TargetResult, TargetState,
+    NetworkRules, SignIns, SyncTarget, TargetId, TargetPlace, TargetResult, TargetState,
     server::{NoAccess, ServerPlace},
     sign_ins::NoPassword,
 };
@@ -97,6 +97,10 @@ impl Stop {
             agreed: self.target.agreed,
             overwrites_directly: self.target.overwrites_directly,
         })
+    }
+
+    pub(super) fn id(&self) -> TargetId {
+        self.target.id
     }
 
     /// Whether [`Stop::job`] gives something, and so there will be a report.

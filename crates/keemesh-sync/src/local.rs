@@ -6,7 +6,7 @@
 use keemesh_core::merge::{Changes, Log};
 
 use crate::{
-    fingerprint::{Checksum, SaveMark},
+    fingerprint::{Checksum, SaveMark, Sent},
     target::{Control, Moment},
 };
 
@@ -140,4 +140,23 @@ pub trait Local {
     ///
     /// [`WorkingCopyFailed`]. Nothing is sent then.
     fn save(&mut self) -> Result<Saved, WorkingCopyFailed>;
+
+    /// Remembers what is about to be sent to a target, as [`Known::sent`] of it.
+    /// `target` is the number of its job.
+    ///
+    /// If nobody remembers it, a sync that does not come to its end leaves a part of
+    /// a file at some servers, and the next one cannot tell that it is from here
+    /// (SYNC-26). The report at the end comes too late for that: the user can lock the
+    /// database meanwhile, and the program can end.
+    ///
+    /// # Errors
+    ///
+    /// [`keemesh_core::Error::Cancelled`] if nobody is there any more. Nothing is sent
+    /// then.
+    ///
+    /// [`Known::sent`]: crate::fingerprint::Known::sent
+    fn about_to_send(&mut self, target: usize, sent: &Sent) -> keemesh_core::Result<()> {
+        let _ = (target, sent);
+        Ok(())
+    }
 }

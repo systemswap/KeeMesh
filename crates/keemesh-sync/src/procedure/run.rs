@@ -11,7 +11,7 @@ use crate::{
         AfterLoad, AfterLook, AfterOpen, Agreed, BeforeWrite, Method, about_clocks, after_load,
         after_look, after_open, because_of, before_write,
     },
-    fingerprint::{Checksum, Fingerprint, Known, SaveMark},
+    fingerprint::{Checksum, Fingerprint, Known, SaveMark, Sent},
     local::{Local, Opened, Revision, WorkingCopy},
     status::{Problem, Status},
     summary::Summary,
@@ -57,6 +57,9 @@ enum State {
     /// It is left alone.
     Stopped(Status),
 }
+
+/// Remembers what is about to be sent, see [`Local::about_to_send`].
+pub(super) type Note<'a> = &'a mut dyn FnMut(&Sent) -> keemesh_core::Result<()>;
 
 /// What happens after the working copy is saved.
 #[derive(Clone)]
@@ -234,12 +237,12 @@ impl<'t> Run<'t> {
 
     /// Sends the working copy, if the target waits for it and lacks something.
     /// `revision` is the state of the database that is in it.
-    pub(super) fn distribute(&mut self, copy: Sendable<'_>, revision: Revision) {
+    pub(super) fn distribute(&mut self, copy: Sendable<'_>, revision: Revision, note: Note<'_>) {
         let State::Waiting(waiting) = &self.state else {
             return;
         };
         let waiting = waiting.clone();
-        let result = self.try_distribute(waiting, copy, revision);
+        let result = self.try_distribute(waiting, copy, revision, note);
         self.go_on(result.map(|()| State::Done(copy.checksum)));
     }
 
@@ -248,6 +251,7 @@ impl<'t> Run<'t> {
         waiting: Waiting,
         copy: Sendable<'_>,
         revision: Revision,
+        note: Note<'_>,
     ) -> Step<()> {
         let basis = match waiting {
             Waiting::Create => None,
@@ -256,7 +260,7 @@ impl<'t> Run<'t> {
                 None
             }
             Waiting::Included(basis) => {
-                self.replace_included(&basis, copy, false)?;
+                self.replace_included(&basis, copy, false, note)?;
                 self.note_sent(copy, revision);
                 return Ok(());
             }
@@ -290,7 +294,7 @@ impl<'t> Run<'t> {
                 }
             }
         };
-        self.send(basis.as_ref(), copy)?;
+        self.send(basis.as_ref(), copy, note)?;
         self.note_sent(copy, revision);
         Ok(())
     }
@@ -317,6 +321,7 @@ impl<'t> Run<'t> {
         basis: &Basis,
         copy: Sendable<'_>,
         is_rest: bool,
+        note: Note<'_>,
     ) -> Step<()> {
         let fingerprint = self.known.fingerprint.as_ref();
         let known = fingerprint.filter(|it| it.checksum == basis.checksum);
@@ -329,7 +334,7 @@ impl<'t> Run<'t> {
         let is_old_format = known.is_some_and(|it| it.is_old_format);
         match self.may_write(true, is_old_format, copy) {
             BeforeWrite::Stop(status) => Err(Halt::Stop(status)),
-            BeforeWrite::Nothing | BeforeWrite::Write => self.send(Some(basis), copy),
+            BeforeWrite::Nothing | BeforeWrite::Write => self.send(Some(basis), copy, note),
         }
     }
 
@@ -367,7 +372,12 @@ impl<'t> Run<'t> {
 
     /// Sends the working copy and remembers it after the proof that it has
     /// arrived.
-    pub(super) fn send(&mut self, basis: Option<&Basis>, copy: Sendable<'_>) -> Step<()> {
+    pub(super) fn send(
+        &mut self,
+        basis: Option<&Basis>,
+        copy: Sendable<'_>,
+        note: Note<'_>,
+    ) -> Step<()> {
         let sending = Sending {
             file: copy.file,
             checksum: copy.checksum,
@@ -376,6 +386,9 @@ impl<'t> Run<'t> {
         // Before it happens: whatever goes wrong from here on, the next look can find
         // a part of this file.
         self.known.note_sending(copy.file, copy.checksum);
+        if let Some(sent) = &self.known.sent {
+            note(sent).map_err(|error| Halt::Stop(because_of(&error)))?;
+        }
         let (seen, method) = sending.send(&mut self.access, basis)?;
         self.has_written = true;
         self.was_unchecked |= method != Method::Conditional;
