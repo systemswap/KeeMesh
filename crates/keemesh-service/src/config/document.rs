@@ -33,6 +33,8 @@ const SCHEMA_FIELD: &str = "schema";
 pub(super) const DATABASES: &str = "databases";
 /// The field of a database with the states that were rescued.
 pub(super) const RESCUED: &str = "rescued";
+/// The field of a database with the messages that the user has not confirmed yet.
+pub(super) const MESSAGES: &str = "messages";
 
 /// A JSON object.
 pub(crate) type Object = Map<String, Value>;
@@ -200,7 +202,7 @@ fn write_database(database: &mut Object, registered: &Registered, config: &Confi
     let notes = notes.cloned().unwrap_or_default();
     set(database, "expanded_groups", &notes.expanded, None);
     set(database, RESCUED, &notes.rescued, Vec::new());
-    set(database, "messages", &notes.messages, Vec::new());
+    set(database, MESSAGES, &notes.messages, Vec::new());
     set(database, "finding", &notes.finding, None);
     target_document::write(database, &notes.targets);
     set(database, "pending_since", &notes.pending_since, None);
@@ -211,7 +213,7 @@ fn read_notes(database: &Object) -> Notes {
     Notes {
         expanded: get(database, "expanded_groups", None),
         rescued: get(database, RESCUED, Vec::new()),
-        messages: get(database, "messages", Vec::new()),
+        messages: get(database, MESSAGES, Vec::new()),
         finding: get(database, "finding", None),
         targets: target_document::read(database),
         pending_since: get(database, "pending_since", None),

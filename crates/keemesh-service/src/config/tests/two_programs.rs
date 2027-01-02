@@ -227,6 +227,29 @@ fn no_rescued_state_is_forgotten() {
     assert_eq!(names(&found), ["First", "Second"]);
 }
 
+/// A message about a save waits for the user, whichever program has it from.
+#[test]
+fn no_message_is_forgotten() {
+    let first = Path::new(FIRST);
+    let message = |kind| Message {
+        kind,
+        file: first.to_owned(),
+    };
+    let note = |kind| move |config: &mut Config| config.note_message(first, message(kind));
+    let before = |config: &mut Config| {
+        both(config);
+        note(MessageKind::Recreated)(config);
+    };
+    let (found, _) = Two::with(before).change(note(MessageKind::Merged), |config| {
+        note(MessageKind::SavedBeside)(config);
+        // The user has read this one.
+        config.confirm_message(first, &message(MessageKind::Recreated));
+    });
+    let kinds = found.messages(first).iter().map(|message| message.kind);
+    let kinds: Vec<_> = kinds.collect();
+    assert_eq!(kinds, [MessageKind::Merged, MessageKind::SavedBeside]);
+}
+
 #[test]
 fn each_target_counts_on_its_own() {
     let first = Path::new(FIRST);

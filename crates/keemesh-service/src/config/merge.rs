@@ -11,7 +11,7 @@
 use serde_json::Value;
 
 use super::{
-    document::{DATABASES, Object, RESCUED, key_of_database},
+    document::{DATABASES, MESSAGES, Object, RESCUED, key_of_database},
     moved::FORMER_FILES,
     target_document::{OF_LAST_SYNC, TARGETS, key_of_target},
 };
@@ -134,7 +134,7 @@ impl<'a> Versions<'a> {
     fn database(self) -> Option<Value> {
         let inner = self.map(|value| value?.as_object());
         let merged = fields(inner, |name, versions| match name {
-            RESCUED | FORMER_FILES => Some(versions.values()),
+            RESCUED | FORMER_FILES | MESSAGES => Some(versions.values()),
             TARGETS => Some(versions.elements(key_of_target, Versions::target)),
             _ => versions.newer(),
         });
