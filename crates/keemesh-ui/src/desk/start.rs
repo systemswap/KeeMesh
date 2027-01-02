@@ -27,7 +27,10 @@ use crate::{
         self, DatabaseRow, FileDialogTexts, MainWindow, Notice, Question, SecretInput, StartPage,
         Topic,
     },
-    presenter::problem::{self, PathProblem},
+    presenter::{
+        invitation,
+        problem::{self, PathProblem},
+    },
 };
 
 /// What has been entered for a new database. The passwords are in the fields
@@ -154,7 +157,13 @@ impl Desk {
     }
 
     /// Writes the configuration in another thread.
+    ///
+    /// The first write is that of the first use: before that the program has nothing to
+    /// remember. So this day is kept with it (UI-60).
     pub(super) fn save_config(&mut self) {
+        if let Some(today) = self.today() {
+            invitation::note_first_day(&mut self.config, today);
+        }
         let job = self.store.save_job(&self.config);
         self.config_jobs += 1;
         self.jobs

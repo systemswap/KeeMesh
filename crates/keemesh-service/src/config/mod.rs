@@ -39,6 +39,12 @@ pub struct Config {
     /// Whether the user has confirmed what everybody is told before the first
     /// use (UI-56).
     pub knows_first_note: bool,
+    /// The day on which the program was used for the first time on this device
+    /// (UI-60).
+    pub first_day: Option<DayText>,
+    /// The first day on which the program may ask for support by itself again
+    /// (UI-60). `None`: it has not asked yet.
+    pub no_invitation_before: Option<DayText>,
     /// The databases on the start page, in their order.
     pub databases: Vec<Registered>,
     /// The window as the user has left it.
@@ -49,6 +55,14 @@ pub struct Config {
     /// written.
     pub(crate) notes: BTreeMap<PathBuf, Notes>,
 }
+
+/// A day as it stands in the configuration, such as `2027-12-31`.
+///
+/// What is no day is kept as it was found. Whoever decides something by it has to
+/// know that there was something that cannot be read: that is not the same as
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DayText(pub String);
 
 /// The settings of the program.
 #[derive(Debug, Clone, PartialEq, Eq)]

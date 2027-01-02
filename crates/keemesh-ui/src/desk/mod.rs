@@ -80,6 +80,7 @@ use std::{
     sync::Arc,
 };
 
+use keemesh_core::model::Time;
 use keemesh_platform::{AppPaths, FileDialog, Moment, Trash, WebAddress};
 use keemesh_service::{
     AutoLock, SecretClipboard,
@@ -142,6 +143,7 @@ pub(crate) struct Desk {
     open_address: fn(&WebAddress) -> std::io::Result<()>,
     bring_to_front: BringToFront,
     clock: Box<dyn Fn() -> Moment>,
+    date: Box<dyn Fn() -> Time>,
     local_time: Box<dyn LocalTime>,
     system_language: Option<String>,
 
@@ -152,6 +154,8 @@ pub(crate) struct Desk {
     /// Copies and attachments that are being written, and pictures that are
     /// being read for a database.
     exports: usize,
+    /// Dialogs of the system for files that are open.
+    file_dialogs: usize,
     auto_lock: AutoLock,
     announced: Announced,
 
@@ -176,6 +180,8 @@ pub(crate) struct Desk {
     /// Messages that belong to no database.
     notices: Vec<Notice>,
     open_dialog: OpenDialog,
+    /// Whether the dialog about supporting KeeMesh was open since the start.
+    has_shown_support: bool,
     /// Another name for an icon. This dialog lies above the open one, which
     /// can be the form with the icon.
     icon_naming: Option<IconNameDialog>,
@@ -279,12 +285,14 @@ impl Desk {
             bring_to_front: system.bring_to_front,
             auto_lock: AutoLock::new(config.settings.lock_after_minutes, now),
             clock: system.clock,
+            date: system.date,
             local_time: system.local_time,
             system_language: system.language,
             store,
             config,
             config_jobs: 0,
             exports: 0,
+            file_dialogs: 0,
             announced: Announced::default(),
             tabs: Vec::new(),
             next_tab: 0,
@@ -300,6 +308,7 @@ impl Desk {
             secrets: Secrets::new(),
             notices: Vec::new(),
             open_dialog: OpenDialog::None,
+            has_shown_support: false,
             icon_naming: None,
             calendar: None,
             path_request: None,

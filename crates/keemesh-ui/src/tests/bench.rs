@@ -84,6 +84,8 @@ pub(super) struct Bench {
     /// The marks with which the window was brought to the front.
     pub(super) came_to_front: Rc<RefCell<Vec<Option<StartMark>>>>,
     clock: Rc<Cell<Duration>>,
+    /// The time and the day for the program, if it is not the time now.
+    date: Rc<Cell<Option<Time>>>,
     /// The texts of the language, if it is not that of the source.
     catalogue: Catalogue,
 }
@@ -105,6 +107,14 @@ pub(super) struct Setup {
     pub(super) is_first_start: bool,
     /// What opens an address. Otherwise nothing happens.
     pub(super) open_address: Option<fn(&WebAddress) -> std::io::Result<()>>,
+    /// The day on which the program starts. It stays this day until
+    /// [`Bench::set_day`]. Otherwise it is the day of the test.
+    pub(super) day: Option<&'static str>,
+}
+
+/// Noon of a day such as `2027-02-01`.
+fn noon(day: &str) -> Time {
+    Time::parse_iso(&format!("{day}T12:00:00Z")).expect(day)
 }
 
 /// There is a folder for documents if the test has made one.
@@ -235,6 +245,8 @@ impl Bench {
         let is_german = setup.language == Some("de_DE");
         let clock = Rc::new(Cell::new(Duration::from_secs(1_000)));
         let time = Rc::clone(&clock);
+        let date = Rc::new(Cell::new(setup.day.map(noon)));
+        let day = Rc::clone(&date);
         let (news, events) = channel();
         let dialog = Arc::new(AnswerDialog::new(setup.files));
         let came_to_front = Rc::<RefCell<Vec<_>>>::default();
@@ -253,6 +265,7 @@ impl Bench {
             bring_to_front: Box::new(move |_, mark| marks.borrow_mut().push(mark)),
             events: events.into(),
             clock: Box::new(move || Moment::from_start(time.get())),
+            date: Box::new(move || day.get().unwrap_or_else(Time::now)),
             local_time: Box::new(TwoHoursAhead),
             language: Some(setup.language.unwrap_or("en_GB").to_owned()),
         };
@@ -273,6 +286,7 @@ impl Bench {
             starts,
             came_to_front,
             clock,
+            date,
             catalogue: if is_german {
                 catalogue::catalogue("de")
             } else {
@@ -409,6 +423,11 @@ impl Bench {
             self.clock.set(self.clock.get() + Duration::from_secs(1));
             self.window.global::<Shell>().invoke_tick();
         }
+    }
+
+    /// Lets it be another day for the program.
+    pub(super) fn set_day(&self, day: &str) {
+        self.date.set(Some(noon(day)));
     }
 
     /// The elements that are visible and have this name.

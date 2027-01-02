@@ -1,4 +1,5 @@
-//! The golden button for supporting KeeMesh and its dialog (UI-59).
+//! The golden button for supporting KeeMesh and its dialog (UI-59). When the dialog
+//! comes by itself is tested in `invitation.rs`.
 
 use std::{
     io,

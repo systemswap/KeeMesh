@@ -170,6 +170,7 @@ impl Desk {
             Purpose::Icons(goal) => Some(goal.tab()),
             _ => self.noticed_tab(),
         };
+        self.file_dialogs += 1;
         self.jobs.run(
             move || {
                 if is_saving {
@@ -181,6 +182,7 @@ impl Desk {
                 }
             },
             move |desk, result: Option<io::Result<Vec<PathBuf>>>| {
+                desk.file_dialogs = desk.file_dialogs.saturating_sub(1);
                 if is_for_new {
                     desk.new_database.set_choosing(false);
                 }

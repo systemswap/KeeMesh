@@ -1,6 +1,5 @@
 //! The calendar beside the field for an expiry date (UI-50b).
 
-use keemesh_core::model::Time;
 use slint::ComponentHandle;
 
 use super::{Desk, Handle, connect, convert::place, dialogs::OpenDialog};
@@ -97,8 +96,9 @@ pub(super) fn connect(window: &MainWindow, handle: &Handle) {
 }
 
 impl Desk {
-    fn today(&self) -> Option<Day> {
-        date::today(Time::now(), self.local_time.as_ref())
+    /// The day that it is for the user.
+    pub(super) fn today(&self) -> Option<Day> {
+        date::today((self.date)(), self.local_time.as_ref())
     }
 
     fn open_calendar(&mut self, owner: DateOwner) {

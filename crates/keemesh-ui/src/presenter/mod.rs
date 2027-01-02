@@ -16,6 +16,7 @@ pub(crate) mod history;
 pub(crate) mod icon;
 pub(crate) mod icon_choice;
 pub(crate) mod import;
+pub(crate) mod invitation;
 pub(crate) mod problem;
 pub(crate) mod shortened;
 pub(crate) mod size;

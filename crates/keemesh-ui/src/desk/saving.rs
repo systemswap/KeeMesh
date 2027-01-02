@@ -178,6 +178,7 @@ impl Desk {
         self.save_if_due(id, Occasion::Change);
         self.go_on_relocating(id);
         self.go_on_leaving(id);
+        self.invite_if_due(id);
     }
 
     fn save_failed(&mut self, id: TabId, code: &'static str) {
@@ -187,6 +188,7 @@ impl Desk {
             return;
         }
         tab.saving.note_failure(code, now);
+        tab.has_finished_change = false;
         if let Some(occasion) = tab.leaving {
             match after_failed_save(occasion) {
                 AfterFailure::Tell => self.cannot_leave(id, occasion, code),
@@ -202,6 +204,8 @@ impl Desk {
             // It has just been dealt with, and its advice would be wrong now.
             tab.notices
                 .retain(|notice| notice.topic != Topic::ChangedOutside);
+            // There is something to read or to do now.
+            tab.has_finished_change = false;
         }
         match report {
             SaveReport::Merged { has_news } => self.report_merge(id, has_news),

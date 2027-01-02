@@ -28,6 +28,7 @@ mod hidden;
 mod icon_list;
 mod icon_menu;
 mod icons;
+mod invitation;
 mod kept_messages;
 mod layouts;
 mod leaving;

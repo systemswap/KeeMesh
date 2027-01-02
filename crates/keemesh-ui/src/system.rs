@@ -6,6 +6,7 @@
 use std::{io, sync::Arc};
 
 use chrono::{Local, TimeZone};
+use keemesh_core::model::Time;
 use keemesh_platform::{
     AppPaths, Clipboard, FileDialog, Moment, SecretStore, StartMark, SystemEvents, Trash,
     WebAddress, open_web_address, system_clipboard, system_events, system_file_dialog,
@@ -51,6 +52,8 @@ pub struct System {
     pub events: SystemEvents,
     /// The clock for periods such as the one without activity.
     pub clock: Box<dyn Fn() -> Moment>,
+    /// The clock with the date, for what depends on the day that it is.
+    pub date: Box<dyn Fn() -> Time>,
     /// The time zone of the user.
     pub local_time: Box<dyn LocalTime>,
     /// The language of the system, such as `de_DE`.
@@ -71,6 +74,7 @@ impl System {
             bring_to_front: bring_to_front(),
             events: system_events(),
             clock: Box::new(Moment::now),
+            date: Box::new(Time::now),
             local_time: Box::new(ZoneOfUser),
             language: system_language(),
         }

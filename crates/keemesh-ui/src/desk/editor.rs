@@ -179,10 +179,13 @@ impl Desk {
             return;
         }
         let version = editor.draft.finish(local);
-        if let Err(code) = self.store_draft(id, version)
-            && let Some(editor) = self.tab_mut(id).and_then(|tab| tab.editor.as_mut())
-        {
-            editor.problem = code;
+        match self.store_draft(id, version) {
+            Ok(()) => self.note_finished_change(id),
+            Err(code) => {
+                if let Some(editor) = self.tab_mut(id).and_then(|tab| tab.editor.as_mut()) {
+                    editor.problem = code;
+                }
+            }
         }
     }
 
@@ -255,6 +258,7 @@ impl Desk {
             // Something has to be corrected first, or a file is still read.
             self.stay(id);
         } else {
+            self.forget_finished_change(id);
             self.go_on_leaving(id);
             self.fulfil_wish(id);
         }

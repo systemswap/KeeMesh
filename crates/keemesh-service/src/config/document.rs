@@ -19,7 +19,7 @@ use keemesh_core::{
 use serde_json::{Map, Value};
 
 use super::{
-    Config, Language, Layout, Notes, Registered, RescueCopy, Settings, Theme, Window,
+    Config, DayText, Language, Layout, Notes, Registered, RescueCopy, Settings, Theme, Window,
     moved::{FORMER_FILES, take_former_object},
     target_document,
 };
@@ -91,6 +91,8 @@ pub(super) fn read(document: &Object) -> Config {
     let mut config = Config {
         settings: read_settings(&object_in(document, "settings")),
         knows_first_note: get(document, "knows_first_note", false),
+        first_day: get(document, "first_day", None),
+        no_invitation_before: get(document, "no_invitation_before", None),
         window: read_window(&object_in(document, "window")),
         generator: read_generator(&object_in(document, "generator")),
         ..Config::default()
@@ -133,6 +135,9 @@ pub(super) fn write(document: &mut Object, config: &Config) {
         &config.knows_first_note,
         false,
     );
+    set(document, "first_day", &config.first_day, None);
+    let not_before = &config.no_invitation_before;
+    set(document, "no_invitation_before", not_before, None);
     change_in(document, "settings", |object| {
         write_settings(object, &config.settings)
     });
@@ -442,6 +447,18 @@ impl Field for String {
 
     fn write(&self) -> Value {
         self.as_str().into()
+    }
+}
+
+/// Whatever is there, also if it is no text: see [`DayText`].
+impl Field for DayText {
+    fn read(value: &Value) -> Option<Self> {
+        let text = value.as_str().map(str::to_owned);
+        Some(Self(text.unwrap_or_else(|| value.to_string())))
+    }
+
+    fn write(&self) -> Value {
+        self.0.as_str().into()
     }
 }
 

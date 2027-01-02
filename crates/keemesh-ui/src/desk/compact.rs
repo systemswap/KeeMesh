@@ -122,6 +122,7 @@ impl Desk {
     /// Lets the bar become the field for the search, and the keyboard go into
     /// it.
     pub(super) fn open_search(&mut self, id: TabId) {
+        self.forget_finished_change(id);
         if self.is_compact
             && let Some(tab) = self.tab_mut(id)
         {

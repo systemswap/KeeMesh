@@ -135,8 +135,10 @@ fn each_setting_counts_on_its_own() {
             config.window.width = Some(900);
             config.generator.length = 30;
             config.knows_first_note = true;
+            config.no_invitation_before = Some(DayText("2028-07-02".to_owned()));
         },
         |config| {
+            config.first_day = Some(DayText("2027-01-02".to_owned()));
             config.settings.theme = Theme::Dark;
             // Both have changed it: the last one counts.
             config.settings.text_size_offset = 3;
@@ -156,6 +158,12 @@ fn each_setting_counts_on_its_own() {
     assert_eq!(found.generator.length, 30);
     assert_eq!(found.generator.exclude, "x");
     assert!(found.knows_first_note);
+    let days = [found.first_day, found.no_invitation_before];
+    let days = days.map(|day| day.map(|day| day.0));
+    assert_eq!(
+        days,
+        ["2027-01-02", "2028-07-02"].map(|day| Some(day.to_owned()))
+    );
 }
 
 #[test]

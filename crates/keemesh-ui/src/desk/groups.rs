@@ -190,6 +190,7 @@ impl Desk {
         match result {
             Ok(new) => {
                 self.open_dialog = OpenDialog::None;
+                self.note_finished_change(id);
                 if let Some(group) = new {
                     self.reveal_group(id, group);
                 }

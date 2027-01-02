@@ -41,6 +41,9 @@ pub(super) struct Tab {
     pub(super) hidden_for: Option<Occasion>,
     /// When the first change was made that the file does not have.
     pub(super) unsaved_since: Option<Time>,
+    /// The user has just finished a change in an editor, and the file does not have
+    /// it yet, see `Desk::invite_if_due`.
+    pub(super) has_finished_change: bool,
     /// What locks the database but has to wait, because its key is just being
     /// checked: the user would have to enter it again.
     pub(super) held: Vec<Held>,
@@ -84,6 +87,7 @@ impl Tab {
             leaving: None,
             hidden_for: None,
             unsaved_since: None,
+            has_finished_change: false,
             held: Vec::new(),
             at_the_end: None,
             notices: Vec::new(),
@@ -155,6 +159,7 @@ impl Tab {
         self.editor = None;
         self.hidden_for = None;
         self.unsaved_since = None;
+        self.has_finished_change = false;
         self.leaving = None;
         self.at_the_end = None;
         self.saving.forget();

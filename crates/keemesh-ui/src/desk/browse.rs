@@ -172,6 +172,7 @@ impl Desk {
         let window = self.window();
         window.global::<Browser>().set_search_text(text.into());
         let Some(id) = self.usable_tab() else { return };
+        self.forget_finished_change(id);
         let content = Content::for_search(text);
         // A blank asks for nothing new. It must not close an editor.
         if self.tab(id).is_some_and(|tab| tab.view.content != content) {

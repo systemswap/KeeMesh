@@ -108,6 +108,8 @@ fn full() -> Config {
             sort_tree_by_title: true,
         },
         knows_first_note: true,
+        first_day: Some(DayText("2027-01-02".to_owned())),
+        no_invitation_before: Some(DayText("2028-07-02".to_owned())),
         databases: vec![
             registered("/example/one.kdbx", "One"),
             Registered {
@@ -174,6 +176,8 @@ fn everything_comes_back() {
     let content = place.json();
     assert_eq!(content["schema"], 1);
     assert_eq!(content["knows_first_note"], true);
+    assert_eq!(content["first_day"], "2027-01-02");
+    assert_eq!(content["no_invitation_before"], "2028-07-02");
     assert_eq!(
         content["settings"],
         json!({
@@ -291,6 +295,34 @@ fn one_wrong_value_takes_nothing_else_with_it() {
     let groups = config.expanded_groups(path).unwrap();
     assert_eq!(*groups, BTreeSet::from([Uuid::from_bytes([1; 16])]));
     assert_eq!(config.rescued(path).len(), 1);
+}
+
+/// Whoever asks for the day learns that there is something, and it stays in the
+/// file until there is another one.
+#[test]
+fn a_day_that_cannot_be_read_is_not_a_missing_one() {
+    let text = |text: &str| Some(DayText(text.to_owned()));
+    for (written, expected) in [
+        (json!("2027-01-02"), text("2027-01-02")),
+        (json!("soon"), text("soon")),
+        (json!(""), text("")),
+        (json!(20_270_102), text("20270102")),
+        (json!({ "year": 2027 }), text("{\"year\":2027}")),
+        (json!(null), None),
+    ] {
+        let content = json!({ "schema": 1, "first_day": written, "no_invitation_before": written });
+        let place = Place::with(&content.to_string());
+        let (mut store, mut config, _) = place.open();
+        assert_eq!(config.first_day, expected, "{written}");
+        assert_eq!(config.no_invitation_before, expected, "{written}");
+        config.settings.theme = Theme::Dark;
+        store.save_job(&config).run().unwrap();
+        assert_eq!(place.json()["first_day"], written);
+        config.no_invitation_before = text("2028-07-02");
+        store.save_job(&config).run().unwrap();
+        assert_eq!(place.json()["no_invitation_before"], "2028-07-02");
+    }
+    assert_eq!(Place::with("{ \"schema\": 1 }").read().first_day, None);
 }
 
 #[test]
