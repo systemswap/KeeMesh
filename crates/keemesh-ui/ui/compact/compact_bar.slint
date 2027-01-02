@@ -5,6 +5,7 @@ import { IconButton } from "../blocks/button.slint";
 import { FocusRing } from "../blocks/focus_ring.slint";
 import { Heading, Label } from "../blocks/label.slint";
 import { SearchField } from "../blocks/search_field.slint";
+import { SupportButton } from "../blocks/support_button.slint";
 import { TabInfo, TabTexts, UnsavedDot } from "../blocks/tab_face.slint";
 import { SyncSign } from "../main/sync_sign.slint";
 import { Browser, Details } from "../state/browser.slint";
@@ -95,6 +96,11 @@ component DatabaseTitle inherits FocusScope {
 }
 
 component ListBar inherits BarLayout {
+    // The name of the database needs the room more than the golden button: it tells which one is
+    // open. With the golden one there are six buttons, and five if nothing can be changed.
+    property <int> buttons: Browser.read-only ? 5 : 6;
+    property <length> room-for-name: Metrics.window-width - 8px - root.buttons * Metrics.tap-target;
+
     DatabaseTitle { }
     SyncSign { }
     IconButton {
@@ -116,6 +122,7 @@ component ListBar inherits BarLayout {
         icon: IconName.lock;
         clicked => { Commands.run(Command.lock); }
     }
+    if root.room-for-name >= Metrics.scaled(96px): SupportButton { }
     MoreButton { }
 }
 
@@ -176,6 +183,7 @@ component PlainBar inherits BarLayout {
     if Compact.can-go-back: BackButton { }
     if Shell.current-tab >= 0: DatabaseTitle { }
     if Shell.current-tab < 0: Rectangle { horizontal-stretch: 1; }
+    SupportButton { }
     MoreButton { }
 }
 

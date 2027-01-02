@@ -102,6 +102,7 @@ fn properties(window: &MainWindow) -> Vec<(String, String)> {
         Preferences: get_unwatched;
         Shell: get_version get_repository get_window_title get_tabs get_notices;
         StartPage: get_databases;
+        Support: get_page;
         NewDatabase: get_name get_path get_key_file get_name_problem get_path_problem
             get_path_problem_detail get_password_problem get_problem;
         Unlock: get_name get_path get_key_file get_problem get_costs get_rescued_path

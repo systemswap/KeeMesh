@@ -71,6 +71,15 @@ export global Theme {
     out property <color> shadow: dark ? #00000066 : #1A1C1A24;
     out property <color> none: transparent;
 
+    // The golden button for supporting KeeMesh and its heart (UI-59). They do not change with the
+    // theme. The step in the middle makes the gloss.
+    out property <brush> gold: @linear-gradient(180deg, #FFF3BE 0%, #FFD256 48%, #F7B300 52%, #FFDE7C 100%);
+    out property <brush> gold-hover: @linear-gradient(180deg, #FFFAD8 0%, #FFE083 48%, #FFC02A 52%, #FFEBA8 100%);
+    out property <brush> gold-pressed: @linear-gradient(180deg, #E5A400 0%, #FFD256 100%);
+    out property <color> gold-edge: #C8940B;
+    out property <color> on-gold: #000000;
+    out property <color> heart: #D62B3A;
+
     // Flags (I18N-09). They do not change with the theme.
     out property <color> flag-black: #1A1A1A;
     out property <color> flag-red: #D22730;
@@ -136,6 +145,8 @@ export global Metrics {
     // A password that is there to be read, and a one-time code.
     out property <length> font-password: 17px + extra;
     out property <length> font-code: 26px + extra;
+    // On the golden button, which is lower than all others.
+    out property <length> font-gold: 12px + extra;
     // Passwords and codes: characters that are easy to tell apart (SEC-32).
     out property <string> font-secret: "monospace";
 
@@ -169,6 +180,10 @@ export global Metrics {
     // Surface of a button inside of a field, a tab or a list, and in a row of its own.
     out property <length> inner-button: taller(27px, 1);
     out property <length> row-button: taller(29px, 1);
+    // The golden button (UI-59). In the compact layout it is as round as it is high.
+    out property <length> gold-height: compact ? scaled(20px) : taller(24px, 1);
+    out property <length> gold-radius: compact ? root.gold-height / 2 : 4px;
+    out property <length> heart: scaled(13px);
     out property <length> control-radius: 6px;
     out property <length> card-radius: 10px;
     // Smallest height of a tap area (UI-06). In the compact layout the tap area reaches

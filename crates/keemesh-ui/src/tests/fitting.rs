@@ -240,12 +240,13 @@ fn is_cut(bench: &Bench, ruler: &Ruler, piece: &Piece) -> bool {
         metrics.get_font_body(),
         metrics.get_font_heading(),
         metrics.get_font_title(),
+        metrics.get_font_gold(),
     ];
     ruler.set_text(piece.text.as_str().into());
     let (width, height) = (piece.right - piece.left, piece.bottom - piece.top);
     ruler.set_room(width);
     // As high as one line of a size: it has this size. Otherwise it has the
-    // smallest one at least.
+    // smallest usual one at least.
     let of_line = sizes.iter().find(|&&size| {
         ruler.set_size(size);
         (ruler.get_line_height() - height).abs() < 0.6

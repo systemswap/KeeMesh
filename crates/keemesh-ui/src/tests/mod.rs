@@ -58,6 +58,7 @@ mod sizes;
 mod slider;
 mod speed;
 mod stage;
+mod support;
 mod tips;
 mod tree_lines;
 mod tree_without_entries;

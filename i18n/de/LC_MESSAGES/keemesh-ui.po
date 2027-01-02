@@ -256,6 +256,38 @@ msgstr "Version {}"
 msgid "Password manager for KeePass databases. It sends no data about you and what you do to anybody."
 msgstr "Passwortmanager für KeePass-Datenbanken. Er sendet niemandem Daten über Sie und das, was Sie tun."
 
+#: ui/blocks/support_button.slint
+msgid "Support KeeMesh"
+msgstr "KeeMesh unterstützen"
+
+#: ui/blocks/support_button.slint
+msgid "Donate"
+msgstr "Spenden"
+
+#: ui/dialogs/support_dialog.slint
+msgid "Thank you for using KeeMesh."
+msgstr "Danke, dass Sie KeeMesh nutzen."
+
+#: ui/dialogs/support_dialog.slint
+msgid "There is no company and no sponsor behind KeeMesh. It shows no advertising and collects no data about you."
+msgstr "Hinter KeeMesh steht kein Unternehmen und kein Sponsor. Es zeigt keine Werbung und sammelt keine Daten über Sie."
+
+#: ui/dialogs/support_dialog.slint
+msgid "With your support you help to keep it that way, and you show that the program is worth something to you. Thank you."
+msgstr "Mit Ihrer Unterstützung helfen Sie, dass das so bleibt, und zeigen, dass Ihnen das Programm etwas wert ist. Vielen Dank."
+
+#: ui/dialogs/support_dialog.slint
+msgid "The button opens this page in your browser. KeeMesh itself sends nothing."
+msgstr "Der Knopf öffnet diese Seite in Ihrem Browser. KeeMesh selbst sendet nichts."
+
+#: ui/dialogs/support_dialog.slint
+msgid "Maybe later"
+msgstr "Vielleicht später"
+
+#: ui/dialogs/support_dialog.slint
+msgid "Support"
+msgstr "Unterstützen"
+
 #: ui/blocks/project_link.slint
 msgid "Open the original page of KeeMesh"
 msgstr "Originalseite von KeeMesh öffnen"

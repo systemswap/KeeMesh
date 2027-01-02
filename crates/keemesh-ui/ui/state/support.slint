@@ -1,0 +1,11 @@
+// The way to support KeeMesh (UI-59).
+
+export global Support {
+    // The address of the page for donations. It can be read before the browser opens it.
+    in property <string> page;
+
+    // Opens the dialog about it.
+    callback open();
+    // Opens the page in the browser.
+    callback open-page();
+}

@@ -62,6 +62,7 @@ mod setup_dialog;
 mod shell;
 mod similar_names;
 mod start;
+mod support;
 mod switching;
 mod sync;
 mod tab;
@@ -108,7 +109,9 @@ use self::{
     typed_path::PathRequest,
 };
 use crate::{
-    generated::{CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Question, Shell},
+    generated::{
+        CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Question, Shell, Support,
+    },
     jobs::Jobs,
     presenter::date::DateForm,
     system::{BringToFront, LocalTime, System},
@@ -251,6 +254,9 @@ impl Desk {
         frame.set_version(env!("CARGO_PKG_VERSION").into());
         frame.set_repository(shell::shown_repository().into());
         window
+            .global::<Support>()
+            .set_page(support::DONATION_PAGE.into());
+        window
             .global::<ErrorTexts>()
             .set_forbidden_characters(file_name::listed(&file_name::FORBIDDEN).into());
         let (store, config, notice) = ConfigStore::open(&system.paths);
@@ -329,6 +335,7 @@ impl Desk {
             on_close_asked => |desk| desk.quit();
         }
         shell::connect(window, &handle);
+        support::connect(window, &handle);
         back::connect(window, &handle);
         compact::connect(window, &handle);
         start::connect(window, &handle);

@@ -1,0 +1,61 @@
+// What stands behind KeeMesh, and the way to support it (UI-59).
+
+import { Button, ButtonKind } from "../blocks/button.slint";
+import { Card, CardButtons, CardContent } from "../blocks/card.slint";
+import { Paragraph } from "../blocks/label.slint";
+import { Shell } from "../state/shell.slint";
+import { Support } from "../state/support.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+
+export component SupportDialog inherits Card {
+    title: @tr("Thank you for using KeeMesh.");
+    card-width: Metrics.scaled(485px);
+    closed => { Shell.close-dialog(); }
+
+    // Whoever presses a key without looking opens nothing.
+    init => { later.focus(); }
+
+    CardContent {
+        Paragraph {
+            text: @tr("There is no company and no sponsor behind KeeMesh. It shows no advertising and collects no data about you.");
+        }
+        Paragraph {
+            text: @tr("With your support you help to keep it that way, and you show that the program is worth something to you. Thank you.");
+        }
+        Rectangle {
+            vertical-stretch: 0;
+            border-radius: Metrics.card-radius;
+            border-width: Metrics.hairline;
+            border-color: Theme.line;
+            background: Theme.accent-surface;
+
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 3px;
+
+                Paragraph {
+                    text: Support.page;
+                    font-weight: 600;
+                }
+                Paragraph {
+                    text: @tr("The button opens this page in your browser. KeeMesh itself sends nothing.");
+                    muted: true;
+                    font-size: Metrics.font-small;
+                }
+            }
+        }
+    }
+    CardButtons {
+        later := Button {
+            text: @tr("Maybe later");
+            clicked => { Shell.close-dialog(); }
+        }
+        Button {
+            text: @tr("Support");
+            kind: ButtonKind.primary;
+            clicked => { Support.open-page(); }
+        }
+    }
+}

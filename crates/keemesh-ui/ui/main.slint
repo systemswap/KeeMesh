@@ -14,6 +14,7 @@ import { IconNameDialog } from "dialogs/icon_name_dialog.slint";
 import { CentralSetupDialog } from "dialogs/central_setup/dialog.slint";
 import { LoadCentralDialog } from "dialogs/load_central_dialog.slint";
 import { QuestionDialog } from "dialogs/question_dialog.slint";
+import { SupportDialog } from "dialogs/support_dialog.slint";
 import { TargetDialog } from "dialogs/target_dialog.slint";
 import { EditorPage } from "editor/editor_page.slint";
 import { HistoryPage } from "history/history_page.slint";
@@ -42,6 +43,7 @@ import { Preferences } from "state/preferences.slint";
 import { SecretFields } from "state/secret_fields.slint";
 import { Dialog, Page, Shell } from "state/shell.slint";
 import { NewDatabase, StartPage, Unlock } from "state/start.slint";
+import { Support } from "state/support.slint";
 import { StandardIcons } from "theme/standard_icons.slint";
 import { Schemes } from "theme/schemes.slint";
 import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
@@ -49,7 +51,7 @@ import { LayoutChoice, Metrics, Theme } from "theme/theme.slint";
 export {
     Browser, CentralSetup, Commands, Compact, DatabaseSettings, DatePicker, Details, EntryEditor, ErrorTexts, FileDialogTexts, Generator, GroupForm, History,
     IconList, IconMenu, IconPicker, IconRemoval, IconRenaming, IconReplacement, LoadCentral, Metrics, NewDatabase, PartNames, PartValues, PathDialog, Preferences, Questions, Schemes, SecretFields, Shell,
-    StandardIcons, StartPage, SyncTexts, TargetGroup, Theme, Unlock
+    StandardIcons, StartPage, Support, SyncTexts, TargetGroup, Theme, Unlock
 }
 
 export component MainWindow inherits Window {
@@ -169,6 +171,7 @@ export component MainWindow inherits Window {
 
     // Above the page: a dialog, on top of it the path for a file, on top of all a question.
     if Shell.dialog == Dialog.about: AboutDialog { }
+    if Shell.dialog == Dialog.support: SupportDialog { }
     if Shell.dialog == Dialog.generator: GeneratorDialog { }
     if Shell.dialog == Dialog.group: GroupDialog { }
     if Shell.dialog == Dialog.target-group: TargetDialog { }

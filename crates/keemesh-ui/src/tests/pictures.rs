@@ -328,6 +328,9 @@ fn browsing(look: &Look) {
     bench.run(Command::About);
     tour.picture("24-about");
     bench.press_on_top("Close");
+    bench.press("Support KeeMesh");
+    tour.picture("24a-support");
+    bench.press("Maybe later");
     bench.run(Command::Preferences);
     tour.picture("25-settings");
     bench.scroll_to("Sort the tree by title");

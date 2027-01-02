@@ -5,7 +5,7 @@ use slint::ComponentHandle;
 
 use super::{
     bench::TREE,
-    fingers::{PHONE, SMALLEST},
+    fingers::{LARGE_PHONE, PHONE, SMALLEST},
     pictures::{Look, SECTIONS, Tour, check, take},
 };
 use crate::generated::{Browser, Command};
@@ -17,8 +17,14 @@ fn browsing(look: &Look) {
     bench.resize(PHONE);
     tour.open_family();
     tour.picture("k10-unlock");
+    bench.press("Support KeeMesh");
+    tour.picture("k10a-support");
+    bench.press("Maybe later");
     bench.unlock();
     tour.picture("k11-list");
+    bench.resize(LARGE_PHONE);
+    tour.picture("k11a-list-large-phone");
+    bench.resize(PHONE);
     let money = tour.name("Money", "Geld");
     bench.select_in_tree(money);
     bench.toggle(money);

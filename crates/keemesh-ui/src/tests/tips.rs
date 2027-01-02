@@ -54,7 +54,7 @@ fn a_button_with_an_icon_says_what_it_is_for() {
     let bench = Bench::new();
     bench.create_database("Example");
     bench.add_entry("Mail");
-    for name in ["Lock", "Menu", NO_CENTRAL] {
+    for name in ["Lock", "Menu", "Support KeeMesh", NO_CENTRAL] {
         assert!(has_tip(&bench, name), "{name}");
     }
     bench.run(Command::EditEntry);

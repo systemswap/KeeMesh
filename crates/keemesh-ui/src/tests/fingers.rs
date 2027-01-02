@@ -12,6 +12,9 @@ use super::bench::Bench;
 
 /// A usual phone.
 pub(super) const PHONE: (u32, u32) = (360, 720);
+/// A larger one. There is room for the golden button beside the name of a database
+/// (UI-59).
+pub(super) const LARGE_PHONE: (u32, u32) = (412, 720);
 /// The smallest window that the program allows.
 pub(super) const SMALLEST: (u32, u32) = (320, 480);
 /// Large enough for the wide layout.

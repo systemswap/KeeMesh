@@ -22,7 +22,8 @@ use crate::generated::{
 fn next_dialog(dialog: Dialog) -> Option<Dialog> {
     Some(match dialog {
         Dialog::None => Dialog::About,
-        Dialog::About => Dialog::Generator,
+        Dialog::About => Dialog::Support,
+        Dialog::Support => Dialog::Generator,
         Dialog::Generator => Dialog::Group,
         Dialog::Group => Dialog::TargetGroup,
         Dialog::TargetGroup => Dialog::LoadCentral,

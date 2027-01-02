@@ -23,6 +23,7 @@ pub(super) enum OpenDialog {
     #[default]
     None,
     About,
+    Support,
     Generator(GeneratorDialog),
     Group(Box<GroupDialog>),
     LoadCentral(LoadDialog),
@@ -34,7 +35,7 @@ impl OpenDialog {
     /// The database that the dialog works for, if there is one.
     fn tab(&self) -> Option<TabId> {
         match self {
-            Self::None | Self::About | Self::LoadCentral(_) => None,
+            Self::None | Self::About | Self::Support | Self::LoadCentral(_) => None,
             Self::CentralSetup(dialog) => dialog.tab(),
             Self::Generator(dialog) => dialog.tab(),
             Self::Group(dialog) => Some(dialog.tab),
@@ -123,6 +124,7 @@ impl Desk {
         let dialog = match &self.open_dialog {
             OpenDialog::None => Dialog::None,
             OpenDialog::About => Dialog::About,
+            OpenDialog::Support => Dialog::Support,
             OpenDialog::Generator(_) => Dialog::Generator,
             OpenDialog::Group(_) => Dialog::Group,
             OpenDialog::LoadCentral(_) => Dialog::LoadCentral,
@@ -139,7 +141,7 @@ impl Desk {
                 Dialog::LoadCentral => self.clear_load_dialog(window),
                 Dialog::CentralSetup => self.clear_central_setup(window),
                 Dialog::TargetGroup => self.clear_target(window),
-                Dialog::None | Dialog::About => {}
+                Dialog::None | Dialog::About | Dialog::Support => {}
             }
         }
         match dialog {
@@ -148,7 +150,7 @@ impl Desk {
             Dialog::LoadCentral => self.show_load_dialog(window),
             Dialog::CentralSetup => self.show_central_setup(window),
             Dialog::TargetGroup => self.show_target(window),
-            Dialog::None | Dialog::About => {}
+            Dialog::None | Dialog::About | Dialog::Support => {}
         }
         shell.set_dialog(dialog);
         self.show_icon_name(window);

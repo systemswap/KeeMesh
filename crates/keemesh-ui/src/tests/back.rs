@@ -15,7 +15,7 @@ impl Bench {
         was_step
     }
 
-    fn dialog(&self) -> Dialog {
+    pub(super) fn dialog(&self) -> Dialog {
         self.window.global::<Shell>().get_dialog()
     }
 

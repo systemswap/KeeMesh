@@ -142,6 +142,17 @@ impl Drop for Blocked {
     }
 }
 
+/// Runs something for each of these. A thread has one window, so each of them gets its
+/// own. One after the other.
+pub(super) fn for_each<T: Send>(ways: impl IntoIterator<Item = T>, act: impl Fn(T) + Sync) {
+    let act = &act;
+    for way in ways {
+        std::thread::scope(|threads| {
+            threads.spawn(move || act(way));
+        });
+    }
+}
+
 /// Starts the program once more in the same folder. Slint knows one platform
 /// for each thread, so it is another thread.
 pub(super) fn start_again(folder: &Arc<TestFolder>, act: impl FnOnce(&Bench) + Send + 'static) {

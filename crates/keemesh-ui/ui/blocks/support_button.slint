@@ -1,0 +1,85 @@
+// The golden button that opens the dialog about supporting KeeMesh (UI-59). In the wide layout it
+// has a word beside its heart, in the compact one it is a small pill.
+
+import { Support } from "../state/support.slint";
+import { Metrics, Theme } from "../theme/theme.slint";
+import { ButtonBase } from "button.slint";
+import { FocusRing } from "focus_ring.slint";
+import { Label } from "label.slint";
+import { TooltipFrame } from "tooltip_frame.slint";
+
+// A shape of its own and not the character: that one looks different in every font, and in some
+// it is a coloured picture. Two round arcs with a notch between them; the sides run into a sharp
+// tip.
+component Heart inherits Path {
+    width: Metrics.heart;
+    height: self.width;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M12 23.4 Q7.4 18.4 2.9 12.9 C1.1 10.7 0 8.8 0 6.2 A6.2 6.2 0 0 1 6.2 0 C9.4 0 11.4 2.8 12 6.1 C12.6 2.8 14.6 0 17.8 0 A6.2 6.2 0 0 1 24 6.2 C24 8.8 22.9 10.7 21.1 12.9 Q16.6 18.4 12 23.4 Z";
+    fill: Theme.heart;
+    accessible-role: AccessibleRole.none;
+}
+
+export component SupportButton inherits ButtonBase {
+    name: @tr("Support KeeMesh");
+    clicked => { Support.open(); }
+
+    width: max(surface.width, Metrics.tap-target);
+    // As high as the other buttons, for the mouse and the finger. What is drawn is lower.
+    height: max(Metrics.control-height, Metrics.tap-target);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    // The middle of the room, moved to a whole pixel of the window: a bar can lay the button on a
+    // half one, and the edge and the small heart would not be sharp there.
+    pure function centred(start: length, room: length) -> length {
+        return Math.round((start + room / 2) / 1px) * 1px - start;
+    }
+
+    surface := Rectangle {
+        x: root.centred(root.absolute-position.x, parent.width - self.width);
+        y: root.centred(root.absolute-position.y, parent.height - self.height);
+        width: content.preferred-width;
+        height: Metrics.gold-height;
+        border-radius: Metrics.gold-radius;
+        border-width: Metrics.hairline;
+        border-color: Theme.gold-edge;
+        background: root.pressed ? Theme.gold-pressed : root.hovered ? Theme.gold-hover : Theme.gold;
+
+        FocusRing {
+            active: root.has-focus;
+            radius: Metrics.gold-radius;
+        }
+        content := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 5px;
+            cross-axis-alignment: center;
+
+            Rectangle {
+                width: Metrics.heart;
+                height: parent.height;
+
+                // Rather a little too low than too high: most of a heart is at its top.
+                Heart { y: Math.round((parent.height - self.height) / 2 / 1px) * 1px; }
+            }
+            if !Metrics.compact: Label {
+                text: @tr("Donate");
+                color: Theme.on-gold;
+                font-size: Metrics.font-gold;
+                font-weight: 600;
+                overflow: clip;
+                accessible-role: AccessibleRole.none;
+            }
+        }
+    }
+    Tooltip {
+        TooltipFrame {
+            Label {
+                text: root.name;
+                font-size: Metrics.font-small;
+            }
+        }
+    }
+}
