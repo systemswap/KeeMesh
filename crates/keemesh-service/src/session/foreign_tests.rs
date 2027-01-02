@@ -6,10 +6,12 @@ mod keys;
 mod late;
 mod rest;
 
+#[cfg(not(windows))]
+use std::thread;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeSet,
-    fs, io, thread,
+    fs, io,
 };
 
 use keemesh_core::{crypto::NoControl, edit, kdbx::Settings as FileSettings};
@@ -465,8 +467,11 @@ fn an_entry_that_both_have_changed_keeps_both_versions() {
     assert!(earlier.contains(&"Own".to_owned()), "{earlier:?}");
 }
 
-/// Several programs on several computers, each at its own pace. The lock between two
-/// instances of this program keeps the last moment before the renaming free.
+/// Several programs on several computers, each at its own pace. The claim that a save of
+/// this program has on the file keeps the last moment before the renaming free. Windows
+/// has no such claim, because it would refuse everybody the reading: there, two saves of
+/// the same moment can still meet in that gap.
+#[cfg(not(windows))]
 #[test]
 fn many_programs_at_once_lose_nothing() {
     const PROGRAMS: usize = 4;

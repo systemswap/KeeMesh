@@ -313,7 +313,9 @@ fn a_target_stays_in_one_piece() {
         };
         let document = two.place.json();
         let target = &document["databases"][0]["targets"][0];
-        assert_eq!(target["path"], "/media/share/b.kdbx");
+        // Written with the separator of the system.
+        let moved = Path::new("/media/share").join("b.kdbx");
+        assert_eq!(target["path"], moved.to_str().unwrap());
         assert!(target["arrived"].is_null() && target["status"].is_null());
     }
 }

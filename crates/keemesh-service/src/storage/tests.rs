@@ -30,6 +30,7 @@ use super::{
     FileState, Step, StoredFile, Watch, Written, create_beside, create_new, export, leftovers,
     no_watch, replace_any,
 };
+#[cfg(unix)]
 use crate::Error;
 
 const LIMIT: u64 = 1 << 30;
