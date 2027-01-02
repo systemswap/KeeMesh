@@ -339,6 +339,7 @@ impl Truth {
         }
         if let Some((time, wanted)) = object.icon
             && is_in_order
+            && counts
             && object.contents.last().unwrap().0 == time
             && *icon != wanted
             && wanted
