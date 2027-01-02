@@ -147,8 +147,11 @@ impl Sending<'_> {
     /// request is still on its way and that nobody may try again.
     fn read_back(self, access: &mut Access<'_>, otherwise: Halt) -> Step<Seen> {
         let found = access.look_at_database().and_then(|seen| {
-            let file = seen.is_some().then(|| access.load()).transpose()?;
-            Ok(seen.zip(file))
+            let Some(mut seen) = seen else {
+                return Ok(None);
+            };
+            let file = access.load(&mut seen)?;
+            Ok(Some((seen, file)))
         });
         match found {
             Ok(Some((seen, file))) if Checksum::of(&file) == self.checksum => Ok(seen),
@@ -249,7 +252,7 @@ fn last_look(access: &mut Access<'_>, basis: Option<&Basis>) -> Step<()> {
 /// the file was loaded. Only another look shows that. Servers make their versions
 /// from size and time, so the condition does not help.
 fn settled(access: &mut Access<'_>, basis: &Basis) -> Step<Basis> {
-    if basis.seen.look.time_to_settle() == Some(Duration::ZERO) {
+    if basis.seen.fits && basis.seen.look.time_to_settle() == Some(Duration::ZERO) {
         let seen = access.look_again(&basis.seen)?;
         if basis.seen.is_clock_steady(&seen) {
             let checksum = basis.checksum;
@@ -262,8 +265,8 @@ fn settled(access: &mut Access<'_>, basis: &Basis) -> Step<Basis> {
 /// Loads the version `basis` once more when nobody can write in the same moment
 /// any more, and compares the content.
 pub(super) fn confirmed(access: &mut Access<'_>, basis: &Basis) -> Step<Basis> {
-    let seen = access.wait_until_settled(&basis.seen)?;
-    if Checksum::of(&access.load()?) == basis.checksum {
+    let mut seen = access.wait_until_settled(&basis.seen)?;
+    if Checksum::of(&access.load(&mut seen)?) == basis.checksum {
         let checksum = basis.checksum;
         Ok(Basis { seen, checksum })
     } else {

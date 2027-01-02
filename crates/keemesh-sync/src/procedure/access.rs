@@ -34,13 +34,20 @@ pub(super) struct Seen {
     /// The time by the clock of this device, immediately after the answer: the
     /// target may have been silent for long before it.
     pub(super) at: Moment,
+    /// Whether what was loaded afterwards can be this file. If it has another size, one
+    /// of both comes from a cache, or only a part has arrived.
+    ///
+    /// This look proves nothing about that content then. Otherwise an old content would
+    /// be remembered with the new attributes: what another device has written would
+    /// never be loaded, and it would be overwritten unseen.
+    pub(super) fits: bool,
 }
 
 impl Seen {
     /// Whether nobody has written until a `later` look, as far as the attributes
     /// can prove that (SYNC-10).
     pub(super) fn proves_unchanged(&self, later: &Self) -> bool {
-        self.look.proves_unchanged(self.at, &later.look, later.at)
+        self.fits && self.look.proves_unchanged(self.at, &later.look, later.at)
     }
 
     /// Whether no clock was set until a `later` look.
@@ -129,13 +136,21 @@ impl<'a> Access<'a> {
     pub(super) fn look_at_database(&mut self) -> Step<Option<Seen>> {
         let look = self.look(Place::Database)?;
         let at = self.control.now();
-        Ok(look.map(|look| Seen { look, at }))
+        Ok(look.map(|look| Seen {
+            look,
+            at,
+            fits: true,
+        }))
     }
 
-    /// The content of the database.
-    pub(super) fn load(&mut self) -> Step<Vec<u8>> {
+    /// The content of the database after this look at it. Notes in the look whether
+    /// both can belong together.
+    pub(super) fn load(&mut self, seen: &mut Seen) -> Step<Vec<u8>> {
         let limit = self.limit;
-        self.ask(|target, control| target.load(Place::Database, limit, control))
+        let file = self.ask(|target, control| target.load(Place::Database, limit, control))?;
+        let size = seen.look.attributes.size;
+        seen.fits = size.is_none_or(|size| u64::try_from(file.len()) == Ok(size));
+        Ok(file)
     }
 
     pub(super) fn list(&mut self) -> Step<Listing> {

@@ -71,7 +71,7 @@ pub fn send_while_locked<'t>(
 impl Run<'_> {
     fn try_to_send_locked(&mut self, copy: Sendable<'_>) -> Step<()> {
         self.known.keep_sent_for(copy.checksum);
-        let seen = match self.look(copy.checksum)? {
+        let mut seen = match self.look(copy.checksum)? {
             (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(()),
             (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
@@ -84,7 +84,7 @@ impl Run<'_> {
                 (known.checksum, false)
             }
             _ => {
-                let file = self.access.load()?;
+                let file = self.access.load(&mut seen)?;
                 // Without the key only a cut tells that the file is not whole.
                 let is_rest = is_cut_off(&file) && self.known.has_sent_rest(&file, copy.checksum);
                 (Checksum::of(&file), is_rest)

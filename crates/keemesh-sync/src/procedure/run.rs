@@ -138,14 +138,14 @@ impl<'t> Run<'t> {
         summary: &mut Summary,
     ) -> Step<State> {
         self.known.keep_sent_for(working_copy.checksum);
-        let seen = match self.look(working_copy.checksum)? {
+        let mut seen = match self.look(working_copy.checksum)? {
             (AfterLook::Load, Some(seen)) => seen,
             (AfterLook::Nothing, _) => return Ok(State::Done(working_copy.checksum)),
             (AfterLook::Stop(status), _) => return Err(Halt::Stop(status)),
             (AfterLook::Create | AfterLook::Load, _) => return Ok(State::Waiting(Waiting::Create)),
         };
 
-        let file = self.access.load()?;
+        let file = self.access.load(&mut seen)?;
         let checksum = Checksum::of(&file);
         let merged = self.merged.as_ref().map(|merged| merged.checksum);
         let after = after_load(checksum, &self.known, working_copy.checksum, merged);
@@ -337,7 +337,7 @@ impl<'t> Run<'t> {
     fn note_merged(&mut self, basis: Basis, is_old_format: bool, working_copy: Checksum) {
         self.known.fingerprint = Some(Fingerprint {
             look: basis.seen.look,
-            seen_at: Some(basis.seen.at),
+            seen_at: basis.seen.fits.then_some(basis.seen.at),
             checksum: basis.checksum,
             is_old_format,
         });

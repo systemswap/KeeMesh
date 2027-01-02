@@ -33,6 +33,8 @@ mod meddling;
 mod orders;
 mod original;
 mod place;
+mod stale;
 mod truth;
 mod turns;
+mod twice;
 mod way;
