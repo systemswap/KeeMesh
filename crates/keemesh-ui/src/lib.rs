@@ -7,6 +7,8 @@
 #![deny(unsafe_code)]
 
 mod desk;
+#[cfg(not(target_os = "android"))]
+mod front;
 mod jobs;
 mod presenter;
 mod rows;

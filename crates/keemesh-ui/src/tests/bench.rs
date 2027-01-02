@@ -14,7 +14,7 @@ use std::{
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use keemesh_core::model::{Database, Time};
 use keemesh_platform::{
-    AppPaths, Moment, SystemNews, WebAddress,
+    AppPaths, Handover, Moment, Request, StartMark, SystemNews, WebAddress,
     testing::{AnswerDialog, FolderTrash, MemoryClipboard, MemorySecrets, TestFolder},
 };
 use slint::{
@@ -79,6 +79,10 @@ pub(super) struct Bench {
     pub(super) desk: Rc<RefCell<Desk>>,
     /// Announces something as the system does.
     pub(super) news: Sender<SystemNews>,
+    /// Hands over what another start of the program was asked for.
+    starts: Sender<Handover>,
+    /// The marks with which the window was brought to the front.
+    pub(super) came_to_front: Rc<RefCell<Vec<Option<StartMark>>>>,
     clock: Rc<Cell<Duration>>,
     /// The texts of the language, if it is not that of the source.
     catalogue: Catalogue,
@@ -222,6 +226,8 @@ impl Bench {
         let time = Rc::clone(&clock);
         let (news, events) = channel();
         let dialog = Arc::new(AnswerDialog::new(setup.files));
+        let came_to_front = Rc::<RefCell<Vec<_>>>::default();
+        let marks = Rc::clone(&came_to_front);
         let system = System {
             paths: paths_in(folder.path()),
             clipboard: Box::new(clipboard.clone()),
@@ -233,6 +239,7 @@ impl Bench {
             ),
             secrets: Arc::new(setup.secrets.clone()),
             open_address: setup.open_address.unwrap_or(open_nothing),
+            bring_to_front: Box::new(move |_, mark| marks.borrow_mut().push(mark)),
             events: events.into(),
             clock: Box::new(move || Moment::from_start(time.get())),
             local_time: Box::new(TwoHoursAhead),
@@ -240,6 +247,8 @@ impl Bench {
         };
         let window = MainWindow::new().unwrap();
         let desk = Desk::start(&window, system);
+        let (starts, handovers) = channel();
+        desk.borrow_mut().listen_to_further_starts(handovers.into());
         stage.resize(window.window(), (1100, 720), 1.0);
         window.show().unwrap();
         let bench = Self {
@@ -250,6 +259,8 @@ impl Bench {
             dialog,
             desk,
             news,
+            starts,
+            came_to_front,
             clock,
             catalogue: if is_german {
                 catalogue::catalogue("de")
@@ -348,6 +359,25 @@ impl Bench {
             }
             assert!(start.elapsed() < PATIENCE, "it does not happen");
         }
+    }
+
+    /// Starts the program once more, with these files. Returns whether this one
+    /// has taken them over.
+    pub(super) fn start_beside(&self, files: &[&Path]) -> bool {
+        let request = Request {
+            files: files.iter().map(|&file| file.to_owned()).collect(),
+            mark: StartMark::new("a mark"),
+        };
+        let (sender, answers) = channel();
+        let answer = move |is_taken| sender.send(is_taken).unwrap();
+        self.starts.send(Handover::new(request, answer)).unwrap();
+        let answered = Cell::new(None);
+        self.settle_until(|_| {
+            answered.set(answered.get().or(answers.try_recv().ok()));
+            answered.get().is_some()
+        });
+        self.settle();
+        answered.get().unwrap()
     }
 
     /// Lets the window arrange itself anew.

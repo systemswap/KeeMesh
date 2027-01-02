@@ -6,7 +6,7 @@ use std::{
 };
 
 use keemesh_service::{
-    CreateJob, Credentials, Error, JobControl, Session,
+    CreateJob, Credentials, Error, JobControl, Occasion, Session,
     config::{ConfigNotice, Registered},
     file_name as names, read_key_file,
 };
@@ -47,11 +47,18 @@ pub(super) struct NewDatabase {
     job: Option<Arc<JobControl>>,
     /// Everything was locked while the job ran.
     is_locked: bool,
+    /// A dialog of the system is open for one of its files.
+    is_choosing: bool,
 }
 
 impl NewDatabase {
     pub(super) fn is_running(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// Whether the user is choosing one of its files in a dialog of the system.
+    pub(super) fn set_choosing(&mut self, is_choosing: bool) {
+        self.is_choosing = is_choosing;
     }
 
     /// Whether the job runs and its database will be open afterwards.
@@ -175,10 +182,20 @@ impl Desk {
 
     /// Opens a tab for a file, or shows the one that it has already.
     pub(super) fn open_database(&mut self, path: PathBuf) {
+        let id = self.tab_for(&path);
+        let leaving = self.tab(id).and_then(|tab| tab.leaving);
+        if leaving == Some(Occasion::Close) {
+            // It would go away as soon as its changes are saved.
+            self.stay(id);
+        }
+        self.show_tab(id);
+    }
+
+    /// The tab for a file. If there is none, it is made, but not shown.
+    pub(super) fn tab_for(&mut self, path: &Path) -> TabId {
         let same = |tab: &&Tab| tab.session.path() == path;
-        if let Some(id) = self.tabs.iter().find(same).map(|tab| tab.id) {
-            self.show_tab(id);
-            return;
+        if let Some(tab) = self.tabs.iter().find(same) {
+            return tab.id;
         }
         let known = self
             .config
@@ -197,11 +214,11 @@ impl Desk {
         let key_file = known.and_then(|known| known.key_file.clone());
         let id = TabId(self.next_tab);
         self.next_tab += 1;
-        let unlock = UnlockForm::new(key_file, self.config.rescued(&path));
+        let unlock = UnlockForm::new(key_file, self.config.rescued(path));
         self.tabs
-            .push(Tab::new(id, Session::new(path), name, unlock));
-        self.show_tab(id);
+            .push(Tab::new(id, Session::new(path.to_owned()), name, unlock));
         self.look_at_costs(id);
+        id
     }
 
     fn open_listed(&mut self, index: i32) {
@@ -241,6 +258,20 @@ impl Desk {
         }
         self.config.remove(path);
         self.save_config();
+    }
+
+    /// Whether something in the form for a new database would be missed.
+    pub(super) fn has_begun_new_database(&self) -> bool {
+        let form = &self.new_database;
+        let has_password = [SecretInput::NewPassword, SecretInput::Repetition]
+            .iter()
+            .any(|input| !self.secrets.is_empty(*input));
+        !form.name.is_empty()
+            || form.is_path_chosen
+            || form.key_file.is_some()
+            || form.is_running()
+            || form.is_choosing
+            || has_password
     }
 
     fn start_new_database(&mut self) {

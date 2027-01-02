@@ -7,15 +7,28 @@ use std::{io, sync::Arc};
 
 use chrono::{Local, TimeZone};
 use keemesh_platform::{
-    AppPaths, Clipboard, FileDialog, Moment, SecretStore, SystemEvents, Trash, WebAddress,
-    open_web_address, system_clipboard, system_events, system_file_dialog, system_language,
-    system_secret_store, system_trash,
+    AppPaths, Clipboard, FileDialog, Moment, SecretStore, StartMark, SystemEvents, Trash,
+    WebAddress, open_web_address, system_clipboard, system_events, system_file_dialog,
+    system_language, system_secret_store, system_trash,
 };
+
+use crate::generated::MainWindow;
 
 /// How far the local time is ahead of UTC.
 pub trait LocalTime {
     /// The seconds at a point in time that is given in seconds since 1970.
     fn offset_at(&self, unix: i64) -> i32;
+}
+
+/// Brings the window to the front, see `front.rs`.
+pub(crate) type BringToFront = Box<dyn Fn(&MainWindow, Option<StartMark>)>;
+
+fn bring_to_front() -> BringToFront {
+    #[cfg(not(target_os = "android"))]
+    return Box::new(crate::front::bring_to_front);
+    // There is one program anyway, and the system brings it to the front.
+    #[cfg(target_os = "android")]
+    Box::new(|_, _| {})
 }
 
 /// The system as the user interface sees it.
@@ -32,6 +45,8 @@ pub struct System {
     pub secrets: Arc<dyn SecretStore>,
     /// Opens an address in the browser. Runs in a thread of its own.
     pub open_address: fn(&WebAddress) -> io::Result<()>,
+    /// Brings the window to the front, with the mark of a further start.
+    pub(crate) bring_to_front: BringToFront,
     /// Tells when the screen is locked, the computer goes to standby and so on.
     pub events: SystemEvents,
     /// The clock for periods such as the one without activity.
@@ -53,6 +68,7 @@ impl System {
             clipboard: system_clipboard().unwrap_or_else(|_| Box::new(NoClipboard)),
             dialog: Arc::from(system_file_dialog()),
             open_address: open_web_address,
+            bring_to_front: bring_to_front(),
             events: system_events(),
             clock: Box::new(Moment::now),
             local_time: Box::new(ZoneOfUser),

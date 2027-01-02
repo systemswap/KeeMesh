@@ -80,6 +80,11 @@ impl Purpose {
         matches!(self, Self::Icons(goal) if goal.takes_several())
     }
 
+    /// Whether the file is for the form in which a new database is made.
+    fn is_for_new_database(&self) -> bool {
+        matches!(self, Self::NewDatabase | Self::KeyFileForNew)
+    }
+
     /// Whether a new file is written.
     pub(super) fn is_saving(&self) -> bool {
         matches!(
@@ -156,6 +161,10 @@ impl Desk {
     pub(super) fn choose_file(&mut self, purpose: Purpose) {
         let request = self.dialog_request(&purpose);
         let dialog = self.dialog.clone();
+        let is_for_new = purpose.is_for_new_database();
+        if is_for_new {
+            self.new_database.set_choosing(true);
+        }
         let (is_saving, takes_several) = (purpose.is_saving(), purpose.takes_several());
         let tab = match &purpose {
             Purpose::Icons(goal) => Some(goal.tab()),
@@ -171,14 +180,19 @@ impl Desk {
                     Ok(Vec::from_iter(dialog.open_file(&request)?))
                 }
             },
-            move |desk, result: Option<io::Result<Vec<PathBuf>>>| match result {
-                Some(Ok(paths)) if paths.is_empty() => desk.not_chosen(&purpose, tab),
-                Some(Ok(paths)) => {
-                    // The user may have locked the database in the meantime.
-                    let _ = desk.chosen(&purpose, tab, paths);
+            move |desk, result: Option<io::Result<Vec<PathBuf>>>| {
+                if is_for_new {
+                    desk.new_database.set_choosing(false);
                 }
-                // There is no dialog: the user types the path.
-                Some(Err(_)) | None => desk.ask_for_path(purpose, tab),
+                match result {
+                    Some(Ok(paths)) if paths.is_empty() => desk.not_chosen(&purpose, tab),
+                    Some(Ok(paths)) => {
+                        // The user may have locked the database in the meantime.
+                        let _ = desk.chosen(&purpose, tab, paths);
+                    }
+                    // There is no dialog: the user types the path.
+                    Some(Err(_)) | None => desk.ask_for_path(purpose, tab),
+                }
             },
         );
     }

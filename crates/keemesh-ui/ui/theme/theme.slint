@@ -113,6 +113,14 @@ export global Metrics {
     // more. It does not depend on `compact`, which depends on it.
     out property <length> wide-from: max(600px, 40 * (15px + root.extra));
 
+    // The smallest window in which everything can be reached. On a desk the wide layout is always
+    // there for those who want it: the window does not get too narrow for it.
+    out property <length> window-least-width: root.layout == LayoutChoice.wide ? root.wide-from : 320px;
+    out property <length> window-least-height: 480px;
+    // Its size until the user chooses another one.
+    out property <length> window-usual-width: 1100px;
+    out property <length> window-usual-height: 720px;
+
     // Whether a window of this size gets the compact layout. A device that is held in the hand
     // keeps it when it is turned, unless the user wants the wide one. Where that has no room, it
     // stays the compact one all the same: otherwise the way back to the settings could be out of

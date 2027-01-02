@@ -57,12 +57,10 @@ export component MainWindow inherits Window {
     icon: @image-url("../../../assets/icon/keemesh.svg");
     background: Theme.background;
     default-font-size: Metrics.font-body;
-    // On a desk the wide layout is always there for those who want it: the window does not get
-    // too narrow for it.
-    min-width: Metrics.layout == LayoutChoice.wide ? Metrics.wide-from : 320px;
-    min-height: 480px;
-    preferred-width: 1100px;
-    preferred-height: 720px;
+    min-width: Metrics.window-least-width;
+    min-height: Metrics.window-least-height;
+    preferred-width: Metrics.window-usual-width;
+    preferred-height: Metrics.window-usual-height;
     forward-focus: scope;
 
     // Which layout the size of the window asks for (UI-02). The program takes it over into

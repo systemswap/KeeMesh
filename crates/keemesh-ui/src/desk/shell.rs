@@ -134,6 +134,8 @@ impl Desk {
             if self.shown.tab != tab {
                 self.clear_tree(&window);
             }
+            // They belong to a field or a button of the page before.
+            self.calendar = None;
             self.compact_menu = CompactMenu::None;
             window.global::<Compact>().set_typing(false);
             self.secrets.clear();

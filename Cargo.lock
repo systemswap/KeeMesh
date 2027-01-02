@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-app"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "keemesh-platform",
  "keemesh-ui",
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-core"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "aes",
  "argon2",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-platform"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "arboard",
  "keemesh-core",
@@ -2734,7 +2734,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-service"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-sync"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "keemesh-ui"
-version = "1.0.26-beta"
+version = "1.0.27-beta"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -4662,6 +4662,7 @@ checksum = "1c513481458768be8e3521948c1d00d3b90b6a56df93790a77773c69cbda1a60"
 dependencies = [
  "const-field-offset",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

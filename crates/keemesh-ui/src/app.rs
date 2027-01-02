@@ -2,6 +2,7 @@
 
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
+use keemesh_platform::Handovers;
 use slint::{CloseRequestResponse, ComponentHandle, PlatformError};
 
 use crate::{
@@ -58,12 +59,22 @@ impl App {
         self.window.global::<Shell>().invoke_back()
     }
 
+    /// Opens what further starts of the program ask for, and brings the window
+    /// to the front.
+    pub fn hear(&self, handovers: Handovers) {
+        self.desk.borrow_mut().listen_to_further_starts(handovers);
+    }
+
     /// Shows the window until the user closes it.
     ///
     /// # Errors
     ///
     /// The window cannot be shown.
     pub fn run(&self) -> Result<(), PlatformError> {
-        self.window.run()
+        self.window.show()?;
+        // The desk ends the loop. The window can be gone for a moment, see
+        // `front.rs`, and that must not be the end.
+        slint::run_event_loop_until_quit()?;
+        self.window.hide()
     }
 }

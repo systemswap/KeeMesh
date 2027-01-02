@@ -31,6 +31,7 @@ mod folder;
 mod folder_choice;
 mod former;
 mod forms;
+mod further_start;
 mod generator;
 mod groups;
 mod history;
@@ -92,6 +93,7 @@ use self::{
     dialogs::OpenDialog,
     events::Announced,
     former::AboutFormer,
+    further_start::Awaited,
     icon_list::IconList,
     icon_name::IconNameDialog,
     icon_removal::IconRemoval,
@@ -109,7 +111,7 @@ use crate::{
     generated::{CompactMenu, ErrorTexts, MainWindow, Notice, PreferencesSection, Question, Shell},
     jobs::Jobs,
     presenter::date::DateForm,
-    system::{LocalTime, System},
+    system::{BringToFront, LocalTime, System},
 };
 
 /// What the window shows apart from dialogs.
@@ -135,6 +137,7 @@ pub(crate) struct Desk {
     /// The passwords for the servers with the central files.
     sign_ins: Arc<SignIns>,
     open_address: fn(&WebAddress) -> std::io::Result<()>,
+    bring_to_front: BringToFront,
     clock: Box<dyn Fn() -> Moment>,
     local_time: Box<dyn LocalTime>,
     system_language: Option<String>,
@@ -176,6 +179,8 @@ pub(crate) struct Desk {
     /// The calendar beside a field for a date, while it is open.
     calendar: Option<Calendar>,
     path_request: Option<PathRequest>,
+    /// What another start of the program has asked for in the meantime.
+    awaited: Option<Awaited>,
     /// The questions to the user, the open one first.
     questions: VecDeque<Pending>,
     /// The file that the open question is about.
@@ -220,6 +225,7 @@ impl Handle {
         desk.take_held_results();
         desk.give_up_former();
         desk.go_on_with_formers();
+        desk.show_awaited();
         desk.show();
         desk.let_the_system_go_on();
         result
@@ -264,6 +270,7 @@ impl Desk {
             trash: system.trash,
             sign_ins: Arc::new(SignIns::new(system.secrets)),
             open_address: system.open_address,
+            bring_to_front: system.bring_to_front,
             auto_lock: AutoLock::new(config.settings.lock_after_minutes, now),
             clock: system.clock,
             local_time: system.local_time,
@@ -290,6 +297,7 @@ impl Desk {
             icon_naming: None,
             calendar: None,
             path_request: None,
+            awaited: None,
             questions: VecDeque::new(),
             doomed: None,
             former: AboutFormer::default(),
