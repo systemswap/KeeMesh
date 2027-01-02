@@ -2,7 +2,7 @@
 
 use keemesh_core::{
     merge::checksum,
-    model::{Entry, EntryVersion, Group, Time, Uuid, Value},
+    model::{Entry, EntryVersion, Field, Group, Time, Uuid, Value},
 };
 
 use super::{Rule, Rules, changed, modified, set, set_uses};
@@ -134,6 +134,20 @@ impl Rules {
             };
             // The other one is not in the history of the original.
             *used.entry(Rule::EntryInSameSecond).or_default() += 1;
+        } else if changed(&target) == changed(&source) {
+            // A standard field without text is as good as none, but the original
+            // takes the form of the source.
+            let has_field = |field: &Field| own.field(field.name.expose()).is_some();
+            let is_other_form =
+                own.fields.len() != source.fields.len() || !source.fields.iter().all(has_field);
+            if is_other_form {
+                set(
+                    used,
+                    &mut own.fields,
+                    source.fields.clone(),
+                    Rule::FormOfVersion,
+                );
+            }
         }
         let newer = newer(target, source, changed);
         set(

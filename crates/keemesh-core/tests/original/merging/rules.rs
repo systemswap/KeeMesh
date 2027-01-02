@@ -37,7 +37,9 @@ pub(super) enum Rule {
     VersionInSameSecond,
     /// Both sides have the same earlier version, one of them with a newer place
     /// or with more uses. This program takes the newer form, the original the
-    /// one of the target (SYNC-16).
+    /// one of the target (SYNC-16). Of two equally new versions, one of which has
+    /// a standard field without text that the other lacks, the original takes the
+    /// one of the source.
     FormOfVersion,
     /// The older one of two versions has the same content as the newer one, or is
     /// even the same version, in the history of a device whose clock is behind.
