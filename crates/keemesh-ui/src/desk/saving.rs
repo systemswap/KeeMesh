@@ -7,14 +7,11 @@ use keemesh_core::model::{Database, Time};
 use keemesh_platform::Moment;
 use keemesh_service::{
     AfterFailure, Error, NextStep, Occasion, RETRY_AFTER, SaveReport, Saved, after_failed_save,
-    next_step,
+    config::MessageKind, next_step,
 };
 
-use super::{Desk, convert::file_name, tab::TabId};
-use crate::{
-    generated::{Notice, Topic},
-    presenter::problem,
-};
+use super::{Desk, tab::TabId};
+use crate::{generated::Topic, presenter::problem};
 
 /// Where the changes of a database are on their way to the file.
 #[derive(Default)]
@@ -215,22 +212,12 @@ impl Desk {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                tab.notices.push(Notice {
-                    topic: Topic::SavedBeside,
-                    first: file_name(&original).into(),
-                    second: file_name(&beside).into(),
-                    ..Notice::default()
-                });
                 self.config.register_beside(&original, &beside);
-                self.save_config();
+                self.keep_message(id, MessageKind::SavedBeside, &original);
             }
             SaveReport::Recreated => {
-                let first = file_name(tab.session.path()).into();
-                tab.notices.push(Notice {
-                    topic: Topic::Recreated,
-                    first,
-                    ..Notice::default()
-                });
+                let path = tab.session.path().to_owned();
+                self.keep_message(id, MessageKind::Recreated, &path);
             }
             // `SaveReport` can grow; a new report needs a text of its own.
             _ => {}

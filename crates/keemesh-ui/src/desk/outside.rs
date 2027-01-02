@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use keemesh_core::model::Time;
 use keemesh_platform::Moment;
-use keemesh_service::{Error, FileState, Occasion, Saved, TakeInJob};
+use keemesh_service::{Error, FileState, Occasion, Saved, TakeInJob, config::MessageKind};
 
 use super::{Desk, convert::file_name, tab::TabId};
 use crate::generated::{Notice, Topic};
@@ -102,13 +102,21 @@ impl Desk {
         let Some(tab) = self.tab_mut(id).filter(|_| has_news) else {
             return;
         };
+        let path = tab.session.path().to_owned();
         // Once is enough, however often that happens.
         tab.notices.retain(|notice| notice.topic != Topic::Merged);
-        tab.notices.push(Notice {
-            topic: Topic::Merged,
-            first: file_name(tab.session.path()).into(),
-            ..Notice::default()
-        });
+        let is_seen = tab.has_content() && tab.leaving.is_none();
+        if !is_seen {
+            // Perhaps nobody looks before the next start.
+            self.keep_message(id, MessageKind::Merged, &path);
+        } else if !self.keeps_message(&path, MessageKind::Merged) {
+            let notice = Notice {
+                topic: Topic::Merged,
+                first: file_name(&path).into(),
+                ..Notice::default()
+            };
+            self.notify(Some(id), notice);
+        }
     }
 
     /// The content comes from a merge. What is being entered in an editor stays as it

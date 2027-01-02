@@ -44,6 +44,7 @@ mod leaving;
 mod lists;
 mod load;
 mod menus;
+mod messages;
 mod ordering;
 mod outside;
 mod pictures;

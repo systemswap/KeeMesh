@@ -83,14 +83,7 @@ fn is_inside(page: Page) -> bool {
 /// Whether a message is still of use when the database is locked. It must not
 /// contain anything from the content.
 pub(super) fn outlives_lock(topic: Topic) -> bool {
-    matches!(
-        topic,
-        Topic::SavedBeside
-            | Topic::Merged
-            | Topic::Recreated
-            | Topic::CopySaved
-            | Topic::CopyFailed
-    )
+    matches!(topic, Topic::Merged | Topic::CopySaved | Topic::CopyFailed)
 }
 
 impl Desk {
@@ -244,10 +237,13 @@ impl Desk {
     }
 
     /// The messages above the page: those of the program, then those of the
-    /// database that is shown.
+    /// database that is shown. On the start page, these are the databases that are
+    /// in no tab.
     fn shown_notices(&self) -> Vec<Notice> {
         let mut notices = self.notices.clone();
+        let kept = self.kept_notices();
         let Some(tab) = self.noticed_tab().and_then(|id| self.tab(id)) else {
+            notices.extend(kept);
             return notices;
         };
         // The page of a hidden database says it itself.
@@ -272,6 +268,7 @@ impl Desk {
                 ..Notice::default()
             });
         }
+        notices.extend(kept);
         let own = tab.notices.iter();
         notices.extend(
             own.filter(|notice| !self.is_told_by_page(notice.topic))
@@ -280,27 +277,33 @@ impl Desk {
         notices
     }
 
-    /// Where the message in this row is kept: among those of the program or
-    /// of the database.
-    fn notice_at(&mut self, index: i32) -> Option<(&mut Vec<Notice>, usize)> {
-        let wanted = self
-            .shown_notices()
-            .get(usize::try_from(index).ok()?)?
-            .clone();
-        if let Some(place) = self.notices.iter().position(|notice| *notice == wanted) {
+    fn notice_in(&self, index: i32) -> Option<Notice> {
+        let mut shown = self.shown_notices().into_iter();
+        shown.nth(usize::try_from(index).ok()?)
+    }
+
+    /// Where a message is kept that is gone when the program ends: among those of
+    /// the program or of the database.
+    fn place_of(&mut self, wanted: &Notice) -> Option<(&mut Vec<Notice>, usize)> {
+        if let Some(place) = self.notices.iter().position(|notice| notice == wanted) {
             return Some((&mut self.notices, place));
         }
         let tab = self.noticed_tab()?;
         let notices = &mut self.tab_mut(tab)?.notices;
-        let place = notices.iter().position(|notice| *notice == wanted)?;
+        let place = notices.iter().position(|notice| notice == wanted)?;
         Some((notices, place))
     }
 
     fn close_notice(&mut self, index: i32) {
-        let Some((notices, place)) = self.notice_at(index) else {
+        let Some(notice) = self.notice_in(index) else {
             return;
         };
-        let notice = notices.remove(place);
+        if self.confirm_kept(&notice) {
+            return;
+        }
+        if let Some((notices, place)) = self.place_of(&notice) {
+            notices.remove(place);
+        }
         if notice.topic == Topic::Rescued
             && let Some(tab) = self.noticed_tab().and_then(|id| self.tab(id))
         {
@@ -313,9 +316,8 @@ impl Desk {
     }
 
     fn open_notice_file(&mut self, index: i32) {
-        if let Some((notices, place)) = self.notice_at(index) {
-            let path = PathBuf::from(notices[place].second.as_str());
-            self.open_database(path);
+        if let Some(notice) = self.notice_in(index) {
+            self.open_database(PathBuf::from(notice.second.as_str()));
         }
     }
 

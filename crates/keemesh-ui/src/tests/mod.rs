@@ -26,6 +26,7 @@ mod hidden;
 mod icon_list;
 mod icon_menu;
 mod icons;
+mod kept_messages;
 mod layouts;
 mod leaving;
 mod loading;

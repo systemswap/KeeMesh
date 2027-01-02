@@ -1,5 +1,6 @@
 //! The setup of the user survives (CFG-01 to CFG-07).
 
+mod messages;
 mod moved;
 #[cfg(unix)]
 mod power;
@@ -132,6 +133,14 @@ fn full() -> Config {
         path: "/example/data/one (KeeMesh 1).kdbx".into(),
         time: UNIX_EPOCH + Duration::from_secs(1_800_000_000),
     });
+    for kind in [
+        MessageKind::SavedBeside,
+        MessageKind::Merged,
+        MessageKind::Recreated,
+    ] {
+        let file = "/example/one.kdbx".into();
+        config.note_message(one, Message { kind, file });
+    }
     config
 }
 

@@ -5,6 +5,7 @@
 //! stands in it.
 
 mod document;
+mod messages;
 mod moved;
 mod store;
 mod target_document;
@@ -21,6 +22,7 @@ use std::{
 
 use keemesh_core::{generator, model::Uuid};
 
+pub use messages::{Message, MessageKind};
 pub(crate) use moved::FormerFile;
 pub use store::{ConfigJob, ConfigNotice, ConfigStore, databases_in_data_folder};
 pub use targets::{PENDING_AT_MOST, Target, is_overdue};
@@ -180,6 +182,8 @@ pub struct RescueCopy {
 pub(crate) struct Notes {
     pub(crate) expanded: Option<BTreeSet<Uuid>>,
     pub(crate) rescued: Vec<RescueCopy>,
+    /// See [`Config::messages`].
+    messages: Vec<Message>,
     targets: Vec<Target>,
     /// See [`Config::pending_since`].
     pending_since: Option<SystemTime>,
@@ -259,14 +263,7 @@ impl Config {
     /// Only what belongs to a database on the start page is written, so this
     /// one is put there if it is missing.
     pub fn note_rescue(&mut self, path: &Path, rescued: &crate::Rescued) {
-        if self.find(path).is_none() {
-            let name = path.file_stem().unwrap_or_default();
-            self.register(Registered {
-                name: name.to_string_lossy().into_owned(),
-                path: path.to_owned(),
-                key_file: None,
-            });
-        }
+        self.register_if_missing(path);
         self.notes_of(path).rescued.push(RescueCopy {
             path: rescued.path().to_owned(),
             time: rescued.time(),
@@ -278,6 +275,18 @@ impl Config {
     pub fn forget_rescue(&mut self, path: &Path, copy: &Path) {
         if let Some(notes) = self.notes.get_mut(path) {
             notes.rescued.retain(|rescued| rescued.path != copy);
+        }
+    }
+
+    /// Puts a database on the start page that is not there, with the name of its file.
+    fn register_if_missing(&mut self, path: &Path) {
+        if self.find(path).is_none() {
+            let name = path.file_stem().unwrap_or_default();
+            self.register(Registered {
+                name: name.to_string_lossy().into_owned(),
+                path: path.to_owned(),
+                key_file: None,
+            });
         }
     }
 
