@@ -108,7 +108,11 @@ pub(super) fn security_of(
     Ok(descriptor)
 }
 
-/// What is in a security descriptor (MS-DTYP, sections 2.4.4.1, 2.4.5 and 2.4.6).
+/// What is in a security descriptor (MS-DTYP, sections 2.4.2, 2.4.4.1, 2.4.5 and 2.4.6).
+///
+/// For a file on a server, the server has made it. Only one whose parts all lie in the
+/// block is accepted: whoever gets the block after this reads as far as the lengths in it
+/// say, and would otherwise take what lies behind it in the memory to the server.
 struct Entries {
     is_protected: bool,
     /// Whether there is an entry that does not come from the folder.
@@ -121,14 +125,34 @@ impl Entries {
             let found = bytes.get(at..at + 2)?;
             Some(u16::from_le_bytes(found.try_into().ok()?))
         };
+        // Where a part begins. Zero stands for a part that is not there.
+        let start_of = |at: usize| {
+            let start = descriptor.get(at..at + 4)?;
+            usize::try_from(u32::from_le_bytes(start.try_into().ok()?)).ok()
+        };
+        // A list tells its own length, in a head of eight bytes.
+        let list_at = |start: usize| {
+            let list = descriptor.get(start..)?;
+            list.get(..usize::from(short(list, 2)?).max(8))
+        };
         let is_protected = short(descriptor, 2)? & SE_DACL_PROTECTED.0 != 0;
-        let start = descriptor.get(16..20)?;
-        let start = usize::try_from(u32::from_le_bytes(start.try_into().ok()?)).ok()?;
+        // The owner and the group, which tell how many numbers they have.
+        for start in [start_of(4)?, start_of(8)?] {
+            if start != 0 {
+                let id = descriptor.get(start..)?;
+                id.get(..8 + 4 * usize::from(*id.get(1)?))?;
+            }
+        }
+        let audit = start_of(12)?;
+        if audit != 0 {
+            list_at(audit)?;
+        }
+        let start = start_of(16)?;
         // No list at all: everybody may do everything. Nobody sets this by hand.
         if start == 0 {
             return None;
         }
-        let list = descriptor.get(start..)?;
+        let list = list_at(start)?;
         let mut has_own = false;
         let mut entry = list.get(8..)?;
         for _ in 0..short(list, 4)? {
@@ -195,6 +219,32 @@ mod tests {
             assert_eq!(found(&whole[..length]), None, "{length}");
         }
         assert_eq!(found(&[0; 20]), None);
+    }
+
+    /// The system reads as far as the lengths say, not as far as the block goes.
+    #[test]
+    fn a_list_that_is_longer_than_its_block_is_none() {
+        let own = (0, ALL, WHOEVER_IS_SIGNED_IN);
+        let usual = descriptor(USUAL, &[own]);
+        let changed = |at: usize, value: &[u8]| {
+            let mut bytes = usual.clone();
+            bytes[at..at + value.len()].copy_from_slice(value);
+            Entries::of(&bytes).is_some()
+        };
+        let size = u16::try_from(usual.len() - 20).unwrap();
+        assert!(changed(22, &size.to_le_bytes()));
+        for longer in [size + 1, size + 4, u16::MAX] {
+            assert!(!changed(22, &longer.to_le_bytes()), "{longer}");
+        }
+        // The same for the owner, the group and the other list.
+        let length = u32::try_from(usual.len()).unwrap();
+        for at in [4, 8, 12] {
+            // There is an identifier at 36, and a list at 20.
+            assert!(changed(at, &[if at == 12 { 20 } else { 36 }, 0, 0, 0]));
+            for outside in [length - 4, length, u32::MAX] {
+                assert!(!changed(at, &outside.to_le_bytes()), "{at}: {outside}");
+            }
+        }
     }
 
     #[test]
