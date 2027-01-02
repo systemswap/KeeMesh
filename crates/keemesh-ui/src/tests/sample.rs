@@ -61,11 +61,18 @@ pub(super) fn create_other(path: &Path) {
 
 /// Adds an entry to a file, as another program would.
 pub(super) fn add_outside(path: &Path, title: &str) {
-    let mut session = open(path);
-    let change = |database: &mut Database, now| {
+    change_outside(path, |database, now| {
         let group = database.root.uuid;
         entry(database, group, &usual(title, "", "", 0), now, |_| Ok(()))
-    };
+    });
+}
+
+/// Changes a file, as another program would.
+pub(super) fn change_outside<T>(
+    path: &Path,
+    change: impl FnOnce(&mut Database, Time) -> Result<T>,
+) {
+    let mut session = open(path);
     session.change(change).unwrap();
     session.save_job().unwrap().unwrap().run().unwrap();
 }

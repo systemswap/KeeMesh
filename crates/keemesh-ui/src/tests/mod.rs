@@ -41,6 +41,8 @@ mod moving;
 mod names;
 mod ordering;
 mod outside;
+mod outside_entry;
+mod outside_random;
 mod pictograms;
 mod pictures;
 mod pictures_central;
