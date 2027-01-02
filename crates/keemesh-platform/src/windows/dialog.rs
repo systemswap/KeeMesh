@@ -60,6 +60,20 @@ fn first(chosen: Vec<PathBuf>) -> Option<PathBuf> {
     chosen.into_iter().next()
 }
 
+/// A suggested name that the dialog shows as it is.
+///
+/// The dialog replaces the name of a variable of the system between two percent signs by
+/// its value. The name of an attachment comes from a file that somebody else may have
+/// written: it must not choose the folder, nor carry the name of the user away with what is
+/// saved. A single sign has no meaning and stays.
+fn without_variables(name: &str) -> String {
+    if name.matches('%').count() < 2 {
+        name.to_owned()
+    } else {
+        name.replace('%', "_")
+    }
+}
+
 /// What a dialog shows, with texts as the system wants them.
 struct Request {
     title: Vec<u16>,
@@ -82,7 +96,11 @@ impl Request {
             title: wide(&request.title)?,
             filters: filters.collect::<io::Result<_>>()?,
             folder: request.folder.as_ref().and_then(folder),
-            file_name: request.file_name.as_ref().map(wide).transpose()?,
+            file_name: request
+                .file_name
+                .as_ref()
+                .map(|name| wide(without_variables(name)))
+                .transpose()?,
             ending: ending(request).map(wide).transpose()?,
         })
     }
@@ -239,6 +257,23 @@ mod tests {
             let copy = text.to_string().unwrap();
             CoTaskMemFree(Some(text.0.cast()));
             copy
+        }
+    }
+
+    #[test]
+    fn a_suggested_name_contains_no_variable() {
+        for (name, shown) in [
+            ("Invoice.pdf", "Invoice.pdf"),
+            ("100 %.pdf", "100 %.pdf"),
+            ("%APPDATA%", "_APPDATA_"),
+            ("50 % of 100 %.pdf", "50 _ of 100 _.pdf"),
+        ] {
+            let request = DialogRequest {
+                file_name: Some(name.to_owned()),
+                ..DialogRequest::default()
+            };
+            let name = Request::new(&request).unwrap().file_name;
+            assert_eq!(name, Some(wide(shown).unwrap()));
         }
     }
 
