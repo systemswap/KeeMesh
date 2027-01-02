@@ -15,7 +15,7 @@ use crate::{
     config::{Config, ConfigStore, Registered},
     storage::Step,
     sync::{NoRules, SyncRequest, TargetPlace},
-    testing::{add, create, open, titles, titles_in},
+    testing::{PASSWORD, add, adding, create, open, save_with_other_program, titles, titles_in},
 };
 
 /// An open database that is registered, with a central file.
@@ -241,6 +241,27 @@ fn a_change_from_outside_at_any_step_is_not_lost() {
         reached += 1;
     }
     assert!(reached > 6);
+}
+
+/// What another program has written and this one has merged is never the same to the last
+/// detail: every program has an order of its own for the fields.
+#[test]
+fn a_file_that_another_program_has_saved_can_be_moved() {
+    let mut place = Place::new();
+    save_with_other_program(&place.from, PASSWORD, |database, now| {
+        adding("From outside")(database, now);
+        for entry in &mut database.root.entries {
+            assert!(entry.current.fields.len() > 1);
+            entry.current.fields.reverse();
+        }
+    });
+    let written = fs::read(&place.from).unwrap();
+    let taken = place.session.take_in_job().unwrap().run().unwrap();
+    place.session.saved(taken.unwrap());
+    assert!(place.session.is_saved());
+    place.relocate();
+    assert_eq!(fs::read(&place.to).unwrap(), written);
+    assert_eq!(place.after_a_restart(), ["Mail", "From outside"]);
 }
 
 #[test]

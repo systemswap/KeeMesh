@@ -30,6 +30,7 @@ use std::{
 use keemesh_core::{
     crypto::NoControl,
     kdbx::{Confirmed, Limits},
+    merge,
     model::Database,
 };
 use keemesh_platform::{
@@ -169,7 +170,8 @@ impl RelocateJob {
         }
         // The key is at hand, so nothing expensive has to be confirmed.
         let opened = self.keys.open(&copied, &Confirmed::nothing(), &NoControl)?;
-        if opened.content.database != *self.database {
+        let opened = opened.content.database;
+        if opened != *self.database && !has_the_same(&self.database, &opened) {
             return Err(not_proven);
         }
         watch(crate::storage::Step::Compare).map_err(|error| Error::write(&error))?;
@@ -179,6 +181,14 @@ impl RelocateJob {
             FileState::Missing => Err(Error::Read(io::ErrorKind::NotFound)),
         }
     }
+}
+
+/// Whether neither of two states has anything that the other one lacks. What another
+/// program has written and this one has merged is the same, although other programs put
+/// the fields of an entry in another order or write down what is the default anyway.
+fn has_the_same(one: &Database, other: &Database) -> bool {
+    merge::merge(one, other)
+        .is_ok_and(|merged| merged.local.is_empty() && merged.is_remote_complete)
 }
 
 /// Deletes a copy that nobody needs, if it is still one. What another program
