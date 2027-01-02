@@ -97,6 +97,45 @@ fn a_side_with_two_forms_needs_both() {
     assert!(!is_proven(&sides, |merged| entry_mut(merged, 10).history = None));
 }
 
+/// A device has deleted an icon, and the other one still needs it. The earlier version
+/// gets its reference back, and then the current one is the only form without an icon.
+#[test]
+fn one_of_two_forms_gets_its_icon_back() {
+    let poorer = version(10, "same", 5);
+    let mut fuller = poorer.clone();
+    fuller.unknown = attribute("version");
+    let mut with_icon = fuller.clone();
+    with_icon.custom_icon = uuid(90).into();
+    let side = |current: EntryVersion, earlier: EntryVersion| {
+        let mut entry = entry(10, "", 5);
+        entry.current = current;
+        entry.history.as_mut().unwrap().versions.push(earlier);
+        Database::new(group(1, vec![entry], Vec::new()))
+    };
+    let mut local = side(poorer, fuller.clone());
+    records(&mut local).push(record(90, 3));
+    let mut remote = side(fuller, with_icon);
+    remote.meta.custom_icons = Some(CustomIcons {
+        icons: vec![CustomIcon {
+            uuid: Some(uuid(90)),
+            last_modified: at(4).into(),
+            ..CustomIcon::default()
+        }],
+        unknown: Unknown::default(),
+    });
+    let sides = (local, remote);
+    assert!(is_proven(&sides, |merged| {
+        let entry = entry_mut(merged, 10);
+        assert!(!entry.current.unknown.is_empty());
+        assert_eq!(entry.earlier_versions()[0].custom_icon(), Some(uuid(90)));
+    }));
+    assert!(!is_proven(&sides, |merged| {
+        let entry = entry_mut(merged, 10);
+        entry.current.unknown = Unknown::default();
+        entry.history.as_mut().unwrap().versions[0].unknown = Unknown::default();
+    }));
+}
+
 /// An earlier version can be there in a fuller form as well.
 #[test]
 fn an_earlier_version_in_a_fuller_form() {

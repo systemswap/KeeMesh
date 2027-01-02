@@ -7,7 +7,8 @@
 //! parts, and nothing else is different.
 //!
 //! That is only true if the side has exactly one form of the version. A side with
-//! two forms must find both of them in the result.
+//! two forms must find both of them in the result, unless the other side has the version
+//! with an icon that one of them has deleted: a form can have got this icon back.
 //!
 //! The icon counts here: two versions with other icons are two versions. But a
 //! program that deletes an icon replaces the references to it and leaves the times
@@ -95,11 +96,13 @@ impl<'d> Proof<'_, 'd> {
             if !add(&mut checked, (common, self.form(own)?))? {
                 continue;
             }
-            let any = Common {
-                icon: Icon::Any,
-                ..common
-            };
-            if has_several(&forms, &common, side) && has_several(&forms, &any, side) {
+            let with = |icon: Icon| Common { icon, ..common };
+            let (any, deleted) = (with(Icon::Any), with(Icon::Deleted));
+            // One of several forms can have got a reference back to an icon that is there
+            // again, as the other side has it. Then what is left can be one form.
+            let is_split = has_any(&forms, &deleted, side.other());
+            let is_several = has_several(&forms, &common, side) && has_several(&forms, &any, side);
+            if is_several && !is_split {
                 return Ok(false);
             }
             // The icon of the current version is what the user sees. It stays, or
@@ -107,10 +110,6 @@ impl<'d> Proof<'_, 'd> {
             let both = one_form_each(&forms, &any);
             let other = both.filter(|both| side == Side::Local && !self.is_newest(both, own.uuid));
             let other = other.map(|both| both.remote);
-            let deleted = Common {
-                icon: Icon::Deleted,
-                ..common
-            };
             let places = if other.is_some() || common == deleted {
                 [Some(any), None]
             } else {
@@ -144,10 +143,7 @@ impl<'d> Proof<'_, 'd> {
         let forms = self.forms(&[own], entry)?;
         let common = self.common(own)?;
         let with = |icon: Icon| Common { icon, ..common };
-        let has_other = |icon: Icon| {
-            let forms = forms.get(&with(icon));
-            forms.is_some_and(|forms| !matches!(forms.get(side.other()), Form::None))
-        };
+        let has_other = |icon: Icon| has_any(&forms, &with(icon), side.other());
         Ok(one_form_each(&forms, &with(Icon::Any)).is_some()
             || has_other(common.icon)
             || has_other(Icon::Deleted)
@@ -308,6 +304,11 @@ fn seconds_of(versions: &[&EntryVersion]) -> Result<HashSet<Option<Time>>> {
         add(&mut times, changed(*version))?;
     }
     Ok(times)
+}
+
+fn has_any(forms: &Forms<'_>, common: &Common, side: Side) -> bool {
+    let forms = forms.get(common);
+    forms.is_some_and(|forms| !matches!(forms.get(side), Form::None))
 }
 
 fn has_several(forms: &Forms<'_>, common: &Common, side: Side) -> bool {
